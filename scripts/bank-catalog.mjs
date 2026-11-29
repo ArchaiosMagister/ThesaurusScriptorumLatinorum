@@ -1,7 +1,7 @@
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { bankTagIds } from './atl-bank-review.js';
 import { bindLatinContext } from '../../shared/latin-context-menu.js';
-import { bankTagAssignable, bankTagVisible, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, selectividadLabel } from './atl-bank-curriculum.js';
+import { bankTagAssignable, bankTagVisible, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, selectividadLabel, selectividadMetadata, unknownSelectividad } from './atl-bank-curriculum.js';
 import { communitySelect } from './atl-bank-planner.js';
 import { GRAMMAR_GROUP_IDS, matchesGrammarTag } from '../core/grammar-tags.js';
 import { foldLatin } from '../core/library.js';
@@ -42,7 +42,8 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   const works = [...new Set(texts.map(text => text.source.work?.trim()).filter(Boolean))].sort(compare);
   work.append(new Option('Todas las obras', ''));
   for (const title of works) work.append(new Option(title, title));
-  work.value = works.includes(state.work) ? state.work : '';
+  if (state.work && !works.includes(state.work)) work.append(new Option(state.work, state.work));
+  work.value = state.work;
   work.addEventListener('change', onChange);
   const reference = element('input', { type: 'text', value: state.reference, placeholder: 'Libro, capítulo o cita' });
   reference.setAttribute('aria-label', 'Filtrar textos por referencia');
@@ -73,15 +74,38 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   excludeExamLabel.append(excludeExam, ' Excluir Selectividad');
   const examYear = element('select');
   examYear.setAttribute('aria-label', 'Filtrar por año de Selectividad');
-  const years = [...new Set(texts.map(text => text.selectividad?.year).filter(Boolean))].sort((a, b) => b - a);
+  const exams = texts.map(selectividadMetadata).filter(Boolean);
+  const years = [...new Set([...exams.map(exam => exam.year), Number(state.examYear)].filter(Boolean))].sort((a, b) => b - a);
   examYear.append(new Option('Todos los años', ''), ...years.map(year => new Option(String(year), String(year))));
-  examYear.value = years.includes(Number(state.examYear)) ? state.examYear : '';
+  if (state.dedicated) examYear.append(new Option('Año sin indicar', unknownSelectividad));
+  examYear.value = state.examYear;
+  const examSession = element('select');
+  examSession.setAttribute('aria-label', 'Filtrar por convocatoria de Selectividad');
+  examSession.append(new Option('Todas las convocatorias', ''), new Option('Ordinaria', 'Ordinaria'),
+    new Option('Extraordinaria', 'Extraordinaria'), new Option('Convocatoria sin indicar', unknownSelectividad));
+  examSession.value = state.examSession ?? '';
+  const examModel = element('select');
+  examModel.setAttribute('aria-label', 'Filtrar por modelo de Selectividad');
+  examModel.append(new Option('Todos los modelos', ''), new Option('Examen oficial', 'Examen oficial'),
+    new Option('Modelo orientativo', 'Modelo orientativo'), new Option('Modelo sin indicar', unknownSelectividad));
+  examModel.value = state.examModel ?? '';
   const examProgress = element('select');
   examProgress.setAttribute('aria-label', 'Filtrar por estado de Selectividad');
   examProgress.append(new Option('Todos los estados', ''), new Option('Hechos', 'done'), new Option('Por hacer', 'todo'));
   examProgress.value = state.examProgress ?? '';
   const examCommunity = communitySelect('Todas las comunidades');
   examCommunity.setAttribute('aria-label', 'Filtrar por comunidad autónoma');
+  if (state.dedicated) {
+    const counts = new Map();
+    for (const exam of exams) {
+      const key = exam.community ?? unknownSelectividad;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    examCommunity.append(new Option('Comunidad sin indicar', unknownSelectividad));
+    for (const option of [...examCommunity.options].slice(1)) {
+      option.label = option.textContent + ' (' + (counts.get(option.value) ?? 0) + ')';
+    }
+  }
   examCommunity.value = state.examCommunity;
   function setExamMode(mode) {
     exam.checked = mode === 'only';
@@ -93,7 +117,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   if (excludeExam.checked) examYear.value = examCommunity.value = examProgress.value = '';
   exam.addEventListener('change', () => setExamMode(exam.checked ? 'only' : 'all'));
   excludeExam.addEventListener('change', () => setExamMode(excludeExam.checked ? 'exclude' : 'all'));
-  for (const control of [examYear, examCommunity, examProgress]) control.addEventListener('change', () => {
+  for (const control of [examYear, examCommunity, examProgress, examSession, examModel]) control.addEventListener('change', () => {
     if (control.value) excludeExam.checked = false;
     onChange();
   });
@@ -230,7 +254,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     const tags = [...selections.values()].flatMap(({ check }) => check.checked ? [check.value] : []);
     if (infinitive.checked) tags.push(infinitiveId);
     return { infTime: infTime.value, infVoice: infVoice.value, work: work.value, reference: reference.value, origin: origin.value,
-      course: course.value, usage: usage.value, exam: exam.checked, excludeExam: excludeExam.checked, examYear: examYear.value, examCommunity: examCommunity.value, examProgress: examProgress.value, mode: mode.value, tags, includePending: pending.checked };
+      course: course.value, usage: usage.value, exam: exam.checked, excludeExam: excludeExam.checked, examYear: examYear.value, examCommunity: examCommunity.value, examProgress: examProgress.value, examSession: examSession.value, examModel: examModel.value, mode: mode.value, tags, includePending: pending.checked };
   }
   function reset() {
     work.value = '';
@@ -242,7 +266,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     excludeExam.checked = false;
     examYear.value = '';
     examCommunity.value = '';
-    examProgress.value = '';
+    examProgress.value = examSession.value = examModel.value = '';
     mode.value = 'all';
     pending.checked = false;
     infinitive.checked = false;
@@ -276,7 +300,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     const voice = second || (infinitiveVoices.includes(first) ? first : '');
     return infinitive.checked && infTime.value === tense && infVoice.value === voice;
   }
-  return { panel, work, reference, origin, course, usage, examLabel, excludeExamLabel, examYear, examCommunity, examProgress, setExamMode, read, reset, toggleTag, isActive, refresh };
+  return { panel, work, reference, origin, course, usage, examLabel, excludeExamLabel, examYear, examCommunity, examProgress, examSession, examModel, setExamMode, read, reset, toggleTag, isActive, refresh };
 }
 
 export function appendDuplicateCards(target, pairs, sources, { kindLabel, sourceReference, referencedIn, passage, edit }) {
@@ -429,17 +453,21 @@ export function openBankReader({ texts, selected, catalogue, modal, edit, tag, r
     if (focused === next && next.disabled) previous.focus();
     title.textContent = text.title;
     reference.textContent = [text.source.author, text.source.work, text.source.reference].filter(Boolean).join(' · ');
-    exam.hidden = !text.selectividad;
     exam.textContent = selectividadLabel(text);
+    exam.hidden = !exam.textContent;
     const assessment = difficultyFor(text);
     difficulty.textContent = 'Dificultad ' + difficultyText(assessment.level) + ' · ' +
       (assessment.manual ? 'Docente' : 'Estimada') + ' · ' + difficultyEvidence(assessment);
-    const marks = (text.editorialUnderlines?.length ? text.editorialUnderlines : text.teacherDocx?.underlines ?? [])
-      .map(mark => ({ ...mark, kind: 'morph-underline' }));
+    const marks = [
+      ...(text.editorialUnderlines?.length ? text.editorialUnderlines : text.teacherDocx?.underlines ?? [])
+        .map(mark => ({ ...mark, kind: 'morph-underline' })),
+      ...(text.facsimileBold ?? []).map(mark => ({ ...mark, kind: 'facsimile-bold' }))
+    ];
     latin.replaceChildren(...markedLatinRuns(text.latin, marks).map(run => {
-      if (!run.underline && !run.roman) return document.createTextNode(run.text);
-      const part = element(run.underline ? 'u' : 'span', { textContent: run.text });
+      if (!run.underline && !run.roman && !run.bold) return document.createTextNode(run.text);
+      const part = element(run.bold ? 'strong' : run.underline ? 'u' : 'span', { textContent: run.text });
       if (run.roman) part.classList.add('edition-roman');
+      if (run.bold && run.underline) part.style.textDecoration = 'underline';
       return part;
     }));
     tags.replaceChildren();

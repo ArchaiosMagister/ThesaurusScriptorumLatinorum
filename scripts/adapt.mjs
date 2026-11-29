@@ -1,3 +1,4 @@
+import { integrateRatifiedJournal } from './ratified-integration.mjs';
 import { integrateContextNotebookPreview, integrateContextNotebookWord } from './notebook-context-render.mjs';
 import { integrateNotebookContextCard, integrateExamContextCard } from './context-reading-card.mjs';
 import { integrateBankContextAcademic, integrateBankSpanValidation, integrateBankSpanWrites, integrateNotebookExerciseValidation,
@@ -77,7 +78,7 @@ function composeEditionSource(source) {
     .reduce((code, transform) => transform(code), source);
 }
 
-export async function adaptModule(directory, module, pages, academicRevision) {
+export async function adaptModule(directory, module, pages, academicRevision, ratifiedTest = false, ratifiedRelease = false) {
   const checks = module === 'cuaderno'
     ? [
       ['storage/workspace-repository.js', 'cuaderno-textos-latinos-workspace'],
@@ -119,12 +120,40 @@ export async function adaptModule(directory, module, pages, academicRevision) {
   const usage = await readFile(new URL('./text-usage.js', import.meta.url), 'utf8');
   const personalAcademic = await readFile(new URL('./personal-academic.js', import.meta.url), 'utf8');
   if (module === 'cuaderno') {
+    if (ratifiedRelease) {
+      const workspaceFile = join(directory, 'storage', 'workspace-repository.js');
+      await writeFile(workspaceFile, integrateRatifiedJournal(await readFile(workspaceFile, 'utf8')));
+    }
     const validation = join(directory, 'core', 'validation.js');
-    await writeFile(validation, integrateBankSpanValidation(integrateContextCorpus(integrateOriginValidation(await readFile(validation, 'utf8')))));
+    let corpusValidation = integrateBankSpanValidation(integrateContextCorpus(integrateOriginValidation(await readFile(validation, 'utf8'))));
+    corpusValidation = requiredPatches(corpusValidation, [
+      ["const data = record(value, path, ['author', 'work', 'reference']);", "const data = record(value, path, ['author', 'work', 'reference'], ['url']);"],
+      ['        reference: nullableText(data.reference,', `        ...(data.url === undefined ? {} : {
+            url: typeof data.url === 'string' && data.url.startsWith('https://') ? nonBlank(data.url, path + '.url', 1500) :
+                invalid(path + '.url', 'URL de referencia inválida')
+        }),
+        reference: nullableText(data.reference,`],
+      ["    if (entry.model !== undefined && !['Examen oficial','Modelo orientativo'].includes(entry.model)) invalid(path+'.model','tipo de examen inválido');",
+        "    if (entry.model !== undefined) nonBlank(entry.model, path + '.model', 120);"],
+      ["'editorialUnderlines', 'grammaticalSpans']);", "'editorialUnderlines', 'grammaticalSpans', 'literaryForm', 'facsimileBold']);"],
+      ['        ...(data.editorialUnderlines === undefined', `        ...(data.literaryForm === undefined ? {} : {
+            literaryForm: ['prose', 'poetry', 'unknown'].includes(data.literaryForm) ? data.literaryForm
+                : invalid(path + '.literaryForm', 'forma literaria inválida')
+        }),
+        ...(data.facsimileBold === undefined ? {} : {
+            facsimileBold: normalizeUnderlines(data.facsimileBold, nonBlank(data.latin, path + '.latin', 200_000)) ??
+                invalid(path + '.facsimileBold', 'anclajes tipográficos inválidos')
+        }),
+        ...(data.editorialUnderlines === undefined`]
+    ], 'Metadatos de la V1');
+    await writeFile(validation, corpusValidation);
     const editionValidation = join(directory, 'core', 'edition-validation.js');
-    await writeFile(editionValidation, integrateNotebookExerciseValidation(integratePeriodValidation(await readFile(editionValidation, 'utf8'))));
+    await writeFile(editionValidation, integrateNotebookExerciseValidation(integratePeriodValidation((await readFile(editionValidation, 'utf8')).replace("['morph-underline', 'editorial-roman']", "['morph-underline', 'editorial-roman', 'facsimile-bold']"))));
     const operations = join(directory, 'core', 'editor-operations.js');
-    await writeFile(operations, integrateBankSpanWrites(integrateContextWrites(integrateOriginWrites(await readFile(operations, 'utf8')))));
+    await writeFile(operations, integrateBankSpanWrites(integrateContextWrites(integrateOriginWrites(requiredPatch(await readFile(operations, 'utf8'), '        tagIds: previous?.tagIds ?? [],',
+      `        tagIds: previous?.tagIds ?? [],
+        ...(previous?.latin === draft.latin.trim() && previous.literaryForm ? { literaryForm: previous.literaryForm } : {}),
+        ...(previous?.latin === draft.latin.trim() && previous.facsimileBold ? { facsimileBold: previous.facsimileBold } : {}),`, 'Marcas de la V1')))));
     const editionOperations = join(directory, 'core', 'edition-operations.js');
     const editionSource = await readFile(editionOperations, 'utf8');
     if (!editionSource.includes('function reanchorGrammarSpan(')) throw new Error('Revisar el anclaje gramatical.');
@@ -169,6 +198,15 @@ export function lexicalValuesForDocument(option) {
     await cp(new URL('./bank-difficulty.js', import.meta.url), join(directory, 'ui', 'atl-bank-difficulty.js'));
     await cp(new URL('./bank-curriculum.js', import.meta.url), join(directory, 'ui', 'atl-bank-curriculum.js'));
     await cp(new URL('./bank-planner.js', import.meta.url), join(directory, 'ui', 'atl-bank-planner.js'));
+    if (ratifiedTest || ratifiedRelease) {
+      const ui = join(directory, 'ui');
+      for (const name of ['ratified-data.js', 'ratified-plan.js', 'ratified-plan-worker.js', 'ratified-planner-ui.js'])
+        await cp(new URL('./' + name, import.meta.url), join(ui, name));
+      if (ratifiedRelease) for (const name of ['ratified-install.js', 'ratified-bank.js'])
+        await cp(new URL('./' + name, import.meta.url), join(ui, name));
+      for (const name of ['build/highs.mjs', 'build/highs.wasm', 'LICENSE'])
+        await cp(new URL('../node_modules/highs/' + name, import.meta.url), join(ui, name === 'LICENSE' ? 'highs-LICENSE' : name.split('/').at(-1)));
+    }
     await writeFile(join(directory, 'ui', 'atl-bank-review.js'), bankReview);
     await cp(new URL('./bank-context.js', import.meta.url), join(directory, 'ui', 'atl-bank-context.js'));
     const grammarTags = join(directory, 'core', 'grammar-tags.js');
@@ -229,7 +267,7 @@ export function lexicalValuesForDocument(option) {
         : q.kind==='syntax' ? {...q,enabled:false} : q) : questions,
       vocabulary:doc.nationalPau && !vocab.length ? base.vocabulary : vocab,`, 'Vocabulario de Selectividad');
     await writeFile(applyFile, apply);
-    const integrated = requiredPatches(requiredReplaceAll(
+    let integrated = requiredPatches(requiredReplaceAll(
       integrateBankContextAcademic(integrateContextBank(composeNotebookSource(await readFile(file, 'utf8')))), './pwa-controls.js', './atl-pwa.js'), [
       ['./edition-app.js', './atl-edition.js'],
       ["function reviewWordImport(documents, failures, editionId) {", "function reviewWordImport(documents, failures, editionId, format = 'Word') {"],
@@ -242,6 +280,96 @@ export function lexicalValuesForDocument(option) {
       ["reviewWordImport(documents, failures, editionId);", "const txtCount = files.filter(file => /\\.txt$/iu.test(file.name)).length;\n        reviewWordImport(documents, failures, editionId, txtCount===0 ? 'Word' : txtCount===files.length ? 'TXT' : 'Word y TXT');"],
       ["button('Gestionar cuadernos', openNotebooks", "button('Todos los cuadernos', openNotebooks"]
     ], 'Entradas de Cuadernos');
+    if (ratifiedRelease) {
+      integrated = "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed } from './ratified-install.js';\n" + integrated;
+      integrated = requiredPatch(integrated, 'async function loadCombinedCorpus() {', `let ratifiedRelease;
+let ratifiedJournal;
+async function activateRatified(reactivate = false) {
+    ratifiedRelease ??= await loadRatifiedRelease();
+    const { corpus: historical } = await repo.load();
+    ratifiedJournal = await installRatifiedSeed(workspace, historical, ratifiedRelease.seed, reactivate);
+}
+async function loadCombinedCorpus() {`, 'Carga local de la V1');
+      integrated = requiredPatch(integrated, '    return combineNotebookCorpora(editorial.corpus, historical.corpus);', `    const combined = combineNotebookCorpora(editorial.corpus, historical.corpus);
+    if (!ratifiedJournal?.active) return combined;
+    return { ...combined, texts: combined.texts.map(text => {
+        const canonical = ratifiedRelease.data.texts.get(text.id);
+        if (canonical?.latin !== text.latin) return text;
+        return { ...text, literaryForm: text.literaryForm ?? canonical.literaryForm,
+            ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
+    }) };`, 'Metadatos aditivos de la V1');
+      integrated = requiredPatch(integrated, "    const difficultySelect = el('select');", `    const literaryFormSelect = el('select');
+    literaryFormSelect.setAttribute('aria-label', 'Forma literaria');
+    literaryFormSelect.append(new Option('Todas las formas', ''), new Option('Prosa', 'prose'),
+        new Option('Poesía', 'poetry'), new Option('Pendiente de clasificación', 'unknown'));
+    literaryFormSelect.value = bankState.literaryForm ?? '';
+    literaryFormSelect.addEventListener('change', () => { bankState.literaryForm = literaryFormSelect.value; populate(); });
+    const difficultySelect = el('select');`, 'Filtro de forma literaria');
+      integrated = requiredPatch(integrated, "        difficultySelect.value = '';", `        difficultySelect.value = '';
+        literaryFormSelect.value = '';
+        bankState.literaryForm = '';`, 'Restablecer la forma literaria');
+      integrated = requiredPatch(integrated, 'Boolean(search.value.trim() || difficultySelect.value',
+        'Boolean(search.value.trim() || literaryFormSelect.value || difficultySelect.value', 'Contador de filtros');
+      integrated = requiredPatch(integrated, '    const filterFields =', `    bankToolbar.append(bankField('Forma literaria', literaryFormSelect, ''));
+    const filterFields =`, 'Filtro de forma literaria');
+      integrated = requiredPatch(integrated, "            if (difficultySelect.value && String(difficultyFor(t).level) !== difficultySelect.value) return false;",
+        `            if (literaryFormSelect.value && (t.literaryForm ?? 'unknown') !== literaryFormSelect.value) return false;
+            if (difficultySelect.value && String(difficultyFor(t).level) !== difficultySelect.value) return false;`, 'Filtro de forma literaria');
+      const seedStart = integrated.indexOf('    try {\n        if (await installPauCvSeed');
+      const seedEnd = integrated.indexOf('    wireButtons();', seedStart);
+      if (seedStart < 0 || seedEnd < 0) throw Error('No se localiza la semilla anterior.');
+      integrated = integrated.slice(0, seedStart) + `    try {
+        await activateRatified();
+        await reload();
+        if (ratifiedJournal.conflicts?.length) M.toast(ratifiedJournal.conflicts.length + ' fichas locales con latín distinto se han conservado sin cambios.', 7000);
+    } catch (error) {
+        M.toast('No se pudo incorporar el banco ratificado: ' + error.message, 7000);
+    }
+` + integrated.slice(seedEnd);
+      integrated = integrated.replaceAll('!isPristineNationalSeed(text, nationalSeedSignatures)',
+        '!ratifiedRelease?.data.texts.has(text.id) && !isPristineNationalSeed(text, nationalSeedSignatures)');
+    }
+    if (ratifiedTest || ratifiedRelease) {
+      integrated = "import { showRatifiedPlanner } from './ratified-planner-ui.js';\n" + requiredPatch(integrated,
+        '    if (!administration) bankActions.append(plannerButton);', `    ${ratifiedRelease ? '' : 'if (!administration) bankActions.append(plannerButton);'}
+    if (!administration ${ratifiedRelease ? '&& ratifiedJournal?.active' : "&& location.hostname === '127.0.0.1' && location.port === '8124'"}) {
+        const ratifiedButton = button(${JSON.stringify(ratifiedRelease ? 'Programación ratificada' : 'Programación ratificada · Pruebas')}, () => showRatifiedPlanner({
+            ${ratifiedRelease ? `initialData: {
+                ...ratifiedRelease.data,
+                placements: new Map([...ratifiedRelease.data.placements].map(([id, slots]) => [
+                    id, corpus.texts.some(text => text.id === id && text.latin === ratifiedRelease.data.texts.get(id).latin) ? slots : []
+                ]))
+            },` : ''}
+            modal: (...args) => M.modal(...args),
+            returnFocus: () => ratifiedButton.focus({ preventScroll: true }),
+            create: async (title, plan, allowPoetry) => writeSource(async () => {
+                const id = await composer.createNotebookNamed(title, plan, allowPoetry);
+                if (!id) throw Error('No se pudo crear el cuaderno de prueba.');
+                currentId = id;
+                rememberNotebook();
+                await reload();
+                render();
+                return id;
+            })
+        }), 'hbtn');
+        bankActions.append(ratifiedButton);
+    }
+    ${ratifiedRelease ? `if (administration) {
+        const active = ratifiedJournal?.active;
+        bankActions.append(button(active ? 'Revertir incorporación del banco ratificado' : 'Incorporar banco ratificado', () => {
+            if (active && !window.confirm('Se retirarán las fichas de la V1 que sigan intactas y sin uso en cuadernos. ¿Continuar?')) return;
+            void writeSource(async () => {
+                if (active) {
+                    const { corpus: historical } = await repo.load();
+                    ratifiedJournal = await deactivateRatifiedSeed(workspace, historical);
+                } else await activateRatified(true);
+                await reload();
+                render();
+                M.toast(active ? 'Incorporación revertida.' : 'Banco ratificado incorporado.');
+            }).catch(error => M.toast(error.message, 7000));
+        }, 'hbtn'));
+    }` : ''}`, 'Programación ratificada');
+    }
     await writeFile(join(directory, 'ui', 'atl-repertorios.js'), requiredPatch(integrated,
       'if (current.teacherDocx && (!changedLatin || contextual.edited)) {',
       'if (current.teacherDocx && (!changedLatin || contextual.edited || current.teacherDocx.nationalPau)) {',

@@ -1,0 +1,41 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { prepareLocalSeed } from './ratified-bank.js';
+import { join } from 'node:path';
+import { sha256, stagedBankSha256, validateRatifiedPackage } from './ratified-data.js';
+
+export async function packageRatifiedRelease(source, ui) {
+  const bytes = await readFile(source);
+  if (await sha256(bytes) !== stagedBankSha256) throw Error('La fuente de la V1 no coincide con su huella.');
+  const bundle = JSON.parse(bytes);
+  const { exchange } = bundle;
+  const { corpus, latinHashes } = exchange.bank.payload;
+  const text = corpus.texts.find(item => item.id === 'pau.national.seed.canarias-2027-modelo.a');
+  if (!text || exchange.bank.payload.latinHashes[text.id] !== '11bd76f0a3f58a7c936b8885d9be49969e6abac7f9835eb883c1cc9b2b3f56e1') {
+    throw Error('La ficha de Canarias no corresponde al testigo cotejado.');
+  }
+  const bold = [{ exact: 'His rebus', startUtf16: 0, endUtf16: 9 },
+    { exact: 'Coacto', startUtf16: 95, endUtf16: 101 }];
+  for (const mark of bold) if (text.latin.slice(mark.startUtf16, mark.endUtf16) !== mark.exact) {
+    throw Error('Ancla tipográfica de Canarias incompatible.');
+  }
+  text.facsimileBold = bold;
+  bundle.exchange = { format: exchange.format, version: exchange.version,
+    annotations: exchange.annotations.map(({ id, latinSha256, historicalTagIds, candidateTagIds, featureStates, PAU, profile }) => ({
+      id, latinSha256, historicalTagIds, candidateTagIds, PAU,
+      profile: { imperativeD26: profile.imperativeD26, productionCertified: profile.productionCertified },
+      featureStates: Object.fromEntries(Object.entries(featureStates).map(([concept, { state, evidence, reviewRef }]) =>
+        [concept, { state, evidence, reviewRef }]))
+    })),
+    bank: { payload: { latinHashes, corpus: { ...corpus, notebooks: [] } } } };
+  bundle.evidence = { records: bundle.evidence.records.map(
+    ({ evidenceId, anchor, features, state, supersededForConcepts }) => ({ evidenceId, anchor, features, state, supersededForConcepts })) };
+  bundle.matrix = { program: bundle.matrix.program, rows: bundle.matrix.rows.map(({ id, slots }) => ({ id, slots })) };
+  const data = await validateRatifiedPackage(bundle);
+  const { validateCorpus } = await import(pathToFileURL(join(ui, '../core/validation.js')).href);
+  validateCorpus(prepareLocalSeed(data, bundle.exchange));
+  const json = JSON.stringify(bundle);
+  const digest = await sha256(json);
+  await writeFile(join(ui, 'ratified-release-' + digest + '.json'), json);
+  await writeFile(join(ui, 'ratified-release-config.js'), 'export const releaseSha256 = ' + JSON.stringify(digest) + ';\n');
+}

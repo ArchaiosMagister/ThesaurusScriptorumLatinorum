@@ -13,6 +13,7 @@ test('descarga e importa TXT por el selector de Word y completa los apartados va
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
+  await bank.getByRole('button',{name:'Importación y administración'}).click();
   const download=page.waitForEvent('download');
   await bank.getByRole('button',{name:'Descargar plantilla TXT'}).click();
   const template=await download;
@@ -29,6 +30,7 @@ test('descarga e importa TXT por el selector de Word y completa los apartados va
   await expect(review.getByRole('textbox',{name:'Obra',exact:true})).toHaveValue('Obra de prueba');
   await frame.getByRole('button',{name:'Guardar en el banco',exact:true}).click();
   await expect(review).toBeHidden();
+  await bank.getByRole('button',{name:'Banco general',exact:true}).click();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(1);
 
   await page.getByRole('tab',{name:'Examinator'}).click();
