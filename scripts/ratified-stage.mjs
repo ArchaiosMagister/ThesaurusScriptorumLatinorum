@@ -1,47 +1,59 @@
 import { readFile, link, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
-import { sha256, validateRatifiedPackage } from './ratified-data.js';
+import { sha256, stagedBankSha256, validateRatifiedPackage } from './ratified-data.js';
 
-const [command, source, destination] = process.argv.slice(2);
-if (!destination || !['dry-run', 'stage', 'rollback'].includes(command)) {
-  throw Error('Uso: node scripts/ratified-stage.mjs dry-run|stage|rollback ENTREGA_EXTRAÍDA DIRECTORIO_DE_PRUEBA');
+const [command, source, destination, originalPath] = process.argv.slice(2);
+if (!source || !destination || !originalPath || !['dry-run', 'stage', 'rollback'].includes(command)) {
+  throw Error('Uso: node scripts/ratified-stage.mjs dry-run|stage|rollback ENTREGA_EXTRAÍDA DIRECTORIO_DE_PRUEBA BANCO_ORIGINAL');
 }
 const output = resolve(destination);
 const snapshotPath = join(output, 'banco-original.json');
 const stagedPath = join(output, 'entrega-ratificada-pruebas.json');
-const rootName = 'Thesaurus-manifiesto-entrega-Codex.json';
-const rootDigest = '85110709ee2c3354f6dfa11b34e7d4b7193353d00aecbb61da521744f0eb26c3';
+const rootName = 'MANIFIESTO-SHA256.json';
+const rootDigest = 'c48b450139cc2a2d8060d3ac4ac9168fffd32d0c7b869ce7608ff4f49bebc58e';
 const rootBytes = await readFile(join(source, rootName));
-if (await sha256(rootBytes) !== rootDigest) throw Error('El manifiesto no corresponde a la entrega verificada.');
+if (await sha256(rootBytes) !== rootDigest) throw Error('El manifiesto no corresponde a la V1 revisada.');
 const manifest = JSON.parse(rootBytes);
-const entries = new Map(manifest.files.map(entry => [entry.name, entry]));
 async function verified(name) {
-  const entry = entries.get(name);
+  const entry = manifest.files[name];
   const bytes = await readFile(join(source, name));
   if (!entry || entry.bytes !== bytes.length || entry.sha256 !== await sha256(bytes)) throw Error('Archivo incompatible: ' + name);
-  return bytes;
+  return JSON.parse(bytes);
 }
-const original = await verified('Thesaurus-bank-2026-11-28.json');
-const close = await verified(manifest.previousManifest);
-const internal = new Map(JSON.parse(close).files.map(entry => [entry.name, entry.sha256]));
-const base = 'entrega-revision-verbal-2/';
+const original = await readFile(originalPath);
+if (await sha256(original) !== '0f30e4c75c06aaa3985bb46da9d3981cacdd2324c0fe50a94f46b157ab4cdd33') {
+  throw Error('El banco histórico de entrada no corresponde a la copia verificada.');
+}
 const paths = {
-  exchange: base + '21-banco-ratificado.json', catalogue: base + '18-catalogo-ratificado.json',
-  evidence: base + '15-evidencias-ratificadas.json', migration: base + '21-migracion-ratificada.json',
-  matrix: base + '19-matriz-ratificada.json', duplicates: 'entrega-integrada/19-duplicados-resueltos.json',
-  guide: 'entrega-D25-D26/20-guia-D25-D26.json'
+  exchange: 'banco-ampliado-candidato.json', catalogue: 'catalogo-vigente.json',
+  evidence: 'evidencias-ampliadas.json', matrix: 'matriz-ampliada.json',
+  guide: 'guia-ampliada-candidata.json', conflicts: 'conflictos-planificador.json',
+  delta: 'delta-auditado.json', classification: 'clasificacion-forma-revisada.json',
+  coverage: 'cobertura-ampliada-condicional.json'
 };
-const files = Object.fromEntries(await Promise.all(Object.entries(paths).map(async ([key, name]) => {
-  const bytes = await verified(name);
-  if (internal.get(name) !== await sha256(bytes)) throw Error('El manifiesto interno discrepa: ' + name);
-  return [key, JSON.parse(bytes)];
-})));
-const { guide, ...payload } = files;
+const { guide, conflicts, delta, classification, coverage, ...payload } = Object.fromEntries(await Promise.all(
+  Object.entries(paths).map(async ([key, name]) => [key, await verified(name)])));
+const { exchange } = payload;
+const checked = new Map(classification.texts.map(row => [row.id, row]));
+const additions = new Map(delta.map(row => [row.id, row]));
+const texts = exchange.bank.payload.corpus.texts;
+if (checked.size !== 401 || additions.size !== 51 || coverage.allowPoetryDefault !== false ||
+    delta.some(item => !Object.hasOwn(exchange.bank.payload.latinHashes, item.id)) ||
+    texts.some(text => {
+      const row = checked.get(text.id);
+      return row?.literaryForm !== text.literaryForm ||
+        row?.latinSha256 !== exchange.bank.payload.latinHashes[text.id] ||
+        (additions.has(text.id) && JSON.stringify(additions.get(text.id)?.text) !== JSON.stringify(text));
+    })) throw Error('La clasificación o el delta discrepan de la V1.');
+const pairs = [...conflicts.basePairs, ...conflicts.additionalPairs].map(pair => ({
+  ids: pair.ids, blockSameWorkbook: pair.blockSameWorkbook,
+  warnOwnMatch: pair.warnOwnMatch ?? pair.warnDuplicateDocument
+}));
 const bundle = { format: 'thesaurus-ratified-test-v1', productionCertified: false, manifestSha256: rootDigest,
-  ...payload, tips: guide.tips };
+  ...payload, duplicates: { pairs }, tips: guide.tips };
 const data = await validateRatifiedPackage(bundle);
-bundle.activeMigrationByText = Object.fromEntries(data.migrated);
 const bytes = Buffer.from(JSON.stringify(bundle));
+if (await sha256(bytes) !== stagedBankSha256) throw Error('La entrega preparada no coincide con la compilación de pruebas.');
 const originalCorpus = JSON.parse(original).payload.corpus;
 const modifiedLatin = originalCorpus.texts.flatMap(text => {
   const candidate = data.texts.get(text.id);
@@ -55,9 +67,9 @@ const metadataFields = originalCorpus.texts.map(text => {
 const report = {
   productionCertified: false, originalSha256: await sha256(original), stagedSha256: await sha256(bytes),
   before: { texts: originalCorpus.texts.length }, after: { texts: data.texts.size, concepts: data.concepts.size,
-    states: data.totals, evidence: data.records.size, historicalAssignments: files.migration.assignments.length,
-    activeMigrations: [...data.migrated.values()].reduce((n, ids) => n + ids.length, 0), positions: data.texts.size * data.program.length },
+    states: data.totals, evidence: data.records.size, positions: data.texts.size * data.program.length },
   addedRatifiedIds: [...data.texts.keys()].filter(id => !originalCorpus.texts.some(text => text.id === id)),
+  v1DeltaIds: [...additions.keys()],
   changedLatinIds: modifiedLatin, changedMetadataFields: metadataFields
 };
 

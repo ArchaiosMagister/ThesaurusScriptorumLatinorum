@@ -1,17 +1,49 @@
 import { present } from './ratified-data.js';
 
-function solveScenario(data, solve, allowPau) {
+export function permitsLiteraryForm(text, allowPoetry) {
+  return text?.literaryForm === 'prose' || (text?.literaryForm === 'poetry' && allowPoetry === true);
+}
+
+export function placementTargets(data, id, trimester) {
+  const states = data.annotations.get(id).featureStates;
+  // The active state of the destination records whether the ratified condition held.
+  // A subtype by itself must not override an uncertain or absent destination.
+  return data.targets.filter(concept => concept.trimester === trimester && states[concept.id]?.state === present)
+    .map(concept => concept.id);
+}
+
+export function selectionConflict(data, selection, id, position, allowPoetry) {
+  if (!permitsLiteraryForm(data.texts.get(id), allowPoetry)) return 'La forma literaria requiere permiso expreso o clasificación.';
+  if (!data.placements.get(id)?.some(item => String(item.slot) === String(position) && item.status === 'admitido_en_modelo')) {
+    return 'El bloque infringe un veto o anticipa contenidos.';
+  }
+  if (selection.some(item => item.id === id || data.pairs.has(JSON.stringify([id, item.id].sort())))) {
+    return 'La selección ya contiene esta ficha o un pasaje coincidente.';
+  }
+}
+
+export function summarizePlan(data, entries) {
+  const selected = [...entries].sort((a, b) => a.position[0] - b.position[0] ||
+    a.position[1] - b.position[1] || a.id.localeCompare(b.id));
+  const covered = new Set(selected.flatMap(item => item.covers));
+  const terms = [1, 2, 3].map(trimester => {
+    const goals = data.targets.filter(concept => concept.trimester === trimester).map(concept => concept.id);
+    return { trimester, goals, covered: goals.filter(id => covered.has(id)), missing: goals.filter(id => !covered.has(id)) };
+  });
+  return { selected, terms, covered: covered.size, target: data.targets.length, pau: selected.filter(item => item.pau).length };
+}
+
+function solveScenario(data, solve, allowPau, allowPoetry) {
   const candidates = [];
   const byText = new Map();
   const byTarget = new Map(data.targets.map(concept => [concept.id, []]));
   const constraints = [];
   for (const [id, annotation] of data.annotations) {
-    if (!allowPau && annotation.PAU) continue;
+    if (!permitsLiteraryForm(data.texts.get(id), allowPoetry) || (!allowPau && annotation.PAU)) continue;
     for (const trimester of [1, 2, 3]) {
       const placement = data.placements.get(id).find(item => item.slot[0] === trimester && item.status === 'admitido_en_modelo');
       if (!placement) continue;
-      const covers = data.targets.filter(concept => concept.trimester === trimester &&
-        annotation.featureStates[concept.id].state === present).map(concept => concept.id);
+      const covers = placementTargets(data, id, trimester);
       if (!covers.length) continue;
       const name = 'x' + candidates.length;
       candidates.push({ name, id, position: placement.slot, covers, pau: annotation.PAU });
@@ -44,25 +76,18 @@ function solveScenario(data, solve, allowPau) {
   const result = solve(lp, { output_flag: false, time_limit: 20, mip_rel_gap: 0 });
   if (result.Status !== 'Optimal') throw Error('HiGHS no pudo demostrar el óptimo (' + result.Status + ').');
 
-  const selected = candidates.filter(item => result.Columns[item.name]?.Primal > 0.5)
-    .sort((a, b) => a.position[0] - b.position[0] || a.position[1] - b.position[1] || a.id.localeCompare(b.id));
-  const ids = new Set(selected.map(item => item.id));
-  if (ids.size !== selected.length || [...data.pairs].some(key => JSON.parse(key).every(id => ids.has(id)))) {
-    throw Error('La solución repite un texto o un pasaje.');
+  const selected = candidates.filter(item => result.Columns[item.name]?.Primal > 0.5);
+  for (const [i, item] of selected.entries()) {
+    const conflict = selectionConflict(data, selected.slice(0, i), item.id, item.position, allowPoetry);
+    if (conflict) throw Error(conflict);
   }
-
-  const covered = new Set(selected.flatMap(item => item.covers));
-  const terms = [1, 2, 3].map(trimester => {
-    const goals = data.targets.filter(concept => concept.trimester === trimester).map(concept => concept.id);
-    return { trimester, goals, covered: goals.filter(id => covered.has(id)), missing: goals.filter(id => !covered.has(id)) };
-  });
-  return { selected, terms, covered: covered.size, target: data.targets.length, pau: selected.filter(item => item.pau).length };
+  return summarizePlan(data, selected);
 }
 
-export function solveRatifiedCurriculum(data, solve, rescue = false) {
-  const baseline = solveScenario(data, solve, false);
+export function solveRatifiedCurriculum(data, solve, rescue = false, allowPoetry = false) {
+  const baseline = solveScenario(data, solve, false, allowPoetry);
   if (!rescue || baseline.covered === baseline.target) return { baseline, plan: baseline };
-  const augmented = solveScenario(data, solve, true);
+  const augmented = solveScenario(data, solve, true, allowPoetry);
   return { baseline, plan: augmented.covered > baseline.covered ? augmented : baseline };
 }
 
@@ -76,7 +101,7 @@ export function ratifiedGuide(data, selection) {
       startUtf16: anchor.startUtf16, endUtf16: anchor.endUtf16, title: text.title, source: text.source, context: text.latin };
   }
   function appearsInTime(id, concept) {
-    if (!concept.trimester) return true;
+    if (!selection || !concept.trimester) return true;
     const position = assigned.get(id);
     if (position) return position[0] <= concept.trimester;
     return data.placements.get(id).some(({ slot, status }) => status === 'admitido_en_modelo' && slot[0] <= concept.trimester);
@@ -106,12 +131,13 @@ export function ratifiedGuide(data, selection) {
   }));
 
   const tips = data.tips.flatMap(tip => {
-    const examples = tip.evidence.flatMap(anchor => {
+    const examples = tip.examples.flatMap(anchor => {
       if (!ids.has(anchor.id) || data.hashes.get(anchor.id) !== anchor.latinSha256 ||
           data.texts.get(anchor.id).latin.slice(anchor.startUtf16, anchor.endUtf16) !== anchor.exact) return [];
       const record = displayed.filter(concept => data.annotations.get(anchor.id).featureStates[concept.id].state === present &&
         appearsInTime(anchor.id, concept)).flatMap(concept => confirmedRecords(anchor.id, concept.id))
-        .find(item => item.anchor.startUtf16 >= anchor.startUtf16 && item.anchor.endUtf16 <= anchor.endUtf16);
+        .find(item => anchor.relatedEvidenceIds.includes(item.evidenceId) &&
+          item.anchor.startUtf16 >= anchor.startUtf16 && item.anchor.endUtf16 <= anchor.endUtf16);
       return record ? [{ ...example(anchor), evidenceId: record.evidenceId }] : [];
     });
     return examples.length ? [{ advice: tip.advice, examples }] : [];

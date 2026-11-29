@@ -256,8 +256,8 @@ export function lexicalValuesForDocument(option) {
         const ratifiedButton = button('Programación ratificada · Pruebas', () => showRatifiedPlanner({
             modal: (...args) => M.modal(...args),
             returnFocus: () => ratifiedButton.focus({ preventScroll: true }),
-            create: async (title, plan) => writeSource(async () => {
-                const id = await composer.createNotebookNamed(title, plan);
+            create: async (title, plan, allowPoetry) => writeSource(async () => {
+                const id = await composer.createNotebookNamed(title, plan, allowPoetry);
                 if (!id) throw Error('No se pudo crear el cuaderno de prueba.');
                 currentId = id;
                 rememberNotebook();

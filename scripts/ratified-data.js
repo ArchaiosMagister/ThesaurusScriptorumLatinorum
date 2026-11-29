@@ -1,9 +1,9 @@
+export const stagedBankSha256 = '2b0a704524ad22d6b38f23cb5f3241accef7acf2c19bc49358870cb093aa69ee';
 export const present = 'presencia_confirmada';
 export const absent = 'ausencia_confirmada';
 export const uncertain = 'indeterminado';
 export const unaudited = 'no_auditado';
 const allowedStates = new Set([present, absent, uncertain, unaudited]);
-const appliedDispositions = new Set(['destinos_confirmados_independientemente', 'subtipo_confirmado_anclado']);
 
 function requireValid(condition, message) {
   if (!condition) throw Error(message);
@@ -50,17 +50,15 @@ export function evaluatePlacement(annotation, concepts, slot) {
 export async function validateRatifiedPackage(data) {
   requireValid(data.format === 'thesaurus-ratified-test-v1' && data.productionCertified === false,
     'Se requiere una entrega ratificada de pruebas.');
-  const { exchange, catalogue, evidence, migration, matrix, duplicates } = data;
+  const { exchange, catalogue, evidence, matrix, duplicates } = data;
   requireValid(exchange.format === 'thesaurus-philological-exchange-draft' && exchange.version === 5, 'Versión de intercambio incompatible.');
   const texts = index(exchange.bank.payload.corpus.texts, x => x.id);
   const annotations = index(exchange.annotations, x => x.id);
   const concepts = index(catalogue.concepts, x => x.id);
   const records = index(evidence.records, x => x.evidenceId);
   const rows = index(matrix.rows, x => x.id);
-  const mapping = index(migration.mapping, x => x.legacyId);
-  const assignments = index(migration.assignments, x => JSON.stringify([x.id, x.legacyId]));
-  requireValid(texts.size === 350 && annotations.size === texts.size && rows.size === texts.size &&
-    concepts.size === 87 && records.size === 9293 && assignments.size === 2252 && mapping.size === 60, 'Recuentos del cierre interno incompatibles.');
+  requireValid(texts.size === 401 && annotations.size === texts.size && rows.size === texts.size &&
+    concepts.size === 87 && records.size === 10503, 'Recuentos de la V1 incompatibles.');
 
   const program = [1, 2, 3].flatMap(term => matrix.program['T' + term].map((ids, i) => ({
     position: [term, i + 1], ids
@@ -96,14 +94,24 @@ export async function validateRatifiedPackage(data) {
 
   const totals = Object.fromEntries([...allowedStates].map(state => [state, 0]));
   const placements = new Map();
-  const migrated = new Map();
   let blockedD26 = 0;
-  let legacyTags = 0;
+  let pau = 0;
+  let prose = 0;
+  let poetry = 0;
   for (const [id, text] of texts) {
     const annotation = annotations.get(id);
     const row = rows.get(id);
-    requireValid(annotation?.latinSha256 === hashes.get(id) && row && annotation.profile.productionCertified === false,
+    requireValid(annotation?.latinSha256 === hashes.get(id) && exchange.bank.payload.latinHashes[id] === hashes.get(id) && row && annotation.profile.productionCertified === false,
       'La ficha no corresponde al SHA-256 de la auditoría: ' + id);
+    requireValid(typeof annotation.PAU === 'boolean' && (!annotation.PAU || text.selectividad),
+      'Procedencia PAU inválida: ' + id);
+    for (const underline of text.teacherDocx?.underlines ?? []) {
+      checkAnchor({ ...underline, id, latinSha256: annotation.latinSha256,
+        exact: underline.exact ?? text.latin.slice(underline.startUtf16, underline.endUtf16) });
+    }
+    pau += Number(annotation.PAU);
+    prose += Number(text.literaryForm === 'prose');
+    poetry += Number(text.literaryForm === 'poetry');
     if (annotation.profile.imperativeD26 !== absent) blockedD26++;
     requireValid(Object.keys(annotation.featureStates).length === concepts.size, 'Matriz de estados incompleta: ' + id);
     const confirmed = [];
@@ -114,58 +122,44 @@ export async function validateRatifiedPackage(data) {
       for (const [state, references] of Object.entries(value.evidence ?? {})) {
         for (const eid of references) {
           const record = records.get(eid);
-          requireValid(record?.anchor.id === id && record.state === state && record.features.includes(concept),
+          requireValid(record?.anchor.id === id && record.state === state && record.features.includes(concept) &&
+            !record.supersededForConcepts?.some(item => item.id === id && item.concept === concept),
             'Referencia de evidencia incompatible: ' + eid + ' ' + concept);
         }
       }
-      if (value.state === present) {
-        requireValid(value.evidence?.[present]?.length, 'Presencia sin ancla: ' + id + ' ' + concept);
-        confirmed.push(concept);
+      if (value.state === present || value.state === uncertain) {
+        requireValid(value.evidence?.[value.state]?.length, 'Estado sin ancla: ' + id + ' ' + concept);
       }
+      if (value.state === present) confirmed.push(concept);
     }
     requireValid(String(confirmed.sort()) === String([...annotation.candidateTagIds].sort()) &&
       String([...(text.tagIds ?? [])].sort()) === String([...annotation.historicalTagIds].sort()), 'Etiquetas inconsistentes: ' + id);
 
-    const active = new Set();
-    for (const legacy of text.tagIds ?? []) {
-      legacyTags++;
-      const disposition = assignments.get(JSON.stringify([id, legacy]));
-      requireValid(disposition?.historicalPreserved === true && mapping.has(legacy), 'Disposición histórica ausente: ' + id + ' ' + legacy);
-      if (!appliedDispositions.has(disposition.status)) {
-        requireValid(!disposition.confirmedConcepts.length, 'Disposición histórica con destinos activos: ' + id);
-        continue;
-      }
-      for (const eid of disposition.specificEvidenceIds ?? []) {
-        const record = records.get(eid);
-        requireValid(record?.anchor.id === id && record.state === present, 'Migración sin ancla específica: ' + eid);
-      }
-      for (const concept of disposition.confirmedConcepts) {
-        requireValid(confirmed.includes(concept), 'Migración con estado sin confirmar: ' + id + ' ' + concept);
-        active.add(concept);
-      }
-    }
-    migrated.set(id, [...active].sort());
     const slots = program.map(({ position }) => evaluatePlacement(annotation, catalogue.concepts, position));
     requireValid(row.slots.length === slots.length && slots.every((slot, i) => Object.keys(slot)
       .every(key => String(slot[key]) === String(row.slots[i]?.[key]))), 'La colocación recalculada difiere de la matriz: ' + id);
     placements.set(id, slots);
   }
-  if (data.activeMigrationByText) {
-    requireValid(Object.keys(data.activeMigrationByText).length === migrated.size && [...migrated].every(([id, values]) =>
-      JSON.stringify(values) === JSON.stringify(data.activeMigrationByText[id])), 'La proyección de migración no coincide con la evidencia.');
-  }
-  requireValid(legacyTags === assignments.size && blockedD26 === 6 && totals[uncertain] === 332 && totals[unaudited] === 0,
-    'Recuentos de migración, D26 o indeterminación incompatibles.');
+  requireValid(pau === 259 && prose === 374 && poetry === 27 && blockedD26 === 7 &&
+    totals[present] === 4497 && totals[absent] === 30029 && totals[uncertain] === 361 && totals[unaudited] === 0,
+    'Recuentos de la V1 incompatibles.');
 
   const pairs = new Set();
+  const warnings = new Map();
   for (const pair of duplicates.pairs) {
     const [a, b] = [...pair.ids].sort();
     const key = JSON.stringify([a, b]);
     requireValid(pair.ids.length === 2 && a !== b && texts.has(a) && texts.has(b) && pair.blockSameWorkbook && !pairs.has(key),
       'Par de pasajes coincidentes inválido.');
     pairs.add(key);
+    if (pair.warnOwnMatch) {
+      for (const [id, other] of [[a, b], [b, a]]) {
+        if (!warnings.has(id)) warnings.set(id, []);
+        warnings.get(id).push(other);
+      }
+    }
   }
-  requireValid(pairs.size === 67, 'Inventario de pasajes coincidentes incompleto.');
-  return { texts, annotations, concepts, program, targets, placements, pairs, records, migrated, hashes,
-    tips: data.tips, totals, blockedD26, productionCertified: false };
+  requireValid(pairs.size === 114, 'Inventario de pasajes coincidentes incompleto.');
+  return { texts, annotations, concepts, program, targets, placements, pairs, warnings, records, hashes,
+    relationships: catalogue.relationships, tips: data.tips, totals, blockedD26, productionCertified: false };
 }

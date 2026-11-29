@@ -36,3 +36,8 @@ jobs:
       - run: npx playwright install --with-deps webkit
       - run: npm run test:webkit -- -g 'la ficha Collatinus'
       - run: npm run test:webkit
+      - name: Verificar la compilación aislada del planificador
+        run: |
+          THESAURUS_RATIFIED_TEST=1 npm run build
+          test -f dist-ratified/modulos/cuaderno-integrado/ui/ratified-planner-ui.js
+          test ! -e dist/modulos/cuaderno-integrado/ui/ratified-planner-ui.js

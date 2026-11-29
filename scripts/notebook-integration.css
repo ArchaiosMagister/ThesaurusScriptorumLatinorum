@@ -1673,3 +1673,16 @@
   flex-wrap: wrap;
   gap: .5rem;
 }
+
+.atl-ratified-panel select {
+  max-width: 100%;
+}
+
+.atl-ratified-panel details > details,
+.atl-ratified-panel details > div > div > details {
+  margin-block: .6rem;
+}
+
+.atl-ratified-panel summary {
+  cursor: pointer;
+}
