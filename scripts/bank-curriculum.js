@@ -179,49 +179,76 @@ export function matchesInfinitive(ids, tense, voice) {
 }
 
 
-/** Keep the exact session wording in the import identity; never infer it from the year. */
-export function selectividadSession(text) {
-  if (!text.selectividad) return null;
-  const key = String(text.pauCv ?? text.teacherDocx?.pauCv ?? '');
-  const notes = String(text.notes ?? '');
-  const match = /^(\d{4})\s+(.+?)\s*\/\s*([AB])$/iu.exec(key);
-  const fallback = /^PAU CV\s*·\s*(.+?)\s+(\d{4})\s*·\s*Opción\s+([AB])\b/iu.exec(notes);
-  const raw = match?.[2] ?? fallback?.[1];
-  const option = (match?.[3] ?? fallback?.[3])?.toUpperCase();
-  if (!raw) {
-    const {session,model,series,option: nationalOption}=text.selectividad;
-    const label=[session,model,series&&'Serie '+series,nationalOption&&'Opción '+nationalOption].filter(Boolean).join(' · ');
-    return label?{kind:session,reserve:false,option:nationalOption,label}:null;
-  }
-  const source = raw.trim().toLocaleLowerCase('es');
+export const unknownSelectividad = '__unknown__';
+
+/** Read both PAU formats without modifying the source record or its import identity. */
+export function selectividadMetadata(text) {
+  const current = text.selectividad;
+  const keys = [text.pauCv, text.teacherDocx?.pauCv];
+  if (!current && !keys.some(Boolean) && !text.teacherDocx?.nationalPau) return null;
+  const key = keys.map(value => /^(\d{4})\s+(.+?)\s*\/\s*([AB])$/iu.exec(value ?? '')).find(Boolean);
+  const note = current && /^PAU CV\s*·\s*(.+?)\s+(\d{4})\s*·\s*Opción\s+([AB])\b/iu.exec(text.notes ?? '');
+  const legacy = key || note;
+  const cv = 'Comunidad Valenciana';
+  const legacyYear = Number(key?.[1] ?? note?.[2]);
+  const legacyMatches = legacy && (!current?.community || current.community === cv) &&
+    (!current?.year || current.year === legacyYear);
+  const raw = legacyMatches ? (key?.[2] ?? note[1]).trim() : '';
+  const source = raw.toLocaleLowerCase('es');
   const reserve = /\breserva\b/u.test(source);
-  const name = source.replace(/\s*\(reserva\)\s*/gu,'').trim();
-  const kind = /^(junio|ordinaria)$/u.test(name) ? 'Ordinaria'
-    : /^(julio|septiembre|extraordinaria)$/u.test(name) ? 'Extraordinaria' : '';
-  const month = /^(junio|julio|septiembre)$/u.test(name) ? name : '';
-  const label = [kind || raw.trim(), month ? '(' + month + ')' : '', reserve ? '· Reserva' : '', option ? '· Opción ' + option : ''].filter(Boolean).join(' ');
-  return {kind, reserve, option, label};
+  const name = source.replace(/\s*\(reserva\)\s*/gu, '').trim();
+  const legacySession = /^(junio|ordinaria)$/u.test(name) ? 'Ordinaria'
+    : /^(julio|septiembre|extraordinaria)$/u.test(name) ? 'Extraordinaria' : undefined;
+  const compatibleSession = !current?.session || current.session === legacySession;
+  const month = compatibleSession && /^(junio|julio|septiembre)$/u.test(name) ? name : '';
+  const session = current?.session ?? legacySession;
+  const call = [session ?? raw, month && '(' + month + ')'].filter(Boolean).join(' ');
+  return {
+    year: current?.year ?? (legacy && (!current?.community || current.community === cv) && legacyYear >= 1900 && legacyYear <= 2099 ? legacyYear : undefined),
+    community: current?.community ?? (legacyMatches ? cv : undefined),
+    session,
+    call,
+    reserve: Boolean(compatibleSession && reserve),
+    model: current?.model,
+    option: current?.option ?? (legacyMatches && compatibleSession ? (key?.[3] ?? note[3]).toUpperCase() : undefined),
+    series: current?.series
+  };
 }
+
+export function selectividadSession(text) {
+  const metadata = selectividadMetadata(text);
+  if (!metadata) return null;
+  const { session: kind, call, reserve, model, option, series } = metadata;
+  const label = [call, reserve && 'Reserva', model, series && 'Serie ' + series, option && 'Opción ' + option].filter(Boolean).join(' · ');
+  return label ? { kind, reserve, option, label } : null;
+}
+
 export function selectividadLabel(text) {
-  if (!text.selectividad) return '';
-  return ['Selectividad', text.selectividad.year, selectividadSession(text)?.label, text.selectividad.community].filter(Boolean).join(' · ');
+  const metadata = selectividadMetadata(text);
+  if (!metadata) return '';
+  return ['Selectividad', metadata.year ?? 'Año sin indicar', selectividadSession(text)?.label,
+    metadata.community ?? 'Comunidad sin indicar'].filter(Boolean).join(' · ');
 }
+
 /** Undated records always trail dated exams. Same-year calls keep chronological order. */
-export function compareSelectividadYear(a,b,descending=false) {
-  const left=a.selectividad?.year, right=b.selectividad?.year;
-  if (!Number.isInteger(left) || !Number.isInteger(right)) return Number(Number.isInteger(right))-Number(Number.isInteger(left));
-  if (left!==right) return descending ? right-left : left-right;
-  const rank = s => s?.kind==='Ordinaria' ? (s.reserve?1:0) : s?.kind==='Extraordinaria' ? (s.reserve?3:2) : 4;
-  const x=selectividadSession(a),y=selectividadSession(b);
-  return rank(x)-rank(y) || (x?.option==='B'?1:x?.option==='A'?0:2)-(y?.option==='B'?1:y?.option==='A'?0:2);
+export function compareSelectividadYear(a, b, descending = false) {
+  const x = selectividadMetadata(a), y = selectividadMetadata(b);
+  const left = x?.year, right = y?.year;
+  const byYear = left === undefined || right === undefined ? Number(right !== undefined) - Number(left !== undefined)
+    : descending ? right - left : left - right;
+  const rank = m => m?.session === 'Ordinaria' ? Number(m.reserve)
+    : m?.session === 'Extraordinaria' ? 2 + Number(m.reserve) : m?.model === 'Modelo orientativo' ? 4 : 5;
+  const option = m => m?.option === 'A' ? 0 : m?.option === 'B' ? 1 : 2;
+  return byYear || rank(x) - rank(y) || option(x) - option(y);
 }
 
 export function matchesSelectividad(text, year, community, only, exclude = false) {
-  if (exclude) return !text.selectividad;
-  if (!only && !year && !community) return true;
-  return Boolean(text.selectividad &&
-    (!year || String(text.selectividad.year) === year) &&
-    (!community || text.selectividad.community === community));
+  if (!only && !exclude && !year && !community) return true;
+  const metadata = selectividadMetadata(text);
+  if (exclude) return !metadata;
+  return Boolean(metadata &&
+    (!year || (metadata.year === undefined ? unknownSelectividad : String(metadata.year)) === year) &&
+    (!community || (metadata.community ?? unknownSelectividad) === community));
 }
 
 const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;

@@ -110,7 +110,7 @@ export function integrateContextBank(source) {
     ['        if (!data.title || !data.latin)', `        const contextual = context.forSave(data.latin);
         if (!data.title || !data.latin)`],
     ['            if (same && data.difficulty', '            if (same && !contextual.changed && data.difficulty'],
-    ['            if (changedLatin && current.teacherDocx &&', `            if (changedLatin && !saveCopy && (current.selectividad || current.teacherDocx?.pauCv) &&
+    ['            if (changedLatin && current.teacherDocx &&', `            if (changedLatin && !saveCopy && selectividadMetadata(current) &&
                 (contextual.edited || !current.teacherDocx) && !window.confirm(
                 'Este es un texto de Selectividad. ¿Confirmas que quieres guardar el latín modificado?')) return;
             if (changedLatin && current.teacherDocx && !contextual.edited &&`],

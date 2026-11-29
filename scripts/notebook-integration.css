@@ -1605,3 +1605,51 @@
   vertical-align: middle;
   accent-color: var(--accent);
 }
+
+@media screen {
+  #editor .atl-bank .atl-bank-section-nav,
+  #editor .atl-bank .atl-exam-community-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+  }
+  #editor .atl-bank .atl-bank-section-nav button,
+  #editor .atl-bank .atl-exam-community-list button {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    text-align: start;
+  }
+  #editor .atl-bank .atl-bank-section-nav [aria-current="page"] {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--paper);
+    font-weight: 700;
+  }
+  #editor .atl-bank .atl-exam-archive {
+    min-width: 0;
+    padding: .35rem .65rem;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+  }
+  #editor .atl-bank .atl-exam-archive summary {
+    min-height: 44px;
+    align-content: center;
+    cursor: pointer;
+    font-weight: 650;
+  }
+  #editor .atl-bank .atl-exam-community-list { padding-block: .3rem; }
+  #editor .atl-bank .cuaderno-home-text-heading-info > .atl-card-exam {
+    display: block;
+    overflow: visible;
+    color: var(--accent);
+    font-size: .85rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #editor .atl-bank [data-bank-section="admin"] .cuaderno-bank-main-actions {
+    display: grid;
+    justify-items: start;
+  }
+  #editor .atl-bank [hidden] { display: none !important; }
+}
