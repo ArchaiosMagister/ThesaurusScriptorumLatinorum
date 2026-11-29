@@ -1,3 +1,4 @@
+import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { sha256, stagedBankSha256, validateRatifiedPackage } from './ratified-data.js';
 import { guideMarkdown, placementTargets, ratifiedGuide, selectionConflict, summarizePlan } from './ratified-plan.js';
 import { readNotebookBackup } from '../storage/workspace-backup.js';
@@ -39,7 +40,7 @@ function saveGuide(guide) {
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
 
-export function showRatifiedPlanner({ modal, create, returnFocus }) {
+export function showRatifiedPlanner({ modal, create, returnFocus, initialData }) {
   const panel = element('div');
   const upload = element('input');
   upload.type = 'file';
@@ -49,7 +50,7 @@ export function showRatifiedPlanner({ modal, create, returnFocus }) {
   const poetry = element('input');
   poetry.type = 'checkbox';
   const title = element('input');
-  title.value = 'Cuaderno de prueba · Programación ratificada';
+  title.value = initialData ? 'Cuaderno · Programación ratificada' : 'Cuaderno de prueba · Programación ratificada';
   title.maxLength = 140;
   const status = element('p', 'Selecciona la entrega preparada para pruebas.');
   status.setAttribute('role', 'status');
@@ -64,7 +65,7 @@ export function showRatifiedPlanner({ modal, create, returnFocus }) {
   const actions = element('div');
   actions.className = 'atl-ratified-actions';
   panel.className = 'atl-ratified-panel';
-  let data;
+  let data = initialData;
   let selection;
   let sequence = 0;
   let saving = false;
@@ -72,7 +73,7 @@ export function showRatifiedPlanner({ modal, create, returnFocus }) {
   const run = button('Calcular cobertura', calculate);
   const fromBank = button('Descargar guía del banco', () => saveGuide(ratifiedGuide(data)));
   const fromPlan = button('Descargar guía del cuaderno', () => saveGuide(ratifiedGuide(data, selection)));
-  const apply = button('Crear cuaderno de prueba', async () => {
+  const apply = button(initialData ? 'Crear cuaderno' : 'Crear cuaderno de prueba', async () => {
     if (apply.disabled) return;
     saving = true;
     update();
@@ -80,7 +81,7 @@ export function showRatifiedPlanner({ modal, create, returnFocus }) {
       const entries = selection.map(item => {
         const text = data.texts.get(item.id);
         return {
-          text, placementTags: data.annotations.get(item.id).candidateTagIds, period: 'trimestre-' + item.position[0],
+          text, placementTags: data.annotations.get(item.id).candidateTagIds.map(id => initialData ? 'gram.ratified.' + id : id), period: 'trimestre-' + item.position[0],
           curriculumBlock: item.position[1],
           ...(item.pau ? { displayTitle: text.title + ' · ' + provenance(text) } : {})
         };
@@ -281,14 +282,19 @@ export function showRatifiedPlanner({ modal, create, returnFocus }) {
         const details = element('p', [text.source.author, text.source.work, text.source.reference].filter(Boolean).join(' · '));
         const latin = element('p');
         latin.lang = 'la';
-        let offset = 0;
-        for (const mark of [...(text.teacherDocx?.underlines ?? [])].sort((a, b) => a.startUtf16 - b.startUtf16)) {
-          const start = Math.max(offset, mark.startUtf16);
-          if (start >= mark.endUtf16) continue;
-          latin.append(text.latin.slice(offset, start), element('u', text.latin.slice(start, mark.endUtf16)));
-          offset = mark.endUtf16;
+        const marks = [
+          ...(text.teacherDocx?.underlines ?? text.editorialUnderlines ?? []).map(mark => ({ ...mark, kind: 'morph-underline' })),
+          ...(text.facsimileBold ?? []).map(mark => ({ ...mark, kind: 'facsimile-bold' }))
+        ];
+        for (const run of markedLatinRuns(text.latin, marks)) {
+          const word = run.bold ? element('strong', run.text) : run.text;
+          if (!run.underline) latin.append(word);
+          else {
+            const underlined = element('u');
+            underlined.append(word);
+            latin.append(underlined);
+          }
         }
-        latin.append(text.latin.slice(offset));
         card.append(details, latin);
         const overlaps = data.warnings.get(id) ?? [];
         if (overlaps.length) card.append(element('p', 'Coincidencia entre Selectividad y texto propio · ' +
@@ -313,7 +319,7 @@ export function showRatifiedPlanner({ modal, create, returnFocus }) {
         slots.disabled = !slots.options.length;
         const manualStatus = element('p');
         manualStatus.setAttribute('role', 'status');
-        const add = button('Añadir al cuaderno de prueba', () => {
+        const add = button(initialData ? 'Añadir al cuaderno' : 'Añadir al cuaderno de prueba', () => {
           const position = slots.value.split(',').map(Number);
           const selected = selection ?? [];
           const pau = data.annotations.get(id).PAU;
@@ -389,12 +395,18 @@ export function showRatifiedPlanner({ modal, create, returnFocus }) {
   }
   upload.addEventListener('change', () => { workbook.value = ''; });
   actions.append(run, fromBank, fromPlan, apply);
-  panel.append(labeled('Entrega ratificada', upload), labeled('Permitir rescate PAU si faltan objetivos', rescue),
+  if (!initialData) panel.append(labeled('Entrega ratificada', upload));
+  panel.append(labeled('Permitir rescate PAU si faltan objetivos', rescue),
     labeled('Permitir textos en verso', poetry), labeled('Título del cuaderno', title), status, program, bank, actions,
     labeled('Descargar guía desde una copia del cuaderno o sus IDs', workbook), preview);
-  const dialog = modal('Programación ratificada · Pruebas', panel, [{ label: 'Cerrar' }], {
+  const dialog = modal(initialData ? 'Programación ratificada' : 'Programación ratificada · Pruebas', panel, [{ label: 'Cerrar' }], {
     width: 'min(64rem, 96vw)', beforeClose: () => !saving,
     onClose: () => { clearPlan(); returnFocus(); }
   });
+  if (initialData) {
+    status.textContent = data.texts.size + ' fichas ratificadas. Candidata técnica para aceptación docente. Certificación documental pendiente. Auditoría filológica de la V1 ratificada con indeterminaciones conservadas.';
+    renderProgram();
+    openBank();
+  }
   update();
 }

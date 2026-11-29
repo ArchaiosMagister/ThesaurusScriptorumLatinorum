@@ -94,8 +94,11 @@ export function integrateContextFactory(source) {
   return patches(source, [
     ["import { validateEdition } from './edition-validation.js';", "import { validateEdition, fingerprintForMark } from './edition-validation.js';"],
     ['    placement.vocabulary =', `    if (text.grammaticalSpans?.length) placement.grammaticalSpans = text.grammaticalSpans.map(span => ({ ...span, id: nextId() }));
-    placement.text.markup = (text.editorialUnderlines ?? []).map(mark => ({
-        ...mark, id: nextId(), kind: 'morph-underline', reviewRequired: false,
+    placement.text.markup = [
+        ...(text.editorialUnderlines ?? []).map(mark => ({ ...mark, kind: 'morph-underline' })),
+        ...(text.facsimileBold ?? []).map(mark => ({ ...mark, kind: 'facsimile-bold' }))
+    ].map(mark => ({
+        ...mark, id: nextId(), reviewRequired: false,
         textFingerprint: fingerprintForMark(text.latin, mark.startUtf16, mark.endUtf16)
     }));
     placement.vocabulary =`]

@@ -54,6 +54,8 @@ export function selectividadEditor(value, { national = false, imported = false }
     for (const item of ['', 'Ordinaria', 'Extraordinaria']) session.append(new Option(item||'Sin indicar',item));
     for (const item of ['', 'Examen oficial', 'Modelo orientativo']) model.append(new Option(item||'Sin indicar',item));
     session.value=value?.session??'';
+    if (value?.model && ![...model.options].some(item => item.value === value.model))
+      model.append(new Option(value.model, value.model));
     model.value=value?.model??'';
     option.value=value?.option??'';
     series.value=value?.series??'';

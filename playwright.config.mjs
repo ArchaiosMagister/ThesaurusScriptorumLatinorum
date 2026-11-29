@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = 'http://127.0.0.1:' + (process.env.THESAURUS_RATIFIED_TEST === '1' ? 8124 : 8123);
+const baseURL = 'http://127.0.0.1:' + (process.env.THESAURUS_CANDIDATE === '1' ? 8125 : process.env.THESAURUS_RATIFIED_TEST === '1' ? 8124 : 8123);
 
 export default defineConfig({
   testDir: './tests',
@@ -13,7 +13,7 @@ export default defineConfig({
   projects: [
     { name: 'iPad', use: { viewport: { width: 820, height: 1180 }, hasTouch: true } },
     { name: 'escritorio', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'iPhone', testMatch: ['**/ratified-planner.spec.mjs', '**/bank-selectividad.spec.mjs', '**/latin-context.spec.mjs', '**/pau-national-import.spec.mjs', '**/teacher-txt.spec.mjs', '**/pau-national-seed.spec.mjs'], use: { ...devices['iPhone 13'] } }
+    { name: 'iPhone', testMatch: ['**/ratified-candidate.spec.mjs', '**/ratified-planner.spec.mjs', '**/bank-selectividad.spec.mjs', '**/latin-context.spec.mjs', '**/pau-national-import.spec.mjs', '**/teacher-txt.spec.mjs', '**/pau-national-seed.spec.mjs'], use: { ...devices['iPhone 13'] } }
   ],
   webServer: {
     command: 'node scripts/serve.mjs',

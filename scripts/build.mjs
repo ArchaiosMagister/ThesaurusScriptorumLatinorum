@@ -1,3 +1,4 @@
+import { packageRatifiedRelease } from './ratified-release.mjs';
 import { publishBuild } from './publish-build.mjs';
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -13,8 +14,10 @@ import { buildRootWorker } from './root-pwa.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pins = JSON.parse(await readFile(join(root, 'upstream.json'), 'utf8'));
 const ratifiedTest = process.env.THESAURUS_RATIFIED_TEST === '1';
-const output = join(root, ratifiedTest ? 'dist-ratified' : 'dist');
-const staging = join(root, ratifiedTest ? 'dist-build-ratified' : 'dist-build');
+const releaseSource = process.env.THESAURUS_V1_BANK;
+if (ratifiedTest && releaseSource) throw Error('Selecciona un solo modo de compilación.');
+const output = join(root, releaseSource ? 'dist-candidate' : ratifiedTest ? 'dist-ratified' : 'dist');
+const staging = join(root, releaseSource ? 'dist-build-candidate' : ratifiedTest ? 'dist-build-ratified' : 'dist-build');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 function run(tool, args, cwd) {
@@ -83,7 +86,8 @@ await cp(join(root, 'scripts', 'text-usage.js'), join(shared, 'text-usage.js'));
 await cp(join(root, 'scripts', 'personal-academic.js'), join(shared, 'personal-academic.js'));
 await cp(join(root, 'scripts', 'latin-library.js'), join(shared, 'latin-library.js'));
 await prepareLibrary(notebook, exam, shared);
-await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest);
+await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest, Boolean(releaseSource));
+if (releaseSource) await packageRatifiedRelease(releaseSource, join(notebook, 'ui'));
 await adaptModule(exam, 'examinator', [''], academicRevision);
 await buildRootWorker(staging);
 

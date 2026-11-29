@@ -151,6 +151,9 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(cacheName);
     const saved = await cache.match(url.href);
     if (saved) return saved;
+    // La V1 viaja con su SHA-256 en la URL y el cargador verifica sus bytes.
+    // Evita duplicar un recurso grande en memoria en el trabajador de Safari.
+    if (/\/ratified-release-[0-9a-f]{64}\.json$/u.test(url.pathname)) return fetch(event.request);
     // Never mix an old application with a newer deployment's uncached files.
     // Online loading is still available as long as the bytes match this worker.
     return verifiedFetch(paths.get(url.href));

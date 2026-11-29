@@ -458,12 +458,16 @@ export function openBankReader({ texts, selected, catalogue, modal, edit, tag, r
     const assessment = difficultyFor(text);
     difficulty.textContent = 'Dificultad ' + difficultyText(assessment.level) + ' · ' +
       (assessment.manual ? 'Docente' : 'Estimada') + ' · ' + difficultyEvidence(assessment);
-    const marks = (text.editorialUnderlines?.length ? text.editorialUnderlines : text.teacherDocx?.underlines ?? [])
-      .map(mark => ({ ...mark, kind: 'morph-underline' }));
+    const marks = [
+      ...(text.editorialUnderlines?.length ? text.editorialUnderlines : text.teacherDocx?.underlines ?? [])
+        .map(mark => ({ ...mark, kind: 'morph-underline' })),
+      ...(text.facsimileBold ?? []).map(mark => ({ ...mark, kind: 'facsimile-bold' }))
+    ];
     latin.replaceChildren(...markedLatinRuns(text.latin, marks).map(run => {
-      if (!run.underline && !run.roman) return document.createTextNode(run.text);
-      const part = element(run.underline ? 'u' : 'span', { textContent: run.text });
+      if (!run.underline && !run.roman && !run.bold) return document.createTextNode(run.text);
+      const part = element(run.bold ? 'strong' : run.underline ? 'u' : 'span', { textContent: run.text });
       if (run.roman) part.classList.add('edition-roman');
+      if (run.bold && run.underline) part.style.textDecoration = 'underline';
       return part;
     }));
     tags.replaceChildren();
