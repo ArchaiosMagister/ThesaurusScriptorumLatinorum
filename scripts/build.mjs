@@ -12,8 +12,9 @@ import { buildRootWorker } from './root-pwa.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pins = JSON.parse(await readFile(join(root, 'upstream.json'), 'utf8'));
-const output = join(root, 'dist');
-const staging = join(root, 'dist-build');
+const ratifiedTest = process.env.THESAURUS_RATIFIED_TEST === '1';
+const output = join(root, ratifiedTest ? 'dist-ratified' : 'dist');
+const staging = join(root, ratifiedTest ? 'dist-build-ratified' : 'dist-build');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 function run(tool, args, cwd) {
@@ -82,10 +83,10 @@ await cp(join(root, 'scripts', 'text-usage.js'), join(shared, 'text-usage.js'));
 await cp(join(root, 'scripts', 'personal-academic.js'), join(shared, 'personal-academic.js'));
 await cp(join(root, 'scripts', 'latin-library.js'), join(shared, 'latin-library.js'));
 await prepareLibrary(notebook, exam, shared);
-await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision);
+await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest);
 await adaptModule(exam, 'examinator', [''], academicRevision);
 await buildRootWorker(staging);
 
 // Preserve the last working build if the final filesystem operation fails.
 await publishBuild(staging, output);
-console.log('Compilación integrada disponible en dist/.');
+console.log('Compilación integrada disponible en ' + output);

@@ -1653,3 +1653,23 @@
   }
   #editor .atl-bank [hidden] { display: none !important; }
 }
+
+.atl-ratified-panel {
+  display: grid;
+  gap: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.atl-ratified-panel label {
+  display: block;
+}
+
+.atl-ratified-panel input:not([type="checkbox"]) {
+  max-width: 100%;
+}
+
+.atl-ratified-panel .atl-ratified-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}

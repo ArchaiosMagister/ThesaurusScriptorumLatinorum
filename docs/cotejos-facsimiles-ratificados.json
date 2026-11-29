@@ -1,0 +1,125 @@
+{
+  "pau.national.seed.murcia-2025-ordinaria.a": {
+    "page": 1,
+    "examCode": 308,
+    "session": "Ordinaria de junio",
+    "option": "A",
+    "sha256": "b6f3687977867a9f0c36459622fa6d1f80fd5a92eed1ef14383e407eb8f8a6d0",
+    "url": "https://farmeandopau.com/examenes/murcia/latin/latin-2025-ordinaria-examen-criterios-es.pdf",
+    "officialUrl": "https://www.um.es/documents/d/estudios/308-latin-1-pdf",
+    "scope": "Pasaje latino completo y encabezado de la opción. Coincide al recomponer saltos de línea.",
+    "path": "PAU_Latin/murcia/2025/latin-2025-ordinaria-examen-criterios-es.pdf",
+    "latinSha256": "76ddf53653d421904db117bae156bd83e19e15c6a81c8349ab437d5a9b596b8a"
+  },
+  "pau.national.seed.murcia-2025-ordinaria.b": {
+    "page": 1,
+    "examCode": 308,
+    "session": "Ordinaria de junio",
+    "option": "B",
+    "sha256": "b6f3687977867a9f0c36459622fa6d1f80fd5a92eed1ef14383e407eb8f8a6d0",
+    "url": "https://farmeandopau.com/examenes/murcia/latin/latin-2025-ordinaria-examen-criterios-es.pdf",
+    "officialUrl": "https://www.um.es/documents/d/estudios/308-latin-1-pdf",
+    "scope": "Pasaje latino completo y encabezado de la opción. Coincide al recomponer saltos de línea.",
+    "path": "PAU_Latin/murcia/2025/latin-2025-ordinaria-examen-criterios-es.pdf",
+    "latinSha256": "98870c544ba2caabfb3f3f39622c9138849d82c3ca633847934877b68967a253"
+  },
+  "pau.cv.2024.junio.a": {
+    "page": 1,
+    "path": "PAU_Latin/comunidad-valenciana/2024/comunidad-valenciana-latin-oficial-2024-ordinaria.pdf",
+    "session": "Ordinaria de junio",
+    "option": "Texto 1",
+    "sha256": "55c5cf1fc5515df1af37c338091b8d62763be547e5938e7b56c9fd90cc52f5ea",
+    "url": "https://universitats.gva.es/documents/389338055/389340552/Examen+LATI+Junio+2024.pdf/c4451402-6fea-4cc5-e2f8-0ce1db9fffa7",
+    "latinSha256": "b100aeeeb64debc818f2d29c7aaee07d4ed1afcb7b65901ad9852eb20261f3bd",
+    "scope": "Pasaje completo. Coincide salvo llamadas de nota y saltos de línea. Las formas de morfología aparecen en la cuestión 2."
+  },
+  "pau.cv.2024.junio.b": {
+    "page": 1,
+    "path": "PAU_Latin/comunidad-valenciana/2024/comunidad-valenciana-latin-oficial-2024-ordinaria.pdf",
+    "session": "Ordinaria de junio",
+    "option": "Texto 2",
+    "sha256": "55c5cf1fc5515df1af37c338091b8d62763be547e5938e7b56c9fd90cc52f5ea",
+    "url": "https://universitats.gva.es/documents/389338055/389340552/Examen+LATI+Junio+2024.pdf/c4451402-6fea-4cc5-e2f8-0ce1db9fffa7",
+    "latinSha256": "1eb747ee7460f847c4d37f6d8ff436808c08916822cadd87ccef4e0ed4e74035",
+    "scope": "Pasaje completo. Coincide salvo llamadas de nota y saltos de línea. Las formas de morfología aparecen en la cuestión 2."
+  },
+  "pau.national.seed.murcia-2025-extraordinaria.a": {
+    "page": 1,
+    "path": "PAU_Latin/murcia/2025/latin-2025-extraordinaria-examen-criterios-es.pdf",
+    "examCode": 308,
+    "session": "Extraordinaria de julio",
+    "option": "A",
+    "sha256": "f9e96d6b0d92aa743a7f6fcb97243b741aae9df360181bb0dc9e62cc50ef2a31",
+    "url": "https://farmeandopau.com/examenes/murcia/latin/latin-2025-extraordinaria-examen-criterios-es.pdf",
+    "latinSha256": "6a292eae3012683218ef337fb5859c2d9d91c48f12f53f3ee9b9d097dd8d9caa",
+    "scope": "Pasaje completo y encabezado de la opción. Coincide al recomponer saltos de línea. Se distinguen los subrayados del PDF.",
+    "officialUrl": "https://www.um.es/documents/d/estudios/308-latin-pdf-1"
+  },
+  "pau.national.seed.murcia-2025-extraordinaria.b": {
+    "page": 1,
+    "path": "PAU_Latin/murcia/2025/latin-2025-extraordinaria-examen-criterios-es.pdf",
+    "examCode": 308,
+    "session": "Extraordinaria de julio",
+    "option": "B",
+    "sha256": "f9e96d6b0d92aa743a7f6fcb97243b741aae9df360181bb0dc9e62cc50ef2a31",
+    "url": "https://farmeandopau.com/examenes/murcia/latin/latin-2025-extraordinaria-examen-criterios-es.pdf",
+    "latinSha256": "89c98ad5d8508289926660723524fc87187aa7867a8db0d2784825e5282da0a4",
+    "scope": "Pasaje completo y encabezado de la opción. Coincide al recomponer saltos de línea. Se distinguen los subrayados del PDF.",
+    "officialUrl": "https://www.um.es/documents/d/estudios/308-latin-pdf-1"
+  },
+  "pau.cv.2006.junio.a": {
+    "page": 1,
+    "session": "Junio 2006",
+    "option": "A",
+    "sha256": "1ee5ce7f6ca7e7e71016852dbbd67120906c84590cf8699bbc7ad040876dfa3b",
+    "url": "https://www.uv.es/dep145/PAU/PDF38.pdf",
+    "path": "facsimiles/comunidad-valenciana-2006-ordinaria.pdf",
+    "localRoot": "downloaded",
+    "latinSha256": "9dae3912c77a0a41f2e0be4935d2880fae876ab7857aa1d2f2acee5ec4d7d096",
+    "scope": "Pasaje completo, incluidas grafía y puntuación. Llamadas de nota y saltos de línea excluidos. La convocatoria consta en el índice de la UV."
+  },
+  "pau.cv.2006.junio.b": {
+    "page": 1,
+    "session": "Junio 2006",
+    "option": "B",
+    "sha256": "1ee5ce7f6ca7e7e71016852dbbd67120906c84590cf8699bbc7ad040876dfa3b",
+    "url": "https://www.uv.es/dep145/PAU/PDF38.pdf",
+    "path": "facsimiles/comunidad-valenciana-2006-ordinaria.pdf",
+    "localRoot": "downloaded",
+    "latinSha256": "44c5451fd2923deb8a5528d2aba23423618220c01ae7d94f2b27961ad04d3a54",
+    "scope": "Pasaje completo, incluidas grafía y puntuación. Llamadas de nota y saltos de línea excluidos. La convocatoria consta en el índice de la UV."
+  },
+  "pau.cv.2009.junio.a": {
+    "page": 1,
+    "session": "Junio 2009",
+    "option": "A",
+    "sha256": "3569c5a71d2fc9dad74106509ee48604c1ef486ef7fd6e4241bcd8f7d11d4192",
+    "url": "https://www.uv.es/dep145/PAU/PDF153.pdf",
+    "path": "facsimiles/comunidad-valenciana-2009-ordinaria.pdf",
+    "localRoot": "downloaded",
+    "latinSha256": "c84e460ac75bfb140b1f369eed50b42d526037c94ffc5c6d99311e68c2a29364",
+    "scope": "Pasaje completo, incluidas grafía y puntuación. Llamadas de nota y saltos de línea excluidos. La convocatoria consta en el índice de la UV."
+  },
+  "pau.cv.2009.junio.b": {
+    "page": 1,
+    "session": "Junio 2009",
+    "option": "B",
+    "sha256": "3569c5a71d2fc9dad74106509ee48604c1ef486ef7fd6e4241bcd8f7d11d4192",
+    "url": "https://www.uv.es/dep145/PAU/PDF153.pdf",
+    "path": "facsimiles/comunidad-valenciana-2009-ordinaria.pdf",
+    "localRoot": "downloaded",
+    "latinSha256": "3404b815290c957bf55616ce75e87d756265675d065a4d944dac19c69e5707fb",
+    "scope": "Pasaje completo, incluidas grafía y puntuación. Llamadas de nota y saltos de línea excluidos. La convocatoria consta en el índice de la UV."
+  },
+  "pau.national.seed.aragon-2026-extraordinaria.texto": {
+    "page": 1,
+    "session": "Extraordinaria 2026",
+    "option": "Texto único",
+    "sha256": "ca0b2fade5da2796f47bc27a7a0441baced77555748ba2a49fdd0a405a97c4d6",
+    "url": "https://academico.unizar.es/sites/academico/files/archivos/acceso/accespau/exame/26extra/latin.pdf",
+    "path": "facsimiles/aragon-2026-extraordinaria.pdf",
+    "localRoot": "downloaded",
+    "latinSha256": "0f211eb79fa561d9a2aaddbe344a26a3f13c9cce03e3799265368e77cea60e43",
+    "scope": "Pasaje completo, incluidas grafía y puntuación. Llamadas de nota y saltos de línea excluidos. La nota 4 identifica hīc como adverbio y la nota 5 atribuye est facta al perfecto de fio."
+  }
+}

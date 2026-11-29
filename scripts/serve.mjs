@@ -4,7 +4,8 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const base = '/ThesaurusScriptorumLatinorum/';
-const root = fileURLToPath(new URL('../dist', import.meta.url));
+const ratifiedTest = process.env.THESAURUS_RATIFIED_TEST === '1';
+const root = fileURLToPath(new URL(ratifiedTest ? '../dist-ratified' : '../dist', import.meta.url));
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -32,4 +33,4 @@ createServer(async (request, response) => {
     response.writeHead(404);
     response.end();
   }
-}).listen(8123, '127.0.0.1');
+}).listen(ratifiedTest ? 8124 : 8123, '127.0.0.1');

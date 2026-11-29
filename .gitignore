@@ -10,3 +10,6 @@
 /vendor/**/.test-dist/
 
 /.pau-audit/
+
+/dist-ratified/
+/dist-build-ratified/

@@ -29,12 +29,12 @@ export function integrateCurriculumComposer(source) {
   if (start < 0 || end < 0) throw Error('No se localiza la creación de cuadernos.');
   const creation = required(source.slice(start, end),
     'const fresh = createEdition({ id, legacyNotebookId: null, title: title.trim(), timestamp: at, placements: [] });',
-    `const placements = plan.map(({ text, placementTags, period }) => {
+    `const placements = plan.map(({ text, placementTags, period, displayTitle }) => {
                 const place = placementFromCorpus({ ...text, tagIds: placementTags }, freshId('place'), at, () => freshId('item'));
                 const doc = text.teacherDocx;
                 const content = doc ? applyParsedTeacherDocx(place, { ...doc, title: text.title, latin: text.latin,
                     author: text.source.author, work: text.source.work, reference: text.source.reference }, () => freshId('item')) : place;
-                return { ...content, period };
+                return { ...content, period, ...(displayTitle && { text: { ...content.text, title: displayTitle } }) };
             });
             const fresh = createEdition({ id, legacyNotebookId: null, title: title.trim(), timestamp: at, placements });`);
   return source.slice(0, start) + creation + source.slice(end);

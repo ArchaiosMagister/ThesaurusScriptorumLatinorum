@@ -77,7 +77,7 @@ function composeEditionSource(source) {
     .reduce((code, transform) => transform(code), source);
 }
 
-export async function adaptModule(directory, module, pages, academicRevision) {
+export async function adaptModule(directory, module, pages, academicRevision, ratifiedTest = false) {
   const checks = module === 'cuaderno'
     ? [
       ['storage/workspace-repository.js', 'cuaderno-textos-latinos-workspace'],
@@ -169,6 +169,13 @@ export function lexicalValuesForDocument(option) {
     await cp(new URL('./bank-difficulty.js', import.meta.url), join(directory, 'ui', 'atl-bank-difficulty.js'));
     await cp(new URL('./bank-curriculum.js', import.meta.url), join(directory, 'ui', 'atl-bank-curriculum.js'));
     await cp(new URL('./bank-planner.js', import.meta.url), join(directory, 'ui', 'atl-bank-planner.js'));
+    if (ratifiedTest) {
+      const ui = join(directory, 'ui');
+      for (const name of ['ratified-data.js', 'ratified-plan.js', 'ratified-plan-worker.js', 'ratified-planner-ui.js'])
+        await cp(new URL('./' + name, import.meta.url), join(ui, name));
+      for (const name of ['build/highs.mjs', 'build/highs.wasm', 'LICENSE'])
+        await cp(new URL('../node_modules/highs/' + name, import.meta.url), join(ui, name === 'LICENSE' ? 'highs-LICENSE' : name.split('/').at(-1)));
+    }
     await writeFile(join(directory, 'ui', 'atl-bank-review.js'), bankReview);
     await cp(new URL('./bank-context.js', import.meta.url), join(directory, 'ui', 'atl-bank-context.js'));
     const grammarTags = join(directory, 'core', 'grammar-tags.js');
@@ -229,7 +236,7 @@ export function lexicalValuesForDocument(option) {
         : q.kind==='syntax' ? {...q,enabled:false} : q) : questions,
       vocabulary:doc.nationalPau && !vocab.length ? base.vocabulary : vocab,`, 'Vocabulario de Selectividad');
     await writeFile(applyFile, apply);
-    const integrated = requiredPatches(requiredReplaceAll(
+    let integrated = requiredPatches(requiredReplaceAll(
       integrateBankContextAcademic(integrateContextBank(composeNotebookSource(await readFile(file, 'utf8')))), './pwa-controls.js', './atl-pwa.js'), [
       ['./edition-app.js', './atl-edition.js'],
       ["function reviewWordImport(documents, failures, editionId) {", "function reviewWordImport(documents, failures, editionId, format = 'Word') {"],
@@ -242,6 +249,26 @@ export function lexicalValuesForDocument(option) {
       ["reviewWordImport(documents, failures, editionId);", "const txtCount = files.filter(file => /\\.txt$/iu.test(file.name)).length;\n        reviewWordImport(documents, failures, editionId, txtCount===0 ? 'Word' : txtCount===files.length ? 'TXT' : 'Word y TXT');"],
       ["button('Gestionar cuadernos', openNotebooks", "button('Todos los cuadernos', openNotebooks"]
     ], 'Entradas de Cuadernos');
+    if (ratifiedTest) {
+      integrated = "import { showRatifiedPlanner } from './ratified-planner-ui.js';\n" + requiredPatch(integrated,
+        '    if (!administration) bankActions.append(plannerButton);', `    if (!administration) bankActions.append(plannerButton);
+    if (!administration && location.hostname === '127.0.0.1' && location.port === '8124') {
+        const ratifiedButton = button('Programación ratificada · Pruebas', () => showRatifiedPlanner({
+            modal: (...args) => M.modal(...args),
+            returnFocus: () => ratifiedButton.focus({ preventScroll: true }),
+            create: async (title, plan) => writeSource(async () => {
+                const id = await composer.createNotebookNamed(title, plan);
+                if (!id) throw Error('No se pudo crear el cuaderno de prueba.');
+                currentId = id;
+                rememberNotebook();
+                await reload();
+                render();
+                return id;
+            })
+        }), 'hbtn');
+        bankActions.append(ratifiedButton);
+    }`, 'Programación ratificada de pruebas');
+    }
     await writeFile(join(directory, 'ui', 'atl-repertorios.js'), requiredPatch(integrated,
       'if (current.teacherDocx && (!changedLatin || contextual.edited)) {',
       'if (current.teacherDocx && (!changedLatin || contextual.edited || current.teacherDocx.nationalPau)) {',
