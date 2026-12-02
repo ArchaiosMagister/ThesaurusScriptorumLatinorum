@@ -798,8 +798,8 @@ window.addEventListener('atl-view', () => {
                         modal: (...args) => M.modal(...args), edit: readOnly, tag: readOnly, remove: readOnly,
                         usage: showTextUses, difficultyFor: item => assessBankDifficulty(item),
                         isProtected: () => true,
-                        useExam: pauGroups.hiddenIds.has(text.id) ? undefined : item => useBankText(item, 'examinator'),
-                        useNotebook: pauGroups.hiddenIds.has(text.id) ? undefined : item => useBankText(item, 'cuadernos'),
+                        useExam: isPauModel(text) || pauGroups.hiddenIds.has(text.id) ? undefined : item => useBankText(item, 'examinator'),
+                        useNotebook: isPauModel(text) || pauGroups.hiddenIds.has(text.id) ? undefined : item => useBankText(item, 'cuadernos'),
                         onClose: () => openDuplicateAudit(state), onError: error => M.toast(error.message, 7000) });
                 } else openBankTextEditor(text, () => openDuplicateAudit(state));
             }
