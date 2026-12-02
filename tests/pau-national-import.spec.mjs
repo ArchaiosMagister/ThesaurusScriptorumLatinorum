@@ -51,17 +51,17 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
   const card=bank.locator('.atl-bank-card').filter({hasText:'Puer aquam portat'});
   await expect(card).toContainText('Asturias');
   await card.click();
-  const edit=frame.locator('.modal').last();
-  await edit.getByRole('textbox',{name:'Título didáctico',exact:true}).fill('Ficha nacional revisada');
-  await edit.getByRole('button',{name:'Guardar cambios',exact:true}).click();
-  await expect(edit).toBeHidden();
+  const reader=frame.locator('.modal').last();
+  await expect(reader.locator('.atl-reader-latin')).toContainText('Puer aquam portat');
+  await expect(reader.getByRole('button',{name:'Editar ficha',exact:true})).toBeHidden();
+  await reader.getByRole('button',{name:'Volver al listado'}).click();
   await bank.getByRole('button',{name:'Excluir Selectividad',exact:true}).click();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(0);
 
   await page.getByRole('tab',{name:'Examinator'}).click();
   const exam=page.frameLocator('#panel-examinator iframe');
   await exam.getByRole('button',{name:'Banco de textos…',exact:true}).click();
-  await exam.getByRole('button',{name:/Ficha nacional revisada/}).click();
+  await exam.getByRole('button',{name:/Puer aquam portat/}).click();
   const root=exam.locator('html');
   await expect.poll(()=>root.evaluate(()=>window.M.S.textAnalyzed),{timeout:45000}).toBe('Puer aquam portat.');
   const document=await root.evaluate(async(_,exportPdf)=>{

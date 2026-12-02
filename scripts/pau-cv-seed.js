@@ -1,3 +1,4 @@
+import { reconcilePauCorpus, emptyPauCorpus, requiresPauRecovery } from './pau-canonical.js';
 // Migración aditiva, única y transaccional. Los textos siguen siendo propios y editables.
 export const seedVersion = 3;
 // Factory fingerprints for backup recognition. Migration requires exact Latin equality.
@@ -1848,19 +1849,17 @@ export function prepareSeed(corpus, existingTexts, records, validate, catalogue 
   }
   return validate({...corpus,texts,tags:[...tags.values()],pauCvSeedVersion:seedVersion});
 }
-export async function installPauCvSeed({repo,loadCombinedCorpus,validateCorpus,grammarCatalogue,fetchRecords=async()=>{
+export async function installPauCvSeed({repo,loadCombinedCorpus,validateCorpus,grammarCatalogue,protect,fetchRecords=async()=>{
   const response=await fetch(new URL('./atl-pau-cv-seed.json',import.meta.url));
   if(!response.ok)throw Error('No se ha podido cargar el banco PAU CV.');
   return response.json();
 }}){
-  const initial=await repo.load();
-  if(initial.corpus.pauCvSeedVersion>=seedVersion)return false;
   const records=await fetchRecords();
   if(!Array.isArray(records))throw Error('El banco PAU CV no es válido.');
+  if(!records.length)return false;
   // Read again after the asynchronous download, and never replace a concurrent edit.
   for(let attempt=0;attempt<3;attempt++){
     const current=await repo.load();
-    if(current.corpus.pauCvSeedVersion>=seedVersion)return false;
     const existing=await loadCombinedCorpus();
     const reviewed=new Set();
     try {
@@ -1871,9 +1870,18 @@ export async function installPauCvSeed({repo,loadCombinedCorpus,validateCorpus,g
         if(record?.rejected?.length||record?.corrected?.length)reviewed.add(key.slice(prefix.length,-65));
       }
     } catch { /* Storage may be unavailable. */ }
-    const next=prepareSeed(current.corpus,existing.texts,records,validateCorpus,grammarCatalogue(current.corpus),text=>reviewed.has(text.id));
-    if(next===current.corpus)return false;
-    try{await repo.save(next,current.revision);return true;}
+    const catalogue=grammarCatalogue(current.corpus);
+    const fresh=prepareSeed(emptyPauCorpus(),[],records,validateCorpus,catalogue);
+    const prepared=prepareSeed(current.corpus,existing.texts,records,validateCorpus,catalogue,text=>reviewed.has(text.id));
+    const result=reconcilePauCorpus(prepared,fresh,validateCorpus);
+    if(result.corpus===current.corpus)return false;
+    try{
+      if(requiresPauRecovery(current.corpus,result.corpus)) {
+        if(!protect) throw Error('Falta la protección de la reparación PAU CV.');
+        await protect('Antes de reparar el catálogo valenciano de Selectividad');
+      }
+      await repo.save(result.corpus,current.revision);return true;
+    }
     catch(error){if(error.name!=='RevisionConflictError'||attempt===2)throw error;}
   }
   return false;

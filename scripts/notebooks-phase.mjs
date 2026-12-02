@@ -24,9 +24,17 @@ export function integrateNotebookWorkflow(source) {
         updateBatch();
         try {
             await writeSource(async () => {
+                const latest = await loadCombinedCorpus();
+                const groups = groupPauDuplicates(latest.texts, pauCvIdentity);
                 for (const id of ids) {
                     if (!active() || currentId !== editionId) throw Error('Vuelve al cuaderno donde elegiste los textos.');
-                    const original = corpus.texts.find(text => text.id === id);
+                    const original = latest.texts.find(text => text.id === id);
+                    if (!original || isPauModel(original) || groups.hiddenIds.has(id))
+                        throw Error('La selección del banco cambió. Vuelve a abrirla.');
+                    const equivalents = new Set((groups.membersById.get(id) ?? [original]).map(item => item.id));
+                    if (composer.activeEdition()?.placements.some(p => equivalents.has(p.source.sourceId))) {
+                        marked.delete(id); incorporated.add(id); continue;
+                    }
                     if (original && composer.activeEdition()?.excludedCourse &&
                         (original.courseIds ?? []).includes(composer.activeEdition().excludedCourse))
                         throw Error('El curso de este texto está excluido del cuaderno.');
@@ -50,16 +58,16 @@ export function integrateNotebookWorkflow(source) {
     }`);
   const availableTexts = /const\s+availableTexts\s*=\s*corpus\.texts\.filter\(\s*t\s*=>\s*!alreadyUsed\(t\)\s*\)\s*;/u;
   if (!availableTexts.test(source)) throw Error('Revisar la selección por curso en Cuadernos.');
-  source = source.replace(availableTexts, () => "const excludedCourse = composer.activeEdition()?.excludedCourse;\n    const availableTexts = corpus.texts.filter(t => !alreadyUsed(t) &&\n      !(t.courseIds ?? []).includes(excludedCourse));");
+  source = source.replace(availableTexts, () => "const excludedCourse = composer.activeEdition()?.excludedCourse;\n    const availableTexts = pauGroups.active.filter(t => !alreadyUsed(t) &&\n      !(t.courseIds ?? []).includes(excludedCourse));");
   const alreadyCount = /const\s+alreadyCount\s*=\s*corpus\.texts\.length\s*-\s*availableTexts\.length\s*;/u;
   if (!alreadyCount.test(source)) throw Error('Revisar la contabilización de cursos de Cuadernos.');
-  source = source.replace(alreadyCount, () => "const alreadyCount = corpus.texts.filter(alreadyUsed).length;\n    const excludedCount = corpus.texts.length - alreadyCount - availableTexts.length;\n    if (excludedCount) panel.append(el('p','small muted',\n      excludedCount + ' textos ocultos por el curso excluido del cuaderno.'));");
+  source = source.replace(alreadyCount, () => "const alreadyCount = pauGroups.active.filter(alreadyUsed).length;\n    const excludedCount = pauGroups.active.length - alreadyCount - availableTexts.length;\n    if (excludedCount) panel.append(el('p','small muted',\n      excludedCount + ' textos ocultos por el curso excluido del cuaderno.'));");
   source = replaceOnce(source, "    const alreadyUsed = (text) => usedIds.has(text.id) || placements.some(p =>",
-    "    const alreadyUsed = (text) => usedIds.has(text.id) || (!text.teacherDocx && placements.some(p => !p.source.sourceId &&");
+    "    const alreadyUsed = (text) => usedIds.has(text.id) || pauGroups.membersById.get(text.id)?.some(item => usedIds.has(item.id)) || (!text.teacherDocx && placements.some(p => !p.source.sourceId &&");
   source = replaceOnce(source, 'p.text.reference === text.source.reference);', 'p.text.reference === text.source.reference));');
   source = replaceOnce(source, '    panel.append(input, count, filtersPanel, list);', '    panel.append(input, count, filtersPanel, batch, list);');
   source = replaceOnce(source, "foldLatin([t.title, t.source.author ?? '', t.source.work ?? '', t.source.reference ?? '']",
-    "foldLatin([t.title, t.latin, t.source.author ?? '', t.source.work ?? '', t.source.reference ?? '']");
+    "foldLatin((pauGroups.membersById.get(t.id) ?? [t]).flatMap(item => [item.title, item.latin, item.source.author ?? '', item.source.work ?? '', item.source.reference ?? ''])");
   source = replaceOnce(source, '        const matching = availableTexts.filter(t => foldLatin(',
     '        const matching = availableTexts.filter(t => !incorporated.has(t.id) && foldLatin(');
   source = replaceOnce(source, "matching.length + ' de ' + availableTexts.length +",
@@ -87,9 +95,9 @@ export function integrateNotebookWorkflow(source) {
 
   source = replaceOnce(source, '    const match = saved.corpus.texts.find(t => t.latin === clean.latin',
     '    const matches = saved.corpus.texts.filter(t => t.latin === clean.latin');
-  source = replaceOnce(source, '    const distinctDocx = requiresDistinctDocxSource(match, normalized);', `    const exactWord = normalized && matches.find(text => text.teacherDocx && !requiresDistinctDocxSource(text, normalized));
+  source = replaceOnce(source, '    const distinctDocx = requiresDistinctDocxSource(match, normalized);', `    const exactWord = normalized && matches.find(text => !text.selectividad && text.teacherDocx && !requiresDistinctDocxSource(text, normalized));
     if (reviewedBatch && exactWord) return exactWord.id;
-    const match = exactWord || matches[0];
+    const match = exactWord || matches.find(text => !text.selectividad);
     const distinctDocx = requiresDistinctDocxSource(match, normalized) || Boolean(normalized && match && !match.teacherDocx);`);
   source = replaceOnce(source, '    if (reviewedBatch)\n        return;', '    if (reviewedBatch)\n        return id;');
   source = replaceOnce(source, "                            throw Error('Vuelve al cuaderno donde elegiste los archivos.');\n                        if (!await composer.importTeacherDocument(data))",

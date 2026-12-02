@@ -1,3 +1,7 @@
+import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
+import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
+import { projectPauEditor, restorePauRows } from './pau-corpus-policy.js';
+import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
 import { saveRecoveryCopy } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision } from './dropbox-plan.js';
@@ -32,7 +36,7 @@ const examKeys = new Set(['asig', 'current', 'config', 'espacioPreguntas', 'espa
 const scopedLocal = /^(?:atl-v1:examinator\.fs:\/datos\/listas\/(?:preverbios|evolucion|prefijos|latinismos)\.json|atl-v1:cuaderno-(?:ui-theme-v1|examinator-ultimo-v1|examinator\.vocabulario\.v1|banco-review-v1:.+|collatinus-revision-v1:.+))$/u;
 function safeLocal(key) {
   const prefix = 'atl-v1:examinator.';
-  return isTemplateKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
+  return key === pauProgressKey || isTemplateKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
 }
 
 const request = req => new Promise((resolve, reject) => {
@@ -47,13 +51,21 @@ const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const validRevision = value => Number.isSafeInteger(value) && value > 0;
 
 async function database(name) {
-  const open = indexedDB.open(name, 1);
+  const separated = name === corpusName || name === workspaceName;
+  const open = indexedDB.open(name, separated ? PAU_DATABASE_VERSION : 1);
   open.onupgradeneeded = () => {
     for (const [store, keyPath] of Object.entries(schemas[name])) {
-      open.result.createObjectStore(store, keyPath ? { keyPath } : undefined);
+      if (!open.result.objectStoreNames.contains(store))
+        open.result.createObjectStore(store, keyPath ? { keyPath } : undefined);
     }
+    if (separated) upgradePauStore(open.result, open.transaction);
   };
-  const db = await request(open);
+  const db = await new Promise((resolve,reject) => {
+    let blocked = false;
+    open.onblocked = () => { blocked = true; reject(Error('Otra pestaña impide actualizar el almacenamiento. Ciérrala y vuelve a intentarlo.')); };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => { if (blocked) open.result.close(); else resolve(open.result); };
+  });
   db.onversionchange = () => db.close();
   return db;
 }
@@ -62,10 +74,10 @@ async function readDatabase(name) {
   const db = await database(name);
   try {
     const stores = Object.keys(schemas[name]);
-    const tx = db.transaction(stores, 'readonly');
+    const tx = pauTransaction(db, stores, 'readonly');
     const done = transactionDone(tx);
     const results = stores.map(async store => {
-      const values = tx.objectStore(store);
+      const values = pauObjectStore(tx, store);
       const [keys, rows] = await Promise.all([request(values.getAllKeys()), request(values.getAll())]);
       return [store, rows.map((row, index) => [keys[index], row])];
     });
@@ -140,6 +152,7 @@ function validateData(data) {
   for (const [key, val] of Object.entries(data.preferences)) {
     if (!safeLocal(key) || typeof val !== 'string') throw new Error('Preferencia ajena a esta copia.');
     if (isTemplateKey(key)) validateTemplate(JSON.parse(val));
+    if (key === pauProgressKey) validatePauProgress(JSON.parse(val));
     if (key === 'atl-v1:examinator.current') desktopExam(JSON.parse(val));
   }
   return data;
@@ -252,6 +265,40 @@ export async function readBackupFile(contents) {
   return validateData(payload);
 }
 
+// A backup is authenticated before this transformation. Its documentary data
+// is never allowed to replace a locally installed official source. Personal
+// editions and the progress register remain part of the backup.
+function protectedRestoreData(payload, local) {
+  const result = structuredClone(payload);
+  const editor = Object.fromEntries([corpusName, workspaceName]
+    .filter(name => Object.hasOwn(result.databases, name))
+    .map(name => [name, result.databases[name]]));
+  const explicit = Object.hasOwn(result.preferences, pauProgressKey)
+    ? JSON.parse(result.preferences[pauProgressKey]) : [];
+  const { editor: withoutProgress, progress } = syncProgressProjection(editor, explicit);
+  // Do not apply Dropbox's lossy projection to a full backup: on a fresh
+  // installation it would erase old factory records before reconciliation.
+  for (const [name, stores] of Object.entries(withoutProgress)) {
+    result.databases[name] = restorePauRows(stores, local.databases[name] ?? {corpus:[]}, {
+      validate: validateCorpus, equal, retainImported: true, preserveHistory: reconcilePauCorpus
+    });
+  }
+  const incomingIds = new Set(Object.values(editor).flatMap(stores =>
+    (stores.corpus?.[0]?.[1]?.corpus?.texts ?? []).map(text=>text.id)));
+  const localProgress = Object.hasOwn(local.preferences,pauProgressKey)
+    ? JSON.parse(local.preferences[pauProgressKey]) : [];
+  const retainedProgress = syncProgressProjection(
+    Object.fromEntries([corpusName,workspaceName].filter(name=>local.databases[name]).map(name=>[name,local.databases[name]])),
+    localProgress).progress;
+  const marks = new Map(progress);
+  for (const [id,state] of retainedProgress)
+    if (!incomingIds.has(id) && !marks.has(id)) marks.set(id,state);
+  const combinedProgress = validatePauProgress([...marks]);
+  if (combinedProgress.length) result.preferences[pauProgressKey] = JSON.stringify(combinedProgress);
+  else delete result.preferences[pauProgressKey];
+  return validateData(result);
+}
+
 export async function planRestore(payload) {
   validateData(payload);
   const version = metadata.get(payload);
@@ -269,8 +316,10 @@ export async function planRestore(payload) {
   const preferences = {};
   const conflicts = [];
   let pristineReplacement;
-  for (const [name, stores] of Object.entries(payload.databases)) {
-    const existing = await readDatabase(name);
+  const local = await readLocal();
+  const effective = protectedRestoreData(payload, local);
+  for (const [name, stores] of Object.entries(effective.databases)) {
+    const existing = local.databases[name];
     // On a fresh installation only, the bundled corpus is a default, not
     // teacher data. A verified backup may replace it, with a guarded rollback.
     if (name === corpusName && stores.corpus?.length === 1 && existing.corpus.length === 1 &&
@@ -293,7 +342,7 @@ export async function planRestore(payload) {
     }
     if (Object.keys(additions).length) databases[name] = additions;
   }
-  for (const [key, value] of Object.entries(payload.preferences)) {
+  for (const [key, value] of Object.entries(effective.preferences)) {
     const existing = localStorage.getItem(key);
     if (existing === null) preferences[key] = value;
     else if (existing !== value) conflicts.push(key);
@@ -304,10 +353,10 @@ export async function planRestore(payload) {
 async function applyRows(name, stores, undo = false) {
   const db = await database(name);
   try {
-    const tx = db.transaction(Object.keys(stores), 'readwrite');
+    const tx = pauTransaction(db, Object.keys(stores), 'readwrite');
     const done = transactionDone(tx);
     const actions = Object.entries(stores).flatMap(([store, rows]) => rows.map(([key, row]) => {
-      const collection = tx.objectStore(store);
+      const collection = pauObjectStore(tx, store);
       if (!undo) return request(collection.keyPath ? collection.add(row) : collection.add(row, key));
       const get = collection.get(key);
       get.onsuccess = () => { if (equal(get.result, row)) collection.delete(key); };
@@ -320,10 +369,10 @@ async function applyRows(name, stores, undo = false) {
 async function replaceDatabase(name, before, after) {
   const db = await database(name);
   try {
-    const tx = db.transaction(Object.keys(before), 'readwrite');
+    const tx = pauTransaction(db, Object.keys(before), 'readwrite');
     const done = transactionDone(tx);
     const checks = Object.entries(before).map(async ([store, rows]) => {
-      const collection = tx.objectStore(store);
+      const collection = pauObjectStore(tx, store);
       const [keys, values] = await Promise.all([request(collection.getAllKeys()), request(collection.getAll())]);
       const expected = new Map(rows.map(([key, value]) => [JSON.stringify(key), value]));
       if (keys.length !== expected.size || keys.some((key, i) =>
@@ -348,27 +397,29 @@ async function replaceDatabase(name, before, after) {
 async function installNewer(payload, baseline) {
   const local = await readLocal();
   if (await fingerprint(local) !== baseline) throw new Error('La versión local cambió. Vuelve a comparar la copia.');
+  const effective = protectedRestoreData(payload, local);
   const committed = [];
   const changed = [];
   try {
-    for (const [name, stores] of Object.entries(payload.databases)) {
+    for (const [name, stores] of Object.entries(effective.databases)) {
       await replaceDatabase(name, local.databases[name], stores);
       committed.push(name);
     }
-    for (const key of new Set([...Object.keys(local.preferences), ...Object.keys(payload.preferences)])) {
-      const before = local.preferences[key] ?? null, after = payload.preferences[key] ?? null;
+    for (const key of new Set([...Object.keys(local.preferences), ...Object.keys(effective.preferences)])) {
+      const before = local.preferences[key] ?? null, after = effective.preferences[key] ?? null;
       if (localStorage.getItem(key) !== before) throw new Error('Una preferencia local cambió durante la importación.');
       if (before === after) continue;
       if (after === null) localStorage.removeItem(key); else localStorage.setItem(key, after);
       changed.push([key, before, after]);
     }
     const version = metadata.get(payload);
-    if (await fingerprint(await readLocal()) !== version.contentHash)
+    const expectedHash = await fingerprint(effective);
+    if (await fingerprint(await readLocal()) !== expectedHash)
       throw new Error('La verificación posterior detectó diferencias.');
-    remember([...version.ancestors, version.contentHash]);
+    remember([...version.ancestors, version.contentHash, expectedHash]);
   } catch (error) {
     const reverted = await Promise.allSettled(committed.reverse().map(name =>
-      replaceDatabase(name, payload.databases[name], local.databases[name])));
+      replaceDatabase(name, effective.databases[name], local.databases[name])));
     for (const [key, before, after] of changed) if (localStorage.getItem(key) === after) {
       if (before === null) localStorage.removeItem(key); else localStorage.setItem(key, before);
     }
@@ -406,7 +457,7 @@ export async function restoreBackup(payload, preview) {
       throw new Error('La verificación posterior detectó diferencias.');
     }
     const version = metadata.get(payload);
-    if (version && verified.comparison === 'same') remember([...version.ancestors, version.contentHash]);
+    if (version) remember([...version.ancestors, version.contentHash, await fingerprint(await readLocal())]);
   } catch (error) {
     const reverted = await Promise.allSettled([
       ...committed.map(([name, stores]) => applyRows(name, stores, true)),
@@ -433,9 +484,14 @@ function examUsage(row) {
   };
 }
 
+function syncPauTexts(rows) {
+  return syncNames.slice(0, 2).flatMap(name => rows[name]?.corpus?.[0]?.[1]?.corpus?.texts ?? []);
+}
 function scopedSync(rows) {
+  const { editor, progress } = syncProgressProjection(
+    Object.fromEntries(syncNames.slice(0, 2).map(name => [name, rows[name]])), rows.pauProgress ?? []);
   return {
-    editor: Object.fromEntries(syncNames.slice(0, 2).map(name => [name, rows[name]])),
+    editor: projectPauEditor(editor), ...(progress.length && { pauProgress: progress }),
     usages: rows[archiveName].exams.filter(([, row]) => !row.syncSuppressed)
       .map(([id, row]) => [id, { id, title: row.title, snapshot: examUsage(row) }])
   };
@@ -481,6 +537,7 @@ export async function readSyncData() {
   const rows = Object.fromEntries(await Promise.all(syncNames.map(async name => [name, await readDatabase(name)])));
   rows.bankReviews = localBankDecisions();
   rows.templates = localTemplates();
+  rows.pauProgress = readPauProgress(localStorage, syncPauTexts(rows));
   return { data: { ...scopedSync(rows), ...(rows.bankReviews.length && { bankReviews: rows.bankReviews }),
     ...(rows.templates.length && { templates: rows.templates }) }, rows };
 }
@@ -494,6 +551,7 @@ export function validateSyncData(data) {
   }
   const rows = { ...data.editor, [archiveName]: { exams: data.usages } };
   validateData({ databases: rows, preferences: {} });
+  rows.pauProgress = validatePauProgress(data.pauProgress ?? []);
   // Reconstruye los registros de uso con los únicos campos admitidos.
   const reviews = data.bankReviews ?? [];
   if (!Array.isArray(reviews) || new Set(reviews.map(row => row?.[0])).size !== reviews.length ||
@@ -555,7 +613,8 @@ export function syncTargetRows(data, before) {
     if (!combined.has(id) && !local.usageOnly)
       combined.set(id, [id, { ...local, syncSuppressed: true }]);
   }
-  return { ...data.editor, bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], [archiveName]: {
+  const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, restorePauRows(data.editor[name], before[name], {validate: validateCorpus, equal})]));
+  return { ...editor, bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], pauProgress: data.pauProgress ?? [], [archiveName]: {
     exams: [...combined.values()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   } };
 }
@@ -574,6 +633,12 @@ export async function applySyncData(data, before) {
       throw new Error('Las decisiones de etiquetas cambiaron durante la sincronización.');
     if (!equal(localTemplates(), before.templates ?? []))
       throw new Error('Las plantillas cambiaron durante la sincronización.');
+    if (!equal(readPauProgress(localStorage, syncPauTexts(before)), before.pauProgress ?? []))
+      throw Error('El estado docente PAU cambió durante la sincronización.');
+    const previousProgress = localStorage.getItem(pauProgressKey);
+    writePauProgress(localStorage, after.pauProgress);
+    const newProgress = localStorage.getItem(pauProgressKey);
+    if (previousProgress !== newProgress) savedPreferences.push([pauProgressKey, previousProgress, newProgress]);
     const beforeTemplates = new Map(before.templates ?? []);
     const afterTemplates = new Map(after.templates);
     for (const key of new Set([...beforeTemplates.keys(), ...afterTemplates.keys()])) {

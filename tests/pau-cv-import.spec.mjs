@@ -46,18 +46,13 @@ test('importar PDF PAU CV crea las dos fichas con metadatos y evita repetir la m
   await expect(bank.locator('.atl-bank-card').first()).toContainText('Selectividad');
   await upload();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
-  // Editing the wording drops the original morphology anchors but retains the
-  // exam reference in the notes. A second PDF import must not recreate it.
+  // Imported PAU sources are read-only; use the exam editor to adapt.
   await bank.locator('.atl-bank-card').filter({hasText:'TÍTULO DE PRUEBA A'}).click();
-  const edit=frame.locator('.modal').last();
-  const latin=edit.getByRole('textbox',{name:'Texto latino',exact:true});
-  await expect(edit.locator('.atl-edit-latin-render')).toContainText('Cæsar legiones');
-  await expect(latin).toHaveValue('Caesar legiones in hiberna ducit et exercitum ad castra mittit.');
-  await expect(edit.locator('.atl-edit-dirty')).toHaveText('Sin cambios');
-  await latin.fill('Caesar legiones in hiberna ducit et exercitum in castra mittit.');
-  page.once('dialog',d=>d.accept());
-  await edit.getByRole('button',{name:'Guardar cambios',exact:true}).click();
-  await expect(edit).toBeHidden();
+  const reader=frame.locator('.modal').last();
+  await expect(reader.locator('.atl-reader-latin')).toContainText('Caesar legiones in hiberna ducit et exercitum ad castra mittit.');
+  await expect(reader.getByRole('button',{name:'Editar ficha',exact:true})).toBeHidden();
+  await expect(reader.getByRole('button',{name:'Quitar del banco',exact:true})).toBeHidden();
+  await reader.getByRole('button',{name:'Volver al listado'}).click();
   await upload();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
   await page.reload();

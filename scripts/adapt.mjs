@@ -66,9 +66,24 @@ async function scripts(directory) {
 }
 
 // Explicit pipeline: the ordering is part of the integration contract.
+function projectPauBankView(source) {
+  // Restrict only the visible bank; historical lookups, backups and the
+  // duplicate audit continue to use the complete logical corpus.
+  const start = source.indexOf('function renderBank() {');
+  const end = source.indexOf('\nlet bankView;', start);
+  if (start < 0 || end < 0) throw Error('Revisar el límite de la vista del banco PAU.');
+  let view = source.slice(start, end);
+  view = requiredPatch(view, 'function renderBank() {', 'function renderBank() {\n    const bankTexts = pauGroups.active;', 'Proyección PAU');
+  view = requiredReplaceAll(view, 'corpus.texts', 'bankTexts', 'Catálogo PAU visible');
+  // Navigation closures outlive a render: after save/reload use the current
+  // objects, not the snapshot captured when the original card was created.
+  view = requiredPatch(view, 'return bankTexts.filter(t => {',
+    'return pauGroups.active.filter(t => {', 'Navegación PAU y etiquetas actualizadas');
+  return source.slice(0,start)+view+source.slice(end);
+}
 function composeNotebookSource(source) {
   return [integrateNotebook, integrateNotebookWorkflow, integrateNotebookLibrary,
-    completeNotebookVocabulary, modernizeBank, simplifyNotebookHeader, stableNotebookOverview]
+    completeNotebookVocabulary, modernizeBank, simplifyNotebookHeader, stableNotebookOverview, projectPauBankView]
     .reduce((code, transform) => transform(code), source);
 }
 
@@ -120,6 +135,20 @@ export async function adaptModule(directory, module, pages, academicRevision) {
   const usage = await readFile(new URL('./text-usage.js', import.meta.url), 'utf8');
   const personalAcademic = await readFile(new URL('./personal-academic.js', import.meta.url), 'utf8');
   if (module === 'cuaderno') {
+    // Apply only to the integrated copy, without modifying the pinned upstream.
+    for (const [file, version] of [
+      ['indexeddb-corpus-repository.js', 'DATABASE_VERSION'],
+      ['workspace-repository.js', 'WORKSPACE_DATABASE_VERSION']
+    ]) {
+      const path = join(directory, 'storage', file);
+      let source = await readFile(path, 'utf8');
+      source = requiredPatch(source, version + ' = 1;', version + ' = PAU_DATABASE_VERSION;', file);
+      source = requiredPatch(source, 'request.onupgradeneeded = () => {',
+        'request.onupgradeneeded = () => { upgradePauStore(request.result, request.transaction);', file);
+      source = requiredReplaceAll(source, 'db.transaction(', 'pauTransaction(db, ', file);
+      source = requiredReplaceAll(source, 'tx.objectStore(', 'pauObjectStore(tx, ', file);
+      await writeFile(path, "import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from '../../../pau-storage.js';\n" + source);
+    }
     const validation = join(directory, 'core', 'validation.js');
     await writeFile(validation, integrateBankSpanValidation(integrateContextCorpus(integrateOriginValidation(await readFile(validation, 'utf8')))));
     const editionValidation = join(directory, 'core', 'edition-validation.js');
@@ -192,11 +221,14 @@ export function lexicalValuesForDocument(option) {
     for (const file of ['pdf','parser','cyl','profiles','historic','import','storage'])
       await cp(new URL('./pau-national-' + file + '.js', import.meta.url), join(directory, 'ui', 'pau-national-' + file + '.js'));
     await cp(new URL('./teacher-txt.js', import.meta.url), join(directory, 'ui', 'teacher-txt.js'));
+    await cp(new URL('./pau-canonical.js', import.meta.url), join(directory, 'ui', 'pau-canonical.js'));
     const pauSeedData = await readFile(new URL('./pau-cv-seed-data.json', import.meta.url), 'utf8');
     const pauSeedScript = await readFile(new URL('./pau-cv-seed.js', import.meta.url), 'utf8');
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.json'), pauSeedData);
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.js'), pauSeedScript);
-    const nationalSeed = await readFile(new URL('./pau-national-seed-data.json', import.meta.url), 'utf8');
+    // Keep documentary models in the source audit, not the distributed catalogue.
+    const nationalSeed = JSON.stringify(JSON.parse(await readFile(new URL('./pau-national-seed-data.json', import.meta.url), 'utf8'))
+      .filter(exam => exam.model === 'Examen oficial'));
     const signatures = Object.fromEntries(JSON.parse(nationalSeed).flatMap(exam => exam.passages.map(passage => {
       const text = nationalSeedText(exam, passage);
       return [text.id, nationalSeedSignature(text)];
@@ -693,7 +725,7 @@ export function lexicalValuesForDocument(option) {
         '../ui/atl-pwa.js', '../ui/atl-bank-catalog.js', '../ui/atl-bank-review.js', '../ui/atl-bank-difficulty.js', '../ui/atl-bank-curriculum.js', '../ui/atl-bank-planner.js',
         '../ui/atl-bank-editorial-context.js', '../ui/atl-notebook-context.js', '../ui/atl-notebook-context-academic.js', '../../shared/latin-context-edit.js', '../../shared/latin-context-menu.js', '../../shared/latin-context-academic.js',
         '../core/atl-marked-latin.js', '../ui/atl-bank-vocabulary.js', '../ui/atl-pau-cv-seed.js', '../ui/atl-pau-cv-seed.json', '../ui/pau-national-seed.js', '../ui/atl-pau-national-seed.json',
-        '../ui/atl-pau-national-signatures.js', '../ui/pau-national-storage.js', '../../shared/text-usage.js');
+        '../ui/atl-pau-national-signatures.js', '../ui/pau-national-storage.js', '../ui/pau-canonical.js', '../../shared/text-usage.js');
     }
     await writeFile(workerPath, requiredPatch(worker, marker, marker + additions.map(path => JSON.stringify(path)).join(',') + ',', workerPath));
   }

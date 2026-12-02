@@ -92,15 +92,16 @@ function renderHome() {`);
   source = "import { importPauCv } from './atl-pau-cv-import.js';\n" + source;
   source = "import { downloadTeacherTxtTemplate, readTeacherTxt } from './teacher-txt.js';\n" + source;
   replace('        await composer.open();\n        wireButtons();', `        await composer.open();
+    const protect = async reason => (await import('../../../backup-store.js')).protectLocal(reason);
     try {
-        if (await installPauCvSeed({ repo, loadCombinedCorpus, validateCorpus, grammarCatalogue: allGrammarTags })) await reload();
+        if (await installPauCvSeed({ repo, loadCombinedCorpus, validateCorpus, grammarCatalogue: allGrammarTags, protect })) await reload();
     } catch (error) {
         console.warn('Banco inicial PAU CV:', error);
         M.toast('No se ha podido incorporar el banco inicial PAU CV. Tus datos no se han modificado.', 7000);
     }
     try {
         if (await installNationalSeed({ repo, loadCombinedCorpus, validateCorpus, grammarCatalogue: allGrammarTags,
-            signatures: nationalSeedSignatures })) await reload();
+            signatures: nationalSeedSignatures, protect })) await reload();
     } catch (error) {
         console.warn('Catálogo inicial de Selectividad:', error);
         M.toast('No se ha podido cargar el catálogo inicial de Selectividad.', 7000);
@@ -128,7 +129,7 @@ function renderHome() {`);
 }
 `;
   source = "import { importNationalPau } from './pau-national-import.js';\n" +
-    "import { appendNationalPassages } from './pau-national-storage.js';\n" + source;
+    "import { appendNationalPassages, isPauModel, groupPauDuplicates } from './pau-national-storage.js';\n" + source;
   source += `\nfunction openNationalPauImport() {
     importNationalPau({modal:(...args)=>M.modal(...args),toast:message=>M.toast(message),
       save:records=>writeSource(async()=>{
@@ -155,11 +156,85 @@ function renderHome() {`);
   source = "import { vocabularyEditor } from './atl-bank-vocabulary.js';\n" + source;
   source = "import { findTextUses, loadUsageIndex, recordedSourceIds, usageList } from '../../shared/text-usage.js';\n" + source;
   source = "import { notebookTexts } from '../core/editor-operations.js';\n" + source;
+  replace('    return new Set(corpus.notebooks.flatMap(book => book.textIds));',
+    '    return new Set([...corpus.notebooks.flatMap(book => book.textIds), ...corpus.texts.filter(text => text.selectividad).map(text => text.id)]);');
+  replace('            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))',
+    "            if (saved.corpus.texts.some(text => text.selectividad && unique.includes(text.id))) throw Error('No se puede eliminar una ficha de Selectividad.');\n            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))");
+  source = "import { readPauProgress, writePauProgress, updatePauProgress, pauProgressKey } from '../../../pau-progress.js';\n" + source;
   source += "\nwindow.atlNotebookFlush = () => composer.flush();\n";
   replace('        void startCuadernoPwa();', '');
   replace("    document.querySelector('body > header')?.append(control);\n    setTheme(saved);",
     "    document.querySelector('body > header')?.append(control);\n    window.atlSetTheme = setTheme;\n    setTheme(window.parent.document.documentElement.dataset.theme || saved);");
-  source += `\nwindow.atlOpenRelated = async (id, placementId, kind) => {
+  source += `\nwindow.atlUseBankText = async requested => {
+    await reload();
+    const text = corpus.texts.find(item => item.id === requested.id);
+    if (!text) throw Error('La ficha ya no está disponible en el banco.');
+    const content = el('div', 'atl-reader-actions');
+    const saved = notebooks.filter(item => item.edition.id !== WORKING_EDITION_ID);
+    let busy = false;
+    async function add(id) {
+        if (busy) return;
+        busy = true;
+        content.inert = true;
+        try {
+            await writeSource(async () => {
+                if (!await composer.flush()) throw Error('Hay cambios pendientes de guardar.');
+                const combined = await loadCombinedCorpus();
+                const latest = combined.texts.find(item => item.id === text.id);
+                if (!latest || isPauModel(latest)) throw Error('El texto ya no está disponible en el banco oficial.');
+                if (id) {
+                    await openNotebook(id);
+                } else {
+                    const title = window.prompt('Título del nuevo cuaderno');
+                    if (!title?.trim()) return;
+                    id = await composer.createNotebookNamed(title.trim());
+                    if (!id) throw Error('No se pudo crear el cuaderno.');
+                    currentId = id;
+                    rememberNotebook();
+                }
+                const edition = composer.activeEdition();
+                if (currentId !== id || edition?.id !== id) throw Error('No se pudo abrir el cuaderno.');
+                if (edition.excludedCourse && (latest.courseIds ?? []).includes(edition.excludedCourse))
+                    throw Error('El curso de este texto está excluido del cuaderno.');
+                const equivalents = new Set((groupPauDuplicates(combined.texts, pauCvIdentity).membersById.get(latest.id) ?? [latest]).map(item => item.id));
+                const existing = edition.placements.find(p => equivalents.has(p.source.sourceId));
+                if (existing) {
+                    await composer.selectPlacement(existing.id);
+                    M.toast('El texto ya estaba incluido; se ha abierto su versión del cuaderno.');
+                } else {
+                    if (!await composer.addSourceToNotebook(latest.id)) throw Error('No se pudo añadir el texto.');
+                    const placement = composer.activePlacement();
+                    if (placement && !placement.vocabulary.length)
+                        void enrichVocabulary(placement.text.latin, placement.id, id);
+                }
+                picker.close();
+                await reload();
+                render();
+            });
+        } catch (error) {
+            M.toast(error.message, 6500);
+        } finally {
+            busy = false;
+            content.inert = false;
+        }
+    }
+    for (const { edition } of saved) {
+        const row = el('div', 'row original-open-row');
+        row.append(el('span', '', edition.title + ' · ' + edition.placements.length + ' textos'),
+            button('Añadir', () => add(edition.id), 'hbtn'));
+        content.append(row);
+    }
+    content.append(button('Crear nuevo cuaderno', () => add(null), 'hbtn primary'));
+    const picker = M.modal('Usar para cuaderno', content, [{ label: 'Cancelar' }]);
+    picker.el.classList.add('atl-use-notebook-picker');
+    picker.el.setAttribute('role', 'dialog');
+    picker.el.setAttribute('aria-label', 'Usar para cuaderno');
+    picker.el.setAttribute('aria-modal', 'true');
+};
+function useBankText(text, destination) {
+    return window.parent.atlUseBankText(destination, text).catch(error => M.toast(error.message, 6500));
+}
+window.atlOpenRelated = async (id, placementId, kind) => {
     if (kind === 'histórico') {
         const { corpus } = await repo.load();
         const book = corpus.notebooks.find(item => item.id === id);
@@ -233,7 +308,7 @@ function scheduleBankAnalysis(texts, onResult = () => {}) {
 
 
 async function showTextUses(text) {
-    const matches = findTextUses(await loadUsageIndex(), text);
+    const matches = findTextUses(await loadUsageIndex(), text, undefined, pauGroups.membersById.get(text.id) ?? []);
     const modal = M.modal('Usos de «' + text.title + '»', usageList(matches, (document, placement) => {
         modal.close();
         window.parent.atlOpenRelated(document, placement).catch(error => M.toast(error.message, 6500));
@@ -251,32 +326,31 @@ function updateUseBadges(view) {
     }
 }
 
-// Progress is metadata, not a new revision of the Latin text.
+// Progress is a separate teacher-owned preference; no corpus writes.
+let pauProgress = new Map();
+let pauGroups = groupPauDuplicates([], pauCvIdentity);
+function pauIsDone(text) {
+    const members = pauGroups.membersById.get(text.id) ?? [text];
+    // Preserve all old marks. A group is done if any original was done;
+    // only a new explicit teacher action changes all its members.
+    return members.some(item => pauProgress.has(item.id) ? pauProgress.get(item.id).done : Boolean(item.selectividad?.hecho));
+}
 async function setPauDone(id, done) {
-    await writeSource(async () => {
-        const historical = await repo.load();
-        const editorial = await workspace.loadCorpus();
-        const update = current => {
-            let changed = false;
-            const texts = current.texts.map(text => {
-                if (!text.selectividad || (id !== null && text.id !== id) ||
-                    Boolean(text.selectividad.hecho) === done) return text;
-                changed = true;
-                const selectividad = { ...text.selectividad };
-                if (done) selectividad.hecho = true;
-                else delete selectividad.hecho;
-                return { ...text, selectividad };
-            });
-            return changed ? validateCorpus({ ...current, texts }) : current;
-        };
-        const nextHistorical = update(historical.corpus);
-        const nextEditorial = update(editorial.corpus);
-        if (nextHistorical !== historical.corpus) await repo.save(nextHistorical, historical.revision);
-        if (nextEditorial !== editorial.corpus) await workspace.saveCorpus(nextEditorial, editorial.revision);
-    });
-    await reload();
+    const latest = await loadCombinedCorpus();
+    const groups = groupPauDuplicates(latest.texts, pauCvIdentity);
+    const aliases = (groups.membersById.get(id) ?? []).map(item => item.id);
+    const next = updatePauProgress(readPauProgress(localStorage, latest.texts), latest.texts, id, done, aliases);
+    writePauProgress(localStorage, next);
+    pauProgress = new Map(next);
     render();
 }
+window.addEventListener('storage', event => {
+    if (event.key !== pauProgressKey || !corpus) return;
+    try {
+        pauProgress = new Map(readPauProgress(localStorage, corpus.texts));
+        if (document.getElementById('editor').dataset.atlReady && document.body.dataset.atlBank === 'true') render();
+    } catch (error) { M.toast('No se pudo leer el estado docente PAU: ' + error.message, 6500); }
+});
 function renderBank() {
     const bank = el('section', 'cuaderno-home-bank');`);
   replace('    home.append(bank);\n    return home;\n}', `    return bank;
@@ -302,6 +376,9 @@ function syncBankView() {
         void loadUsageIndex().then(entries => {
             if (request !== usageRequest) return;
             usedSourceIds = recordedSourceIds(corpus.texts, entries);
+            for (const text of pauGroups.active) {
+                if (pauGroups.membersById.get(text.id)?.some(item => usedSourceIds.has(item.id))) usedSourceIds.add(text.id);
+            }
             usesReady = true;
             usesUnavailable = false;
             updateUseBadges(bankView);
@@ -319,6 +396,8 @@ window.addEventListener('atl-view', () => {
 });`);
   replace('    [corpus, notebooks] = await Promise.all([loadCombinedCorpus(), workspace.listEditions()]);', `    const previous = corpus;
     [corpus, notebooks] = await Promise.all([loadCombinedCorpus(), workspace.listEditions()]);
+    pauGroups = groupPauDuplicates(corpus.texts, pauCvIdentity);
+    pauProgress = new Map(readPauProgress(localStorage, corpus.texts));
     if (previous) {
         const latinById = new Map(previous.texts.map(text => [text.id, text.latin]));
         scheduleBankAnalysis(corpus.texts.filter(text => latinById.get(text.id) !== text.latin &&
@@ -407,6 +486,7 @@ window.addEventListener('atl-view', () => {
             const primary = historical.corpus.texts.some(text => text.id === source.id);
             const loaded = primary ? historical : await workspace.loadCorpus();
             const current = loaded.corpus.texts.find(t => t.id === source.id);
+            if (current?.selectividad) throw Error('La ficha de Selectividad es de solo lectura.');
             const vocabulary = glossary.read();`);
   replace('            if (same) {', `            if (same && data.difficulty === (current.difficulty ?? null) && JSON.stringify(data.selectividad) === JSON.stringify(current.selectividad ?? null) &&
                 JSON.stringify(data.courseIds) === JSON.stringify(current.courseIds ?? [])) {`);
@@ -441,7 +521,7 @@ window.addEventListener('atl-view', () => {
     "            M.toast((saveCopy ? 'Versión nueva guardada; el original está protegido.' :\n                'Ficha del banco actualizada.') + reviewNotice);");
   replace("                'Ficha del banco actualizada.') + reviewNotice);\n        }",
     "                'Ficha del banco actualizada.') + reviewNotice);\n            });\n        }");
-  replace('function openBankTextEditor(source) {', 'function openBankTextEditor(source, onClose, navigation) {');
+  replace('function openBankTextEditor(source) {', 'function openBankTextEditor(source, onClose, navigation) {\n    if (source.selectividad) { M.toast("La ficha de Selectividad es de solo lectura."); return; }');
   replace("    form.append(save);\n    form.addEventListener('submit', event => { event.preventDefault(); save.click(); });\n    const modal = M.modal('Editar texto del banco', form, [{ label: 'Cancelar' }], { width: 'min(760px, 96vw)', noFocus: true });",
     `    const remove = button('Eliminar del banco', async () => {
         if (save.disabled) return;
@@ -712,7 +792,16 @@ window.addEventListener('atl-view', () => {
             edit(text) {
                 const state = { type: filter.value, query: search.value, limit: visible };
                 close();
-                openBankTextEditor(text, () => openDuplicateAudit(state));
+                if (text.selectividad) {
+                    const readOnly = () => { throw Error('La ficha de Selectividad es de solo lectura.'); };
+                    openBankReader({ texts: [text], selected: text, catalogue: allGrammarTags(corpus),
+                        modal: (...args) => M.modal(...args), edit: readOnly, tag: readOnly, remove: readOnly,
+                        usage: showTextUses, difficultyFor: item => assessBankDifficulty(item),
+                        isProtected: () => true,
+                        useExam: isPauModel(text) || pauGroups.hiddenIds.has(text.id) ? undefined : item => useBankText(item, 'examinator'),
+                        useNotebook: isPauModel(text) || pauGroups.hiddenIds.has(text.id) ? undefined : item => useBankText(item, 'cuadernos'),
+                        onClose: () => openDuplicateAudit(state), onError: error => M.toast(error.message, 7000) });
+                } else openBankTextEditor(text, () => openDuplicateAudit(state));
             }
         });
 ` + source.slice(afterPairs);
@@ -761,7 +850,8 @@ window.addEventListener('atl-view', () => {
     function searchText(text) {
         let result = searchable.get(text);
         if (result === undefined) {
-            result = foldLatin([text.title, text.latin, text.source.author ?? '', text.source.work ?? '', text.source.reference ?? ''].join(' '));
+            const copies = pauGroups.membersById.get(text.id) ?? [text];
+            result = foldLatin(copies.flatMap(item => [item.title, item.latin, item.source.author ?? '', item.source.work ?? '', item.source.reference ?? '']).join(' '));
             searchable.set(text, result);
         }
         return result;
@@ -816,7 +906,7 @@ window.addEventListener('atl-view', () => {
     function openPlanner() {
         showBankPlanner({
             read: async filtered => {
-                const texts = filtered ? currentResults() : corpus.texts;
+                const texts = filtered ? currentResults() : corpus.texts.filter(text => !isPauModel(text));
                 const saved = await bankAnalysisIndex(texts, catalogue, isRejectedProposal);
                 return { texts, catalogue, automatic: new Map([...saved].map(([id, review]) => [id, review.automatic])),
                     pendingAnalyses: texts.some(text => !saved.get(text.id)?.current) };
@@ -881,8 +971,8 @@ window.addEventListener('atl-view', () => {
         const referenceNeedle = foldLatin(reference);`);
   replace("            const author = t.source.author?.trim() ?? '';", `            const author = t.source.author?.trim() ?? '';
             if (difficultySelect.value && String(difficultyFor(t).level) !== difficultySelect.value) return false;
-            if (!matchesSelectividad(t, examYear, examCommunity, exam, excludeExam)) return false;
-            if (examProgress && (!t.selectividad || Boolean(t.selectividad.hecho) !== (examProgress === 'done'))) return false;
+            if (isPauModel(t) || !matchesSelectividad(t, examYear, examCommunity, exam, excludeExam)) return false;
+            if (examProgress && (!t.selectividad || pauIsDone(t) !== (examProgress === 'done'))) return false;
             if (work && t.source.work?.trim() !== work) return false;
             if (course === 'unassigned' ? (t.courseIds ?? []).length > 0 :
                 course && !(t.courseIds ?? []).includes(course)) return false;
@@ -948,19 +1038,21 @@ window.addEventListener('atl-view', () => {
             }
             cardMeta.append(difficulty);
             read.append(cardMeta);
-            read.title = 'Editar ficha';
+            read.title = text.selectividad ? 'Consultar ficha de Selectividad' : 'Editar ficha';
             read.dataset.sourceId = text.id;
             const restoreFocus = () => {
                 const current = [...document.querySelectorAll('.atl-bank-card')].find(item => item.dataset.sourceId === text.id);
                 current?.focus({ preventScroll: true });
             };
             const navigation = { results: () => currentResults().filter(item => Boolean(item.selectividad) === Boolean(text.selectividad)) };
-            read.addEventListener('click', () => openBankTextEditor(text, restoreFocus, navigation));
+            read.addEventListener('click', () => text.selectividad ? openReader() : openBankTextEditor(text, restoreFocus, navigation));
             const openReader = () => openBankReader({
                 texts: navigation.results(), selected: text, catalogue, modal: (...args) => M.modal(...args),
                 edit: item => openBankTextEditor(item, restoreFocus, navigation), tag: item => tagBankText(item, restoreFocus, navigation), remove: removeBankText, usage: showTextUses,
                 pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 isProtected: item => protectedIds.has(item.id),
+                useExam: item => useBankText(item, 'examinator'), useNotebook: item => useBankText(item, 'cuadernos'),
+                relatedTexts: item => pauGroups.membersById.get(item.id)?.filter(copy => copy.id !== item.id) ?? [],
                 onClose: restoreFocus,
                 onError: error => M.toast(String(error), 7000)
             });

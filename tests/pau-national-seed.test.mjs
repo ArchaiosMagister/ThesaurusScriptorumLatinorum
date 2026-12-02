@@ -8,7 +8,9 @@ import { nationalExamTextIdentity } from '../scripts/pau-national-storage.js';
 
 const exams = JSON.parse(await readFile(new URL('../scripts/pau-national-seed-data.json',import.meta.url),'utf8'));
 const passages = exams.flatMap(exam => exam.passages.map(passage => nationalSeedText(exam,passage)));
-const signatures = Object.fromEntries(passages.map(text => [text.id,nationalSeedSignature(text)]));
+const officialExams = exams.filter(exam => exam.model === 'Examen oficial');
+const officialPassages = passages.filter(text => text.selectividad.model === 'Examen oficial');
+const signatures = Object.fromEntries(officialPassages.map(text => [text.id,nationalSeedSignature(text)]));
 
 test('cada comunidad tiene fichas con convocatoria, evidencia y dificultad reproducibles', () => {
   assert.deepEqual([...new Set(passages.map(text => text.selectividad.community))].sort(),
@@ -40,18 +42,32 @@ test('cada comunidad tiene fichas con convocatoria, evidencia y dificultad repro
 test('el catálogo evita el mismo examen ya guardado y rechaza datos incompletos', () => {
   const catalogue = [...new Set(passages.flatMap(text => text.tagIds))]
     .map(id => ({id,label:id,kind:'catalogue',parentId:null}));
-  const first = passages[0];
+  const first = officialPassages[0];
   const own = {...first,id:'own.pau',title:'Mi edición',tagIds:[]};
   const corpus = {schemaVersion:1,texts:[own],tags:[],notebooks:[]};
-  const prepare = (input, data = exams) => prepareNationalSeed(input,input,data,value=>value,catalogue,signatures);
+  const prepare = (input, data = officialExams) => prepareNationalSeed(input,input,data,value=>value,catalogue,signatures);
   const after = prepare(corpus);
-  assert.equal(after.texts.length,passages.length);
+  assert.equal(after.texts.length,officialPassages.length);
   assert.equal(after.texts[0],own);
   assert.ok(!after.texts.some(text => text.id === first.id));
   const deletion = {...after,texts:after.texts.slice(1)};
   assert.equal(prepare(deletion),deletion);
-  assert.throws(() => prepare(corpus,exams.slice(1)),/incompleto/u);
-  const corrupted = structuredClone(exams);
+  assert.throws(() => prepare(corpus,officialExams.slice(1)),/incompleto/u);
+  const corrupted = structuredClone(officialExams);
   corrupted[0].passages[0].latin += ' Error.';
   assert.throws(() => prepare(corpus,corrupted),/Ficha de Selectividad inválida/u);
+});
+
+test('la migración retira modelos no referenciados y conserva fuentes históricas', () => {
+  const models = passages.filter(text => text.selectividad.model === 'Modelo orientativo');
+  assert.equal(models.length, 10);
+  const catalogue = [...new Set(passages.flatMap(text => text.tagIds))].map(id => ({id,label:id,kind:'catalogue',parentId:null}));
+  const old = {schemaVersion:1, texts:[...officialPassages,...models], tags:catalogue, notebooks:[], pauNationalSeedVersion:1};
+  const prepare = input => prepareNationalSeed(input,input,officialExams,value=>value,catalogue,signatures);
+  const clean = prepare(old);
+  assert.equal(clean.texts.length,officialPassages.length);
+  assert.equal(prepare(clean),clean);
+  const linked = prepare({...old,notebooks:[{id:'historical',textIds:[models[0].id]}]});
+  assert.equal(linked.texts.filter(text=>text.selectividad.model==='Modelo orientativo').length,1);
+  assert.ok(linked.texts.some(text=>text.id===models[0].id));
 });

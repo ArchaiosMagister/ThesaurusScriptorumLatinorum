@@ -116,8 +116,8 @@ export function modernizeBank(source) {
     examFields.append(filters.examLabel, filters.excludeExamLabel, bankField('Año de Selectividad', filters.examYear, ''),
         bankField('Comunidad autónoma', filters.examCommunity, ''), bankField('Estado', filters.examProgress, ''));
     const progressBar = el('div', 'atl-pau-progress');
-    const pauTexts = corpus.texts.filter(text => text.selectividad);
-    const doneCount = pauTexts.filter(text => text.selectividad.hecho).length;
+    const pauTexts = corpus.texts.filter(text => text.selectividad && !isPauModel(text));
+    const doneCount = pauTexts.filter(pauIsDone).length;
     const progressSummary = el('span', 'small muted', doneCount + ' de ' + pauTexts.length + ' textos hechos');
     const resetDone = button('Reiniciar todos los «Hecho»', async () => {
         if (!window.confirm('¿Desmarcar todos los textos de Selectividad hechos para empezar un nuevo curso? No se borrará ningún texto ni etiqueta.')) return;
@@ -227,7 +227,7 @@ export function modernizeBank(source) {
             if (text.selectividad) {
                 const done = el('input');
                 done.type = 'checkbox';
-                done.checked = Boolean(text.selectividad.hecho);
+                done.checked = pauIsDone(text);
                 done.setAttribute('aria-label', 'Hecho: ' + text.title);
                 const doneLabel = el('label', 'atl-pau-done');
                 doneLabel.append(done, el('span', '', 'Hecho'));
@@ -243,7 +243,7 @@ export function modernizeBank(source) {
                 });
                 actions.append(doneLabel);
             }
-            actions.append(readAction, tagAction, selection);
+            actions.append(readAction, button('Usar como examen', () => useBankText(text, 'examinator'), 'tbtn sm'),\n                button('Usar para cuaderno', () => useBankText(text, 'cuadernos'), 'tbtn sm'));\n            if (!text.selectividad) actions.append(tagAction);\n            actions.append(selection);
             footer.append(actions);`);
   replace("                if (item) chips.append(el('span', 'grammar-chip', item.label));", `                if (item) {
                     const chip = button(item.label, () => filters.toggleTag(id), 'grammar-chip atl-bank-tag-chip');
@@ -342,7 +342,7 @@ export function modernizeBank(source) {
     if (editor.split(from).length !== 2) throw Error('Revisar navegación de etiquetas: ' + from);
     editor = editor.replace(from, () => to);
   };
-  tagReplace('function tagBankText(text) {', 'function tagBankText(text, onClose, navigation) {');
+  tagReplace('function tagBankText(text) {', 'function tagBankText(text, onClose, navigation) {\n    if (text.selectividad) { M.toast("La ficha de Selectividad es de solo lectura."); return; }');
   tagReplace('    const reviewReady = bankReviewKey(text).then(key => {',
     "    const initialTags = JSON.stringify([...selected].sort());\n" +
     "    const decisionFingerprint = () => JSON.stringify([[...rejected].sort(), [...corrected].sort(([a], [b]) => a.localeCompare(b))]);\n" +

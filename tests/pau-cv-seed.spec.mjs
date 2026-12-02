@@ -4,7 +4,7 @@ import { isolateBank } from './isolated-bank.mjs';
 
 test.beforeEach(async ({context}) => isolateBank(context, ['national']));
 
-test('el banco inicial PAU CV se instala una vez, persiste y respeta las bajas',async({page})=>{
+test('el banco inicial PAU CV se instala una vez, persiste y protege las fichas',async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/');
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
@@ -22,21 +22,19 @@ test('el banco inicial PAU CV se instala una vez, persiste y respeta las bajas',
  await expect(card).toHaveCount(1);
  await card.click();
  const modal=frame.locator('.modal').last();
- await expect(modal.getByRole('textbox',{name:'Título didáctico'})).toHaveValue('CATÓN RECIBE EL GOBIERNO DE LA HISPANIA CITERIOR');
- await expect(modal.locator('.atl-edit-latin-render')).toContainText('quæstor fuerat');
- await expect(modal.getByRole('textbox',{name:'Texto latino',exact:true})).toHaveValue(/quaestor fuerat/);
- await expect(modal.locator('.atl-edit-notes textarea')).toHaveValue(/PAU CV · JUNIO 2006 · Opción A/);
- await modal.getByRole('button',{name:'Cancelar',exact:true}).click();
+ await expect(modal.getByRole('heading',{name:'CATÓN RECIBE EL GOBIERNO DE LA HISPANIA CITERIOR'})).toBeVisible();
+ await expect(modal.locator('.atl-reader-latin')).toContainText(/qu(?:æ|ae)stor fuerat/);
+ await expect(modal.getByRole('button',{name:'Editar ficha',exact:true})).toBeHidden();
+ await modal.getByRole('button',{name:'Volver al listado',exact:true}).click();
  await bank.getByRole('searchbox',{name:/Buscar/}).first().fill('');
  await page.reload();
  await expect(bank.getByText('Mostrando 88 de 88 textos', {exact:true})).toBeVisible();
  await bank.getByRole('searchbox',{name:/Buscar/}).first().fill('CATÓN RECIBE EL GOBIERNO');
  await card.click();
- page.once('dialog',prompt=>prompt.accept());
- await modal.getByRole('button',{name:'Eliminar del banco',exact:true}).click();
- await expect(modal).toBeHidden();
+ await expect(modal.getByRole('button',{name:'Quitar del banco',exact:true})).toBeHidden();
+ await modal.getByRole('button',{name:'Volver al listado',exact:true}).click();
  await page.reload();
- await expect(bank.getByText('Mostrando 87 de 87 textos',{exact:true})).toBeVisible();
+ await expect(bank.getByText('Mostrando 88 de 88 textos',{exact:true})).toBeVisible();
 });
 
 test('una ficha PAU guardada con el nombre anterior se normaliza sin perder datos',async({page})=>{
@@ -100,10 +98,10 @@ test('orden por año PAU y convocatoria visible en las tarjetas y la ficha',asyn
  await sort.selectOption('exam-year-desc');
  await expect(first).toContainText('Selectividad · 2026 · Ordinaria · Opción A');
  await first.click();
- await expect(frame.locator('.modal').last().getByText('Convocatoria: Ordinaria · Opción A',{exact:true})).toBeVisible();
+ await expect(frame.locator('.modal').last().locator('.atl-reader-exam').filter({hasText:'Ordinaria · Opción A'})).toBeVisible();
 });
 
-test('una copia integral con bajas PAU sustituye el banco de fábrica sin resucitar fichas',async({page,browser})=>{
+test('una copia integral antigua no puede retirar una ficha del catálogo PAU de fábrica',async({page,browser})=>{
  await isolateAnalysis(page.context());
  await page.goto('/ThesaurusScriptorumLatinorum/');
  const frame=page.frameLocator('#panel-cuaderno iframe');
@@ -135,7 +133,7 @@ test('una copia integral con bajas PAU sustituye el banco de fábrica sin resuci
   },backup);
   expect(result).toEqual({replacement:true,conflicts:[]});
   await target.reload();
-  await expect(targetBank.getByText('Mostrando 87 de 87 textos',{exact:true})).toBeVisible();
+  await expect(targetBank.getByText('Mostrando 88 de 88 textos',{exact:true})).toBeVisible();
  } finally {await context.close();}
 });
 

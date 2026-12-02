@@ -1531,6 +1531,14 @@ test('la auditoría agrupa fichas por coincidencia y permite eliminar desde el e
   await expect(first.locator(':scope > details')).not.toHaveAttribute('open', '');
   await expect(second.locator(':scope > details')).toHaveAttribute('open', '');
   await expect(second.locator('summary').first()).toBeFocused();
+  await expect(second.getByRole('button', { name: 'Editar «Copia B»' })).toHaveCount(0);
+  await second.getByRole('button', { name: 'Consultar «Copia B»' }).click();
+  const pauReader = frame.locator('.modal').last();
+  await expect(pauReader.locator('.atl-reader-latin')).toHaveText('Secunda lux orta est.');
+  await expect(pauReader.getByRole('button', { name: 'Editar ficha', exact: true })).toBeHidden();
+  await expect(pauReader.getByRole('button', { name: 'Usar como examen', exact: true })).toBeVisible();
+  await pauReader.getByRole('button', { name: 'Volver al listado' }).click();
+  await expect(audit.getByRole('combobox', { name: 'Tipo de coincidencia' })).toHaveValue('identical');
   await identical.getByRole('button', { name: 'Editar «Dos»' }).click();
   const editor = frame.locator('.modal').last();
   const remove = editor.getByRole('button', { name: 'Eliminar del banco' });
@@ -2563,8 +2571,9 @@ test('una restauración más nueva fallida revierte los almacenes ya escritos', 
     await repo.save({...corpus,texts:corpus.texts.map(t=>({...t,title:t.title+' nuevo'}))},revision);
     localStorage.setItem('atl-v1:examinator.asig','Actualizada');
     const newer=await captureBackup();
-    const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('atl-v1:cuaderno-textos-latinos',1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
-    await new Promise((resolve,reject)=>{const tx=db.transaction('corpus','readwrite');tx.objectStore('corpus').put(initial.payload.databases['atl-v1:cuaderno-textos-latinos'].corpus[0][1]);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
+    const {PAU_DATABASE_VERSION,pauTransaction,pauObjectStore}=await import('./pau-storage.js');
+    const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('atl-v1:cuaderno-textos-latinos',PAU_DATABASE_VERSION);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    await new Promise((resolve,reject)=>{const tx=pauTransaction(db,'corpus','readwrite');pauObjectStore(tx,'corpus').put(initial.payload.databases['atl-v1:cuaderno-textos-latinos'].corpus[0][1]);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
     db.close();
     localStorage.setItem('atl-v1:examinator.asig','Inicial');
     localStorage.setItem('atl-v1:backup-ancestry',initialAncestry);
