@@ -75,14 +75,38 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
       pdf=await (await window.EXPdf.generate(html)).slice(0,5).text();
     }
     return {html,pdf,xml:await word.file('word/document.xml').async('string'),
-      marks:M.S.subr.map(mark=>mark.toks.map(index=>M.S.tokens[index].w)).flat()};
+      marks:M.S.subr.map(mark=>mark.toks.map(index=>M.S.tokens[index].w)).flat(), questions:M.Exam.questionList(M.S)};
   },testInfo.project.name==='iPad');
   if (testInfo.project.name==='iPad') expect(document.pdf).toBe('%PDF-');
   expect(document.marks).toEqual(['aquam']);
   expect(document.html).toContain('lignum');
   expect(document.xml).toContain('lignum');
-  expect(document.xml).not.toContain('Análisis sintáctico del texto');
-  expect(document.xml).not.toContain('Latinismos:');
+  expect(document.questions).toEqual(['Traducción del texto.','Análisis morfológico de las palabras subrayadas.','Léxico.']);
+  for (const rendered of [document.html,document.xml]) {
+    expect(rendered).not.toContain('Análisis sintáctico');
+    expect(rendered).not.toContain('Latinismos:');
+    expect(rendered).toContain('Análisis morfológico de las palabras subrayadas.');
+  }
+  const selection=await root.evaluate(async()=>{
+    const {M}=window, S=M.S, exact=S.texto;
+    const previous=S.atlSyntax;
+    try {
+      S.atlSyntax={startUtf16:0,endUtf16:exact.length,exact};
+      const html=M.Exam.printDoc(S);
+      const word=await window.JSZip.loadAsync(await M.Exam.docx(S),{base64:true});
+      const questions=M.Exam.questionList(S);
+      S.atlSyntax={startUtf16:0,endUtf16:exact.length,exact:'Texto que ya no coincide.'};
+      const stale=M.Exam.questionList(S);
+      return {html,xml:await word.file('word/document.xml').async('string'),questions,stale};
+    } finally {if(previous===undefined) delete S.atlSyntax; else S.atlSyntax=previous;}
+  });
+  const selectedQuestion='Análisis sintáctico de la siguiente oración del texto traducido.';
+  expect(selection.questions).toEqual([document.questions[0],selectedQuestion,...document.questions.slice(1)]);
+  expect(selection.stale).toEqual(document.questions);
+  expect(selection.html).toContain(selectedQuestion);
+  expect(selection.html).toContain('class="syntaxSentence"');
+  expect(selection.xml).toContain(selectedQuestion);
+  expect(selection.xml).not.toContain('Análisis sintáctico del texto');
 
 });
 
