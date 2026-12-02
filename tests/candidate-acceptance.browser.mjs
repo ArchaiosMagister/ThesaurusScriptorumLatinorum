@@ -42,12 +42,15 @@ test('la candidata incorpora el banco y conserva las acciones inmutables PAU',as
  await expect(reader.getByRole('button',{name:'Usar como examen'})).toBeVisible();
  await expect(reader.getByRole('button',{name:'Usar para cuaderno'})).toBeVisible();
  await frame.getByRole('button',{name:'Volver al listado'}).click();
- const done=cards.first().getByRole('checkbox',{name:/Hecho:/});
+ const done=bank.getByRole('checkbox',{name:/^Hecho:/}).first();
+ const progressName=await done.getAttribute('aria-label');
+ expect(progressName).toBeTruthy();
  await done.check();
  await expect(done).toBeChecked();
+ await expect(done).toBeEnabled();
  await page.reload();
  await bank.getByRole('button',{name:'Selectividad',exact:true}).click();
- await expect(cards.first().getByRole('checkbox',{name:/Hecho:/})).toBeChecked();
+ await expect(bank.getByRole('checkbox',{name:progressName,exact:true})).toBeChecked();
  expect((await state(frame)).count).toBe(expected);
 });
 test('el creador trimestral abre con el banco incorporado',async({page})=>{
