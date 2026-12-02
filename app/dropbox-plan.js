@@ -26,20 +26,38 @@ export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = 
     const changedRemotely = oldHash === undefined ? remoteHash !== null : remoteHash !== oldHash;
     const choice = typeof preference === 'function' ? preference(id) : preference;
     if (changedLocally && changedRemotely && !choice) {
-      const title = localRows.get(id)?.title ?? remoteRows.get(id)?.title ?? id;
+      const localRow = localRows.get(id), remoteRow = remoteRows.get(id);
+      const title = localRow?.title ?? remoteRow?.title ?? id;
+      const details = {
+        local: describeSyncRecord(localRow, id, oldHash === undefined),
+        remote: describeSyncRecord(remoteRow, id, oldHash === undefined)
+      };
       if (typeof conflict === 'function') {
         const error = new SyncConflict(conflict(id));
         error.item = id;
+        error.details = details;
         throw error;
       }
-      if (conflict) throw new SyncConflict(conflict);
-      throw new SyncConflict('El uso del examen «' + title + '» cambió o se eliminó en ambos dispositivos. Se han conservado las dos versiones.');
+      const error = new SyncConflict(conflict || 'El uso del examen «' + title + '» cambió o se eliminó en ambos dispositivos. Se han conservado las dos versiones.');
+      error.item=id; error.details=details; throw error;
     }
     const useLocal = changedLocally && (!changedRemotely || choice === 'local');
     const winner = useLocal ? localRows : remoteRows;
     if (winner.has(id)) merged.set(id, winner.get(id));
   }
   return [...merged].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+}
+
+function describeSyncRecord(record,id,newRecord) {
+  if (!record) return 'Eliminado o ausente';
+  const row=record.row?.edition ?? record;
+  const title=row.title || row.label || row.name || row.textId || row.snapshot?.titulo || '';
+  const src=row.source || {};
+  const reference=[src.author,src.work,src.reference].filter(Boolean).join(', ');
+  const exam=row.selectividad;
+  const pau=exam?[exam.community,exam.year,exam.session,exam.option].filter(Boolean).join(' · '):'';
+  const changed=newRecord?'Alta distinta':'Modificado';
+  return [changed,title||String(id),reference,pau].filter(Boolean).join(' — ');
 }
 
 /** Una sincronización interrumpida solo puede reanudarse sobre estados conocidos. */
@@ -118,7 +136,7 @@ export async function mergeEditorParts(local, remote, baseline, fingerprint, pre
   const hashes = new Map(await Promise.all([...left.parts, ...right.parts]
     .map(async ([, row]) => [row, await fingerprint(row)])));
   const merged = mergeUsages(left.parts, right.parts, new Map(baseline), row => hashes.get(row),
-    key => 'Cambió o se eliminó en ambos dispositivos: ' + keyTitle(key, left.parts, right.parts), preference);
+    key => 'Conflicto de ' + keyTitle(key, left.parts, right.parts) + ': cambió o se eliminó en ambos dispositivos', preference);
   for (const [key, value] of merged) {
     const [name, field, id] = JSON.parse(key);
     const stores = left.remainder[name];
@@ -142,7 +160,9 @@ export async function mergeEditorParts(local, remote, baseline, fingerprint, pre
 
 function keyTitle(key, local, remote) {
   const row = local.find(([id]) => id === key)?.[1] ?? remote.find(([id]) => id === key)?.[1];
-  return row?.row?.edition?.title ?? row?.title ?? row?.label ?? JSON.parse(key)[2];
+  const [,kind,id]=JSON.parse(key);
+  const labels={texts:'ficha del banco',notebooks:'cuaderno',edition:'cuaderno',tags:'etiqueta gramatical',textRevisions:'revisión de ficha'};
+  return (labels[kind] || 'registro') + ' «' + (row?.row?.edition?.title ?? row?.title ?? row?.label ?? id) + '»';
 }
 
 /** Solo se omite la descarga sobre una revisión y huella previamente verificadas. */

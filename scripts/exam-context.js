@@ -26,14 +26,14 @@ function read(state, literature) {
     texto: state.texto, subr: state.subr, atlSpelling: state.atlSpelling ?? [],
     atlContextPending: state.atlContextPending ?? null, textAnalyzed: state.textAnalyzed,
     tokens: state.tokens, vocabItems: state.vocabItems, prev: state.prev, evol: state.evol, pref: state.pref, latin: state.latin,
-    atlQuestionAnchors: state.atlQuestionAnchors ?? []
+    atlQuestionAnchors: state.atlQuestionAnchors ?? [], atlSyntax: state.atlSyntax ?? null
   };
 }
 
 function key(snapshot) {
   return JSON.stringify([snapshot.texto, snapshot.atlSpelling, snapshot.subr.map(mark => mark.toks.length ?
     [mark.cat, tokenMark(mark, snapshot), mark.manual, mark.lemmaId, mark.analysis] : mark.anchor),
-    snapshot.prev?.map(entry => [entry.txt, entry.n, entry.lplain]), snapshot.evol, snapshot.pref, snapshot.latin, snapshot.atlQuestionAnchors,
+    snapshot.prev?.map(entry => [entry.txt, entry.n, entry.lplain]), snapshot.evol, snapshot.pref, snapshot.latin, snapshot.atlQuestionAnchors, snapshot.atlSyntax,
     snapshot.vocabItems?.filter(item => item.manual || item.eHead || item.eTrad || item.eNote)]);
 }
 
@@ -76,6 +76,7 @@ function reanchor(state, change, literature) {
     if (entry.txt) invalid++;
     return clearPrev(entry);
   });
+  if (state.atlSyntax) { const projected = project(state.atlSyntax); next.atlSyntax = projected[0] ?? null; if (!next.atlSyntax) invalid++; }
   invalid += reanchorExamExercises(state, next, change);
   next.atlContextPending = change.latin;
   return { next, invalid };
@@ -87,6 +88,13 @@ function uniqueAnchor(anchor, latin, before) {
       before.indexOf(anchor.exact, anchor.startUtf16 + 1) !== -1 ||
       latin.indexOf(anchor.exact, start + 1) !== -1) return null;
   return { start, end: start + anchor.exact.length };
+}
+
+export function moveSyntax(state, latin) {
+  if (!state.atlSyntax) return 0;
+  const range = uniqueAnchor(state.atlSyntax, latin, state.texto);
+  state.atlSyntax = range ? span(latin,range) : null;
+  return range ? 0 : 1;
 }
 
 export function conservativeExamFormatting(state, latin) {
@@ -101,7 +109,7 @@ export function conservativeExamFormatting(state, latin) {
   state.atlSpelling = move(state.atlSpelling ?? []);
   const invalid = state.atlQuestionAnchors?.length ?
     reanchorExamExercises(state, state, { latin }, (_, mark) => uniqueAnchor(mark, latin, state.texto)) : 0;
-  return before.length - editorial.length + invalid;
+  return before.length - editorial.length + invalid + moveSyntax(state, latin);
 }
 
 export function exactExamTokens(previous, next) {

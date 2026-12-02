@@ -111,3 +111,17 @@ test('restauración y sincronización comparten la cola y la liberan incluso ant
   await withWorkspaceLock(() => {}, locks);
   assert.deepEqual(names, ['atl-v1:dropbox', 'atl-v1:dropbox']);
 });
+
+
+test('Dropbox identifica la ficha PAU y distingue una baja de una edición', async () => {
+  const editor = texts => ({bank:{corpus:[['current',{revision:1,corpus:{texts}}]]}});
+  const row={id:'pau-1',title:'Pasaje de César',source:{author:'César',work:'De bello Gallico'},selectividad:{community:'Comunidad Valenciana',year:2025}};
+  const hash=async data=>JSON.stringify(data);
+  const base=await fingerprintEditorParts(editor([row]),hash);
+  await assert.rejects(mergeEditorParts(editor([]),editor([{...row,title:'Pasaje revisado'}]),base,hash), error=>{
+    assert.match(error.message,/ficha del banco.*Pasaje revisado/);
+    assert.equal(error.details.local,'Eliminado o ausente');
+    assert.match(error.details.remote,/César, De bello Gallico.*Comunidad Valenciana.*2025/);
+    return true;
+  });
+});

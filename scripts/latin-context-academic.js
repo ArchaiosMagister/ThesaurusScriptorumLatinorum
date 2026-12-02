@@ -45,8 +45,8 @@ export function academicActions(field, text, range, point, config) {
       throw new Error('El texto ha cambiado. Vuelve a seleccionar el fragmento.');
   };
   if (config.consult) menu.push(['Consultar Collatinus', () => config.consult(range, point)]);
-  if (single && config.propose && config.saveVocabulary) menu.push(['Añadir al vocabulario', async () => {
-    const panel = openContextPanel(field, range, point, 'Añadir al vocabulario');
+  if (single && config.propose && config.saveVocabulary) menu.push([config.vocabularyLabel || 'Añadir al vocabulario', async () => {
+    const panel = openContextPanel(field, range, point, config.vocabularyLabel || 'Añadir al vocabulario');
     const pending = element('p', 'Consultando el vocabulario local…');
     panel.body.append(pending);
     let proposal;

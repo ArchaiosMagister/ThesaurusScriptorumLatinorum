@@ -1,0 +1,146 @@
+name: Protocolo común de validación
+
+on:
+  workflow_call:
+    inputs:
+      prepare-pages:
+        description: Preparar el artefacto de Pages solo tras superar todas las pruebas
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CRITICAL_TESTS: 'la ficha Collatinus|lote de Selectividad, revisión manual, exclusión y duplicados'
+
+jobs:
+  unit:
+    name: Pruebas unitarias
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+
+  build:
+    name: Compilación e integración
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            vendor/cuaderno/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: node --test tests/*.integration.mjs
+      - run: npm test && npm run test:ipad-selection && node tests/collatinus-grammar-integration.mjs
+        working-directory: vendor/cuaderno
+      # El tar conserva los archivos ocultos y evita recomprimir los recursos en cada servidor.
+      - name: Empaquetar la compilación validada
+        run: |
+          tar -C dist -cf - . | gzip -1 > "$RUNNER_TEMP/thesaurus-dist.tar.gz"
+          cd "$RUNNER_TEMP"
+          sha256sum thesaurus-dist.tar.gz > thesaurus-dist.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thesaurus-dist
+          path: |
+            ${{ runner.temp }}/thesaurus-dist.tar.gz
+            ${{ runner.temp }}/thesaurus-dist.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  webkit:
+    name: WebKit (${{ matrix.suite }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [prioritarias, '1-de-3', '2-de-3', '3-de-3']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: thesaurus-dist
+          path: ${{ runner.temp }}
+      - name: Restaurar exactamente la compilación validada
+        run: |
+          (cd "$RUNNER_TEMP" && sha256sum -c thesaurus-dist.sha256)
+          rm -rf dist
+          mkdir -p dist
+          tar -xzf "$RUNNER_TEMP/thesaurus-dist.tar.gz" -C dist
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps webkit
+      # La prueba prioritaria se ejecuta una sola vez; los tres shards cubren el complemento.
+      # No se modifica la concurrencia interna ni se habilitan reintentos.
+      - name: Ejecutar pruebas de navegador
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          case "$SUITE" in
+            prioritarias)
+              npm run test:webkit -- --workers=2 --grep "$CRITICAL_TESTS"
+              ;;
+            1-de-3|2-de-3|3-de-3)
+              npm run test:webkit -- --workers=2 --grep-invert "$CRITICAL_TESTS" --shard="${SUITE%%-*}/3"
+              ;;
+            *) exit 1 ;;
+          esac
+      - name: Conservar evidencias de fallos de navegador
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-failures-${{ matrix.suite }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+  package:
+    name: Preparar artefacto certificado de Pages
+    if: inputs.prepare-pages
+    needs: [unit, build, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: thesaurus-dist
+          path: ${{ runner.temp }}
+      - name: Verificar y recuperar la compilación sometida a pruebas
+        run: |
+          (cd "$RUNNER_TEMP" && sha256sum -c thesaurus-dist.sha256)
+          mkdir -p dist
+          tar -xzf "$RUNNER_TEMP/thesaurus-dist.tar.gz" -C dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist

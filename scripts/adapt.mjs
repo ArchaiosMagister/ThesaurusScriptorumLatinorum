@@ -1,3 +1,4 @@
+import { editorialEditor, editorialRender, editorialMotor, editorialVocabulary } from './exam-editorial-improvements.mjs';
 import { integrateContextNotebookPreview, integrateContextNotebookWord } from './notebook-context-render.mjs';
 import { integrateNotebookContextCard, integrateExamContextCard } from './context-reading-card.mjs';
 import { integrateBankContextAcademic, integrateBankSpanValidation, integrateBankSpanWrites, integrateNotebookExerciseValidation,
@@ -487,7 +488,7 @@ export function lexicalValuesForDocument(option) {
       .replace("const S = M.S, box = $('#editor .q4'); if (!box) return;",
         "const S = M.S, box = $('#editor .q4'); if (!box) return;\n    const editor = $('#editor'), scrollTop = editor.scrollTop;")
       .replace("    $$('select[data-q=prevn]', box).forEach", match => "    editor.scrollTop = scrollTop;\n" + match);
-    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), integrateContextExam(editor));
+    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), editorialEditor(integrateContextExam(editor)));
     const renderFile = join(directory, 'js', 'render.js');
     const rendering = integrateExamContextRender((await readFile(renderFile, 'utf8')).replace(
       ' }))\n      .sort((a, b) => coll.compare(a.txt, b.txt));', ' }));'));
@@ -508,6 +509,7 @@ export function lexicalValuesForDocument(option) {
       .replace("k === 3 ? \`<ol", "(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ? \`<ol")
       .replace('const last = k === 3;', 'const last = k === (S.atlNationalPau ? E.q4(S).length - 1 : 3);')
       .replace("{ t: '5.', b: true }", "{ t: S.atlNationalPau ? (E.questionList(S).length + 1) + '.' : '5.', b: true }"));
+    await writeFile(renderFile, editorialRender(await readFile(renderFile, 'utf8')));
     const nativeStart = await readFile(join(directory, 'js', 'start.js'), 'utf8');
     const start = nativeStart.replace("    const data = JSON.stringify(Object.assign({ examinator: 1 }, M.S));", `    const current = M.S;
     if (M.atlRecordExam && typeof current.atlArchiveId !== 'string') current.atlArchiveId = crypto.randomUUID();
@@ -603,8 +605,12 @@ export function lexicalValuesForDocument(option) {
 `);
     if (proposals === originalProposals) throw new Error('Revisar el sorteo fonético de Examinator.');
     await writeFile(join(directory, 'js', 'atl-exam-propose.js'), proposals);
+    const motorPath = join(directory, 'js', 'motor.js');
+    const vocabularyPath = join(directory, 'js', 'vocabulario.js');
+    await writeFile(motorPath, editorialMotor(await readFile(motorPath, 'utf8')));
+    await writeFile(vocabularyPath, editorialVocabulary(await readFile(vocabularyPath, 'utf8')));
     examRevision = createHash('sha256').update(editor).update(morphology).update(bankScript).update(start).update(usage).update(lists).update(library)
-      .update(filters).update(proposals)
+      .update(filters).update(proposals).update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
       .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI)
       .digest('hex').slice(0, 12);
   }

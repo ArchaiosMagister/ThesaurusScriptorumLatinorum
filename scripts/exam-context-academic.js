@@ -44,7 +44,7 @@ export function examAcademic(field, exam, literature, callbacks, range, point, r
     const lid = token?.sel?.lid;
     if (lid !== undefined) {
       const [entry] = await M.vocabEntries({ lids: [lid], mode: exam.qty }, [token]);
-      if (entry) return { headword: entry.head, meaning: entry.trad, note: entry.note, lid, preferred: entry.preferred };
+      if (entry) return { headword: entry.head, meaning: entry.trad, note: entry.note, lid, preferred: entry.preferred, participleHead: /participio de perfecto/i.test(token.sel?.morpho || '') ? entry.participleHead : '' };
     }
     const fromBank = M.Vocabulary.find([selected], true) || M.Vocabulary.find([selected]);
     return fromBank ? { headword: fromBank.head, meaning: fromBank.trad, note: fromBank.note } : { headword: selected };
@@ -147,10 +147,36 @@ export function examAcademic(field, exam, literature, callbacks, range, point, r
   }
 
   const readOnly = !(field instanceof HTMLTextAreaElement) || field.readOnly;
-  return academicActions(field, latin, range, point, {
+  const menu = academicActions(field, latin, range, point, {
     current,
     report: (message, error) => callbacks.report(message, error ? 6500 : 5000),
     consult: () => M.LatinReader.consult(field, latin, range, point, literature),
     ...(!literature && !readOnly ? { propose, saveVocabulary, exercises } : {})
   });
+  if (!literature && !readOnly && completeLatinSelection(latin,range)) {
+    menu.push(['Elegir oración para análisis sintáctico', () => record(() => {
+      if (!current()) throw new Error('El texto ha cambiado.');
+      exam.atlSyntax = span(latin,range); callbacks.academicChanged();
+    })]);
+    if (fullWords(latin,range) && !/\s/u.test(latin.slice(range.start,range.end))) {
+      const specific = academicActions(field,latin,range,point,{
+        current, report:(message,error)=>callbacks.report(message,error?6500:5000),
+        vocabularyLabel:'Lematizar esta forma en vocabulario',
+        propose:async()=>{ const p=await propose(); return {...p,headword:p.participleHead || latin.slice(range.start,range.end)}; },
+        saveVocabulary:p=>record(()=>{
+          if (!p.headword || !p.meaning) throw new Error('Escribe el enunciado y el significado.');
+          const exact=latin.slice(range.start,range.end), formKey=key(exact);
+          const prior=exam.vocabItems.find(v=>v.atlForm && v.atlForm.key===formKey && v.atlForm.lid===p.lid);
+          const entry={manual:true,on:true,head:p.headword,trad:p.meaning,note:p.note||'',atlForm:{key:formKey,lid:p.lid},eHead:true,eTrad:true,eNote:true};
+          if(prior) Object.assign(prior,entry); else exam.vocabItems.push(entry);
+          if(p.lid!==undefined && exam.textAnalyzed===latin && exam.tokens.filter(t=>t.sel?.lid===p.lid).every(t=>key(t.w)===formKey)) {
+            for(const v of exam.vocabItems) if(v.lid===p.lid && !v.manual) v.on=false;
+          }
+          callbacks.academicChanged();
+        })
+      });
+      menu.push(...specific);
+    }
+  }
+  return menu;
 }
