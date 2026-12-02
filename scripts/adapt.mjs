@@ -120,6 +120,20 @@ export async function adaptModule(directory, module, pages, academicRevision) {
   const usage = await readFile(new URL('./text-usage.js', import.meta.url), 'utf8');
   const personalAcademic = await readFile(new URL('./personal-academic.js', import.meta.url), 'utf8');
   if (module === 'cuaderno') {
+    // Apply only to the integrated copy, without modifying the pinned upstream.
+    for (const [file, version] of [
+      ['indexeddb-corpus-repository.js', 'DATABASE_VERSION'],
+      ['workspace-repository.js', 'WORKSPACE_DATABASE_VERSION']
+    ]) {
+      const path = join(directory, 'storage', file);
+      let source = await readFile(path, 'utf8');
+      source = requiredPatch(source, version + ' = 1;', version + ' = PAU_DATABASE_VERSION;', file);
+      source = requiredPatch(source, 'request.onupgradeneeded = () => {',
+        'request.onupgradeneeded = () => { upgradePauStore(request.result, request.transaction);', file);
+      source = requiredReplaceAll(source, 'db.transaction(', 'pauTransaction(db, ', file);
+      source = requiredReplaceAll(source, 'tx.objectStore(', 'pauObjectStore(tx, ', file);
+      await writeFile(path, "import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from '../../../pau-storage.js';\\n" + source);
+    }
     const validation = join(directory, 'core', 'validation.js');
     await writeFile(validation, integrateBankSpanValidation(integrateContextCorpus(integrateOriginValidation(await readFile(validation, 'utf8')))));
     const editionValidation = join(directory, 'core', 'edition-validation.js');

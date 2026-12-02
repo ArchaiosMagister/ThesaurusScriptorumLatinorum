@@ -41,3 +41,7 @@ Ambos cargadores comprueban los registros documentales de fábrica contra el cat
 ## Octava fase: protección previa a la migración
 
 La condición de copia de recuperación compara las fichas PAU realmente almacenadas antes de preparar el catálogo con las de la candidata final. Cubre modificaciones de etiquetas y retiradas de modelos incluso si falta el marcador de versión anterior. Las altas puramente aditivas no requieren copia adicional. Se incorpora una regresión unitaria; la certificación integral sigue pendiente.
+
+## Novena fase: separación física y prevención de nuevas duplicidades
+
+La versión 2 de las dos bases IndexedDB integradas incorpora el almacén `pau-sources`. La actualización mueve las fichas PAU (incluidas las importadas) dentro de la misma transacción de cambio de versión, conserva orden e identificadores y verifica la reconstrucción exacta antes de confirmar. Las capas de edición y copia siguen recibiendo el formato lógico CorpusV1; no se cambia el formato portátil ni se toca el motor vendorizado. Se integra el nuevo recurso en el paquete offline y se añade una prueba WebKit de migración, escritura y reversión. No se purgan duplicados históricos en esta fase. El importador nacional compara también importaciones existentes y las altas del mismo lote cuando hay identidad documental completa; las coincidencias dudosas se conservan. Se requieren las validaciones completas antes de autorizar publicación.

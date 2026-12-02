@@ -1,3 +1,4 @@
+import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
 import { projectPauEditor, restorePauRows } from './pau-corpus-policy.js';
 import { saveRecoveryCopy } from './recovery-history.js';
@@ -49,13 +50,21 @@ const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const validRevision = value => Number.isSafeInteger(value) && value > 0;
 
 async function database(name) {
-  const open = indexedDB.open(name, 1);
+  const separated = name === corpusName || name === workspaceName;
+  const open = indexedDB.open(name, separated ? PAU_DATABASE_VERSION : 1);
   open.onupgradeneeded = () => {
     for (const [store, keyPath] of Object.entries(schemas[name])) {
-      open.result.createObjectStore(store, keyPath ? { keyPath } : undefined);
+      if (!open.result.objectStoreNames.contains(store))
+        open.result.createObjectStore(store, keyPath ? { keyPath } : undefined);
     }
+    if (separated) upgradePauStore(open.result, open.transaction);
   };
-  const db = await request(open);
+  const db = await new Promise((resolve,reject) => {
+    let blocked = false;
+    open.onblocked = () => { blocked = true; reject(Error('Otra pestaña impide actualizar el almacenamiento. Ciérrala y vuelve a intentarlo.')); };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => { if (blocked) open.result.close(); else resolve(open.result); };
+  });
   db.onversionchange = () => db.close();
   return db;
 }
@@ -64,10 +73,10 @@ async function readDatabase(name) {
   const db = await database(name);
   try {
     const stores = Object.keys(schemas[name]);
-    const tx = db.transaction(stores, 'readonly');
+    const tx = pauTransaction(db, stores, 'readonly');
     const done = transactionDone(tx);
     const results = stores.map(async store => {
-      const values = tx.objectStore(store);
+      const values = pauObjectStore(tx, store);
       const [keys, rows] = await Promise.all([request(values.getAllKeys()), request(values.getAll())]);
       return [store, rows.map((row, index) => [keys[index], row])];
     });
@@ -331,10 +340,10 @@ export async function planRestore(payload) {
 async function applyRows(name, stores, undo = false) {
   const db = await database(name);
   try {
-    const tx = db.transaction(Object.keys(stores), 'readwrite');
+    const tx = pauTransaction(db, Object.keys(stores), 'readwrite');
     const done = transactionDone(tx);
     const actions = Object.entries(stores).flatMap(([store, rows]) => rows.map(([key, row]) => {
-      const collection = tx.objectStore(store);
+      const collection = pauObjectStore(tx, store);
       if (!undo) return request(collection.keyPath ? collection.add(row) : collection.add(row, key));
       const get = collection.get(key);
       get.onsuccess = () => { if (equal(get.result, row)) collection.delete(key); };
@@ -347,10 +356,10 @@ async function applyRows(name, stores, undo = false) {
 async function replaceDatabase(name, before, after) {
   const db = await database(name);
   try {
-    const tx = db.transaction(Object.keys(before), 'readwrite');
+    const tx = pauTransaction(db, Object.keys(before), 'readwrite');
     const done = transactionDone(tx);
     const checks = Object.entries(before).map(async ([store, rows]) => {
-      const collection = tx.objectStore(store);
+      const collection = pauObjectStore(tx, store);
       const [keys, values] = await Promise.all([request(collection.getAllKeys()), request(collection.getAll())]);
       const expected = new Map(rows.map(([key, value]) => [JSON.stringify(key), value]));
       if (keys.length !== expected.size || keys.some((key, i) =>
