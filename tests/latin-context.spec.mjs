@@ -50,28 +50,13 @@ test('Banco protege Selectividad, persiste subrayados y Cuaderno edita una copia
   await dialog.getByRole('checkbox', { name: 'Selectividad', exact: true }).check();
   await save.click();
   await card.click();
-  await select(field, 'cognito consilio');
-  await field.press('Shift+F10');
-  await expect(frame.getByRole('menuitem', { name: 'Quitar subrayado' })).toBeVisible();
-  await field.press('Escape');
-  await action(frame, field, 'hostium', 'Omitir fragmento […]');
-  page.once('dialog', async warning => {
-    expect(warning.message()).toContain('Selectividad');
-    await warning.dismiss();
-  });
-  await save.click();
-  await expect(dialog).toBeVisible();
-  await action(frame, field, '[…]', 'Deshacer');
-  await expect(field).toHaveValue(original);
-  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
-
-  await page.getByRole('tab', { name: 'Cuadernos' }).click();
+  await expect(dialog.locator('.atl-reader-latin')).toContainText(original);
+  await expect(dialog.locator('.atl-reader-latin u')).toContainText('cognito consilio');
+  await expect(dialog.getByRole('button', { name: 'Editar ficha', exact: true })).toBeHidden();
+  await dialog.getByRole('button', { name: 'Usar para cuaderno', exact: true }).click();
+  const picker = frame.getByRole('dialog', { name: 'Usar para cuaderno' });
   page.once('dialog', prompt => prompt.accept('Cuaderno contextual'));
-  await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
-  await frame.getByRole('button', { name: 'Banco propio', exact: true }).click();
-  const picker = frame.locator('.original-bank-picker');
-  await picker.getByRole('checkbox', { name: 'Seleccionar «Fuente contextual»' }).check();
-  await picker.getByRole('button', { name: 'Añadir seleccionados (1)' }).click();
+  await picker.getByRole('button', { name: 'Crear nuevo cuaderno', exact: true }).click();
   await expect(picker).toBeHidden();
   await frame.getByRole('button', { name: 'Editar texto', exact: true }).click();
   const copy = frame.locator('.edition-menu-text textarea').last();
@@ -85,7 +70,7 @@ test('Banco protege Selectividad, persiste subrayados y Cuaderno edita una copia
   await expect(copy).toHaveValue('Cæsar, […] hostium, legiones suas in castra reduxit.');
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await card.click();
-  await expect(field).toHaveValue(original);
+  await expect(dialog.locator('.atl-reader-latin')).toContainText(original);
 });
 
 test('Examinator opera sobre una aparición exacta y exporta Word y HTML de impresión', async ({ page }, info) => {

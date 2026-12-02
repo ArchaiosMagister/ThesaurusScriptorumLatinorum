@@ -91,7 +91,7 @@ test('fallo de validación al navegar no deja un destino pendiente',async({page}
  await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
 });
 
-test('la ficha puede retirar dificultad y procedencia PAU sin restaurarlas al guardar',async({page})=>{
+test('la ficha PAU conserva la dificultad y no ofrece edición ni retirada',async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/');
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
@@ -106,14 +106,11 @@ test('la ficha puede retirar dificultad y procedencia PAU sin restaurarlas al gu
  await modal.getByRole('spinbutton',{name:'Año de Selectividad'}).fill('2026');
  await modal.getByRole('button',{name:'Guardar cambios'}).click();
  await bank.locator('.atl-bank-card').click();
- await expect(modal.getByRole('combobox',{name:'Dificultad docente'})).toHaveValue('5');
- await expect(modal.getByRole('checkbox',{name:'Selectividad',exact:true})).toBeChecked();
- await modal.getByRole('combobox',{name:'Dificultad docente'}).selectOption('');
- await modal.getByRole('checkbox',{name:'Selectividad',exact:true}).uncheck();
- await modal.getByRole('button',{name:'Guardar cambios'}).click();
- await bank.locator('.atl-bank-card').click();
- await expect(modal.getByRole('combobox',{name:'Dificultad docente'})).toHaveValue('');
- await expect(modal.getByRole('checkbox',{name:'Selectividad',exact:true})).not.toBeChecked();
+ await expect(modal.locator('.atl-reader-difficulty')).toContainText('5');
+ await expect(modal.getByRole('button',{name:'Usar como examen',exact:true})).toBeVisible();
+ await expect(modal.getByRole('button',{name:'Usar para cuaderno',exact:true})).toBeVisible();
+ await expect(modal.getByRole('button',{name:'Editar ficha',exact:true})).toBeHidden();
+ await expect(modal.getByRole('button',{name:'Quitar del banco',exact:true})).toBeHidden();
 });
 
 

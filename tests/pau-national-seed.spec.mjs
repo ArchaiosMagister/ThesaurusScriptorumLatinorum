@@ -15,7 +15,8 @@ test('el banco inicial reúne las 17 comunidades y conserva metadatos, etiquetas
   await expect(card).toContainText(/\/[5]/u);
   await card.click();
   await expect(frame.locator('.modal').last().getByRole('link', {name:'Consultar el examen original'})).toBeVisible();
-  await frame.locator('.modal').last().getByRole('button', {name:'Cancelar',exact:true}).click();
+  await expect(frame.locator('.modal').last().getByRole('button', {name:'Editar ficha',exact:true})).toBeHidden();
+  await frame.locator('.modal').last().getByRole('button', {name:'Volver al listado',exact:true}).click();
 
   const report = await frame.locator('html').evaluate(async () => {
     const {IndexedDbCorpusRepository} = await import('../storage/indexeddb-corpus-repository.js');
@@ -48,4 +49,21 @@ test('Examinator encuentra el catálogo al abrirse directamente', async ({page})
   await expect(passage).toHaveCount(1);
   await passage.click();
   await expect.poll(() => frame.locator('html').evaluate(() => window.M.S.texto)).toMatch(/Troia seu Ilium/u);
+});
+
+test('la ficha PAU abre Examinator directamente sin mutar el original', async ({page}) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.getByRole('region', {name:'Banco de textos propios'});
+  await bank.getByRole('searchbox', {name:/Buscar/}).first().fill('Escaramuzas entre César y Ariovisto');
+  await bank.locator('.atl-bank-card').filter({hasText:'Escaramuzas entre César y Ariovisto'}).click();
+  const reader = frame.locator('.modal').last();
+  const original = await reader.locator('.atl-reader-latin').textContent();
+  await reader.getByRole('button', {name:'Usar como examen',exact:true}).click();
+  const exam = page.frameLocator('#panel-examinator iframe');
+  await expect.poll(() => exam.locator('html').evaluate(() => window.M?.S?.texto)).not.toBe('');
+  await expect.poll(() => exam.locator('html').evaluate(() => window.M?.S?.atlBankSource?.id)).toBe('pau.national.seed.navarra-2026-ordinaria.b');
+  await page.getByRole('tab', {name:'Banco de textos'}).click();
+  await bank.locator('.atl-bank-card').filter({hasText:'Escaramuzas entre César y Ariovisto'}).click();
+  await expect(frame.locator('.modal').last().locator('.atl-reader-latin')).toHaveText(original);
 });
