@@ -219,7 +219,7 @@ function workspaceRows(snapshot) {
 
 export async function readBackupFile(contents) {
   const data = JSON.parse(contents);
-  if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('El JSON no contiene una copia de Thesaurus.');
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('El JSON no contiene una copia de Scrinium.');
   if (data.format === format) {
     const { exportedAt, ancestors, contentHash, payload } = data;
     const validTime = typeof exportedAt === 'string' && Number.isFinite(Date.parse(exportedAt));
@@ -490,7 +490,7 @@ export function validateSyncData(data) {
       Object.keys(data.editor).length !== 2 || syncNames.slice(0, 2).some(name =>
         !data.editor[name] || Object.keys(data.editor[name]).length !== Object.keys(schemas[name]).length ||
         Object.keys(schemas[name]).some(store => !Object.hasOwn(data.editor[name], store)))) {
-    throw new Error('El archivo de Dropbox no contiene un espacio de Thesaurus válido.');
+    throw new Error('El archivo de Dropbox no contiene un espacio de Scrinium válido.');
   }
   const rows = { ...data.editor, [archiveName]: { exams: data.usages } };
   validateData({ databases: rows, preferences: {} });
