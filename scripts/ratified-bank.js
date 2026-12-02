@@ -114,6 +114,12 @@ export function planLocalSeed(current, historical, seed, append = true) {
   } };
 }
 
+export function assertOfficialWitnesses(plan,seed) {
+  const official = new Set(seed.texts.filter(text => bankProvenance(text) === 'selectividad').map(text => text.id));
+  const disputed = plan.conflicts.filter(id => official.has(id));
+  if (disputed.length) throw Error('Hay fichas oficiales con latín distinto que requieren conciliación: ' + disputed.join(', '));
+}
+
 // Preserve the historical journal entries: rollback must not confuse prior
 // installations or teacher edits with rows introduced by the new release.
 export function planRatifiedUpgrade(current, historical, seed, previous, knownSeedIds) {
@@ -121,9 +127,7 @@ export function planRatifiedUpgrade(current, historical, seed, previous, knownSe
   const known = knownSeedIds && new Set(knownSeedIds);
   const append = known ? new Set(seed.texts.filter(t=>!known.has(t.id)).map(t=>t.id)) : true;
   const plan = planLocalSeed(current, historical, seed, append);
-  const official = new Set(seed.texts.filter(text => bankProvenance(text) === 'selectividad').map(text => text.id));
-  const disputed = plan.conflicts.filter(id => official.has(id));
-  if (disputed.length) throw Error('Hay fichas oficiales con latín distinto que requieren conciliación: ' + disputed.join(', '));
+  assertOfficialWitnesses(plan,seed);
   const priorAdditions = new Set(previous.additions.map(text => text.id));
   // An old journal may name a locally removed row. Never overwrite its
   // rollback baseline or silently resurrect a teacher's deletion.

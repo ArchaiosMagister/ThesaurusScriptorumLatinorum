@@ -93,3 +93,62 @@ test('migración real desde R16 conserva las fichas y cuadernos históricos',asy
  expect(stored.journal.provenanceSchema).toBe(2);
  expect(stored.journal.active).toBe(true);
 });
+
+test('migración IndexedDB: conserva edición local, modelo histórico y diario tras recargar',async({page,context})=>{
+ test.skip(scope!=='synthetic','Prueba de transacción independiente del banco real');
+ await context.route('**/acceptance-blank',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'}));
+ await page.goto(root+'acceptance-blank');
+ const old=await page.evaluate(async modules=>{
+   const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+   const {loadRatifiedRelease}=await import(modules+'ui/ratified-install.js');
+   const {seed}=await loadRatifiedRelease();
+   const first=seed.texts[0];
+   const personal={...first,id:'fixture.personal',title:'Edición local intacta',latin:'Roma est.',tagIds:[],bankProvenance:'personal'};
+   delete personal.selectividad;
+   const model={...first,id:'fixture.model',title:'Modelo histórico',selectividad:{...first.selectividad,model:'Modelo orientativo'}};
+   const corpus={...seed,texts:[first,personal,model],notebooks:[{id:'historic.book',title:'Histórico',textIds:[first.id,personal.id,model.id]}]};
+   const repo=new WorkspaceRepository(),current=await repo.loadCorpus();
+   await repo.saveCorpus(corpus,current.revision,{previous:undefined,journal:{active:true,provenanceSchema:1,
+     releaseSha256:'a'.repeat(64),retained:0,conflicts:[],classified:[],additions:[first,model],tags:seed.tags}});
+   return (await repo.loadCorpus()).corpus;
+ },modules);
+ await page.goto(root);
+ const frame=frameOf(page);
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(4);
+ const read=()=>frame.locator('html').evaluate(async(_,modules)=>{
+   const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+   const repo=new WorkspaceRepository();
+   return {corpus:(await repo.loadCorpus()).corpus,journal:await repo.readRatifiedSeed()};
+ },modules);
+ const result=await read();
+ expect(result.corpus.texts.slice(0,3)).toEqual(old.texts);
+ expect(result.corpus.notebooks).toEqual(old.notebooks);
+ expect(result.corpus.texts).toHaveLength(5);
+ expect(result.journal.releaseSha256).not.toBe('a'.repeat(64));
+ const bank=frame.getByRole('region',{name:'Banco de textos propios'});
+ await bank.getByRole('button',{name:'Selectividad',exact:true}).click();
+ await expect(bank.locator('.atl-bank-card')).toHaveCount(3);
+ await expect(bank.getByText('Modelo histórico',{exact:true})).toHaveCount(0);
+ await page.reload();
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}}).toBe(4);
+ expect(await read()).toEqual(result);
+});
+
+test('la PWA pública importa R29 privado sin petición de red y lo recupera tras recargar',async({page})=>{
+ test.skip(scope!=='public-pau'||!process.env.SCRINIUM_ACCEPTANCE_PRIVATE_JSON,'Requiere el JSON privado R29 fuera del repositorio');
+ const outbound=[];
+ page.on('request',req=>{if(req.url().includes('local-audit-'))outbound.push(req.url());});
+ await page.goto(root);
+ const frame=frameOf(page),bank=frame.getByRole('region',{name:'Banco de textos propios'});
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(816);
+ await bank.getByRole('button',{name:'Importación y administración'}).click();
+ const chooser=page.waitForEvent('filechooser');
+ await bank.getByRole('button',{name:'Importar auditoría privada R29'}).click();
+ await (await chooser).setFiles(process.env.SCRINIUM_ACCEPTANCE_PRIVATE_JSON);
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(958);
+ expect((await state(frame)).scope).toBe('local');
+ expect((await state(frame)).certified).toBe(false);
+ await page.reload();
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(958);
+ expect(outbound).toEqual([]);
+});

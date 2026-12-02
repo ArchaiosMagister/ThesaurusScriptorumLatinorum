@@ -2,7 +2,7 @@ import * as releaseConfig from './ratified-release-config.js';
 const { releaseSha256: bundledSha256 } = releaseConfig;
 import { WorkspaceRepository } from '../storage/workspace-repository.js';
 import { sha256, validateRatifiedPackage, r29ProjectionHashes } from './ratified-data.js';
-import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade } from './ratified-bank.js';
+import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade, assertOfficialWitnesses } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
 
@@ -75,10 +75,15 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     if (supportsPrivateAudit && previous?.releaseSha256===privateSha && releaseSha256!==privateSha) throw Error('El banco privado está activo o reservado. Reimporta su auditoría antes de continuar.');
     if (previous && !previous.active && !reactivate) return previous;
     let knownSeedIds;
+    const fromLegacy = previous?.fromLegacy === true || previous?.releaseSha256 === releaseConfig.legacyReleaseSha256 && Boolean(releaseConfig.legacyReleaseSha256);
     if (upgrading && scope) {
       knownSeedIds = previous.provenanceSchema === 2 ? previous.seedIds :
         previous.releaseSha256 === releaseConfig.legacyReleaseSha256 ?
           [...new Set([...releaseConfig.legacySeedIds, ...previous.additions.map(t=>t.id)])] : undefined;
+      // Every R29 private witness belongs to R16. A public-only R16 migration
+      // must not cause these old personal withdrawals to be reintroduced.
+      if (scope==='local' && fromLegacy && Array.isArray(knownSeedIds))
+        knownSeedIds=[...new Set([...knownSeedIds,...seed.texts.filter(t=>t.bankProvenance!=='selectividad').map(t=>t.id)])];
       if (!Array.isArray(knownSeedIds) || knownSeedIds.length > 968 ||
           new Set(knownSeedIds).size !== knownSeedIds.length ||
           knownSeedIds.some(id=>typeof id!=='string'||!id.trim()))
@@ -88,7 +93,8 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const current = snapshot ? (snapshot.corpus ?? { corpus: emptyCorpus(), revision: 0 }) : await workspace.loadCorpus();
     const plan = upgrading ? planRatifiedUpgrade(current.corpus, historical, seed, previous, knownSeedIds) :
       planLocalSeed(current.corpus, historical, seed, !previous?.active);
-    if (upgrading || (releaseConfig.r29Scope && (current.corpus.texts.length || historical.texts.length || snapshot.editions.length))) {
+    if (scope) assertOfficialWitnesses(plan,seed);
+    if (upgrading || (scope && (current.corpus.texts.length || historical.texts.length || snapshot.editions.length))) {
       if (typeof protect !== 'function') throw Error('La migración requiere una copia de recuperación verificada.');
       const { assertPortableQuarterlyEditions } = await import('./quarterly-portability.js');
       await assertPortableQuarterlyEditions([...snapshot.editions.map(row => row.edition),
@@ -101,7 +107,7 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const priorAdditions = new Map((previous?.active ? previous.additions : []).map(text => [text.id, text]));
     const classified = new Map(plan.classified);
     const journal = { active: true, releaseSha256, provenanceSchema: scope ? 2 : 1,
-      ...(scope && {seedIds:[...new Set([...(knownSeedIds ?? []), ...seed.texts.map(t=>t.id)])]}), retained: plan.retained,
+      ...(scope && {fromLegacy,seedIds:[...new Set([...(knownSeedIds ?? []), ...seed.texts.map(t=>t.id)])]}), retained: plan.retained,
       conflicts: plan.conflicts,
       classified: [...new Map([...(previous?.active ? previous.classified ?? [] : []),
         ...plan.classified.filter(([id]) => !priorAdditions.has(id))])],
