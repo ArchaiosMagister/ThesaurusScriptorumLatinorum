@@ -18,6 +18,8 @@ try {
   const env = {...process.env,SCRINIUM_CERTIFIED_BANK:source,SCRINIUM_CERTIFIED_SEAL:sealPath,THESAURUS_CANDIDATE_REVISION:'R1'};
   delete env.THESAURUS_V1_BANK;
   delete env.THESAURUS_RATIFIED_TEST;
+  delete env.SCRINIUM_R29_BANK;
+  delete env.SCRINIUM_R29_SCOPE;
   execFileSync(process.execPath,['scripts/build.mjs'],{env,stdio:'inherit'});
   const dir='dist-candidate/modulos/cuaderno-integrado/ui/';
   const delivered = await readFile(dir+'ratified-release-'+seal.packageSha256+'.json');
@@ -33,5 +35,5 @@ try {
   console.log('Compilación privada sintética verificada; dist intacto.');
 } finally {
   await rm(temp,{recursive:true,force:true});
-  await rm('dist-candidate',{recursive:true,force:true});
+  if (process.env.SCRINIUM_KEEP_SYNTHETIC !== '1') await rm('dist-candidate',{recursive:true,force:true});
 }

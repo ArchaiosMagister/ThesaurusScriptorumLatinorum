@@ -58,7 +58,24 @@ jobs:
           test -f dist-ratified/modulos/cuaderno-integrado/ui/ratified-planner-ui.js
           test ! -e dist/modulos/cuaderno-integrado/ui/ratified-planner-ui.js
       - name: Compilar una entrega sintética sellada sin tocar dist
+        env:
+          SCRINIUM_KEEP_SYNTHETIC: '1'
         run: node tests/production-build-smoke.mjs
+      - name: Empaquetar exclusivamente la candidata sintética
+        run: |
+          tar -C dist-candidate -cf - . | gzip -1 > "$RUNNER_TEMP/scrinium-candidate-synthetic.tar.gz"
+          cd "$RUNNER_TEMP"
+          sha256sum scrinium-candidate-synthetic.tar.gz > scrinium-candidate-synthetic.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scrinium-candidate-synthetic
+          path: |
+            ${{ runner.temp }}/scrinium-candidate-synthetic.tar.gz
+            ${{ runner.temp }}/scrinium-candidate-synthetic.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
       # El tar conserva los archivos ocultos y evita recomprimir los recursos en cada servidor.
       - name: Empaquetar la compilación validada
         run: |
@@ -135,10 +152,47 @@ jobs:
           retention-days: 7
           overwrite: true
 
+  candidate-webkit:
+    name: WebKit candidata sintética
+    needs: build
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: scrinium-candidate-synthetic
+          path: ${{ runner.temp }}
+      - name: Recuperar compilación sintética exacta
+        run: |
+          (cd "$RUNNER_TEMP" && sha256sum -c scrinium-candidate-synthetic.sha256)
+          mkdir -p dist-candidate
+          tar -xzf "$RUNNER_TEMP/scrinium-candidate-synthetic.tar.gz" -C dist-candidate
+      - run: npx playwright test --config playwright.candidate.config.mjs --workers=2
+        env:
+          THESAURUS_CANDIDATE: '1'
+          SCRINIUM_ACCEPTANCE_SCOPE: synthetic
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-webkit-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
   package:
     name: Preparar artefacto certificado de Pages
     if: inputs.prepare-pages
-    needs: [unit, build, webkit]
+    needs: [unit, build, webkit, candidate-webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -1,0 +1,92 @@
+import {expect,test} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {isolateAnalysis} from './isolated-analysis.mjs';
+const root='/ThesaurusScriptorumLatinorum/';
+const modules=root+'modulos/cuaderno-integrado/';
+const scope=process.env.SCRINIUM_ACCEPTANCE_SCOPE ?? 'synthetic';
+const expected={synthetic:3,local:958,'public-pau':816}[scope];
+if(!expected)throw Error('Alcance de aceptación inválido');
+test.beforeEach(({context})=>isolateAnalysis(context));
+const frameOf=page=>page.frameLocator('#panel-cuaderno iframe');
+async function state(frame){
+ return frame.locator('html').evaluate(async(_,modules)=>{
+   const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+   const {loadRatifiedRelease}=await import(modules+'ui/ratified-install.js');
+   const {data}=await loadRatifiedRelease();
+   const repo=new WorkspaceRepository();
+   const {corpus}=await repo.loadCorpus();
+   const journal=await repo.readRatifiedSeed();
+   const texts=corpus.texts.filter(t=>t.selectividad?.model!=='Modelo orientativo');
+   return {count:texts.length,pau:texts.filter(t=>t.bankProvenance==='selectividad').length,
+     active:journal?.active===true,certified:data.productionCertified,scope:data.r29Scope,
+     targets:data.targets.length,concepts:data.concepts.size,
+     modelInData:[...data.texts.values()].some(t=>t.selectividad?.model==='Modelo orientativo'),
+     veto:[...data.annotations.values()].filter(a=>a.profile.precautionaryBlockers?.length).every(a=>data.placements.get(a.id).every(p=>p.status==='bloqueado'))};
+ },modules);
+}
+test('la candidata incorpora el banco y conserva las acciones inmutables PAU',async({page})=>{
+ await page.goto(root);
+ const frame=frameOf(page),bank=frame.getByRole('region',{name:'Banco de textos propios'});
+ await bank.getByRole('button',{name:'Selectividad',exact:true}).click();
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(expected);
+ const actual=await state(frame);
+ expect(actual).toMatchObject({count:expected,pau:scope==='synthetic'?3:816,active:true,certified:scope==='synthetic',concepts:87,targets:57,modelInData:false,veto:true});
+ if(scope!=='synthetic')expect(actual.scope).toBe(scope);
+ const cards=bank.locator('.atl-bank-card');
+ await expect(cards.first()).toBeVisible();
+ await cards.first().click();
+ const reader=frame.locator('.atl-bank-reader');
+ await expect(reader).toBeVisible();
+ for(const name of ['Editar ficha','Etiquetar','Quitar del banco'])
+   await expect(reader.getByRole('button',{name,exact:true})).toHaveCount(0);
+ await expect(reader.getByRole('button',{name:'Usar como examen'})).toBeVisible();
+ await expect(reader.getByRole('button',{name:'Usar para cuaderno'})).toBeVisible();
+ await frame.getByRole('button',{name:'Volver al listado'}).click();
+ const done=cards.first().getByRole('checkbox',{name:/Hecho:/});
+ await done.check();
+ await expect(done).toBeChecked();
+ await page.reload();
+ await bank.getByRole('button',{name:'Selectividad',exact:true}).click();
+ await expect(cards.first().getByRole('checkbox',{name:/Hecho:/})).toBeChecked();
+ expect((await state(frame)).count).toBe(expected);
+});
+test('el creador trimestral abre con el banco incorporado',async({page})=>{
+ await page.goto(root);
+ const frame=frameOf(page);
+ await page.getByRole('tab',{name:'Cuadernos'}).click();
+ await frame.getByRole('button',{name:'Crear cuaderno por trimestres',exact:true}).click();
+ const panel=frame.locator('.quarterly-dialog');
+ await expect(panel.getByRole('heading',{name:'Elige las lecturas del curso'})).toBeVisible({timeout:90000});
+ expect((await state(frame)).count).toBe(expected);
+});
+test('migración real desde R16 conserva las fichas y cuadernos históricos',async({page,context})=>{
+ test.skip(scope==='synthetic'||!process.env.SCRINIUM_ACCEPTANCE_R16_SEED,'Requiere la semilla privada R16 verificada');
+ const old=JSON.parse(await readFile(process.env.SCRINIUM_ACCEPTANCE_R16_SEED,'utf8'));
+ expect(old.texts).toHaveLength(401);
+ const source=old.texts.find(t=>t.bankProvenance==='personal'),model=old.texts.find(t=>t.selectividad?.model==='Modelo orientativo');
+ const prior=structuredClone(old);
+ source.title+=' · modificación local';
+ old.notebooks.push({id:'historic.book',title:'Histórico',textIds:[source.id,model.id]});
+ await context.route('**/acceptance-blank',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'}));
+ await page.goto(root+'acceptance-blank');
+ await page.evaluate(async({modules,old,prior})=>{
+   const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+   const repo=new WorkspaceRepository();
+   const current=await repo.loadCorpus();
+   await repo.saveCorpus(old,current.revision,{previous:undefined,journal:{active:true,provenanceSchema:1,
+     releaseSha256:'59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe',
+     retained:0,conflicts:[],classified:[],additions:prior.texts,tags:prior.tags}});
+ },{modules,old,prior});
+ await page.goto(root);
+ const frame=frameOf(page);
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(958);
+ const stored=await frame.locator('html').evaluate(async(_,modules)=>{
+  const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+  const repo=new WorkspaceRepository();
+  return {corpus:(await repo.loadCorpus()).corpus,journal:await repo.readRatifiedSeed()};
+ },modules);
+ expect(stored.corpus.texts.slice(0,401)).toEqual(old.texts);
+ expect(stored.corpus.notebooks).toEqual(old.notebooks);
+ expect(stored.journal.provenanceSchema).toBe(2);
+ expect(stored.journal.active).toBe(true);
+});

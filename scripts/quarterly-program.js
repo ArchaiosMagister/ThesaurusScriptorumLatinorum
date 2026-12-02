@@ -39,7 +39,7 @@ export function defaultQuarterlyProgram(data) {
         goals: ids.map(id => ({ id, quota: Number(data.concepts.get(id).diagnosticRequired === true) }))
       }))
     })),
-    origins: { personal: true, supplement: true, library: true, selectividad: false }, rescue: false
+    origins: { personal: true, supplement: true, library: true, selectividad: data.r29Scope === 'public-pau' }, rescue: false
   };
 }
 
