@@ -60,7 +60,12 @@ export async function packageCertifiedRelease(source, sealPath, ui) {
 }
 
 export async function packageR29Release(source, scope, ui) {
-  const bundle = await projectR29(await readFile(source),scope);
+  const bytes = await readFile(source);
+  const bundle = await projectR29(bytes,scope);
+  const original = JSON.parse(new TextDecoder().decode(bytes));
+  const originalPAU = new Set(original.exchange.annotations.filter(a=>a.PAU).map(a=>a.id));
+  const legacyIds = original.exchange.bank.payload.corpus.texts.slice(0,401)
+    .filter(t=>scope==='local'||originalPAU.has(t.id)).map(t=>t.id);
   const data = await validateRatifiedPackage(bundle);
   const { validateCorpus } = await import(pathToFileURL(join(ui,'../core/validation.js')).href);
   validateCorpus(prepareLocalSeed(data,bundle.exchange));
@@ -68,6 +73,8 @@ export async function packageR29Release(source, scope, ui) {
   await writeFile(join(ui,'ratified-release-'+digest+'.json'),json);
   await writeFile(join(ui,'ratified-release-config.js'),
     'export const releaseSha256 = '+JSON.stringify(digest)+';\n'+
-    'export const r29Scope = '+JSON.stringify(scope)+';\n');
+    'export const r29Scope = '+JSON.stringify(scope)+';\n'+
+    'export const legacyReleaseSha256 = "59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe";\n'+
+    'export const legacySeedIds = '+JSON.stringify(legacyIds)+';\n');
   return {digest,scope,productionCertified:false,texts:data.texts.size};
 }

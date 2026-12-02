@@ -94,7 +94,7 @@ export function planLocalSeed(current, historical, seed, append = true) {
   const knownTags = new Set([...current.tags, ...historical.tags].map(tag => tag.id));
   const conflicts = seed.texts.filter(text => existing.has(text.id) && existing.get(text.id).latin !== text.latin)
     .map(text => text.id);
-  const additions = append ? seed.texts.filter(text => !existing.has(text.id)) : [];
+  const additions = append ? seed.texts.filter(text => !existing.has(text.id) && (!(append instanceof Set) || append.has(text.id))) : [];
   // A matching ID in an older bank is kept even when only its metadata was edited.
   const retained = seed.texts.filter(text => existing.has(text.id)).length;
   // The editorial corpus must be independently valid. Copy canonical tag
@@ -116,9 +116,11 @@ export function planLocalSeed(current, historical, seed, append = true) {
 
 // Preserve the historical journal entries: rollback must not confuse prior
 // installations or teacher edits with rows introduced by the new release.
-export function planRatifiedUpgrade(current, historical, seed, previous) {
+export function planRatifiedUpgrade(current, historical, seed, previous, knownSeedIds) {
   if (!previous?.active) throw Error('No hay una incorporación anterior activa.');
-  const plan = planLocalSeed(current, historical, seed, true);
+  const known = knownSeedIds && new Set(knownSeedIds);
+  const append = known ? new Set(seed.texts.filter(t=>!known.has(t.id)).map(t=>t.id)) : true;
+  const plan = planLocalSeed(current, historical, seed, append);
   const official = new Set(seed.texts.filter(text => bankProvenance(text) === 'selectividad').map(text => text.id));
   const disputed = plan.conflicts.filter(id => official.has(id));
   if (disputed.length) throw Error('Hay fichas oficiales con latín distinto que requieren conciliación: ' + disputed.join(', '));

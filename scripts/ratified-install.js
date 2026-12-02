@@ -36,13 +36,23 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const previous = await workspace.readRatifiedSeed();
     const upgrading = previous?.active && previous.releaseSha256 !== releaseSha256;
     if (!upgrading || !(releaseConfig.productionSeal || releaseConfig.r29Scope)) assertRatifiedJournalCompatibility(previous, releaseSha256);
-    if (previous?.active && !upgrading && previous.provenanceSchema === 1) return previous;
+    if (previous?.active && !upgrading && [1,2].includes(previous.provenanceSchema)) return previous;
     if (previous && !previous.active && !reactivate) return previous;
-    const snapshot = upgrading ? await workspace.snapshot() : undefined;
+    let knownSeedIds;
+    if (upgrading && releaseConfig.r29Scope) {
+      knownSeedIds = previous.provenanceSchema === 2 ? previous.seedIds :
+        previous.releaseSha256 === releaseConfig.legacyReleaseSha256 ?
+          [...new Set([...releaseConfig.legacySeedIds, ...previous.additions.map(t=>t.id)])] : undefined;
+      if (!Array.isArray(knownSeedIds) || knownSeedIds.length > 968 ||
+          new Set(knownSeedIds).size !== knownSeedIds.length ||
+          knownSeedIds.some(id=>typeof id!=='string'||!id.trim()))
+        throw Error('No se puede identificar de forma segura el censo anterior; se conservan tus datos.');
+    }
+    const snapshot = upgrading || releaseConfig.r29Scope ? await workspace.snapshot() : undefined;
     const current = snapshot ? (snapshot.corpus ?? { corpus: emptyCorpus(), revision: 0 }) : await workspace.loadCorpus();
-    const plan = upgrading ? planRatifiedUpgrade(current.corpus, historical, seed, previous) :
+    const plan = upgrading ? planRatifiedUpgrade(current.corpus, historical, seed, previous, knownSeedIds) :
       planLocalSeed(current.corpus, historical, seed, !previous?.active);
-    if (upgrading) {
+    if (upgrading || (releaseConfig.r29Scope && (current.corpus.texts.length || historical.texts.length || snapshot.editions.length))) {
       if (typeof protect !== 'function') throw Error('La migración requiere una copia de recuperación verificada.');
       const { assertPortableQuarterlyEditions } = await import('./quarterly-portability.js');
       await assertPortableQuarterlyEditions([...snapshot.editions.map(row => row.edition),
@@ -54,7 +64,8 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const addedTags = new Set(plan.tags.map(tag => tag.id));
     const priorAdditions = new Map((previous?.active ? previous.additions : []).map(text => [text.id, text]));
     const classified = new Map(plan.classified);
-    const journal = { active: true, releaseSha256, provenanceSchema: 1, retained: plan.retained,
+    const journal = { active: true, releaseSha256, provenanceSchema: releaseConfig.r29Scope ? 2 : 1,
+      ...(releaseConfig.r29Scope && {seedIds:[...new Set([...(knownSeedIds ?? []), ...seed.texts.map(t=>t.id)])]}), retained: plan.retained,
       conflicts: plan.conflicts,
       classified: [...new Map([...(previous?.active ? previous.classified ?? [] : []),
         ...plan.classified.filter(([id]) => !priorAdditions.has(id))])],

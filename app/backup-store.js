@@ -58,7 +58,8 @@ function validateRatifiedJournal(row) {
     rows.every(row => validRatifiedId(getId(row))) && new Set(rows.map(getId)).size === rows.length;
   if (row?.key !== ratifiedJournalKey || typeof j?.active !== 'boolean' || !/^[a-f0-9]{64}$/u.test(j.releaseSha256) ||
       (j.active && (!Number.isInteger(j.retained) || j.retained < 0 || j.retained > maxQuarterlyTexts ||
-      ![undefined, 1].includes(j.provenanceSchema) || !validList(j.conflicts, x => x) ||
+      ![undefined, 1, 2].includes(j.provenanceSchema) ||
+      (j.provenanceSchema === 2 && !validList(j.seedIds, x => x)) || !validList(j.conflicts, x => x) ||
       !validList(j.additions, x => x?.id) || !j.additions.every(x => typeof x.latin === 'string' && Array.isArray(x.tagIds)) ||
       !validList(j.tags, x => x?.id) || !j.tags.every(x => typeof x.label === 'string') ||
       (j.classified !== undefined && (!validList(j.classified, x => x?.[0]) ||
