@@ -9,7 +9,7 @@ export function editorialEditor(source) {
     const n = (String(S.texto || '').match(/\p{L}[\p{L}\p{M}]*/gu) || []).length;
     count.textContent = n + (n === 1 ? ' palabra' : ' palabras');
     const exact = M.Exam.syntaxText(S);
-    if (selected) selected.textContent = exact || 'Se analizará el texto completo. Selecciona una oración y abre el menú contextual.';
+    if (selected) selected.textContent = exact || (S.atlNationalPau ? 'No se incluirá análisis sintáctico. Selecciona una oración para añadirlo.' : 'Se analizará el texto completo. Selecciona una oración y abre el menú contextual.');
     if (clear) clear.hidden = !exact;
   }
   M.renderEditor = function () {`);
@@ -25,6 +25,23 @@ export function editorialEditor(source) {
   fix("    delete S.atlContextPending;\n    delete S.atlSpelling;\n    delete S.atlQuestionAnchors;\n    S.subr = S.subr.filter(mark => !mark.anchor);\n    Object.assign(S, { source:","    delete S.atlSyntax;\n    delete S.atlContextPending;\n    delete S.atlSpelling;\n    delete S.atlQuestionAnchors;\n    S.subr = S.subr.filter(mark => !mark.anchor);\n    Object.assign(S, { source:");
   fix('    if (textChanged) {\n      delete S.atlContextPending;',"    if (textChanged) {\n      M.atlLatinContext?.moveSyntax(S, d.text);\n      delete S.atlContextPending;");
   return source;
+}
+
+// Una ficha PAU nacional conserva únicamente las preguntas recuperadas del examen.
+// No se inventan preguntas ni puntuaciones; una selección explícita permite añadir sintaxis.
+export function editorialQuestions(S, E) {
+  const syntax = E.syntaxText(S);
+  const syntaxLabel = 'Análisis sintáctico de la siguiente oración del texto traducido.';
+  if (S.atlNationalPau) return [
+    'Traducción del texto.',
+    ...(syntax ? [syntaxLabel] : []),
+    ...(S.subr?.length ? ['Análisis morfológico de las palabras subrayadas.'] : []),
+    ...(E.q4(S).length ? ['Léxico.'] : [])
+  ];
+  return E.questions.map((q, k) => {
+    if (k === 1 && syntax) q = q.replace('Análisis sintáctico del texto.', syntaxLabel);
+    return S.documento === 'repaso' ? q.replace(/\s*\(\d+p\.\)/g, '') : q;
+  });
 }
 
 export function editorialRender(source) {
@@ -44,14 +61,11 @@ export function editorialRender(source) {
     return [{t:s+':',i:true}];
   };
   E.vocabList = function (S) {`);
-  fix("    'Traducción del texto.',\n    ...(S.subr?.length ? ['Análisis morfológico de las palabras subrayadas.'] : []),\n    ...(E.q4(S).length ? ['Léxico.'] : [])\n  ] : E.questions.map((q) => S.documento === 'repaso' ? q.replace(/\\s*\\(\\d+p\\.\\)/g, '') : q);",String.raw`    E.questions[0], E.questions[1], E.questions[2],
-    E.q4(S).length > 2 ? 'Elige dos de estas ' + E.q4(S).length + ' preguntas (2p.):' : 'Léxico. (2p.)'
-  ].map(q => S.documento === 'repaso' ? q.replace(/\s*\(\d+p\.\)/g,'') : q)
-    .map((q,k) => k === 1 && E.syntaxText(S) ? q.replace('Análisis sintáctico del texto.', 'Análisis sintáctico de la siguiente oración del texto traducido.') : q)
-  : E.questions.map((q,k) => {
-    if (k === 1 && E.syntaxText(S)) q = q.replace('Análisis sintáctico del texto.', 'Análisis sintáctico de la siguiente oración del texto traducido.');
-    return S.documento === 'repaso' ? q.replace(/\s*\(\d+p\.\)/g, '') : q;
-  });`);
+  fix(String.raw`E.questionList = (S) => S.atlNationalPau ? [
+    'Traducción del texto.',
+    ...(S.subr?.length ? ['Análisis morfológico de las palabras subrayadas.'] : []),
+    ...(E.q4(S).length ? ['Léxico.'] : [])
+  ] : E.questions.map((q) => S.documento === 'repaso' ? q.replace(/\s*\(\d+p\.\)/g, '') : q);`, `E.questionList = S => (${editorialQuestions.toString()})(S, E);`);
   fix('<i>${esc(v.head)}:</i>','${runsHtml(E.vocabHeadRuns(v.head))}');
   fix("[{ t: v.head + ':', i: true }, { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]","[...E.vocabHeadRuns(v.head), { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]");
   fix('.page ol.q > li { font-weight: bold;','.page .syntaxSentence { font-weight: normal; font-style: italic; text-align: center; margin: 3pt 0 0; white-space: pre-wrap; }\n.page ol.q > li { font-weight: bold;');
