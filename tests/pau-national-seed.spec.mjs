@@ -159,13 +159,15 @@ test('agrupa una antigua importación PAU sin borrar su nota, su identificador n
   await expect(frame.locator('.modal').last()).toContainText('Cuaderno histórico de prueba');
   await frame.locator('.modal').last().getByRole('button',{name:'Cerrar',exact:true}).click();
   await bank.getByRole('checkbox',{name:/Hecho: Escaramuzas entre César y Ariovisto/}).uncheck();
-  const saved=await frame.locator('html').evaluate(async id=>{
+  // Locator.evaluate receives the element first, then the supplied ID.
+  // Wait for the async checkbox handler to finish persisting progress.
+  await expect.poll(()=>frame.locator('html').evaluate(async (_element,id)=>{
     const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
     const {readPauProgress}=await import('../../../pau-progress.js');
     const {corpus}=await new IndexedDbCorpusRepository().load();
-    return {note:corpus.texts.find(t=>t.id===id)?.notes,done:new Map(readPauProgress(localStorage,corpus.texts)).get(id)?.done};
-  },old);
-  expect(saved).toEqual({note:'Mi anotación conservada',done:false});
+    return {note:corpus.texts.find(t=>t.id===id)?.notes,done:new Map(readPauProgress(localStorage,corpus.texts)).get(id)?.done,
+      linked:corpus.notebooks.some(book=>book.id==='hist.pau.import'&&book.textIds.includes(id))};
+  },old)).toEqual({note:'Mi anotación conservada',done:false,linked:true});
   await page.getByRole('tab',{name:'Cuadernos'}).click();
   page.once('dialog',dialog=>dialog.accept('Cuaderno de agrupación PAU'));
   await frame.getByRole('button',{name:'Nuevo cuaderno',exact:true}).click();

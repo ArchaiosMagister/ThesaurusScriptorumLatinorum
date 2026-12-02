@@ -75,6 +75,10 @@ function projectPauBankView(source) {
   let view = source.slice(start, end);
   view = requiredPatch(view, 'function renderBank() {', 'function renderBank() {\n    const bankTexts = pauGroups.active;', 'Proyección PAU');
   view = requiredReplaceAll(view, 'corpus.texts', 'bankTexts', 'Catálogo PAU visible');
+  // Navigation closures outlive a render: after save/reload use the current
+  // objects, not the snapshot captured when the original card was created.
+  view = requiredPatch(view, 'return bankTexts.filter(t => {',
+    'return pauGroups.active.filter(t => {', 'Navegación PAU y etiquetas actualizadas');
   return source.slice(0,start)+view+source.slice(end);
 }
 function composeNotebookSource(source) {

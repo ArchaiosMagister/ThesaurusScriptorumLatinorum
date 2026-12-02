@@ -56,6 +56,12 @@ test('etiquetar recorre los resultados filtrados y guarda antes de avanzar', asy
  await modal.getByRole('button',{name:'Anterior',exact:true}).click();
  await expect(modal.locator('.atl-tag-heading h3')).toHaveText('A primero');
  await expect(modal.locator('.cuaderno-bank-current')).toContainText(/Ablativo absoluto/i);
+ const stored=await frame.locator('html').evaluate(async()=>{
+  const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+  const {corpus}=await new IndexedDbCorpusRepository().load();
+  return corpus.texts.find(t=>t.title==='A primero').tagIds;
+ });
+ expect(stored.length).toBeGreaterThan(0);
 });
 
 test('una edición concurrente de etiquetas no se sobrescribe',async({page})=>{
