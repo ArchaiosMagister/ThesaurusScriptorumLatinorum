@@ -47,6 +47,8 @@ jobs:
             vendor/cuaderno/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
+      - name: Verificar cobertura íntegra y sin duplicados de WebKit
+        run: node scripts/verify-webkit-shards.mjs
       - run: node --test tests/*.integration.mjs
       - run: npm test && npm run test:ipad-selection && node tests/collatinus-grammar-integration.mjs
         working-directory: vendor/cuaderno
@@ -99,7 +101,16 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps webkit
+      - name: Instalar WebKit con límite de tiempo y un reintento de infraestructura
+        timeout-minutes: 8
+        run: |
+          for attempt in 1 2; do
+            if timeout --kill-after=15s 3m npx playwright install --with-deps webkit; then
+              exit 0
+            fi
+            echo "::warning::Falló la instalación de WebKit (intento $attempt de 2)"
+          done
+          exit 1
       # La prueba prioritaria se ejecuta una sola vez; los tres shards cubren el complemento.
       # No se modifica la concurrencia interna ni se habilitan reintentos.
       - name: Ejecutar pruebas de navegador
