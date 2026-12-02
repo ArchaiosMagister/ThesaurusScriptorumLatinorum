@@ -337,7 +337,7 @@ export function lexicalValuesForDocument(option) {
     ], 'Entradas de Cuadernos');
     if (ratifiedRelease) {
       integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags } from './ratified-bank.js';\n" +
-        "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed } from './ratified-install.js';\n" +
+        "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit } from './ratified-install.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
       integrated = requiredPatches(integrated, [
         ['const { edition, fingerprint, dependencies } = backup;',
@@ -356,14 +356,16 @@ export function lexicalValuesForDocument(option) {
       ], 'Verificación de copias trimestrales');
       integrated = requiredPatch(integrated, 'async function loadCombinedCorpus() {', `let ratifiedRelease;
 let ratifiedJournal;
-async function activateRatified(reactivate = false) {
-    try { ratifiedRelease ??= await loadRatifiedRelease(); }
+async function activateRatified(reactivate = false, staged) {
+    let nextRelease;
+    try { nextRelease = staged ?? await loadRatifiedRelease(); }
     catch (error) { throw Error('Carga y validación del banco: ' + error.message, { cause: error }); }
     let historical;
     try { ({ corpus: historical } = await repo.load()); }
     catch (error) { throw Error('Lectura del banco local: ' + error.message, { cause: error }); }
-    try { ratifiedJournal = await installRatifiedSeed(workspace, historical, ratifiedRelease.seed, reactivate, { protect: async reason => (await import('../../../backup-store.js')).protectLocal(reason) }); }
+    try { ratifiedJournal = await installRatifiedSeed(workspace, historical, nextRelease.seed, reactivate, { release: nextRelease, protect: async reason => (await import('../../../backup-store.js')).protectLocal(reason) }); }
     catch (error) { throw Error('Incorporación al almacenamiento local: ' + error.message, { cause: error }); }
+    ratifiedRelease = nextRelease;
 }
 async function loadCombinedCorpus() {`, 'Carga local de la V1');
       // The older workspace-only format does not carry the V1 migration journal or saved programs.
@@ -486,6 +488,29 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     }
     ${ratifiedRelease ? `if (administration) {
         const active = ratifiedJournal?.active;
+        if (supportsPrivateAudit) {
+            const file = el('input');
+            file.type = 'file';
+            file.accept = '.json,application/json';
+            file.hidden = true;
+            const importPrivate = button('Importar auditoría privada R29', () => file.click(), 'hbtn');
+            file.addEventListener('change', async () => {
+                if (!file.files?.length) return;
+                importPrivate.disabled = true;
+                try {
+                    const chosen = file.files[0];
+                    await writeSource(async () => {
+                        const staged = await stagePrivateAudit(chosen);
+                        await activateRatified(true, staged);
+                        await reload();
+                        render();
+                    });
+                    M.toast('Banco privado R29 incorporado localmente.');
+                } catch (error) { M.toast(error.message + ' Tus datos se conservan.', 11000); }
+                finally { file.value = ''; importPrivate.disabled = false; }
+            });
+            bankActions.append(importPrivate, file);
+        }
         bankActions.append(button(active ? 'Revertir incorporación del banco ratificado' : 'Incorporar banco ratificado', () => {
             if (active && !window.confirm('Se retirarán las fichas de la V1 que sigan intactas y sin uso en cuadernos. ¿Continuar?')) return;
             void writeSource(async () => {

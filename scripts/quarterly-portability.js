@@ -3,13 +3,13 @@ import { loadRatifiedRelease } from './ratified-install.js';
 import { compileQuarterlyProgram, auditedSourceId } from './quarterly-program.js';
 import { assertQuarterlyEdition } from './quarterly-edition.js';
 
-export async function assertPortableQuarterlyEditions(editions) {
+export async function assertPortableQuarterlyEditions(editions, targetData) {
   const programs = new Map(), checked = new Set();
   for (const edition of editions) {
     if (!edition) continue;
     const program = quarterlySnapshot(edition);
     if (!program) continue;
-    const { data } = await loadRatifiedRelease();
+    const data = targetData ?? (await loadRatifiedRelease()).data;
     const { sequenceVersion, acceptance, auditedSources, ...configuration } = program;
     const key = JSON.stringify(configuration);
     if (!programs.has(key)) programs.set(key, compileQuarterlyProgram(data, configuration));

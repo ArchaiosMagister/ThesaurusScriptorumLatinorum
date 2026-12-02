@@ -12,7 +12,9 @@ export function integrateQuarterlyEntry(source) {
         ratifiedButton.disabled = true;
         try {
             await writeSource(async () => {
-                if (!ratifiedRelease || !ratifiedJournal?.active || !(await workspace.readRatifiedSeed())?.active) {
+                const currentJournal = await workspace.readRatifiedSeed();
+                if (!ratifiedRelease || !ratifiedJournal?.active || !currentJournal?.active ||
+                    currentJournal.releaseSha256 !== ratifiedJournal.releaseSha256) {
                     M.toast('Preparando el banco de textos incluido…', 3000);
                     await activateRatified(true);
                 }
