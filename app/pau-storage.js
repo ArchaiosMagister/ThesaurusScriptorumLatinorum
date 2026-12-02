@@ -109,7 +109,9 @@ export function pauObjectStore(tx,name) {
       return joinedRequest(tx,personal.get(key),pau.get(key),joinCorpusRow);
     },
     getAll:()=>readAll(rows=>rows),
-    getAllKeys:()=>readAll(rows=>rows.map(row=>row.key)),
+    // The paired getAll checks both stores; no need to clone the entire
+    // official payload a second time just to enumerate the logical keys.
+    getAllKeys:()=>personal.getAllKeys(),
     count:()=>readAll(rows=>rows.length),
     put(row) {
       const split=splitCorpusRow(row);
