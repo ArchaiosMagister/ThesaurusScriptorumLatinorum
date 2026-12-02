@@ -53,6 +53,18 @@ export async function projectR29(bytes, scope) {
       ...pick(e,['id','ordinal','latinSha256','startUtf16','endUtf16','exact','context','title','source']),
       relatedEvidenceIds:e.relatedEvidenceIds.filter(id=>recordIds.has(id))
     }))})).filter(t=>t.examples.length)};
+  if (scope === 'public-pau') {
+    // Four R29 D26 reviews inherit readings from personal witnesses. The
+    // unabridged provenance remains in the private source, not on Pages.
+    const privateIds = [...checked.annotations.values()].filter(a=>!a.PAU).map(a=>a.id);
+    for (const a of result.exchange.annotations) {
+      if (privateIds.some(id=>a.profile.imperativeReviewRef.includes(id)))
+        a.profile.imperativeReviewRef = 'R29:D26:referencia-privada-reservada:'+a.id;
+    }
+    const json = JSON.stringify(result);
+    if (privateIds.some(id=>json.includes(id)))
+      throw Error('La proyección pública contiene una referencia a una ficha privada.');
+  }
   await validateRatifiedPackage(result);
   return result;
 }
