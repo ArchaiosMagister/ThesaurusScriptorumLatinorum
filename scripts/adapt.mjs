@@ -66,9 +66,20 @@ async function scripts(directory) {
 }
 
 // Explicit pipeline: the ordering is part of the integration contract.
+function projectPauBankView(source) {
+  // Restrict only the visible bank; historical lookups, backups and the
+  // duplicate audit continue to use the complete logical corpus.
+  const start = source.indexOf('function renderBank() {');
+  const end = source.indexOf('\nlet bankView;', start);
+  if (start < 0 || end < 0) throw Error('Revisar el límite de la vista del banco PAU.');
+  let view = source.slice(start, end);
+  view = requiredPatch(view, 'function renderBank() {', 'function renderBank() {\n    const bankTexts = pauGroups.active;', 'Proyección PAU');
+  view = requiredReplaceAll(view, 'corpus.texts', 'bankTexts', 'Catálogo PAU visible');
+  return source.slice(0,start)+view+source.slice(end);
+}
 function composeNotebookSource(source) {
   return [integrateNotebook, integrateNotebookWorkflow, integrateNotebookLibrary,
-    completeNotebookVocabulary, modernizeBank, simplifyNotebookHeader, stableNotebookOverview]
+    completeNotebookVocabulary, modernizeBank, simplifyNotebookHeader, stableNotebookOverview, projectPauBankView]
     .reduce((code, transform) => transform(code), source);
 }
 

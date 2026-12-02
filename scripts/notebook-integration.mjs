@@ -129,7 +129,7 @@ function renderHome() {`);
 }
 `;
   source = "import { importNationalPau } from './pau-national-import.js';\n" +
-    "import { appendNationalPassages, isPauModel } from './pau-national-storage.js';\n" + source;
+    "import { appendNationalPassages, isPauModel, groupPauDuplicates } from './pau-national-storage.js';\n" + source;
   source += `\nfunction openNationalPauImport() {
     importNationalPau({modal:(...args)=>M.modal(...args),toast:message=>M.toast(message),
       save:records=>writeSource(async()=>{
@@ -179,7 +179,8 @@ function renderHome() {`);
         try {
             await writeSource(async () => {
                 if (!await composer.flush()) throw Error('Hay cambios pendientes de guardar.');
-                const latest = (await loadCombinedCorpus()).texts.find(item => item.id === text.id);
+                const combined = await loadCombinedCorpus();
+                const latest = combined.texts.find(item => item.id === text.id);
                 if (!latest || isPauModel(latest)) throw Error('El texto ya no está disponible en el banco oficial.');
                 if (id) {
                     await openNotebook(id);
@@ -195,7 +196,8 @@ function renderHome() {`);
                 if (currentId !== id || edition?.id !== id) throw Error('No se pudo abrir el cuaderno.');
                 if (edition.excludedCourse && (latest.courseIds ?? []).includes(edition.excludedCourse))
                     throw Error('El curso de este texto está excluido del cuaderno.');
-                const existing = edition.placements.find(p => p.source.sourceId === latest.id);
+                const equivalents = new Set((groupPauDuplicates(combined.texts, pauCvIdentity).membersById.get(latest.id) ?? [latest]).map(item => item.id));
+                const existing = edition.placements.find(p => equivalents.has(p.source.sourceId));
                 if (existing) {
                     await composer.selectPlacement(existing.id);
                     M.toast('El texto ya estaba incluido; se ha abierto su versión del cuaderno.');
@@ -306,7 +308,7 @@ function scheduleBankAnalysis(texts, onResult = () => {}) {
 
 
 async function showTextUses(text) {
-    const matches = findTextUses(await loadUsageIndex(), text);
+    const matches = findTextUses(await loadUsageIndex(), text, undefined, pauGroups.membersById.get(text.id) ?? []);
     const modal = M.modal('Usos de «' + text.title + '»', usageList(matches, (document, placement) => {
         modal.close();
         window.parent.atlOpenRelated(document, placement).catch(error => M.toast(error.message, 6500));
@@ -326,12 +328,18 @@ function updateUseBadges(view) {
 
 // Progress is a separate teacher-owned preference; no corpus writes.
 let pauProgress = new Map();
+let pauGroups = groupPauDuplicates([], pauCvIdentity);
 function pauIsDone(text) {
-    return pauProgress.has(text.id) ? pauProgress.get(text.id).done : Boolean(text.selectividad?.hecho);
+    const members = pauGroups.membersById.get(text.id) ?? [text];
+    // Preserve all old marks. A group is done if any original was done;
+    // only a new explicit teacher action changes all its members.
+    return members.some(item => pauProgress.has(item.id) ? pauProgress.get(item.id).done : Boolean(item.selectividad?.hecho));
 }
 async function setPauDone(id, done) {
     const latest = await loadCombinedCorpus();
-    const next = updatePauProgress(readPauProgress(localStorage, latest.texts), latest.texts, id, done);
+    const groups = groupPauDuplicates(latest.texts, pauCvIdentity);
+    const aliases = (groups.membersById.get(id) ?? []).map(item => item.id);
+    const next = updatePauProgress(readPauProgress(localStorage, latest.texts), latest.texts, id, done, aliases);
     writePauProgress(localStorage, next);
     pauProgress = new Map(next);
     render();
@@ -368,6 +376,9 @@ function syncBankView() {
         void loadUsageIndex().then(entries => {
             if (request !== usageRequest) return;
             usedSourceIds = recordedSourceIds(corpus.texts, entries);
+            for (const text of pauGroups.active) {
+                if (pauGroups.membersById.get(text.id)?.some(item => usedSourceIds.has(item.id))) usedSourceIds.add(text.id);
+            }
             usesReady = true;
             usesUnavailable = false;
             updateUseBadges(bankView);
@@ -385,6 +396,7 @@ window.addEventListener('atl-view', () => {
 });`);
   replace('    [corpus, notebooks] = await Promise.all([loadCombinedCorpus(), workspace.listEditions()]);', `    const previous = corpus;
     [corpus, notebooks] = await Promise.all([loadCombinedCorpus(), workspace.listEditions()]);
+    pauGroups = groupPauDuplicates(corpus.texts, pauCvIdentity);
     pauProgress = new Map(readPauProgress(localStorage, corpus.texts));
     if (previous) {
         const latinById = new Map(previous.texts.map(text => [text.id, text.latin]));
@@ -785,8 +797,9 @@ window.addEventListener('atl-view', () => {
                     openBankReader({ texts: [text], selected: text, catalogue: allGrammarTags(corpus),
                         modal: (...args) => M.modal(...args), edit: readOnly, tag: readOnly, remove: readOnly,
                         usage: showTextUses, difficultyFor: item => assessBankDifficulty(item),
-                        isProtected: () => true, useExam: item => useBankText(item, 'examinator'),
-                        useNotebook: item => useBankText(item, 'cuadernos'),
+                        isProtected: () => true,
+                        useExam: pauGroups.hiddenIds.has(text.id) ? undefined : item => useBankText(item, 'examinator'),
+                        useNotebook: pauGroups.hiddenIds.has(text.id) ? undefined : item => useBankText(item, 'cuadernos'),
                         onClose: () => openDuplicateAudit(state), onError: error => M.toast(error.message, 7000) });
                 } else openBankTextEditor(text, () => openDuplicateAudit(state));
             }
@@ -837,7 +850,8 @@ window.addEventListener('atl-view', () => {
     function searchText(text) {
         let result = searchable.get(text);
         if (result === undefined) {
-            result = foldLatin([text.title, text.latin, text.source.author ?? '', text.source.work ?? '', text.source.reference ?? ''].join(' '));
+            const copies = pauGroups.membersById.get(text.id) ?? [text];
+            result = foldLatin(copies.flatMap(item => [item.title, item.latin, item.source.author ?? '', item.source.work ?? '', item.source.reference ?? '']).join(' '));
             searchable.set(text, result);
         }
         return result;
@@ -1038,6 +1052,7 @@ window.addEventListener('atl-view', () => {
                 pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 isProtected: item => protectedIds.has(item.id),
                 useExam: item => useBankText(item, 'examinator'), useNotebook: item => useBankText(item, 'cuadernos'),
+                relatedTexts: item => pauGroups.membersById.get(item.id)?.filter(copy => copy.id !== item.id) ?? [],
                 onClose: restoreFocus,
                 onError: error => M.toast(String(error), 7000)
             });

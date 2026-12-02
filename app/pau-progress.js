@@ -32,12 +32,13 @@ export function writePauProgress(storage, rows) {
   else storage.removeItem(pauProgressKey);
 }
 
-export function updatePauProgress(rows, texts, id, done) {
+export function updatePauProgress(rows, texts, id, done, aliases = []) {
   if (typeof done !== 'boolean') throw Error('Estado docente PAU inválido.');
   const next = new Map(progressWithLegacy(rows, texts));
+  const targets = new Set([id, ...aliases]);
   for (const text of texts) {
     if (!text.selectividad || text.selectividad.model === 'Modelo orientativo' ||
-        (id !== null && id !== text.id)) continue;
+        (id !== null && !targets.has(text.id))) continue;
     if (Boolean(next.get(text.id)?.done) !== done) next.set(text.id, { done });
   }
   return validatePauProgress([...next]);

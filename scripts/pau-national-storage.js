@@ -47,3 +47,41 @@ export async function appendNationalPassages(corpus, existing, records, {upsertT
     : text)});
   return {corpus:next,saved,duplicates};
 }
+
+// A documentary match is stricter than a lexical duplicate. No punctuation,
+// ligatures or spelling are discarded. Unknown dates/options remain separate.
+export function pauDocumentaryKey(text, cvIdentity) {
+  const exam=text?.selectividad;
+  if (!exam?.community || !Number.isInteger(exam.year) || isPauModel(text) ||
+      typeof text.latin!=='string' || !text.latin.trim()) return '';
+  const latin=text.latin.normalize('NFC').replace(/\s+/gu,' ').trim();
+  if (exam.community==='Comunidad Valenciana') {
+    const key=cvIdentity(text);
+    if (!key || !new RegExp('^'+exam.year+' (?:junio|julio|septiembre)(?: reserva)? [ab]$','u').test(key)) return '';
+    return JSON.stringify(['cv',key,exam.series??'',latin]);
+  }
+  if (!['Ordinaria','Extraordinaria'].includes(exam.session) || !exam.option?.trim()) return '';
+  return JSON.stringify(['national',exam.community,exam.year,exam.session,exam.model??'Examen oficial',
+    exam.option.trim().toUpperCase(),exam.series??'',latin]);
+}
+
+// Logical archive: retain every original object and ID. The representative
+// is deterministic across devices and prefers the distributed official source.
+export function groupPauDuplicates(texts, cvIdentity) {
+  const buckets=new Map(), membersById=new Map(), hiddenIds=new Set();
+  const bundled=t=>t.id.startsWith('pau.cv.')||t.id.startsWith('pau.national.seed.');
+  const compare=(a,b)=>a<b?-1:a>b?1:0;
+  for(const text of texts){
+    const key=pauDocumentaryKey(text,cvIdentity);
+    if(!key)continue;
+    if(!buckets.has(key))buckets.set(key,[]);
+    buckets.get(key).push(text);
+  }
+  for(const items of buckets.values()){
+    if(items.length<2)continue;
+    items.sort((a,b)=>Number(bundled(b))-Number(bundled(a))||compare(a.createdAt??'',b.createdAt??'')||compare(a.id,b.id));
+    for(const text of items)membersById.set(text.id,items);
+    for(const text of items.slice(1))hiddenIds.add(text.id);
+  }
+  return {active:texts.filter(text=>!isPauModel(text)&&!hiddenIds.has(text.id)),membersById,hiddenIds};
+}

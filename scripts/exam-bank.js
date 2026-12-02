@@ -6,9 +6,9 @@ import { combineNotebookCorpora } from '../cuaderno-integrado/storage/workspace-
 import { validateCorpus } from '../cuaderno-integrado/core/validation.js';
 import { allGrammarTags } from '../cuaderno-integrado/core/grammar-tags.js';
 import { selectividadLabel } from '../cuaderno-integrado/ui/atl-bank-curriculum.js';
-import { installPauCvSeed } from '../cuaderno-integrado/ui/atl-pau-cv-seed.js';
+import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pau-cv-seed.js';
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
-import { isPauModel } from '../cuaderno-integrado/ui/pau-national-storage.js';
+import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
 import { findTextUses, loadUsageIndex, recordExam, savedExam, usageList } from '../shared/text-usage.js';
 
@@ -91,9 +91,9 @@ async function refreshFromBank() {
   exam.toast('Copia actualizada desde el banco.');
 }
 
-async function reviewUses(text, current, useText, stillOpen, closePicker = () => {}) {
+async function reviewUses(text, current, useText, stillOpen, closePicker = () => {}, aliases = []) {
   let matches = [];
-  try { matches = findTextUses(await loadUsageIndex(), text, current.atlArchiveId); }
+  try { matches = findTextUses(await loadUsageIndex(), text, current.atlArchiveId, aliases); }
   catch { exam.toast('No se pudo consultar el historial de usos.', 4500); }
   if (!stillOpen() || exam.S !== current) return;
   if (!matches.length) { useText(); return; }
@@ -136,9 +136,11 @@ document.addEventListener('click', async event => {
     panel.append(search, status, list);
     const picker = exam.modal('Banco de textos', panel, [{ label: 'Cerrar' }]);
     const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
-    const entries = corpus.texts.map(text => ({
+    const groups = groupPauDuplicates(corpus.texts, pauCvIdentity);
+    const entries = groups.active.map(text => ({
       text,
-      key: foldLatin([text.title, text.latin, text.source.author, text.source.work, text.source.reference, selectividadLabel(text)].join(' '))
+      key: foldLatin((groups.membersById.get(text.id) ?? [text]).flatMap(item =>
+        [item.title, item.latin, item.source.author, item.source.work, item.source.reference, selectividadLabel(item)]).join(' '))
     })).sort((a, b) => compare(a.text.source.author, b.text.source.author) || compare(a.text.title, b.text.title));
     let limit = 50;
 
@@ -175,7 +177,7 @@ document.addEventListener('click', async event => {
           };
           row.disabled = true;
           try {
-            await reviewUses(text, current, useText, () => row.isConnected, picker.close);
+            await reviewUses(text, current, useText, () => row.isConnected, picker.close, groups.membersById.get(text.id) ?? []);
           } catch (error) {
             exam.toast(error.message, 6500);
           } finally {

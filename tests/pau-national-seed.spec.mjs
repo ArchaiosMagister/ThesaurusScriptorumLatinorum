@@ -123,3 +123,47 @@ test('la separación PAU migra los dos repositorios v1 sin alterar la vista lóg
   const expected={before:true,revision:3,personal:['doc.a','doc.b'],official:['doc.pau'],after:true,rollback:true};
   expect(result).toEqual([expected,expected]);
 });
+
+test('agrupa una antigua importación PAU sin borrar su nota, su identificador ni el estado docente', async ({page}) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame=page.frameLocator('#panel-cuaderno iframe');
+  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
+  const search=bank.getByRole('searchbox',{name:/Buscar/}).first();
+  await search.fill('Escaramuzas entre César y Ariovisto');
+  await expect(bank.locator('.atl-bank-card').filter({hasText:'Escaramuzas entre César y Ariovisto'})).toHaveCount(1);
+  const old=await frame.locator('html').evaluate(async()=>{
+    const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+    const {validateCorpus}=await import('../core/validation.js');
+    const {pauProgressKey}=await import('../../../pau-progress.js');
+    const repo=new IndexedDbCorpusRepository();
+    const before=await repo.load();
+    const original=before.corpus.texts.find(t=>t.id==='pau.national.seed.navarra-2026-ordinaria.b');
+    const copy={...original,id:'doc.pau.historico',title:'Importación docente anterior',notes:'Mi anotación conservada'};
+    await repo.save(validateCorpus({...before.corpus,texts:[...before.corpus.texts,copy]}),before.revision);
+    localStorage.setItem(pauProgressKey,JSON.stringify([[copy.id,{done:true}]]));
+    return copy.id;
+  });
+  await page.reload();
+  await search.fill('Importación docente anterior');
+  const primary=bank.locator('.atl-bank-card').filter({hasText:'Escaramuzas entre César y Ariovisto'});
+  await expect(primary).toHaveCount(1);
+  await expect(bank.getByRole('checkbox',{name:/Hecho: Escaramuzas entre César y Ariovisto/})).toBeChecked();
+  await primary.click();
+  const reader=frame.locator('.modal').last();
+  await reader.getByRole('button',{name:'Importaciones anteriores (1)',exact:true}).click();
+  await expect(frame.locator('.modal').last()).toContainText('Mi anotación conservada');
+  await frame.locator('.modal').last().getByRole('button',{name:'Volver al listado'}).click();
+  await bank.getByRole('checkbox',{name:/Hecho: Escaramuzas entre César y Ariovisto/}).uncheck();
+  const saved=await frame.locator('html').evaluate(async id=>{
+    const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+    const {readPauProgress}=await import('../../../pau-progress.js');
+    const {corpus}=await new IndexedDbCorpusRepository().load();
+    return {note:corpus.texts.find(t=>t.id===id)?.notes,done:new Map(readPauProgress(localStorage,corpus.texts)).get(id)?.done};
+  },old);
+  expect(saved).toEqual({note:'Mi anotación conservada',done:false});
+  await page.getByRole('tab',{name:'Examinator'}).click();
+  const exam=page.frameLocator('#panel-examinator iframe');
+  await exam.getByRole('button',{name:'Banco de textos…',exact:true}).click();
+  await exam.getByRole('searchbox',{name:'Buscar en el banco de textos'}).fill('Importación docente anterior');
+  await expect(exam.getByRole('button',{name:/Escaramuzas entre César y Ariovisto/})).toHaveCount(1);
+});

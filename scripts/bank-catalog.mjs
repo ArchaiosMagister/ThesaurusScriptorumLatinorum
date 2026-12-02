@@ -358,7 +358,8 @@ export function appendDuplicateCards(target, pairs, sources, { kindLabel, source
   }
 }
 
-export function openBankReader({ texts, selected, catalogue, modal, edit, tag, remove, usage, pendingTags, automaticFor = () => [], difficultyFor, isProtected, onClose, onError, consultLatin, useExam, useNotebook }) {
+export function openBankReader(options) {
+  const { texts, selected, catalogue, modal, edit, tag, remove, usage, pendingTags, automaticFor = () => [], difficultyFor, isProtected, onClose, onError, consultLatin, useExam, useNotebook, relatedTexts } = options;
   let index = texts.findIndex(text => text.id === selected.id);
   if (index < 0) return;
   const content = element('div', { className: 'atl-bank-reader' });
@@ -414,6 +415,12 @@ export function openBankReader({ texts, selected, catalogue, modal, edit, tag, r
   actions.append(editButton, tagButton, makeButton('Ver usos anteriores', editCurrent(usage)), removeButton);
   if (useExam) actions.append(makeButton('Usar como examen', editCurrent(useExam)));
   if (useNotebook) actions.append(makeButton('Usar para cuaderno', editCurrent(useNotebook)));
+  const historyButton = relatedTexts ? makeButton('Importaciones anteriores', editCurrent(text => {
+    const copies = relatedTexts(text);
+    if (!copies.length) return;
+    openBankReader({...options, texts:copies, selected:copies[0], relatedTexts:undefined, useExam:undefined, useNotebook:undefined});
+  })) : null;
+  if (historyButton) actions.append(historyButton);
   content.append(tools, title, reference, exam, sourceLink, difficulty, latin, courses, tagSection, automaticSection, pending, notes, glossary, actions);
   const reader = modal('Lectura del texto', content, [{ label: 'Volver al listado' }],
     { width: 'min(760px, 96vw)', onClose });
@@ -480,6 +487,11 @@ export function openBankReader({ texts, selected, catalogue, modal, edit, tag, r
       element('dt', { textContent: entry.headword, lang: 'la' }),
       element('dd', { textContent: [entry.meaning, entry.note].filter(Boolean).join(' · ') })
     ]));
+    if (historyButton) {
+      const count = relatedTexts(text).length;
+      historyButton.hidden = !count;
+      historyButton.textContent = 'Importaciones anteriores (' + count + ')';
+    }
     editButton.hidden = tagButton.hidden = removeButton.hidden = Boolean(text.selectividad);
     removeButton.disabled = Boolean(text.selectividad) || isProtected(text);
     reader.body.scrollTop = 0;

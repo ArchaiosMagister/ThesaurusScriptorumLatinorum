@@ -74,7 +74,8 @@ export async function loadUsageIndex() {
   return entries;
 }
 
-export function findTextUses(entries, text, excludeExam) {
+export function findTextUses(entries, text, excludeExam, aliases = []) {
+  const sources = new Map([text, ...aliases].filter(item => item.id).map(item => [item.id,item]));
   const candidates = entries.filter(entry => entry.document.type !== 'examen' || entry.document.id !== excludeExam);
   const input = { latin: text.latin, author: null, work: null, reference: null };
   // No bibliographic fields are passed to the detector: a citation alone is not evidence of use.
@@ -85,11 +86,12 @@ export function findTextUses(entries, text, excludeExam) {
   const byIndex = new Map(hits.map(hit => [Number(hit.textId), hit]));
   return candidates.flatMap((entry, index) => {
     const hit = byIndex.get(index);
-    const linked = Boolean(text.id && text.id === entry.sourceId);
+    const linkedSource = sources.get(entry.sourceId);
+    const linked = Boolean(linkedSource);
     if (!linked && !hit) return [];
     const kind = hit?.kind === 'identical' ? 'Coincidencia exacta'
       : hit?.kind === 'overlap' ? 'Coincidencia parcial' : 'Misma ficha · versión distinta';
-    const differentRevision = linked && Boolean(entry.sourceVersion && text.updatedAt && entry.sourceVersion !== text.updatedAt);
+    const differentRevision = linked && Boolean(entry.sourceVersion && linkedSource.updatedAt && entry.sourceVersion !== linkedSource.updatedAt);
     return [{ ...entry, kind, linked, differentRevision }];
   }).sort((a, b) => Number(b.linked) - Number(a.linked) ||
     Number(b.kind === 'Coincidencia exacta') - Number(a.kind === 'Coincidencia exacta'));
