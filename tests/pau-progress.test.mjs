@@ -21,6 +21,7 @@ test('migrar estado antiguo y reiniciarlo no altera el corpus', () => {
 });
 test('Dropbox proyecta Hecho separado y el estado explícito prevalece sobre una copia antigua', () => {
   const editor = { bank:{corpus:[['current',{corpus:{texts}}]]} };
+  assert.deepEqual(syncProgressProjection(editor).progress,[['a',{done:true}]]);
   const projection = syncProgressProjection(editor,[['a',{done:false}]]);
   assert.deepEqual(projection.progress,[['a',{done:false}]]);
   assert.equal(projection.editor.bank.corpus[0][1].corpus.texts[0].selectividad.hecho,undefined);

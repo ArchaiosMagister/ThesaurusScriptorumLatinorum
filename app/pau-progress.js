@@ -50,7 +50,7 @@ export function syncProgressProjection(editor, progress = []) {
     const texts = stores.corpus?.[0]?.[1]?.corpus?.texts ?? [];
     for (const text of texts) {
       if (!text.selectividad) continue;
-      if (text.selectividad.hecho === true) legacy.push(text);
+      if (text.selectividad.hecho === true) legacy.push({id:text.id,selectividad:{hecho:true}});
       delete text.selectividad.hecho;
     }
   }

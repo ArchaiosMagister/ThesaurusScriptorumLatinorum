@@ -500,8 +500,9 @@ export function validateSyncData(data) {
         Object.keys(schemas[name]).some(store => !Object.hasOwn(data.editor[name], store)))) {
     throw new Error('El archivo de Dropbox no contiene un espacio de Thesaurus válido.');
   }
-  const rows = { ...data.editor, [archiveName]: { exams: data.usages }, pauProgress: validatePauProgress(data.pauProgress ?? []) };
+  const rows = { ...data.editor, [archiveName]: { exams: data.usages } };
   validateData({ databases: rows, preferences: {} });
+  rows.pauProgress = validatePauProgress(data.pauProgress ?? []);
   // Reconstruye los registros de uso con los únicos campos admitidos.
   const reviews = data.bankReviews ?? [];
   if (!Array.isArray(reviews) || new Set(reviews.map(row => row?.[0])).size !== reviews.length ||
