@@ -52,6 +52,11 @@ jobs:
       - run: node --test tests/*.integration.mjs
       - run: npm test && npm run test:ipad-selection && node tests/collatinus-grammar-integration.mjs
         working-directory: vendor/cuaderno
+      - name: Verificar la compilación aislada del planificador
+        run: |
+          THESAURUS_RATIFIED_TEST=1 npm run build
+          test -f dist-ratified/modulos/cuaderno-integrado/ui/ratified-planner-ui.js
+          test ! -e dist/modulos/cuaderno-integrado/ui/ratified-planner-ui.js
       # El tar conserva los archivos ocultos y evita recomprimir los recursos en cada servidor.
       - name: Empaquetar la compilación validada
         run: |
