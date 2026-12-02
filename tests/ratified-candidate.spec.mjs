@@ -427,3 +427,29 @@ test('R18 guarda la dificultad y permite incluir o excluir autores de cada evalu
   expect(copied.difficultyProgression).toBe(true);
   expect(copied.terms.map(term => term.authors)).toEqual(terms.map(term => term.authors));
 });
+
+test('R22 muestra un solo Julio César y mantiene las casillas dentro de las columnas', async ({ page }) => {
+  await page.goto(root);
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  await frame.getByRole('button', { name: 'Crear cuaderno por trimestres', exact: true }).click();
+  const picker = frame.locator('.quarterly-authors');
+  await picker.locator('summary').first().click();
+  await picker.getByLabel('Filtro de autores').selectOption('only');
+  const caesar = picker.getByRole('checkbox', { name: 'Julio César', exact: true });
+  await expect(caesar).toHaveCount(1);
+  await expect(picker.getByRole('checkbox', { name: /Caes\.|\[Julio César\]/i })).toHaveCount(0);
+  await caesar.check();
+  await expect(picker.locator('summary').first()).toContainText('Solo Julio César');
+  const layout = await picker.locator('fieldset').evaluate(el => ({
+    overflow: el.scrollWidth - el.clientWidth,
+    clipped: [...el.querySelectorAll('label')].flatMap(label => {
+      const row = label.getBoundingClientRect();
+      const input = label.querySelector('input').getBoundingClientRect();
+      const text = label.querySelector('span').getBoundingClientRect();
+      return input.left >= row.left && input.right < text.left && text.right <= row.right + 1 && row.height >= 44
+        ? [] : [{ label: label.textContent, row: row.toJSON(), input: input.toJSON(), text: text.toJSON() }];
+    })
+  }));
+  expect(layout.clipped).toEqual([]);
+  expect(layout.overflow).toBeLessThanOrEqual(1);
+});

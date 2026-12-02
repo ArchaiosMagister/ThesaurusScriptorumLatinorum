@@ -1,5 +1,5 @@
 import { evaluatePlacement, present } from './ratified-data.js';
-import { quarterlyAuthor, quarterlyAuthorAllowed, quarterlyAuthors, quarterlyDifficulty, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
+import { authorForReading, quarterlyAuthorAllowed, quarterlyAuthors, quarterlyDifficulty, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
 
 export const maxBlocks = 40;
 export const maxTexts = 401;
@@ -103,8 +103,8 @@ export function checkQuarterlyProgram(program, catalogue, complete = true) {
 
 export function compileQuarterlyProgram(data, program) {
   checkQuarterlyProgram(program, data.concepts);
-  validateQuarterlyReadingPreferences(program, quarterlyAuthors(data));
-  const readingAuthors = new Map([...data.texts].map(([id, text]) => [id, (data.auditedAuthors?.get(id) ?? quarterlyAuthor(text)).id]));
+  validateQuarterlyReadingPreferences(program, quarterlyAuthors(data, program.unifiedAuthors === true));
+  const readingAuthors = new Map([...data.texts.keys()].map(id => [id, authorForReading(data, id, program.unifiedAuthors === true).id]));
   const readingDifficulty = new Map([...data.texts].map(([id, text]) => [id, quarterlyDifficulty(text, data.annotations.get(id))]));
   const blocks = program.terms.flatMap((term, i) => term.blocks.map((block, j) => ({
     position: [i + 1, j + 1], title: block.title, ids: block.goals.map(goal => goal.id), goals: block.goals, joint: block.joint, count: block.count ?? null

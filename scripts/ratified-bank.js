@@ -56,7 +56,7 @@ export function bindLocalRatifiedTexts(data, liveTexts) {
     if (!current) unavailable.add(id);
     return [id, current ?? canonical];
   }));
-  const auditedAuthors = data.auditedAuthors ?? new Map([...data.texts].map(([id, text]) => [id, quarterlyAuthor(text)]));
+  const auditedAuthors = data.auditedAuthors ?? new Map([...data.texts].map(([id, text]) => [id, quarterlyAuthor(text, false)]));
   return { ...data, texts, unavailable, auditedAuthors };
 }
 

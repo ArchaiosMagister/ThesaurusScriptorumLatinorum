@@ -411,3 +411,19 @@ test('los filtros de autores por evaluación rigen también los movimientos, el 
   program.terms[0].authors.ids = [];
   assert.throws(() => compileQuarterlyProgram(data, program), /al menos un autor/);
 });
+
+test('unifica las variantes de César al recuperar filtros, conservando el criterio histórico de los cuadernos', async () => {
+  const { quarterlyAuthor, unifyQuarterlyAuthorFilters } = await import('../scripts/quarterly-readings.js');
+  const data = sample();
+  data.texts.get('one').source = { author: '[Caes.]' };
+  data.texts.get('two').source = { author: 'Julio César' };
+  const program = defaultQuarterlyProgram(data);
+  program.terms[0].authors = { mode: 'only', ids: ['[caes.]'] };
+  assert.deepEqual(quarterlyPositions(compileQuarterlyProgram(data, program), 'one'), [[1, 1], [1, 2]]);
+  program.terms[0].authors.ids.push('julio cesar');
+  const migrated = unifyQuarterlyAuthorFilters(program);
+  assert.deepEqual(migrated.terms[0].authors.ids, ['julio cesar']);
+  assert.deepEqual(quarterlyPositions(compileQuarterlyProgram(data, migrated), 'one'), [[1, 1], [1, 2]]);
+  for (const author of ['Caes.', '[Caes.]', 'César', 'Julio César', '[Julio César]', 'Caesar'])
+    assert.deepEqual(quarterlyAuthor({ source: { author } }), { id: 'julio cesar', label: 'Julio César' });
+});

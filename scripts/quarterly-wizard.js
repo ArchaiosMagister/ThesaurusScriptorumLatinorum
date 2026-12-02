@@ -1,5 +1,5 @@
 import { difficultyText } from './bank-difficulty.js';
-import { quarterlyAuthors, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
+import { quarterlyAuthors, unifyQuarterlyAuthorFilters, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
 import { bankProvenance, ratifiedTag } from './ratified-bank.js';
 import { guideMarkdown, ratifiedGuide } from './ratified-plan.js';
 import { compileQuarterlyProgram, defaultQuarterlyProgram, loadQuarterlyPrograms,
@@ -122,7 +122,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   const authors = quarterlyAuthors(initialData);
   const expandedAuthors = new Set();
   const templates = loadQuarterlyPrograms(localStorage, catalogue);
-  const original = () => defaultQuarterlyProgram(initialData);
+  const original = () => unifyQuarterlyAuthorFilters(defaultQuarterlyProgram(initialData));
   const panel = element('div', '', 'atl-ratified-panel quarterly-wizard');
   const navigation = element('ol', '', 'quarterly-steps');
   navigation.append(...steps.map(label => element('li', label)));
@@ -184,7 +184,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     if (closed || saving) return;
     if (!confirmDiscard('Hay cambios sin guardar en la programación o selección. ¿Cargar otra programación?')) return;
     importGeneration++;
-    program = structuredClone(next);
+    program = unifyQuarterlyAuthorFilters(structuredClone(next));
     stored = record;
     blockTerm = next.scope ? next.scope - 1 : 0;
     dirty = false;
@@ -302,6 +302,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         const imported = JSON.parse(await source.text());
         if (closed || saving || generation !== importGeneration || step !== 0) return;
         serializeQuarterlyProgram(imported, catalogue);
+        validateQuarterlyReadingPreferences(unifyQuarterlyAuthorFilters(imported), authors);
         validateQuarterlyReadingPreferences(imported, authors);
         load(imported);
       } catch (error) { if (!closed && generation === importGeneration) tell(error.message); }
@@ -319,13 +320,13 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       recovery.append(field('Cuaderno guardado', picker), button('Recuperar programación y selección', () => attempt(() => {
         if (!confirmDiscard('Hay cambios sin guardar en la programación o selección. ¿Recuperar este cuaderno?')) return;
         const book = savedNotebooks.find(item => item.id === picker.value);
-        const recovered = recoverQuarterlyNotebook(initialData, book, compileQuarterlyProgram);
+        const recovered = recoverQuarterlyNotebook(initialData, book, (data, config) => compileQuarterlyProgram(data, unifyQuarterlyAuthorFilters(config)));
         const nextAvailability = quarterlyAvailability(recovered.data, recovered.allowPoetry);
         const nextReport = summarizeQuarterly(recovered.data, recovered.selection);
         importGeneration++;
         resetResult();
         const {sequenceVersion, acceptance, auditedSources, ...recoveredProgram} = recovered.program;
-        program = recoveredProgram;
+        program = unifyQuarterlyAuthorFilters(recoveredProgram);
         allowPoetry = recovered.allowPoetry;
         compiled = recovered.data;
         availability = nextAvailability;
@@ -445,11 +446,14 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       choices.replaceChildren(element('legend', 'Autores de la evaluación'));
       if (!term.authors) return;
       for (const [id, label] of authors) {
-        choices.append(field(label, checkbox(term.authors.ids.includes(id), selected => {
+        const option = element('label', '', 'quarterly-author-option');
+        const control = checkbox(term.authors.ids.includes(id), selected => {
           term.authors.ids = selected ? [...term.authors.ids, id] : term.authors.ids.filter(key => key !== id);
           changed();
           updateSummary();
-        })));
+        });
+        option.append(control, element('span', label));
+        choices.append(option);
       }
     }
     paint();

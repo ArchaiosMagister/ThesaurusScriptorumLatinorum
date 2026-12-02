@@ -7,18 +7,38 @@ const aliases = new Map([
 ]);
 const fold = label => label.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
 
-export function quarterlyAuthor(text) {
-  const original = text?.source?.author?.trim().replace(/\s+/gu, ' ');
-  if (!original) return { id: uncreditedAuthor, label: 'Sin autor indicado' };
-  // Bracketed attributions have their own entries in the audited bank.
-  const label = aliases.get(fold(original)) ?? original;
-  return { id: fold(label), label };
+const caesarVariants = new Set(['caes.', 'caes', '[caes.]', '[julio cesar]', '[cesar]', '[caesar]']);
+const caesar = { id: 'julio cesar', label: 'Julio César' };
+
+function groupedAuthor(author) {
+  return caesarVariants.has(author.id) ? caesar : author;
 }
 
-export function quarterlyAuthors(data) {
+export function quarterlyAuthor(text, unified = true) {
+  const original = text?.source?.author?.trim().replace(/\s+/gu, ' ');
+  if (!original) return { id: uncreditedAuthor, label: 'Sin autor indicado' };
+  const label = aliases.get(fold(original)) ?? original;
+  const author = { id: fold(label), label };
+  return unified ? groupedAuthor(author) : author;
+}
+
+export function authorForReading(data, id, unified) {
+  const author = data.auditedAuthors?.get(id) ?? quarterlyAuthor(data.texts.get(id), false);
+  return unified ? groupedAuthor(author) : author;
+}
+
+export function unifyQuarterlyAuthorFilters(program) {
+  return { ...program, unifiedAuthors: true, terms: program.terms.map(term => {
+    if (!term.authors) return term;
+    const ids = [...new Set(term.authors.ids.map(id => groupedAuthor({ id }).id))];
+    return { ...term, authors: { ...term.authors, ids } };
+  }) };
+}
+
+export function quarterlyAuthors(data, unified = true) {
   const authors = new Map();
-  for (const [id, text] of data.texts) {
-    const author = data.auditedAuthors?.get(id) ?? quarterlyAuthor(text);
+  for (const id of data.texts.keys()) {
+    const author = authorForReading(data, id, unified);
     authors.set(author.id, author.label);
   }
   return new Map([...authors].sort(([a, x], [b, y]) =>
@@ -26,6 +46,8 @@ export function quarterlyAuthors(data) {
 }
 
 export function validateQuarterlyReadingPreferences(program, authors) {
+  if (program.unifiedAuthors !== undefined && typeof program.unifiedAuthors !== 'boolean')
+    throw Error('La agrupación de autores no es válida.');
   if (program.difficultyProgression !== undefined && typeof program.difficultyProgression !== 'boolean')
     throw Error('La preferencia de dificultad no es válida.');
   for (const [index, term] of program.terms.entries()) {

@@ -1756,8 +1756,11 @@
 
 .quarterly-author-list:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0 .65rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: .25rem .5rem;
+  box-sizing: border-box;
+  margin-inline: 0;
+  padding: .5rem;
   min-width: 0;
   max-height: 16rem;
   overflow: auto;
@@ -1765,7 +1768,20 @@
   border-radius: var(--atl-panel-radius, 10px);
 }
 .quarterly-authors summary { cursor: pointer; }
-.quarterly-authors .quarterly-author-list .quarterly-field { min-height: 2.75rem; }
+.quarterly-author-option {
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: .5rem;
+  border-radius: .35rem;
+  cursor: pointer;
+}
+.quarterly-author-option:has(input:checked) { background: var(--accent-soft); }
+.quarterly-author-option input { margin: 0; inline-size: 1rem; block-size: 1rem; }
+.quarterly-author-option span { overflow-wrap: anywhere; }
 
 .quarterly-wizard :is(.quarterly-card,.quarterly-selected) > summary { cursor: pointer; }
 .quarterly-text-toolbar { justify-content: space-between; }
@@ -1781,4 +1797,10 @@
 @media (max-width: 600px) {
   .quarterly-quantities .quarterly-sequence-row { align-items: flex-start; }
   .quarterly-review-note .quarterly-field > span { flex-basis: auto; }
+}
+
+.quarterly-author-option input { grid-column: 1; grid-row: 1; }
+.quarterly-author-option span { grid-column: 2; grid-row: 1; }
+@media (max-width: 500px) {
+  .quarterly-author-list:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
