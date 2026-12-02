@@ -22,7 +22,9 @@ export function loadRatifiedRelease() {
     }
     if (await sha256(bytes) !== releaseSha256) throw Error('La huella del banco ratificado no coincide.');
     const bundle = JSON.parse(new TextDecoder().decode(bytes));
-    const data = await validateRatifiedPackage(bundle);
+    const seal = releaseConfig.productionSeal;
+    if (seal && seal.packageSha256 !== releaseSha256) throw Error('El sello no corresponde a esta versión.');
+    const data = await validateRatifiedPackage(bundle, seal);
     const seed = validateCorpus(prepareLocalSeed(data, bundle.exchange));
     return { data: { ...data, texts: new Map(seed.texts.map(text => [text.id, text])) }, seed };
   })().catch(error => { load = undefined; throw error; });
