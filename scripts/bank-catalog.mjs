@@ -384,6 +384,7 @@ export function openBankReader({ texts, selected, catalogue, modal, edit, tag, r
   const reference = element('p', { className: 'muted' });
   const difficulty = element('p', { className: 'atl-reader-difficulty' });
   const exam = element('p', { className: 'atl-reader-exam' });
+  const sourceLink = element('a', { textContent: 'Consultar el examen original', target: '_blank', rel: 'noopener noreferrer' });
   const latin = element('p', { className: 'atl-reader-latin', lang: 'la' });
   const tags = element('div', { className: 'grammar-chips atl-reader-tags' });
   const courses = element('div', { className: 'grammar-chips atl-reader-courses' });
@@ -413,7 +414,7 @@ export function openBankReader({ texts, selected, catalogue, modal, edit, tag, r
   actions.append(editButton, tagButton, makeButton('Ver usos anteriores', editCurrent(usage)), removeButton);
   if (useExam) actions.append(makeButton('Usar como examen', editCurrent(useExam)));
   if (useNotebook) actions.append(makeButton('Usar para cuaderno', editCurrent(useNotebook)));
-  content.append(tools, title, reference, exam, difficulty, latin, courses, tagSection, automaticSection, pending, notes, glossary, actions);
+  content.append(tools, title, reference, exam, sourceLink, difficulty, latin, courses, tagSection, automaticSection, pending, notes, glossary, actions);
   const reader = modal('Lectura del texto', content, [{ label: 'Volver al listado' }],
     { width: 'min(760px, 96vw)', onClose });
   if (consultLatin) {
@@ -434,6 +435,10 @@ export function openBankReader({ texts, selected, catalogue, modal, edit, tag, r
     reference.textContent = [text.source.author, text.source.work, text.source.reference].filter(Boolean).join(' · ');
     exam.hidden = !text.selectividad;
     exam.textContent = selectividadLabel(text);
+    const url = text.selectividad?.sourceUrl;
+    sourceLink.hidden = typeof url !== 'string' || !/^https?:\/\//i.test(url);
+    if (sourceLink.hidden) sourceLink.removeAttribute('href');
+    else sourceLink.href = url;
     const assessment = difficultyFor(text);
     difficulty.textContent = 'Dificultad ' + difficultyText(assessment.level) + ' · ' +
       (assessment.manual ? 'Docente' : 'Estimada') + ' · ' + difficultyEvidence(assessment);

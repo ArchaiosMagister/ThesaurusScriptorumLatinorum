@@ -50,7 +50,7 @@ export function integrateNotebookWorkflow(source) {
     }`);
   const availableTexts = /const\s+availableTexts\s*=\s*corpus\.texts\.filter\(\s*t\s*=>\s*!alreadyUsed\(t\)\s*\)\s*;/u;
   if (!availableTexts.test(source)) throw Error('Revisar la selección por curso en Cuadernos.');
-  source = source.replace(availableTexts, () => "const excludedCourse = composer.activeEdition()?.excludedCourse;\n    const availableTexts = corpus.texts.filter(t => !alreadyUsed(t) &&\n      !(t.courseIds ?? []).includes(excludedCourse));");
+  source = source.replace(availableTexts, () => "const excludedCourse = composer.activeEdition()?.excludedCourse;\n    const availableTexts = corpus.texts.filter(t => !isPauModel(t) && !alreadyUsed(t) &&\n      !(t.courseIds ?? []).includes(excludedCourse));");
   const alreadyCount = /const\s+alreadyCount\s*=\s*corpus\.texts\.length\s*-\s*availableTexts\.length\s*;/u;
   if (!alreadyCount.test(source)) throw Error('Revisar la contabilización de cursos de Cuadernos.');
   source = source.replace(alreadyCount, () => "const alreadyCount = corpus.texts.filter(alreadyUsed).length;\n    const excludedCount = corpus.texts.length - alreadyCount - availableTexts.length;\n    if (excludedCount) panel.append(el('p','small muted',\n      excludedCount + ' textos ocultos por el curso excluido del cuaderno.'));");
@@ -87,9 +87,9 @@ export function integrateNotebookWorkflow(source) {
 
   source = replaceOnce(source, '    const match = saved.corpus.texts.find(t => t.latin === clean.latin',
     '    const matches = saved.corpus.texts.filter(t => t.latin === clean.latin');
-  source = replaceOnce(source, '    const distinctDocx = requiresDistinctDocxSource(match, normalized);', `    const exactWord = normalized && matches.find(text => text.teacherDocx && !requiresDistinctDocxSource(text, normalized));
+  source = replaceOnce(source, '    const distinctDocx = requiresDistinctDocxSource(match, normalized);', `    const exactWord = normalized && matches.find(text => !text.selectividad && text.teacherDocx && !requiresDistinctDocxSource(text, normalized));
     if (reviewedBatch && exactWord) return exactWord.id;
-    const match = exactWord || matches[0];
+    const match = exactWord || matches.find(text => !text.selectividad);
     const distinctDocx = requiresDistinctDocxSource(match, normalized) || Boolean(normalized && match && !match.teacherDocx);`);
   source = replaceOnce(source, '    if (reviewedBatch)\n        return;', '    if (reviewedBatch)\n        return id;');
   source = replaceOnce(source, "                            throw Error('Vuelve al cuaderno donde elegiste los archivos.');\n                        if (!await composer.importTeacherDocument(data))",

@@ -13,3 +13,7 @@ Primera fase: navegación a Examinator y Cuadernos y lectura del PAU sin editor 
 - Aragón 2025 (`aragon-2025-modelo`): 1 pasajes.
 
 No se eliminan aún registros almacenados hasta verificar referencias históricas y restauraciones. Las reservas CV requieren prueba de utilización efectiva.
+
+## Segunda fase
+
+El artefacto distribuido excluye modelos orientativos; la fuente de auditoría conserva los diez pasajes. Migración nacional v2 retira modelos sin dependencias históricas; los vinculados se conservan para lectura histórica, no se ofrecen para nuevos materiales. Se bloquea su importación nacional, y el borrado masivo de PAU. Pendientes: protección de escrituras de restauración/sincronización, separación de Hecho y corpus, validación de reservas CV y adaptación íntegra de E2E.

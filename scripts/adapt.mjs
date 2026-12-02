@@ -196,7 +196,9 @@ export function lexicalValuesForDocument(option) {
     const pauSeedScript = await readFile(new URL('./pau-cv-seed.js', import.meta.url), 'utf8');
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.json'), pauSeedData);
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.js'), pauSeedScript);
-    const nationalSeed = await readFile(new URL('./pau-national-seed-data.json', import.meta.url), 'utf8');
+    // Keep documentary models in the source audit, not the distributed catalogue.
+    const nationalSeed = JSON.stringify(JSON.parse(await readFile(new URL('./pau-national-seed-data.json', import.meta.url), 'utf8'))
+      .filter(exam => exam.model === 'Examen oficial'));
     const signatures = Object.fromEntries(JSON.parse(nationalSeed).flatMap(exam => exam.passages.map(passage => {
       const text = nationalSeedText(exam, passage);
       return [text.id, nationalSeedSignature(text)];

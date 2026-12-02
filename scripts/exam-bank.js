@@ -8,6 +8,7 @@ import { allGrammarTags } from '../cuaderno-integrado/core/grammar-tags.js';
 import { selectividadLabel } from '../cuaderno-integrado/ui/atl-bank-curriculum.js';
 import { installPauCvSeed } from '../cuaderno-integrado/ui/atl-pau-cv-seed.js';
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
+import { isPauModel } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
 import { findTextUses, loadUsageIndex, recordExam, savedExam, usageList } from '../shared/text-usage.js';
 
@@ -36,7 +37,8 @@ async function loadBank() {
       exam.toast('No se ha podido cargar el banco inicial de Selectividad.', 7000);
     }
   }
-  return loadCombinedCorpus();
+  const corpus = await loadCombinedCorpus();
+  return { ...corpus, texts: corpus.texts.filter(text => !isPauModel(text)) };
 }
 
 function sourceData(text) {
@@ -54,6 +56,7 @@ function sourceData(text) {
 // The editor receives a detached copy, never a writable bank record.
 window.atlUseBankText = async text => {
   const current = exam.S;
+  if (isPauModel(text)) throw Error('Los modelos orientativos no pertenecen al banco oficial.');
   if (!current) throw Error('Examinator aún no está preparado.');
   if (current.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return false;
   if (exam.S !== current) throw Error('El examen activo cambió.');

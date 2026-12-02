@@ -1,3 +1,7 @@
+export function isPauModel(text) {
+  return text?.selectividad?.model === 'Modelo orientativo';
+}
+
 export function nationalExamTextIdentity(text) {
   const exam = text.selectividad;
   if (!exam?.community || !exam.year) return '';
@@ -20,6 +24,7 @@ export async function appendNationalPassages(corpus, existing, records, {upsertT
   let next=corpus, duplicates=0, saved=0;
   const documents=new Map();
   for (const {doc,digest,source,community,year,session,model,option,notes} of records) {
+    if (model === 'Modelo orientativo') throw Error('Los modelos orientativos no se incorporan al banco de Selectividad.');
     if (community==='Comunidad Valenciana') throw Error('Utiliza el importador PAU CV para esta comunidad.');
     const id=await nationalPassageId(digest,source||JSON.stringify([option,doc.latin]));
     const selectividad={...(community&&{community}),...(year&&{year}),...(session&&{session}),

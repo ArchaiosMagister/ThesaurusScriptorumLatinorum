@@ -128,7 +128,7 @@ function renderHome() {`);
 }
 `;
   source = "import { importNationalPau } from './pau-national-import.js';\n" +
-    "import { appendNationalPassages } from './pau-national-storage.js';\n" + source;
+    "import { appendNationalPassages, isPauModel } from './pau-national-storage.js';\n" + source;
   source += `\nfunction openNationalPauImport() {
     importNationalPau({modal:(...args)=>M.modal(...args),toast:message=>M.toast(message),
       save:records=>writeSource(async()=>{
@@ -155,6 +155,10 @@ function renderHome() {`);
   source = "import { vocabularyEditor } from './atl-bank-vocabulary.js';\n" + source;
   source = "import { findTextUses, loadUsageIndex, recordedSourceIds, usageList } from '../../shared/text-usage.js';\n" + source;
   source = "import { notebookTexts } from '../core/editor-operations.js';\n" + source;
+  replace('    return new Set(corpus.notebooks.flatMap(book => book.textIds));',
+    '    return new Set([...corpus.notebooks.flatMap(book => book.textIds), ...corpus.texts.filter(text => text.selectividad).map(text => text.id)]);');
+  replace('            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))',
+    "            if (saved.corpus.texts.some(text => text.selectividad && unique.includes(text.id))) throw Error('No se puede eliminar una ficha de Selectividad.');\n            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))");
   source += "\nwindow.atlNotebookFlush = () => composer.flush();\n";
   replace('        void startCuadernoPwa();', '');
   replace("    document.querySelector('body > header')?.append(control);\n    setTheme(saved);",
@@ -174,7 +178,7 @@ function renderHome() {`);
             await writeSource(async () => {
                 if (!await composer.flush()) throw Error('Hay cambios pendientes de guardar.');
                 const latest = (await loadCombinedCorpus()).texts.find(item => item.id === text.id);
-                if (!latest) throw Error('El texto ya no está disponible.');
+                if (!latest || isPauModel(latest)) throw Error('El texto ya no está disponible en el banco oficial.');
                 if (id) {
                     await openNotebook(id);
                 } else {
@@ -470,6 +474,7 @@ window.addEventListener('atl-view', () => {
             const primary = historical.corpus.texts.some(text => text.id === source.id);
             const loaded = primary ? historical : await workspace.loadCorpus();
             const current = loaded.corpus.texts.find(t => t.id === source.id);
+            if (current?.selectividad) throw Error('La ficha de Selectividad es de solo lectura.');
             const vocabulary = glossary.read();`);
   replace('            if (same) {', `            if (same && data.difficulty === (current.difficulty ?? null) && JSON.stringify(data.selectividad) === JSON.stringify(current.selectividad ?? null) &&
                 JSON.stringify(data.courseIds) === JSON.stringify(current.courseIds ?? [])) {`);
@@ -879,7 +884,7 @@ window.addEventListener('atl-view', () => {
     function openPlanner() {
         showBankPlanner({
             read: async filtered => {
-                const texts = filtered ? currentResults() : corpus.texts;
+                const texts = filtered ? currentResults() : corpus.texts.filter(text => !isPauModel(text));
                 const saved = await bankAnalysisIndex(texts, catalogue, isRejectedProposal);
                 return { texts, catalogue, automatic: new Map([...saved].map(([id, review]) => [id, review.automatic])),
                     pendingAnalyses: texts.some(text => !saved.get(text.id)?.current) };
@@ -944,7 +949,7 @@ window.addEventListener('atl-view', () => {
         const referenceNeedle = foldLatin(reference);`);
   replace("            const author = t.source.author?.trim() ?? '';", `            const author = t.source.author?.trim() ?? '';
             if (difficultySelect.value && String(difficultyFor(t).level) !== difficultySelect.value) return false;
-            if (!matchesSelectividad(t, examYear, examCommunity, exam, excludeExam)) return false;
+            if (isPauModel(t) || !matchesSelectividad(t, examYear, examCommunity, exam, excludeExam)) return false;
             if (examProgress && (!t.selectividad || Boolean(t.selectividad.hecho) !== (examProgress === 'done'))) return false;
             if (work && t.source.work?.trim() !== work) return false;
             if (course === 'unassigned' ? (t.courseIds ?? []).length > 0 :

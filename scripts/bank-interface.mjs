@@ -243,7 +243,7 @@ export function modernizeBank(source) {
                 });
                 actions.append(doneLabel);
             }
-            actions.append(readAction, button('Usar como examen', () => useBankText(text, 'examinator'), 'tbtn sm'),\n                button('Usar para cuaderno', () => useBankText(text, 'cuadernos'), 'tbtn sm'));\n            if (!text.selectividad) actions.append(tagAction, selection);
+            actions.append(readAction, button('Usar como examen', () => useBankText(text, 'examinator'), 'tbtn sm'),\n                button('Usar para cuaderno', () => useBankText(text, 'cuadernos'), 'tbtn sm'));\n            if (!text.selectividad) actions.append(tagAction);\n            actions.append(selection);
             footer.append(actions);`);
   replace("                if (item) chips.append(el('span', 'grammar-chip', item.label));", `                if (item) {
                     const chip = button(item.label, () => filters.toggleTag(id), 'grammar-chip atl-bank-tag-chip');
