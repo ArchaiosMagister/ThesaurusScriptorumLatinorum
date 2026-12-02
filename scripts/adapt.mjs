@@ -336,7 +336,7 @@ export function lexicalValuesForDocument(option) {
       ["button('Gestionar cuadernos', openNotebooks", "button('Todos los cuadernos', openNotebooks"]
     ], 'Entradas de Cuadernos');
     if (ratifiedRelease) {
-      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent } from './ratified-bank.js';\n" +
+      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags } from './ratified-bank.js';\n" +
         "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed } from './ratified-install.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
       integrated = requiredPatches(integrated, [
@@ -379,8 +379,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     return { ...combined, texts: combined.texts.map(text => {
         const canonical = ratifiedRelease.data.texts.get(text.id);
         if (!canonical) return text;
-        if (canonical.latin !== text.latin) return { ...text, bankProvenance: canonical.bankProvenance };
-        return { ...text, bankProvenance: canonical.bankProvenance, literaryForm: text.literaryForm ?? canonical.literaryForm,
+        if (canonical.latin !== text.latin) return { ...projectAuditedTags(text, canonical), bankProvenance: canonical.bankProvenance };
+        return { ...projectAuditedTags(text, canonical), bankProvenance: canonical.bankProvenance, literaryForm: canonical.literaryForm,
             ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
     }) };`, 'Metadatos aditivos de la V1');
       integrated = requiredPatch(integrated, "    const difficultySelect = el('select');", `    const literaryFormSelect = el('select');

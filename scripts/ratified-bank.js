@@ -48,6 +48,17 @@ function bindEditorialText(data, canonical, current) {
     bankProvenance: canonical.bankProvenance ?? bankProvenance(canonical, data.annotations.get(canonical.id)?.PAU) };
 }
 
+// The audited catalogue is a read-only projection of an exact Latin witness.
+ // Preserve editorial and historical tags in the stored corpus; they cannot
+ // override R29's confirmed grammatical labels or transfer them to edited Latin.
+export function projectAuditedTags(text, canonical) {
+  if (!canonical || canonical.latin !== text.latin) return {...text,
+    tagIds:(text.tagIds ?? []).filter(id=>!id.startsWith('gram.ratified.'))};
+  return {...text,tagIds:[...new Set([
+    ...(text.tagIds ?? []).filter(id=>!id.startsWith('gram.')),
+    ...canonical.tagIds])]};
+}
+
 export function bindLocalRatifiedTexts(data, liveTexts) {
   const live = new Map(liveTexts.map(text => [text.id, text]));
   const unavailable = new Set(data.unavailable ?? []);

@@ -1,4 +1,4 @@
-import { sha256, r29SourceSha256, validateRatifiedPackage } from './ratified-data.js';
+import { sha256, r29SourceSha256, r29ProjectionHashes, validateRatifiedPackage } from './ratified-data.js';
 
 const pick = (obj, keys) => Object.fromEntries(keys.filter(k=>Object.hasOwn(obj,k)).map(k=>[k,obj[k]]));
 const publicFields = ['id','title','latin','source','tagIds','createdAt','updatedAt','origin',
@@ -66,5 +66,6 @@ export async function projectR29(bytes, scope) {
       throw Error('La proyección pública contiene una referencia a una ficha privada.');
   }
   await validateRatifiedPackage(result);
+  if (await sha256(JSON.stringify(result)) !== r29ProjectionHashes[scope]) throw Error('La proyección no coincide con la huella R29 comprobada.');
   return result;
 }

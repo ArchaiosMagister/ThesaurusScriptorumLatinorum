@@ -1,6 +1,6 @@
 import * as releaseConfig from './ratified-release-config.js';
 const { releaseSha256 } = releaseConfig;
-import { sha256, validateRatifiedPackage } from './ratified-data.js';
+import { sha256, validateRatifiedPackage, r29ProjectionHashes } from './ratified-data.js';
 import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
@@ -24,7 +24,7 @@ export function loadRatifiedRelease() {
     const bundle = JSON.parse(new TextDecoder().decode(bytes));
     const seal = releaseConfig.productionSeal;
     if (seal && seal.packageSha256 !== releaseSha256) throw Error('El sello no corresponde a esta versión.');
-    if (releaseConfig.r29Scope && bundle.r29Projection?.scope !== releaseConfig.r29Scope) throw Error('Alcance R29 incompatible.');
+    if (releaseConfig.r29Scope && (bundle.r29Projection?.scope !== releaseConfig.r29Scope || r29ProjectionHashes[releaseConfig.r29Scope] !== releaseSha256)) throw Error('Alcance R29 incompatible.');
     const data = await validateRatifiedPackage(bundle, seal);
     const seed = validateCorpus(prepareLocalSeed(data, bundle.exchange));
     return { data: { ...data, texts: new Map(seed.texts.map(text => [text.id, text])) }, seed };

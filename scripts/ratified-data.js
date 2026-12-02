@@ -1,5 +1,9 @@
 export const stagedBankSha256 = '2b0a704524ad22d6b38f23cb5f3241accef7acf2c19bc49358870cb093aa69ee';
 export const r29SourceSha256 = '988ca7b182cfed0409d96c604fda4a4c2b1e2ebe270468a4d2f5f0277a9fa50e';
+export const r29ProjectionHashes = Object.freeze({
+  local: '03a513c0de0a209438cd5eb93ec28fed94a7b932000925334a9a0ed89d907316',
+  'public-pau': '071aac4afaad923ee070496e882c1dd6324d9cb7334352c2668b79f000319474'
+});
 export const present = 'presencia_confirmada';
 export const absent = 'ausencia_confirmada';
 export const uncertain = 'indeterminado';
