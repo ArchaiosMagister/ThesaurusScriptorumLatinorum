@@ -1,0 +1,112 @@
+// Shipped PAU records have reserved IDs; locally imported official records
+// have doc.* or pau.national.<digest> IDs and are portable, read-only sources.
+export const isBundledPau = text => typeof text?.id === 'string' &&
+  (text.id.startsWith('pau.cv.') || text.id.startsWith('pau.national.seed.'));
+export const isPauModel = text => text?.selectividad?.model === 'Modelo orientativo';
+
+const versions = ['pauCvSeedVersion', 'pauNationalSeedVersion'];
+
+function collectTagIds(text) {
+  return [...(text.tagIds ?? []), ...(text.grammaticalSpans ?? []).flatMap(span => span.tagIds ?? [])];
+}
+
+// Archive historical dependencies, but do not distribute active factory rows.
+// Linked sources are retained as a snapshot in the historical corpus only.
+export function projectPauCorpus(corpus) {
+  const result = structuredClone(corpus);
+  const required = new Set((result.notebooks ?? []).flatMap(book => {
+    const retained = new Set((book.retainedTexts ?? []).map(item => item.textId));
+    return book.textIds.filter(id => !retained.has(id));
+  }));
+  const removed = result.texts.filter(text => (isBundledPau(text) || isPauModel(text)) && !required.has(text.id));
+  const removedIds = new Set(removed.map(text => text.id));
+  result.texts = result.texts.filter(text => !removedIds.has(text.id));
+  const originalTags = new Map(result.tags.map(tag => [tag.id, tag]));
+  const candidate = new Set();
+  const needed = new Set();
+  function include(set, id) {
+    if (!id || set.has(id)) return;
+    set.add(id);
+    include(set, originalTags.get(id)?.parentId);
+  }
+  for (const text of removed) for (const id of collectTagIds(text)) include(candidate, id);
+  for (const text of [...result.texts, ...(result.textRevisions ?? []).map(row => row.text)])
+    for (const id of collectTagIds(text)) include(needed, id);
+  // Preserve deliberately configured/custom definitions, including ancestors.
+  for (const tag of result.tags) if (tag.kind !== 'catalogue' || !candidate.has(tag.id)) include(needed, tag.id);
+  result.tags = result.tags.filter(tag => !candidate.has(tag.id) || needed.has(tag.id));
+  for (const key of versions) delete result[key];
+  return result;
+}
+
+export function projectPauEditor(editor) {
+  const projected = structuredClone(editor);
+  for (const stores of Object.values(projected)) {
+    const row = stores.corpus?.[0]?.[1];
+    if (row) row.corpus = projectPauCorpus(row.corpus);
+  }
+  return projected;
+}
+
+// Reattach the installed factory records to a personal snapshot. A source
+// imported by a teacher has no factory equivalent and cannot be overwritten.
+export function restorePauRows(incoming, local, { validate, equal = (a,b) => JSON.stringify(a) === JSON.stringify(b) }) {
+  const next = structuredClone(incoming);
+  const installed = local.corpus?.[0]?.[1];
+  if (!installed) return next;
+  const source = installed.corpus;
+  const official = source.texts.filter(text => text.selectividad || isBundledPau(text));
+  if (!official.length && !versions.some(key => source[key])) return next;
+  let row = next.corpus?.[0]?.[1];
+  if (!row) {
+    if (!official.length) return next;
+    row = { ...installed, corpus: { schemaVersion: source.schemaVersion, texts: [], tags: [], notebooks: [] } };
+    next.corpus = [['current', row]];
+  }
+  const remote = row.corpus;
+  const textMap = new Map(remote.texts.map(text => [text.id, text]));
+  const tags = new Map(remote.tags.map(tag => [tag.id, tag]));
+  const localTags = new Map(source.tags.map(tag => [tag.id, tag]));
+  function register(id) {
+    const definition = localTags.get(id);
+    if (!definition) {
+      if (!tags.has(id)) throw Error('Falta una etiqueta de una ficha PAU protegida.');
+      return;
+    }
+    const previous = tags.get(id);
+    if (previous && !equal(previous, definition)) throw Error('Definición incompatible de etiqueta PAU: ' + id);
+    if (!previous) tags.set(id, definition);
+    if (definition.parentId) register(definition.parentId);
+  }
+  const withoutProgress = text => {
+    const copy = structuredClone(text);
+    if (copy.selectividad) delete copy.selectividad.hecho;
+    return copy;
+  };
+  for (const text of official) {
+    const saved = textMap.get(text.id);
+    const canonical = withoutProgress(text);
+    // Historical model dependencies are only available if the incoming
+    // notebook still needs them; ordinary new uses are blocked by the bank.
+    if (isPauModel(text) && !saved) continue;
+    if (!isBundledPau(text) && !isPauModel(text)) {
+      if (!saved) throw Error('La copia no contiene una ficha PAU importada y protegida: ' + text.title);
+      if (!equal(canonical, withoutProgress(saved)))
+        throw Error('La copia intenta modificar una ficha PAU importada y protegida: ' + text.title);
+    }
+    // A linked historical source can carry a distinct snapshot. Do not silently
+    // change a notebook that depends on that source without a retained version.
+    if (saved && !equal(canonical, withoutProgress(saved)) && (remote.notebooks ?? []).some(book =>
+        book.textIds.includes(text.id) && !(book.retainedTexts ?? []).some(item => item.textId === text.id)))
+      throw Error('Hay un cuaderno histórico con una versión distinta de una ficha PAU: ' + text.title);
+    for (const id of collectTagIds(canonical)) register(id);
+    textMap.set(text.id, canonical);
+  }
+  const corpus = {...remote, texts:[...textMap.values()], tags:[...tags.values()]};
+  for (const key of versions) {
+    if (source[key] !== undefined) corpus[key] = source[key];
+    else delete corpus[key];
+  }
+  row.corpus = validate(corpus);
+  return next;
+}

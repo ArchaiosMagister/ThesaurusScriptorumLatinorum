@@ -1,4 +1,5 @@
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
+import { projectPauEditor, restorePauRows } from './pau-corpus-policy.js';
 import { saveRecoveryCopy } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision } from './dropbox-plan.js';
@@ -442,7 +443,7 @@ function scopedSync(rows) {
   const { editor, progress } = syncProgressProjection(
     Object.fromEntries(syncNames.slice(0, 2).map(name => [name, rows[name]])), rows.pauProgress ?? []);
   return {
-    editor, ...(progress.length && { pauProgress: progress }),
+    editor: projectPauEditor(editor), ...(progress.length && { pauProgress: progress }),
     usages: rows[archiveName].exams.filter(([, row]) => !row.syncSuppressed)
       .map(([id, row]) => [id, { id, title: row.title, snapshot: examUsage(row) }])
   };
@@ -549,27 +550,6 @@ export function isEmptySyncEditor(editor) {
 
 export const syncFingerprint = fingerprint;
 
-// During the transition, a remote backup must never silently replace the local
-// official source. Progress is allowed to change independently of its wording.
-function protectedPauRows(incoming, local) {
-  const result = structuredClone(incoming);
-  const localRows = local.corpus?.[0]?.[1]?.corpus?.texts ?? [];
-  const official = new Map(localRows.filter(text => text.selectividad).map(text => [text.id, text]));
-  if (!official.size) return result;
-  const remote = result.corpus?.[0]?.[1]?.corpus;
-  if (!remote) throw Error('La sincronización no puede eliminar el banco de Selectividad.');
-  const received = new Map(remote.texts.map(text => [text.id, text]));
-  for (const [id, source] of official) {
-    const next = received.get(id);
-    if (!next) throw Error('La copia de Dropbox no contiene una ficha protegida de Selectividad. Actualiza ambos dispositivos.');
-    const { hecho: localDone, ...localExam } = source.selectividad;
-    const { hecho: remoteDone, ...remoteExam } = next.selectividad ?? {};
-    if (!equal({ ...source, selectividad: localExam }, { ...next, selectividad: remoteExam }))
-      throw Error('La copia de Dropbox intenta modificar una ficha protegida: ' + source.title);
-  }
-  return result;
-}
-
 export function syncTargetRows(data, before) {
   data = validateSyncData(data);
   const exams = new Map(before[archiveName].exams);
@@ -585,7 +565,7 @@ export function syncTargetRows(data, before) {
     if (!combined.has(id) && !local.usageOnly)
       combined.set(id, [id, { ...local, syncSuppressed: true }]);
   }
-  const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, protectedPauRows(data.editor[name], before[name])]));
+  const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, restorePauRows(data.editor[name], before[name], {validate: validateCorpus, equal})]));
   return { ...editor, bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], pauProgress: data.pauProgress ?? [], [archiveName]: {
     exams: [...combined.values()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   } };

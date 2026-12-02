@@ -25,3 +25,7 @@ Se protege el intercambio de etiquetas y se impide que Dropbox sobrescriba o eli
 ## Cuarta fase
 
 El estado Hecho se conserva como preferencia docente independiente con migración no destructiva del campo legado, y se sincroniza como colección propia con reconciliación por ID. Los textos no se reescriben al marcar/desmarcar. La proyección de Dropbox omite el campo legado y preserva los estados explícitos. Falta aún excluir completamente las fuentes oficiales de la carga sincronizada y certificar restauración integral.
+
+## Quinta fase
+
+Dropbox proyecta únicamente las fichas personales/importadas y las dependencias históricas necesarias. Los registros de fábrica sin dependencias no se envían, sus etiquetas exclusivamente documentales y versiones de seed tampoco, y se rehidratan desde la instalación local al aplicar cambios. Las fuentes PAU importadas, sin equivalente de fábrica, conservan protección frente a sobrescritura. Una versión histórica distinta se rechaza antes de cambiar el cuaderno. La autoridad de los registros instalados aún requiere reparación canónica de ediciones anteriores y adaptación de restauraciones integrales; la proyección no implica todavía almacenamiento físico separado.
