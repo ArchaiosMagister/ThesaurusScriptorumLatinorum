@@ -360,7 +360,7 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
       };
     } catch (error) {
       if (!(error instanceof SyncConflict)) throw error;
-      error.comparison = { ...comparison, item: error.item ?? 'editor', choices };
+      error.comparison = { ...comparison, item: error.item ?? 'editor', choices, message:error.message, details:error.details };
       throw error;
     }
   }
@@ -536,6 +536,9 @@ export async function setupDropbox(prepareReload, setStatus) {
     connectButton.disabled = syncButton.disabled = disconnect.disabled = appKey.disabled = busy;
     back.disabled = quickSync.disabled = keepRemote.disabled = keepLocal.disabled = busy;
     conflictPanel.hidden = !connected || !comparison;
+    document.getElementById('dropbox-conflict-detail').textContent = comparison?.message || '';
+    document.getElementById('dropbox-conflict-local-detail').textContent = comparison?.details?.local || 'Espacio editorial de este dispositivo';
+    document.getElementById('dropbox-conflict-remote-detail').textContent = comparison?.details?.remote || 'Espacio editorial de Dropbox';
     if (connected) quickSync.removeAttribute('aria-haspopup');
     else quickSync.setAttribute('aria-haspopup', 'dialog');
   }
