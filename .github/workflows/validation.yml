@@ -57,6 +57,8 @@ jobs:
           THESAURUS_RATIFIED_TEST=1 npm run build
           test -f dist-ratified/modulos/cuaderno-integrado/ui/ratified-planner-ui.js
           test ! -e dist/modulos/cuaderno-integrado/ui/ratified-planner-ui.js
+      - name: Compilar una entrega sintética sellada sin tocar dist
+        run: node tests/production-build-smoke.mjs
       # El tar conserva los archivos ocultos y evita recomprimir los recursos en cada servidor.
       - name: Empaquetar la compilación validada
         run: |
