@@ -159,6 +159,7 @@ function renderHome() {`);
     '    return new Set([...corpus.notebooks.flatMap(book => book.textIds), ...corpus.texts.filter(text => text.selectividad).map(text => text.id)]);');
   replace('            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))',
     "            if (saved.corpus.texts.some(text => text.selectividad && unique.includes(text.id))) throw Error('No se puede eliminar una ficha de Selectividad.');\n            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))");
+  source = "import { readPauProgress, writePauProgress, updatePauProgress, pauProgressKey } from '../../../pau-progress.js';\n" + source;
   source += "\nwindow.atlNotebookFlush = () => composer.flush();\n";
   replace('        void startCuadernoPwa();', '');
   replace("    document.querySelector('body > header')?.append(control);\n    setTheme(saved);",
@@ -322,32 +323,25 @@ function updateUseBadges(view) {
     }
 }
 
-// Progress is metadata, not a new revision of the Latin text.
+// Progress is a separate teacher-owned preference; no corpus writes.
+let pauProgress = new Map();
+function pauIsDone(text) {
+    return pauProgress.has(text.id) ? pauProgress.get(text.id).done : Boolean(text.selectividad?.hecho);
+}
 async function setPauDone(id, done) {
-    await writeSource(async () => {
-        const historical = await repo.load();
-        const editorial = await workspace.loadCorpus();
-        const update = current => {
-            let changed = false;
-            const texts = current.texts.map(text => {
-                if (!text.selectividad || (id !== null && text.id !== id) ||
-                    Boolean(text.selectividad.hecho) === done) return text;
-                changed = true;
-                const selectividad = { ...text.selectividad };
-                if (done) selectividad.hecho = true;
-                else delete selectividad.hecho;
-                return { ...text, selectividad };
-            });
-            return changed ? validateCorpus({ ...current, texts }) : current;
-        };
-        const nextHistorical = update(historical.corpus);
-        const nextEditorial = update(editorial.corpus);
-        if (nextHistorical !== historical.corpus) await repo.save(nextHistorical, historical.revision);
-        if (nextEditorial !== editorial.corpus) await workspace.saveCorpus(nextEditorial, editorial.revision);
-    });
-    await reload();
+    const latest = await loadCombinedCorpus();
+    const next = updatePauProgress(readPauProgress(localStorage, latest.texts), latest.texts, id, done);
+    writePauProgress(localStorage, next);
+    pauProgress = new Map(next);
     render();
 }
+window.addEventListener('storage', event => {
+    if (event.key !== pauProgressKey || !corpus) return;
+    try {
+        pauProgress = new Map(readPauProgress(localStorage, corpus.texts));
+        if (document.getElementById('editor').dataset.atlReady && document.body.dataset.atlBank === 'true') render();
+    } catch (error) { M.toast('No se pudo leer el estado docente PAU: ' + error.message, 6500); }
+});
 function renderBank() {
     const bank = el('section', 'cuaderno-home-bank');`);
   replace('    home.append(bank);\n    return home;\n}', `    return bank;
@@ -390,6 +384,7 @@ window.addEventListener('atl-view', () => {
 });`);
   replace('    [corpus, notebooks] = await Promise.all([loadCombinedCorpus(), workspace.listEditions()]);', `    const previous = corpus;
     [corpus, notebooks] = await Promise.all([loadCombinedCorpus(), workspace.listEditions()]);
+    pauProgress = new Map(readPauProgress(localStorage, corpus.texts));
     if (previous) {
         const latinById = new Map(previous.texts.map(text => [text.id, text.latin]));
         scheduleBankAnalysis(corpus.texts.filter(text => latinById.get(text.id) !== text.latin &&
@@ -954,7 +949,7 @@ window.addEventListener('atl-view', () => {
   replace("            const author = t.source.author?.trim() ?? '';", `            const author = t.source.author?.trim() ?? '';
             if (difficultySelect.value && String(difficultyFor(t).level) !== difficultySelect.value) return false;
             if (isPauModel(t) || !matchesSelectividad(t, examYear, examCommunity, exam, excludeExam)) return false;
-            if (examProgress && (!t.selectividad || Boolean(t.selectividad.hecho) !== (examProgress === 'done'))) return false;
+            if (examProgress && (!t.selectividad || pauIsDone(t) !== (examProgress === 'done'))) return false;
             if (work && t.source.work?.trim() !== work) return false;
             if (course === 'unassigned' ? (t.courseIds ?? []).length > 0 :
                 course && !(t.courseIds ?? []).includes(course)) return false;

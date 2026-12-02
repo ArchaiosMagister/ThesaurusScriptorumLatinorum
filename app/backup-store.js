@@ -1,3 +1,4 @@
+import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
 import { saveRecoveryCopy } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision } from './dropbox-plan.js';
@@ -32,7 +33,7 @@ const examKeys = new Set(['asig', 'current', 'config', 'espacioPreguntas', 'espa
 const scopedLocal = /^(?:atl-v1:examinator\.fs:\/datos\/listas\/(?:preverbios|evolucion|prefijos|latinismos)\.json|atl-v1:cuaderno-(?:ui-theme-v1|examinator-ultimo-v1|examinator\.vocabulario\.v1|banco-review-v1:.+|collatinus-revision-v1:.+))$/u;
 function safeLocal(key) {
   const prefix = 'atl-v1:examinator.';
-  return isTemplateKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
+  return key === pauProgressKey || isTemplateKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
 }
 
 const request = req => new Promise((resolve, reject) => {
@@ -140,6 +141,7 @@ function validateData(data) {
   for (const [key, val] of Object.entries(data.preferences)) {
     if (!safeLocal(key) || typeof val !== 'string') throw new Error('Preferencia ajena a esta copia.');
     if (isTemplateKey(key)) validateTemplate(JSON.parse(val));
+    if (key === pauProgressKey) validatePauProgress(JSON.parse(val));
     if (key === 'atl-v1:examinator.current') desktopExam(JSON.parse(val));
   }
   return data;
@@ -433,9 +435,14 @@ function examUsage(row) {
   };
 }
 
+function syncPauTexts(rows) {
+  return syncNames.slice(0, 2).flatMap(name => rows[name]?.corpus?.[0]?.[1]?.corpus?.texts ?? []);
+}
 function scopedSync(rows) {
+  const { editor, progress } = syncProgressProjection(
+    Object.fromEntries(syncNames.slice(0, 2).map(name => [name, rows[name]])), rows.pauProgress ?? []);
   return {
-    editor: Object.fromEntries(syncNames.slice(0, 2).map(name => [name, rows[name]])),
+    editor, ...(progress.length && { pauProgress: progress }),
     usages: rows[archiveName].exams.filter(([, row]) => !row.syncSuppressed)
       .map(([id, row]) => [id, { id, title: row.title, snapshot: examUsage(row) }])
   };
@@ -481,6 +488,7 @@ export async function readSyncData() {
   const rows = Object.fromEntries(await Promise.all(syncNames.map(async name => [name, await readDatabase(name)])));
   rows.bankReviews = localBankDecisions();
   rows.templates = localTemplates();
+  rows.pauProgress = readPauProgress(localStorage, syncPauTexts(rows));
   return { data: { ...scopedSync(rows), ...(rows.bankReviews.length && { bankReviews: rows.bankReviews }),
     ...(rows.templates.length && { templates: rows.templates }) }, rows };
 }
@@ -492,7 +500,7 @@ export function validateSyncData(data) {
         Object.keys(schemas[name]).some(store => !Object.hasOwn(data.editor[name], store)))) {
     throw new Error('El archivo de Dropbox no contiene un espacio de Thesaurus válido.');
   }
-  const rows = { ...data.editor, [archiveName]: { exams: data.usages } };
+  const rows = { ...data.editor, [archiveName]: { exams: data.usages }, pauProgress: validatePauProgress(data.pauProgress ?? []) };
   validateData({ databases: rows, preferences: {} });
   // Reconstruye los registros de uso con los únicos campos admitidos.
   const reviews = data.bankReviews ?? [];
@@ -577,7 +585,7 @@ export function syncTargetRows(data, before) {
       combined.set(id, [id, { ...local, syncSuppressed: true }]);
   }
   const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, protectedPauRows(data.editor[name], before[name])]));
-  return { ...editor, bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], [archiveName]: {
+  return { ...editor, bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], pauProgress: data.pauProgress ?? [], [archiveName]: {
     exams: [...combined.values()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   } };
 }
@@ -596,6 +604,12 @@ export async function applySyncData(data, before) {
       throw new Error('Las decisiones de etiquetas cambiaron durante la sincronización.');
     if (!equal(localTemplates(), before.templates ?? []))
       throw new Error('Las plantillas cambiaron durante la sincronización.');
+    if (!equal(readPauProgress(localStorage, syncPauTexts(before)), before.pauProgress ?? []))
+      throw Error('El estado docente PAU cambió durante la sincronización.');
+    const previousProgress = localStorage.getItem(pauProgressKey);
+    writePauProgress(localStorage, after.pauProgress);
+    const newProgress = localStorage.getItem(pauProgressKey);
+    if (previousProgress !== newProgress) savedPreferences.push([pauProgressKey, previousProgress, newProgress]);
     const beforeTemplates = new Map(before.templates ?? []);
     const afterTemplates = new Map(after.templates);
     for (const key of new Set([...beforeTemplates.keys(), ...afterTemplates.keys()])) {

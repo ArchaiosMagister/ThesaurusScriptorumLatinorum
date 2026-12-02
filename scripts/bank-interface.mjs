@@ -116,8 +116,8 @@ export function modernizeBank(source) {
     examFields.append(filters.examLabel, filters.excludeExamLabel, bankField('Año de Selectividad', filters.examYear, ''),
         bankField('Comunidad autónoma', filters.examCommunity, ''), bankField('Estado', filters.examProgress, ''));
     const progressBar = el('div', 'atl-pau-progress');
-    const pauTexts = corpus.texts.filter(text => text.selectividad);
-    const doneCount = pauTexts.filter(text => text.selectividad.hecho).length;
+    const pauTexts = corpus.texts.filter(text => text.selectividad && !isPauModel(text));
+    const doneCount = pauTexts.filter(pauIsDone).length;
     const progressSummary = el('span', 'small muted', doneCount + ' de ' + pauTexts.length + ' textos hechos');
     const resetDone = button('Reiniciar todos los «Hecho»', async () => {
         if (!window.confirm('¿Desmarcar todos los textos de Selectividad hechos para empezar un nuevo curso? No se borrará ningún texto ni etiqueta.')) return;
@@ -227,7 +227,7 @@ export function modernizeBank(source) {
             if (text.selectividad) {
                 const done = el('input');
                 done.type = 'checkbox';
-                done.checked = Boolean(text.selectividad.hecho);
+                done.checked = pauIsDone(text);
                 done.setAttribute('aria-label', 'Hecho: ' + text.title);
                 const doneLabel = el('label', 'atl-pau-done');
                 doneLabel.append(done, el('span', '', 'Hecho'));

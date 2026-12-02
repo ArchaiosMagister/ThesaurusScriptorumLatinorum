@@ -50,6 +50,7 @@ export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = 
 
 function describeSyncRecord(record,id,newRecord) {
   if (!record) return 'Eliminado o ausente';
+  if (typeof record.done === 'boolean') return record.done ? 'Hecho' : 'Pendiente';
   const row=record.row?.edition ?? record;
   const title=row.title || row.label || row.name || row.textId || row.snapshot?.titulo || '';
   const src=row.source || {};

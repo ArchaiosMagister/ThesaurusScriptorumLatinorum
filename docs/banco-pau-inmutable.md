@@ -21,3 +21,7 @@ El artefacto distribuido excluye modelos orientativos; la fuente de auditoría c
 ## Tercera fase
 
 Se protege el intercambio de etiquetas y se impide que Dropbox sobrescriba o elimine una ficha PAU local. Es una protección transitoria y deliberadamente conservadora: una copia antigua incompatible puede bloquear la sincronización hasta que se complete la separación de datos. No equivale a la separación del corpus oficial. Se hace accesible el selector de cuadernos.
+
+## Cuarta fase
+
+El estado Hecho se conserva como preferencia docente independiente con migración no destructiva del campo legado, y se sincroniza como colección propia con reconciliación por ID. Los textos no se reescriben al marcar/desmarcar. La proyección de Dropbox omite el campo legado y preserva los estados explícitos. Falta aún excluir completamente las fuentes oficiales de la carga sincronizada y certificar restauración integral.
