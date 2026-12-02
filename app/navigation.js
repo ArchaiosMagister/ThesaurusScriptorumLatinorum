@@ -165,6 +165,19 @@ for (const tab of tabs) {
   });
 }
 
+window.atlUseBankText = async (destination, text) => {
+  if (!['examinator', 'cuadernos'].includes(destination) || !text?.id)
+    throw Error('Destino o texto inválido.');
+  const runtime = await openRuntime(destination, child => child.atlUseBankText &&
+    (destination === 'examinator' ? child.M?.S : child.document.getElementById('editor')?.dataset.atlReady));
+  try {
+    return await runtime.atlUseBankText(structuredClone(text));
+  } catch (error) {
+    setStatus(error.message);
+    throw error;
+  }
+};
+
 window.atlOpenRelated = async (related, placementId) => {
   const isExam = related.type === 'examen';
   const runtime = await openRuntime(isExam ? 'examinator' : 'cuadernos', child => child.atlOpenRelated &&

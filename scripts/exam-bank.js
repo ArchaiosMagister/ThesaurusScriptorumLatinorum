@@ -51,6 +51,16 @@ function sourceData(text) {
   };
 }
 
+// The editor receives a detached copy, never a writable bank record.
+window.atlUseBankText = async text => {
+  const current = exam.S;
+  if (!current) throw Error('Examinator aún no está preparado.');
+  if (current.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return false;
+  if (exam.S !== current) throw Error('El examen activo cambió.');
+  exam.setTextFromLibrary(sourceData(structuredClone(text)));
+  return true;
+};
+
 async function refreshFromBank() {
   const current = exam.S;
   const link = current.atlBankSource;

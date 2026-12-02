@@ -159,7 +159,70 @@ function renderHome() {`);
   replace('        void startCuadernoPwa();', '');
   replace("    document.querySelector('body > header')?.append(control);\n    setTheme(saved);",
     "    document.querySelector('body > header')?.append(control);\n    window.atlSetTheme = setTheme;\n    setTheme(window.parent.document.documentElement.dataset.theme || saved);");
-  source += `\nwindow.atlOpenRelated = async (id, placementId, kind) => {
+  source += `\nwindow.atlUseBankText = async requested => {
+    await reload();
+    const text = corpus.texts.find(item => item.id === requested.id);
+    if (!text) throw Error('La ficha ya no está disponible en el banco.');
+    const content = el('div', 'atl-reader-actions');
+    const saved = notebooks.filter(item => item.edition.id !== WORKING_EDITION_ID);
+    let busy = false;
+    async function add(id) {
+        if (busy) return;
+        busy = true;
+        content.inert = true;
+        try {
+            await writeSource(async () => {
+                if (!await composer.flush()) throw Error('Hay cambios pendientes de guardar.');
+                const latest = (await loadCombinedCorpus()).texts.find(item => item.id === text.id);
+                if (!latest) throw Error('El texto ya no está disponible.');
+                if (id) {
+                    await openNotebook(id);
+                } else {
+                    const title = window.prompt('Título del nuevo cuaderno');
+                    if (!title?.trim()) return;
+                    id = await composer.createNotebookNamed(title.trim());
+                    if (!id) throw Error('No se pudo crear el cuaderno.');
+                    currentId = id;
+                    rememberNotebook();
+                }
+                const edition = composer.activeEdition();
+                if (currentId !== id || edition?.id !== id) throw Error('No se pudo abrir el cuaderno.');
+                if (edition.excludedCourse && (latest.courseIds ?? []).includes(edition.excludedCourse))
+                    throw Error('El curso de este texto está excluido del cuaderno.');
+                const existing = edition.placements.find(p => p.source.sourceId === latest.id);
+                if (existing) {
+                    await composer.selectPlacement(existing.id);
+                    M.toast('El texto ya estaba incluido; se ha abierto su versión del cuaderno.');
+                } else {
+                    if (!await composer.addSourceToNotebook(latest.id)) throw Error('No se pudo añadir el texto.');
+                    const placement = composer.activePlacement();
+                    if (placement && !placement.vocabulary.length)
+                        void enrichVocabulary(placement.text.latin, placement.id, id);
+                }
+                picker.close();
+                await reload();
+                render();
+            });
+        } catch (error) {
+            M.toast(error.message, 6500);
+        } finally {
+            busy = false;
+            content.inert = false;
+        }
+    }
+    for (const { edition } of saved) {
+        const row = el('div', 'row original-open-row');
+        row.append(el('span', '', edition.title + ' · ' + edition.placements.length + ' textos'),
+            button('Añadir', () => add(edition.id), 'hbtn'));
+        content.append(row);
+    }
+    content.append(button('Crear nuevo cuaderno', () => add(null), 'hbtn primary'));
+    const picker = M.modal('Usar para cuaderno', content, [{ label: 'Cancelar' }]);
+};
+function useBankText(text, destination) {
+    return window.parent.atlUseBankText(destination, text).catch(error => M.toast(error.message, 6500));
+}
+window.atlOpenRelated = async (id, placementId, kind) => {
     if (kind === 'histórico') {
         const { corpus } = await repo.load();
         const book = corpus.notebooks.find(item => item.id === id);
@@ -441,7 +504,7 @@ window.addEventListener('atl-view', () => {
     "            M.toast((saveCopy ? 'Versión nueva guardada; el original está protegido.' :\n                'Ficha del banco actualizada.') + reviewNotice);");
   replace("                'Ficha del banco actualizada.') + reviewNotice);\n        }",
     "                'Ficha del banco actualizada.') + reviewNotice);\n            });\n        }");
-  replace('function openBankTextEditor(source) {', 'function openBankTextEditor(source, onClose, navigation) {');
+  replace('function openBankTextEditor(source) {', 'function openBankTextEditor(source, onClose, navigation) {\n    if (source.selectividad) { M.toast("La ficha de Selectividad es de solo lectura."); return; }');
   replace("    form.append(save);\n    form.addEventListener('submit', event => { event.preventDefault(); save.click(); });\n    const modal = M.modal('Editar texto del banco', form, [{ label: 'Cancelar' }], { width: 'min(760px, 96vw)', noFocus: true });",
     `    const remove = button('Eliminar del banco', async () => {
         if (save.disabled) return;
@@ -948,19 +1011,20 @@ window.addEventListener('atl-view', () => {
             }
             cardMeta.append(difficulty);
             read.append(cardMeta);
-            read.title = 'Editar ficha';
+            read.title = text.selectividad ? 'Consultar ficha de Selectividad' : 'Editar ficha';
             read.dataset.sourceId = text.id;
             const restoreFocus = () => {
                 const current = [...document.querySelectorAll('.atl-bank-card')].find(item => item.dataset.sourceId === text.id);
                 current?.focus({ preventScroll: true });
             };
             const navigation = { results: () => currentResults().filter(item => Boolean(item.selectividad) === Boolean(text.selectividad)) };
-            read.addEventListener('click', () => openBankTextEditor(text, restoreFocus, navigation));
+            read.addEventListener('click', () => text.selectividad ? openReader() : openBankTextEditor(text, restoreFocus, navigation));
             const openReader = () => openBankReader({
                 texts: navigation.results(), selected: text, catalogue, modal: (...args) => M.modal(...args),
                 edit: item => openBankTextEditor(item, restoreFocus, navigation), tag: item => tagBankText(item, restoreFocus, navigation), remove: removeBankText, usage: showTextUses,
                 pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 isProtected: item => protectedIds.has(item.id),
+                useExam: item => useBankText(item, 'examinator'), useNotebook: item => useBankText(item, 'cuadernos'),
                 onClose: restoreFocus,
                 onError: error => M.toast(String(error), 7000)
             });
