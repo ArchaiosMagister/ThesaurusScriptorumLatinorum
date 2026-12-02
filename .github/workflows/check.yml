@@ -1,8 +1,9 @@
 name: Validar la aplicación integrada
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: ['fase-*/**']
+    branches: ['fase-*/**', 'codex/r18-integracion-main']
 
 concurrency:
   group: integrated-${{ github.workflow }}-${{ github.ref }}

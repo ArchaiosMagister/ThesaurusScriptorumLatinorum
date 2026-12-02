@@ -409,8 +409,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         `    const supplementSection = section === 'supplements';
     const scopedTexts = dedicated ? examTexts : supplementSection ?
         corpus.texts.filter(text => bankProvenance(text) === 'supplement') : corpus.texts;`, 'Alcance por procedencia');
-      integrated = requiredPatch(integrated, '    const examTexts = corpus.texts.filter(text => selectividadMetadata(text));',
-        "    const examTexts = corpus.texts.filter(text => bankProvenance(text) === 'selectividad');", 'Censo PAU');
+      integrated = requiredPatch(integrated, '    const examTexts = corpus.texts.filter(text => selectividadMetadata(text) && !isPauModel(text));',
+        "    const examTexts = corpus.texts.filter(text => bankProvenance(text) === 'selectividad' && !isPauModel(text));", 'Censo PAU');
       integrated = requiredPatch(integrated, '        return corpus.texts.filter(t => {\n            const author',
         '        return scopedTexts.filter(t => {\n            const author', 'Filtro por procedencia');
       integrated = requiredPatch(integrated,
