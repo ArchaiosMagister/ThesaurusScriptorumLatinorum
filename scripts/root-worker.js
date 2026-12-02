@@ -122,7 +122,7 @@ self.addEventListener('message', event => {
           rootPaths.has(new URL(client.url).pathname);
       });
       if (otherWindow) {
-        event.ports[0]?.postMessage({ ok: false, message: 'Cierra las otras ventanas de Thesaurus antes de actualizar.' });
+        event.ports[0]?.postMessage({ ok: false, message: 'Cierra las otras ventanas de Scrinium antes de actualizar.' });
         return;
       }
       await self.skipWaiting();
