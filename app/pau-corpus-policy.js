@@ -39,13 +39,43 @@ export function projectPauCorpus(corpus) {
   return result;
 }
 
+const ratifiedJournalKey='migration-ratified-v1';
+const ratifiedJournalRow=stores=>stores?.meta?.find(([key])=>key===ratifiedJournalKey)?.[1];
 export function projectPauEditor(editor) {
   const projected = structuredClone(editor);
   for (const stores of Object.values(projected)) {
     const row = stores.corpus?.[0]?.[1];
     if (row) row.corpus = projectPauCorpus(row.corpus);
+    const journal=ratifiedJournalRow(stores)?.value;
+    // R29's installation journal is local rollback metadata, not a second
+    // route for distributing the official corpus through Dropbox.
+    if (journal?.active && journal.provenanceSchema===2)
+      journal.additions=journal.additions.filter(text=>!isBundledPau(text));
   }
   return projected;
+}
+
+// Used only when applying a scoped Dropbox snapshot, never by full backups.
+// Preserve the exact local rollback baseline for factory additions.
+export function restorePauJournal(incoming,local) {
+  const remote=ratifiedJournalRow(incoming)?.value;
+  if (!remote?.active || remote.provenanceSchema!==2) return incoming;
+  const previous=ratifiedJournalRow(local)?.value;
+  if (!previous?.active || previous.provenanceSchema!==2 || previous.releaseSha256!==remote.releaseSha256)
+    throw Error('Incorpora primero la misma versión del banco R29 antes de recuperar la copia de Dropbox. Tus datos se conservan.');
+  const next=structuredClone(incoming);
+  const target=ratifiedJournalRow(next).value;
+  const portable=new Map(target.additions.filter(text=>!isBundledPau(text)).map(text=>[text.id,text]));
+  const additions=[];
+  for(const text of previous.additions) {
+    if(isBundledPau(text)) additions.push(structuredClone(text));
+    else if(portable.has(text.id)) {
+      additions.push(portable.get(text.id));
+      portable.delete(text.id);
+    }
+  }
+  target.additions=[...additions,...portable.values()];
+  return next;
 }
 
 // Reattach the installed factory records to a personal snapshot. A source

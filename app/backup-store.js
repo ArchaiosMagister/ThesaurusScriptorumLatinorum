@@ -1,6 +1,6 @@
 import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
-import { projectPauEditor, restorePauRows } from './pau-corpus-policy.js';
+import { projectPauEditor, restorePauRows, restorePauJournal } from './pau-corpus-policy.js';
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
 import { saveRecoveryCopy } from './recovery-history.js';
@@ -694,7 +694,8 @@ export function syncTargetRows(data, before) {
     if (!combined.has(id) && !local.usageOnly)
       combined.set(id, [id, { ...local, syncSuppressed: true }]);
   }
-  const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, restorePauRows(data.editor[name], before[name], {validate: validateCorpus, equal})]));
+  const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, restorePauJournal(
+    restorePauRows(data.editor[name], before[name], {validate: validateCorpus, equal}),before[name])]));
   return { ...editor, bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], pauProgress: data.pauProgress ?? [], [archiveName]: {
     exams: [...combined.values()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   } };
