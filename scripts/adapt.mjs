@@ -132,7 +132,7 @@ export async function adaptModule(directory, module, pages, academicRevision) {
         'request.onupgradeneeded = () => { upgradePauStore(request.result, request.transaction);', file);
       source = requiredReplaceAll(source, 'db.transaction(', 'pauTransaction(db, ', file);
       source = requiredReplaceAll(source, 'tx.objectStore(', 'pauObjectStore(tx, ', file);
-      await writeFile(path, "import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from '../../../pau-storage.js';\\n" + source);
+      await writeFile(path, "import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from '../../../pau-storage.js';\n" + source);
     }
     const validation = join(directory, 'core', 'validation.js');
     await writeFile(validation, integrateBankSpanValidation(integrateContextCorpus(integrateOriginValidation(await readFile(validation, 'utf8')))));
