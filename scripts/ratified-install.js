@@ -24,6 +24,7 @@ export function loadRatifiedRelease() {
     const bundle = JSON.parse(new TextDecoder().decode(bytes));
     const seal = releaseConfig.productionSeal;
     if (seal && seal.packageSha256 !== releaseSha256) throw Error('El sello no corresponde a esta versión.');
+    if (releaseConfig.r29Scope && bundle.r29Projection?.scope !== releaseConfig.r29Scope) throw Error('Alcance R29 incompatible.');
     const data = await validateRatifiedPackage(bundle, seal);
     const seed = validateCorpus(prepareLocalSeed(data, bundle.exchange));
     return { data: { ...data, texts: new Map(seed.texts.map(text => [text.id, text])) }, seed };
@@ -34,7 +35,7 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
   for (let attempt = 0; attempt < 3; attempt++) {
     const previous = await workspace.readRatifiedSeed();
     const upgrading = previous?.active && previous.releaseSha256 !== releaseSha256;
-    if (!upgrading || !releaseConfig.productionSeal) assertRatifiedJournalCompatibility(previous, releaseSha256);
+    if (!upgrading || !(releaseConfig.productionSeal || releaseConfig.r29Scope)) assertRatifiedJournalCompatibility(previous, releaseSha256);
     if (previous?.active && !upgrading && previous.provenanceSchema === 1) return previous;
     if (previous && !previous.active && !reactivate) return previous;
     const snapshot = upgrading ? await workspace.snapshot() : undefined;

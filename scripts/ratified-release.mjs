@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { projectR29 } from './r29-projection.mjs';
 import { verifyProductionBank } from './verify-production-bank.mjs';
 import { prepareLocalSeed } from './ratified-bank.js';
 import { join } from 'node:path';
@@ -56,4 +57,17 @@ export async function packageCertifiedRelease(source, sealPath, ui) {
     'export const releaseSha256 = ' + JSON.stringify(report.packageSha256) + ';\n' +
     'export const productionSeal = ' + JSON.stringify(seal) + ';\n');
   return report;
+}
+
+export async function packageR29Release(source, scope, ui) {
+  const bundle = await projectR29(await readFile(source),scope);
+  const data = await validateRatifiedPackage(bundle);
+  const { validateCorpus } = await import(pathToFileURL(join(ui,'../core/validation.js')).href);
+  validateCorpus(prepareLocalSeed(data,bundle.exchange));
+  const json = JSON.stringify(bundle), digest = await sha256(json);
+  await writeFile(join(ui,'ratified-release-'+digest+'.json'),json);
+  await writeFile(join(ui,'ratified-release-config.js'),
+    'export const releaseSha256 = '+JSON.stringify(digest)+';\n'+
+    'export const r29Scope = '+JSON.stringify(scope)+';\n');
+  return {digest,scope,productionCertified:false,texts:data.texts.size};
 }
