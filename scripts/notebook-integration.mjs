@@ -157,9 +157,9 @@ function renderHome() {`);
   source = "import { findTextUses, loadUsageIndex, recordedSourceIds, usageList } from '../../shared/text-usage.js';\n" + source;
   source = "import { notebookTexts } from '../core/editor-operations.js';\n" + source;
   replace('    return new Set(corpus.notebooks.flatMap(book => book.textIds));',
-    '    return new Set([...corpus.notebooks.flatMap(book => book.textIds), ...corpus.texts.filter(text => text.selectividad).map(text => text.id)]);');
+    '    return new Set([...corpus.notebooks.flatMap(book => book.textIds), ...corpus.texts.filter(text => selectividadMetadata(text)).map(text => text.id)]);');
   replace('            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))',
-    "            if (saved.corpus.texts.some(text => text.selectividad && unique.includes(text.id))) throw Error('No se puede eliminar una ficha de Selectividad.');\n            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))");
+    "            if (saved.corpus.texts.some(text => selectividadMetadata(text) && unique.includes(text.id))) throw Error('No se puede eliminar una ficha de Selectividad.');\n            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))");
   source = "import { readPauProgress, writePauProgress, updatePauProgress, pauProgressKey } from '../../../pau-progress.js';\n" + source;
   source += "\nwindow.atlNotebookFlush = () => composer.flush();\n";
   replace('        void startCuadernoPwa();', '');
@@ -531,7 +531,7 @@ window.addEventListener('atl-view', () => {
             const primary = historical.corpus.texts.some(text => text.id === source.id);
             const loaded = primary ? historical : await workspace.loadCorpus();
             const current = loaded.corpus.texts.find(t => t.id === source.id);
-            if (current?.selectividad) throw Error('La ficha de Selectividad es de solo lectura.');
+            if (current && selectividadMetadata(current)) throw Error('La ficha de Selectividad es de solo lectura.');
             const vocabulary = glossary.read();`);
   replace('            if (current.updatedAt !== source.updatedAt)', `            if (current.updatedAt !== source.updatedAt ||
                 JSON.stringify(current.selectividad) !== JSON.stringify(source.selectividad))`);
@@ -568,7 +568,7 @@ window.addEventListener('atl-view', () => {
     "            M.toast((saveCopy ? 'Versión nueva guardada; el original está protegido.' :\n                'Ficha del banco actualizada.') + reviewNotice);");
   replace("                'Ficha del banco actualizada.') + reviewNotice);\n        }",
     "                'Ficha del banco actualizada.') + reviewNotice);\n            });\n        }");
-  replace('function openBankTextEditor(source) {', 'function openBankTextEditor(source, onClose, navigation) {\n    if (source.selectividad) { M.toast("La ficha de Selectividad es de solo lectura."); return; }');
+  replace('function openBankTextEditor(source) {', 'function openBankTextEditor(source, onClose, navigation) {\n    if (selectividadMetadata(source)) { M.toast("La ficha de Selectividad es de solo lectura."); return; }');
   replace("    form.append(save);\n    form.addEventListener('submit', event => { event.preventDefault(); save.click(); });\n    const modal = M.modal('Editar texto del banco', form, [{ label: 'Cancelar' }], { width: 'min(760px, 96vw)', noFocus: true });",
     `    const remove = button('Eliminar del banco', async () => {
         if (save.disabled) return;
@@ -839,7 +839,7 @@ window.addEventListener('atl-view', () => {
             edit(text) {
                 const state = { type: filter.value, query: search.value, limit: visible };
                 close();
-                if (text.selectividad) {
+                if (selectividadMetadata(text)) {
                     const readOnly = () => { throw Error('La ficha de Selectividad es de solo lectura.'); };
                     openBankReader({ texts: [text], selected: text, catalogue: allGrammarTags(corpus),
                         modal: (...args) => M.modal(...args), edit: readOnly, tag: readOnly, remove: readOnly,
@@ -1043,7 +1043,7 @@ window.addEventListener('atl-view', () => {
                 if (examSession && (metadata?.session ?? unknownSelectividad) !== examSession) return false;
                 if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;
             }
-            if (examProgress && (!t.selectividad || pauIsDone(t) !== (examProgress === 'done'))) return false;
+            if (examProgress && (!selectividadMetadata(t) || pauIsDone(t) !== (examProgress === 'done'))) return false;
             if (work && t.source.work?.trim() !== work) return false;
             if (course === 'unassigned' ? (t.courseIds ?? []).length > 0 :
                 course && !(t.courseIds ?? []).includes(course)) return false;
@@ -1115,7 +1115,7 @@ window.addEventListener('atl-view', () => {
             }
             cardMeta.append(difficulty);
             read.append(cardMeta);
-            read.title = text.selectividad ? 'Consultar ficha de Selectividad' : 'Editar ficha';
+            read.title = selectividadMetadata(text) ? 'Consultar ficha de Selectividad' : 'Editar ficha';
             read.dataset.sourceId = text.id;
             const navigation = { results: () => bankState.results().filter(item =>
                 dedicated || Boolean(selectividadMetadata(item)) === Boolean(exam)) };
@@ -1129,7 +1129,7 @@ window.addEventListener('atl-view', () => {
                 };
                 action(restoreFocus);
             };
-            read.addEventListener('click', () => text.selectividad ? openReader() : openFromList(restoreFocus => openBankTextEditor(text, restoreFocus, navigation)));
+            read.addEventListener('click', () => selectividadMetadata(text) ? openReader() : openFromList(restoreFocus => openBankTextEditor(text, restoreFocus, navigation)));
             const openReader = () => openFromList(restoreFocus => openBankReader({
                 texts: navigation.results(), selected: text, catalogue, modal: (...args) => M.modal(...args),
                 edit: item => openBankTextEditor(item, () => restoreFocus(item.id), navigation),

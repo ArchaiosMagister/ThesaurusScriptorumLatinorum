@@ -87,7 +87,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   const examModel = element('select');
   examModel.setAttribute('aria-label', 'Filtrar por modelo de Selectividad');
   examModel.append(new Option('Todos los modelos', ''), new Option('Examen oficial', 'Examen oficial'),
-    new Option('Modelo orientativo', 'Modelo orientativo'), new Option('Modelo sin indicar', unknownSelectividad));
+    new Option('Modelo sin indicar', unknownSelectividad));
   examModel.value = state.examModel ?? '';
   const examProgress = element('select');
   examProgress.setAttribute('aria-label', 'Filtrar por estado de Selectividad');
@@ -111,10 +111,10 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     exam.checked = mode === 'only';
     excludeExam.checked = mode === 'exclude';
     // Year and community refer exclusively to PAU; excluding PAU clears them.
-    if (excludeExam.checked) examYear.value = examCommunity.value = examProgress.value = '';
+    if (excludeExam.checked) examYear.value = examCommunity.value = examProgress.value = examSession.value = examModel.value = '';
     onChange();
   }
-  if (excludeExam.checked) examYear.value = examCommunity.value = examProgress.value = '';
+  if (excludeExam.checked) examYear.value = examCommunity.value = examProgress.value = examSession.value = examModel.value = '';
   exam.addEventListener('change', () => setExamMode(exam.checked ? 'only' : 'all'));
   excludeExam.addEventListener('change', () => setExamMode(excludeExam.checked ? 'exclude' : 'all'));
   for (const control of [examYear, examCommunity, examProgress, examSession, examModel]) control.addEventListener('change', () => {
@@ -369,8 +369,8 @@ export function appendDuplicateCards(target, pairs, sources, { kindLabel, source
         comparisons.append(comparison);
       }
       opened.append(comparisons);
-      const button = element('button', { type: 'button', className: 'hbtn', textContent: text.selectividad ? 'Consultar ficha' : 'Editar ficha' });
-      button.setAttribute('aria-label', (text.selectividad ? 'Consultar «' : 'Editar «') + text.title + '»');
+      const button = element('button', { type: 'button', className: 'hbtn', textContent: selectividadMetadata(text) ? 'Consultar ficha' : 'Editar ficha' });
+      button.setAttribute('aria-label', (selectividadMetadata(text) ? 'Consultar «' : 'Editar «') + text.title + '»');
       button.addEventListener('click', () => edit(text));
       const footer = element('div', { className: 'atl-duplicate-card-footer' });
       footer.append(element('span', { className: 'small muted', textContent: 'Cuadernos · ' + referencedIn(text.id) }), button);
@@ -520,8 +520,8 @@ export function openBankReader(options) {
       historyButton.hidden = !count;
       historyButton.textContent = 'Importaciones anteriores (' + count + ')';
     }
-    editButton.hidden = tagButton.hidden = removeButton.hidden = Boolean(text.selectividad);
-    removeButton.disabled = Boolean(text.selectividad) || isProtected(text);
+    editButton.hidden = tagButton.hidden = removeButton.hidden = Boolean(selectividadMetadata(text));
+    removeButton.disabled = Boolean(selectividadMetadata(text)) || isProtected(text);
     reader.body.scrollTop = 0;
   }
   reader.el.addEventListener('keydown', event => {

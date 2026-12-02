@@ -55,7 +55,7 @@ export function restorePauRows(incoming, local, { validate, retainImported = fal
   const installed = local.corpus?.[0]?.[1];
   if (!installed) return next;
   const source = installed.corpus;
-  const official = source.texts.filter(text => text.selectividad || isBundledPau(text));
+  const official = source.texts.filter(text => text.selectividad || text.pauCv || text.teacherDocx?.pauCv || text.teacherDocx?.nationalPau || isBundledPau(text));
   if (!official.length && !versions.some(key => source[key])) return next;
   let row = next.corpus?.[0]?.[1];
   if (!row) {

@@ -29,3 +29,10 @@ test('Dropbox proyecta Hecho separado y el estado explícito prevalece sobre una
   const previous = new Map([['a',JSON.stringify({done:true})]]);
   assert.deepEqual(mergeUsages([['a',{done:false}]],[['a',{done:true}],['b',{done:true}]],previous,JSON.stringify),[['a',{done:false}],['b',{done:true}]]);
 });
+
+test('una ficha PAU legada admite progreso sin alterar sus metadatos', () => {
+  const legacy = [{id:'cv', pauCv:'2006 JUNIO / A'}, {id:'doc', teacherDocx:{nationalPau:true}}, {id:'personal'}];
+  const original = structuredClone(legacy);
+  assert.deepEqual(updatePauProgress([], legacy, null, true), [['cv',{done:true}],['doc',{done:true}]]);
+  assert.deepEqual(legacy,original);
+});
