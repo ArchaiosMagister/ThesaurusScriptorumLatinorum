@@ -17,3 +17,7 @@ No se eliminan aún registros almacenados hasta verificar referencias histórica
 ## Segunda fase
 
 El artefacto distribuido excluye modelos orientativos; la fuente de auditoría conserva los diez pasajes. Migración nacional v2 retira modelos sin dependencias históricas; los vinculados se conservan para lectura histórica, no se ofrecen para nuevos materiales. Se bloquea su importación nacional, y el borrado masivo de PAU. Pendientes: protección de escrituras de restauración/sincronización, separación de Hecho y corpus, validación de reservas CV y adaptación íntegra de E2E.
+
+## Tercera fase
+
+Se protege el intercambio de etiquetas y se impide que Dropbox sobrescriba o elimine una ficha PAU local. Es una protección transitoria y deliberadamente conservadora: una copia antigua incompatible puede bloquear la sincronización hasta que se complete la separación de datos. No equivale a la separación del corpus oficial. Se hace accesible el selector de cuadernos.

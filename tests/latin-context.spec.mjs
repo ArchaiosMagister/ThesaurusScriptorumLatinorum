@@ -54,7 +54,7 @@ test('Banco protege Selectividad, persiste subrayados y Cuaderno edita una copia
   await expect(dialog.locator('.atl-reader-latin u')).toContainText('cognito consilio');
   await expect(dialog.getByRole('button', { name: 'Editar ficha', exact: true })).toBeHidden();
   await dialog.getByRole('button', { name: 'Usar para cuaderno', exact: true }).click();
-  const picker = frame.getByRole('dialog', { name: 'Usar para cuaderno' });
+  const picker = frame.locator('.atl-use-notebook-picker');
   page.once('dialog', prompt => prompt.accept('Cuaderno contextual'));
   await picker.getByRole('button', { name: 'Crear nuevo cuaderno', exact: true }).click();
   await expect(picker).toBeHidden();

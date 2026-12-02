@@ -222,6 +222,10 @@ function renderHome() {`);
     }
     content.append(button('Crear nuevo cuaderno', () => add(null), 'hbtn primary'));
     const picker = M.modal('Usar para cuaderno', content, [{ label: 'Cancelar' }]);
+    picker.el.classList.add('atl-use-notebook-picker');
+    picker.el.setAttribute('role', 'dialog');
+    picker.el.setAttribute('aria-label', 'Usar para cuaderno');
+    picker.el.setAttribute('aria-modal', 'true');
 };
 function useBankText(text, destination) {
     return window.parent.atlUseBankText(destination, text).catch(error => M.toast(error.message, 6500));

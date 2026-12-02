@@ -51,6 +51,7 @@ export function mergeBank(local, deposits, incoming, equal, catalogue = allGramm
   };
   for (const text of deposits) register(text, normalizedLatinKey(text.latin));
   for (const text of incoming.texts) {
+    if (text.selectividad?.model === 'Modelo orientativo') continue;
     const old = indexed.get(text.id);
     if (old && equal(old, text)) continue;
     const key = normalizedLatinKey(text.latin);
@@ -106,7 +107,8 @@ export async function tagChanges(incoming, local, proposals, storage, removeCust
     const removed = original.filter(id => !next.includes(id));
     const row = { id: text.id, title: current?.title ?? text.title, added, removed,
       kept: original.filter(id => next.includes(id)), next, issue: '' };
-    if (!current) row.issue = 'Identificador desconocido o texto eliminado';
+    if (current?.selectividad) row.issue = 'La ficha de Selectividad es de solo lectura';
+    else if (!current) row.issue = 'Identificador desconocido o texto eliminado';
     else if (text.latin !== current.latin) row.issue = 'El texto latino ha cambiado';
     else if (!sameSet(text.tagIds, current.tagIds)) row.issue = 'Las etiquetas han cambiado desde la exportación';
     else {
