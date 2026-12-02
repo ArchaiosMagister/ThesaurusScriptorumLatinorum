@@ -50,7 +50,7 @@ export function projectPauEditor(editor) {
 
 // Reattach the installed factory records to a personal snapshot. A source
 // imported by a teacher has no factory equivalent and cannot be overwritten.
-export function restorePauRows(incoming, local, { validate, equal = (a,b) => JSON.stringify(a) === JSON.stringify(b) }) {
+export function restorePauRows(incoming, local, { validate, retainImported = false, equal = (a,b) => JSON.stringify(a) === JSON.stringify(b) }) {
   const next = structuredClone(incoming);
   const installed = local.corpus?.[0]?.[1];
   if (!installed) return next;
@@ -90,8 +90,8 @@ export function restorePauRows(incoming, local, { validate, equal = (a,b) => JSO
     // notebook still needs them; ordinary new uses are blocked by the bank.
     if (isPauModel(text) && !saved) continue;
     if (!isBundledPau(text) && !isPauModel(text)) {
-      if (!saved) throw Error('La copia no contiene una ficha PAU importada y protegida: ' + text.title);
-      if (!equal(canonical, withoutProgress(saved)))
+      if (!saved && !retainImported) throw Error('La copia no contiene una ficha PAU importada y protegida: ' + text.title);
+      if (saved && !equal(canonical, withoutProgress(saved)))
         throw Error('La copia intenta modificar una ficha PAU importada y protegida: ' + text.title);
     }
     // A linked historical source can carry a distinct snapshot. Do not silently
@@ -108,5 +108,13 @@ export function restorePauRows(incoming, local, { validate, equal = (a,b) => JSO
     else delete corpus[key];
   }
   row.corpus = validate(corpus);
+  if (next.meta) {
+    const meta = new Map(next.meta);
+    const current = meta.get('workspace-revision');
+    if ((current?.value ?? 0) < row.revision) {
+      meta.set('workspace-revision', {key:'workspace-revision', value:row.revision});
+      next.meta = [...meta].sort(([a],[b]) => a.localeCompare(b,'en'));
+    }
+  }
   return next;
 }

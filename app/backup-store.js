@@ -255,6 +255,28 @@ export async function readBackupFile(contents) {
   return validateData(payload);
 }
 
+// A backup is authenticated before this transformation. Its documentary data
+// is never allowed to replace a locally installed official source. Personal
+// editions and the progress register remain part of the backup.
+function protectedRestoreData(payload, local) {
+  const result = structuredClone(payload);
+  const editor = Object.fromEntries([corpusName, workspaceName]
+    .filter(name => Object.hasOwn(result.databases, name))
+    .map(name => [name, result.databases[name]]));
+  const explicit = Object.hasOwn(result.preferences, pauProgressKey)
+    ? JSON.parse(result.preferences[pauProgressKey]) : [];
+  const { editor: withoutProgress, progress } = syncProgressProjection(editor, explicit);
+  const projected = projectPauEditor(withoutProgress);
+  for (const [name, stores] of Object.entries(projected)) {
+    result.databases[name] = restorePauRows(stores, local.databases[name] ?? {corpus:[]}, {
+      validate: validateCorpus, equal, retainImported: true
+    });
+  }
+  if (progress.length) result.preferences[pauProgressKey] = JSON.stringify(progress);
+  else delete result.preferences[pauProgressKey];
+  return validateData(result);
+}
+
 export async function planRestore(payload) {
   validateData(payload);
   const version = metadata.get(payload);
@@ -272,8 +294,10 @@ export async function planRestore(payload) {
   const preferences = {};
   const conflicts = [];
   let pristineReplacement;
-  for (const [name, stores] of Object.entries(payload.databases)) {
-    const existing = await readDatabase(name);
+  const local = await readLocal();
+  const effective = protectedRestoreData(payload, local);
+  for (const [name, stores] of Object.entries(effective.databases)) {
+    const existing = local.databases[name];
     // On a fresh installation only, the bundled corpus is a default, not
     // teacher data. A verified backup may replace it, with a guarded rollback.
     if (name === corpusName && stores.corpus?.length === 1 && existing.corpus.length === 1 &&
@@ -296,7 +320,7 @@ export async function planRestore(payload) {
     }
     if (Object.keys(additions).length) databases[name] = additions;
   }
-  for (const [key, value] of Object.entries(payload.preferences)) {
+  for (const [key, value] of Object.entries(effective.preferences)) {
     const existing = localStorage.getItem(key);
     if (existing === null) preferences[key] = value;
     else if (existing !== value) conflicts.push(key);
@@ -351,27 +375,29 @@ async function replaceDatabase(name, before, after) {
 async function installNewer(payload, baseline) {
   const local = await readLocal();
   if (await fingerprint(local) !== baseline) throw new Error('La versión local cambió. Vuelve a comparar la copia.');
+  const effective = protectedRestoreData(payload, local);
   const committed = [];
   const changed = [];
   try {
-    for (const [name, stores] of Object.entries(payload.databases)) {
+    for (const [name, stores] of Object.entries(effective.databases)) {
       await replaceDatabase(name, local.databases[name], stores);
       committed.push(name);
     }
-    for (const key of new Set([...Object.keys(local.preferences), ...Object.keys(payload.preferences)])) {
-      const before = local.preferences[key] ?? null, after = payload.preferences[key] ?? null;
+    for (const key of new Set([...Object.keys(local.preferences), ...Object.keys(effective.preferences)])) {
+      const before = local.preferences[key] ?? null, after = effective.preferences[key] ?? null;
       if (localStorage.getItem(key) !== before) throw new Error('Una preferencia local cambió durante la importación.');
       if (before === after) continue;
       if (after === null) localStorage.removeItem(key); else localStorage.setItem(key, after);
       changed.push([key, before, after]);
     }
     const version = metadata.get(payload);
-    if (await fingerprint(await readLocal()) !== version.contentHash)
+    const expectedHash = await fingerprint(effective);
+    if (await fingerprint(await readLocal()) !== expectedHash)
       throw new Error('La verificación posterior detectó diferencias.');
-    remember([...version.ancestors, version.contentHash]);
+    remember([...version.ancestors, version.contentHash, expectedHash]);
   } catch (error) {
     const reverted = await Promise.allSettled(committed.reverse().map(name =>
-      replaceDatabase(name, payload.databases[name], local.databases[name])));
+      replaceDatabase(name, effective.databases[name], local.databases[name])));
     for (const [key, before, after] of changed) if (localStorage.getItem(key) === after) {
       if (before === null) localStorage.removeItem(key); else localStorage.setItem(key, before);
     }
@@ -409,7 +435,7 @@ export async function restoreBackup(payload, preview) {
       throw new Error('La verificación posterior detectó diferencias.');
     }
     const version = metadata.get(payload);
-    if (version && verified.comparison === 'same') remember([...version.ancestors, version.contentHash]);
+    if (version) remember([...version.ancestors, version.contentHash, await fingerprint(await readLocal())]);
   } catch (error) {
     const reverted = await Promise.allSettled([
       ...committed.map(([name, stores]) => applyRows(name, stores, true)),

@@ -29,3 +29,7 @@ El estado Hecho se conserva como preferencia docente independiente con migració
 ## Quinta fase
 
 Dropbox proyecta únicamente las fichas personales/importadas y las dependencias históricas necesarias. Los registros de fábrica sin dependencias no se envían, sus etiquetas exclusivamente documentales y versiones de seed tampoco, y se rehidratan desde la instalación local al aplicar cambios. Las fuentes PAU importadas, sin equivalente de fábrica, conservan protección frente a sobrescritura. Una versión histórica distinta se rechaza antes de cambiar el cuaderno. La autoridad de los registros instalados aún requiere reparación canónica de ediciones anteriores y adaptación de restauraciones integrales; la proyección no implica todavía almacenamiento físico separado.
+
+## Sexta fase
+
+Las restauraciones integrales verifican la huella de la copia original y aplican un destino protegido que rehidrata el corpus oficial instalado y conserva fuentes PAU importadas ausentes. Los conflictos históricos o alteraciones de importaciones siguen bloqueados. La verificación posterior compara la huella del destino efectivo, no la huella del documento original si la protección cambia su contenido. Se actualiza la regresión de bajas antiguas y el paquete PWA de pruebas.

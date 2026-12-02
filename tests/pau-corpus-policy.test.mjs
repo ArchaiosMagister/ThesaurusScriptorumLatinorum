@@ -34,3 +34,10 @@ test('mantiene una dependencia histórica y no cambia su contenido silenciosamen
   const incoming=stores({...historical,texts:[{...factory,latin:'Alteratum.'},imported,model]});
   assert.throws(()=>restorePauRows(incoming,stores(corpus),{validate}),/cuaderno histórico/);
 });
+
+test('una restauración integral conserva fuentes importadas ausentes sin borrar el corpus',()=>{
+  const incoming=stores({...projectPauCorpus(corpus),texts:[]});
+  const restored=get(restorePauRows(incoming,stores(corpus),{validate,retainImported:true}));
+  assert.deepEqual(restored.texts,[factory,imported]);
+  assert.throws(()=>restorePauRows(incoming,stores(corpus),{validate}),/no contiene/);
+});

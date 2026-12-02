@@ -101,7 +101,7 @@ test('orden por año PAU y convocatoria visible en las tarjetas y la ficha',asyn
  await expect(frame.locator('.modal').last().locator('.atl-reader-exam').filter({hasText:'Ordinaria · Opción A'})).toBeVisible();
 });
 
-test('una copia integral con bajas PAU sustituye el banco de fábrica sin resucitar fichas',async({page,browser})=>{
+test('una copia integral antigua no puede retirar una ficha del catálogo PAU de fábrica',async({page,browser})=>{
  await isolateAnalysis(page.context());
  await page.goto('/ThesaurusScriptorumLatinorum/');
  const frame=page.frameLocator('#panel-cuaderno iframe');
@@ -133,7 +133,7 @@ test('una copia integral con bajas PAU sustituye el banco de fábrica sin resuci
   },backup);
   expect(result).toEqual({replacement:true,conflicts:[]});
   await target.reload();
-  await expect(targetBank.getByText('Mostrando 87 de 87 textos',{exact:true})).toBeVisible();
+  await expect(targetBank.getByText('Mostrando 88 de 88 textos',{exact:true})).toBeVisible();
  } finally {await context.close();}
 });
 
