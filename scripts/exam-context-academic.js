@@ -44,7 +44,7 @@ export function examAcademic(field, exam, literature, callbacks, range, point, r
     const lid = token?.sel?.lid;
     if (lid !== undefined) {
       const [entry] = await M.vocabEntries({ lids: [lid], mode: exam.qty }, [token]);
-      if (entry) return { headword: entry.head, meaning: entry.trad, note: entry.note, lid, preferred: entry.preferred };
+      if (entry) return { headword: entry.head, meaning: entry.trad, note: entry.note, lid, preferred: entry.preferred, participleHead: /participio de perfecto/i.test(token.sel?.morpho || '') ? entry.participleHead : '' };
     }
     const fromBank = M.Vocabulary.find([selected], true) || M.Vocabulary.find([selected]);
     return fromBank ? { headword: fromBank.head, meaning: fromBank.trad, note: fromBank.note } : { headword: selected };
