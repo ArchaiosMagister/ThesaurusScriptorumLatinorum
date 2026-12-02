@@ -21,21 +21,42 @@ export async function startApplicationWorker() {
     await navigator.serviceWorker.register(new URL('sw.js', base), { updateViaCache: 'none' });
 }
 
-export async function prepareOffline() {
-  if (!registration) throw new Error('El modo sin conexión no está disponible en este navegador.');
-  const worker = registration.active ?? (await navigator.serviceWorker.ready).active;
-  return await new Promise((resolve, reject) => {
-    const channel = new MessageChannel();
-    const timeout = setTimeout(() => finish(new Error('La descarga sigue en curso. Comprueba de nuevo al terminar.')), 120000);
+// The deadline includes waiting for the first worker to become active. A failed
+// installation must not leave the action disabled for the rest of the session.
+export function requestOfflinePreparation(current, ready, limit = 120000) {
+  return new Promise((resolve, reject) => {
+    let channel, finished = false, sent = false;
+    const timeout = setTimeout(() => finish(new Error(sent
+      ? 'La descarga sigue en curso. Comprueba de nuevo al terminar.'
+      : 'No se ha activado el modo sin conexión. Vuelve a intentarlo o recarga la aplicación.')), limit);
     function finish(error, summary) {
+      if (finished) return;
+      finished = true;
       clearTimeout(timeout);
-      channel.port1.close();
+      channel?.port1.close();
+      channel?.port2.close();
       if (error) reject(error);
       else resolve(summary);
     }
-    channel.port1.onmessage = ({ data }) => finish(data.ok ? null : new Error(data.message || 'No se pudieron descargar los recursos.'), data);
-    worker.postMessage('prepare-offline', [channel.port2]);
+    void (async () => {
+      try {
+        const worker = current.active ?? (await ready)?.active;
+        if (finished) return;
+        if (!worker) throw Error('No hay un trabajador activo para preparar los recursos.');
+        channel = new MessageChannel();
+        channel.port1.onmessage = ({ data }) => finish(data?.ok === true ? null :
+          new Error(data?.message || 'No se pudieron descargar los recursos.'), data);
+        channel.port1.onmessageerror = () => finish(new Error('No se pudo recibir el resultado de la descarga.'));
+        worker.postMessage('prepare-offline', [channel.port2]);
+        sent = true;
+      } catch (error) { finish(error); }
+    })();
   });
+}
+
+export async function prepareOffline() {
+  if (!registration) throw new Error('El modo sin conexión no está disponible en este navegador.');
+  return requestOfflinePreparation(registration, navigator.serviceWorker.ready);
 }
 
 export async function installApplication() {

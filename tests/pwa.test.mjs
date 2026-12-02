@@ -22,6 +22,7 @@ function memoryCaches(network) {
         databases.set(name, {
           async match(key) { return entries.get(asUrl(key))?.clone(); },
           async put(key, response) { entries.set(asUrl(key), response.clone()); },
+          async delete(key) { return entries.delete(asUrl(key)); },
           async addAll(requests) {
             // Cache.addAll is atomic for each batch.
             const results = await Promise.all(requests.map(async request => {
@@ -118,6 +119,16 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     const again = await first('message', 'prepare-offline');
     assert.deepEqual({ ok: again.ok, downloaded: again.downloaded, reused: again.reused },
       { ok: true, downloaded: 0, reused: 10 });
+    // Simulate eviction after the ready marker was written.
+    await oldCache.delete(new URL('styles.css', scope).href);
+    await oldCache.delete(new URL(assets[9], scope).href);
+    deny = assets[9];
+    assert.equal((await first('message', 'prepare-offline')).ok, false);
+    assert.equal(await oldCache.match(new URL('offline-disponible', scope).href), undefined);
+    assert.ok(await oldCache.match(new URL('styles.css', scope).href));
+    deny = null;
+    assert.equal((await first('message', 'prepare-offline')).downloaded, 1);
+    assert.ok(await oldCache.match(new URL('offline-disponible', scope).href));
     const unchanged = assets[8];
     const originalRequests = requests.filter(path => path === unchanged).length;
 

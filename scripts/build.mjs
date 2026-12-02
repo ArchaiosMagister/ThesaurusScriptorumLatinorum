@@ -36,6 +36,14 @@ run(npm, ['run', 'build'], cuaderno);
 
 await rm(staging, { recursive: true, force: true });
 await cp(join(root, 'app'), staging, { recursive: true });
+const candidateRevision = process.env.THESAURUS_CANDIDATE_REVISION;
+if (candidateRevision) {
+  if (!releaseSource || !/^R[1-9][0-9]*$/.test(candidateRevision)) throw Error('Revisión privada inválida.');
+  const index = join(staging, 'index.html');
+  await writeFile(index, requiredPatch(await readFile(index, 'utf8'),
+    '<title>Thesaurus Scriptorum Latinorum</title>',
+    '<title>Thesaurus Scriptorum Latinorum · ' + candidateRevision + '</title>', 'Identificación de candidata'));
+}
 // Earlier local builds installed cache-first workers under modulos/cuaderno/.
 const notebook = join(staging, 'modulos', 'cuaderno-integrado');
 const exam = join(staging, 'modulos', 'examinator');

@@ -1,3 +1,17 @@
+import { quarterlyAuthor } from './quarterly-readings.js';
+
+const supplements = new Set([
+  'supplement.sall.cat.50.5', 'supplement.nep.alc.2.1', 'supplement.cic.deorat.3.41', 'supplement.sall.iug.85.24'
+]);
+
+export function bankProvenance(text, auditedPau = false) {
+  if (auditedPau || text.selectividad || text.pauCv || text.teacherDocx?.pauCv ||
+      text.teacherDocx?.nationalPau || text.bankProvenance === 'selectividad') return 'selectividad';
+  if (supplements.has(text.id) || text.bankProvenance === 'supplement' ||
+      text.origin?.provenance === 'supplement-D25') return 'supplement';
+  return text.origin?.kind === 'library' ? 'library' : 'personal';
+}
+
 export const ratifiedTag = id => 'gram.ratified.' + id;
 
 export function prepareLocalSeed(data, exchange) {
@@ -16,7 +30,8 @@ export function prepareLocalSeed(data, exchange) {
         reference: doc.reference || source.reference
       };
       const localOrigin = origin?.kind === 'library' ? { kind: 'library', urn: origin.urn } : { kind: 'own' };
-      return { ...text, source, origin: localOrigin, ...(teacherDocx && { teacherDocx }),
+      return { ...text, source, origin: localOrigin,
+        bankProvenance: bankProvenance(text, data.annotations.get(text.id).PAU), ...(teacherDocx && { teacherDocx }),
         createdAt: text.createdAt ?? '2026-11-29T00:00:00.000Z',
         updatedAt: text.updatedAt ?? text.createdAt ?? '2026-11-29T00:00:00.000Z',
         tagIds: data.annotations.get(text.id).candidateTagIds.map(ratifiedTag) };
@@ -24,14 +39,46 @@ export function prepareLocalSeed(data, exchange) {
   };
 }
 
-export function planLocalSeed(current, historical, seed) {
+// The frozen audit decides eligibility; matching live rows supply the editorial content.
+// A different Latin string or a deleted row can never reuse the certified evidence.
+function bindEditorialText(data, canonical, current) {
+  if (!canonical || !current || current.latin !== canonical.latin) return undefined;
+  return { ...structuredClone(current), literaryForm: canonical.literaryForm,
+    ...(data.annotations.get(canonical.id)?.PAU && canonical.selectividad && { selectividad: { ...structuredClone(canonical.selectividad), ...structuredClone(current.selectividad ?? {}) } }),
+    bankProvenance: canonical.bankProvenance ?? bankProvenance(canonical, data.annotations.get(canonical.id)?.PAU) };
+}
+
+export function bindLocalRatifiedTexts(data, liveTexts) {
+  const live = new Map(liveTexts.map(text => [text.id, text]));
+  const unavailable = new Set(data.unavailable ?? []);
+  const texts = new Map([...data.texts].map(([id, canonical]) => {
+    const current = bindEditorialText(data, canonical, live.get(id));
+    if (!current) unavailable.add(id);
+    return [id, current ?? canonical];
+  }));
+  const auditedAuthors = data.auditedAuthors ?? new Map([...data.texts].map(([id, text]) => [id, quarterlyAuthor(text, false)]));
+  return { ...data, texts, unavailable, auditedAuthors };
+}
+
+// Compare only selected live rows using the same editorial normalization.
+export function assertQuarterlySourceCurrent(data, liveTexts, plan) {
+  const live = new Map(liveTexts.map(text => [text.id, text]));
+  for (const { text } of plan) {
+    const current = bindEditorialText(data, data.texts.get(text.id), live.get(text.id));
+    if (data.unavailable?.has(text.id) || !current || JSON.stringify(current) !== JSON.stringify(text)) {
+      throw Error('El banco cambió desde la previsualización: ' + text.title + '. Cierra el creador y vuelve a abrirlo para actualizar las fichas.');
+    }
+  }
+}
+
+export function planLocalSeed(current, historical, seed, append = true) {
   const existing = new Map([...current.texts, ...historical.texts].map(text => [text.id, text]));
   const knownTags = new Set([...current.tags, ...historical.tags].map(tag => tag.id));
   const conflicts = seed.texts.filter(text => existing.has(text.id) && existing.get(text.id).latin !== text.latin)
     .map(text => text.id);
-  const additions = seed.texts.filter(text => !existing.has(text.id));
+  const additions = append ? seed.texts.filter(text => !existing.has(text.id)) : [];
   // A matching ID in an older bank is kept even when only its metadata was edited.
-  const retained = seed.texts.length - additions.length;
+  const retained = seed.texts.filter(text => existing.has(text.id)).length;
   // The editorial corpus must be independently valid. Copy canonical tag
   // definitions absent from this store without changing historical definitions.
   const editorialTags = new Set(current.tags.map(tag => tag.id));
@@ -39,8 +86,13 @@ export function planLocalSeed(current, historical, seed) {
   const definitions = new Map([...current.tags, ...historical.tags].map(tag => [tag.id, tag]));
   const collisionTags = seed.tags.filter(tag => knownTags.has(tag.id) && JSON.stringify(definitions.get(tag.id)) !== JSON.stringify(tag));
   if (collisionTags.length) throw Error('Hay etiquetas locales que usan identificadores reservados de la programación.');
-  return { conflicts, retained, additions, tags, corpus: {
-    ...current, texts: [...current.texts, ...additions], tags: [...current.tags, ...tags]
+  const provenance = new Map(seed.texts.map(text => [text.id, text.bankProvenance]));
+  const classified = current.texts.filter(text => !text.bankProvenance && provenance.has(text.id))
+    .map(text => [text.id, provenance.get(text.id)]);
+  const labels = new Map(classified);
+  return { conflicts, retained, additions, tags, classified, corpus: {
+    ...current, texts: [...current.texts.map(text => labels.has(text.id) ? { ...text, bankProvenance: labels.get(text.id) } : text),
+      ...additions], tags: [...current.tags, ...tags]
   } };
 }
 
@@ -49,7 +101,13 @@ export function rollbackLocalSeed(corpus, journal, editions) {
   const usedTexts = new Set([...placements.map(item => item.source.sourceId),
     ...corpus.notebooks.flatMap(notebook => notebook.textIds)]);
   const removable = new Map(journal.additions.map(text => [text.id, JSON.stringify(text)]));
-  const texts = corpus.texts.filter(text => usedTexts.has(text.id) || removable.get(text.id) !== JSON.stringify(text));
+  const classifications = new Map(journal.classified ?? []);
+  const texts = corpus.texts.filter(text => usedTexts.has(text.id) || removable.get(text.id) !== JSON.stringify(text))
+    .map(text => {
+      if (!classifications.has(text.id) || classifications.get(text.id) !== text.bankProvenance) return text;
+      const { bankProvenance, ...original } = text;
+      return original;
+    });
   const addedTags = new Map(journal.tags.map(tag => [tag.id, JSON.stringify(tag)]));
   const usedTags = new Set([...texts.flatMap(text => text.tagIds), ...corpus.tags.map(tag => tag.parentId),
     ...(corpus.textRevisions ?? []).flatMap(revision => revision.text.tagIds),

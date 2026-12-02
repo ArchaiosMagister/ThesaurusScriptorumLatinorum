@@ -147,7 +147,7 @@ function renderHome() {`);
 }
 `;
   source = "import { bankTagAssignable, bankTagVisible, isGrammarGrouping, isRetiredTag, compactGrammarTags, infinitiveId, isInfinitiveTag, matchesInfinitive, matchesSelectividad, selectividadLabel, selectividadMetadata, selectividadSession, unknownSelectividad, compareSelectividadYear } from './atl-bank-curriculum.js';\n" + source;
-  source = "import { selectividadEditor, showBankPlanner } from './atl-bank-planner.js';\n" + source;
+  source = "import { selectividadEditor } from './atl-bank-pau-editor.js';\nimport { showBankPlanner } from './atl-bank-planner.js';\n" + source;
   source = "import { assessBankDifficulty, difficultyEvidence, difficultyText } from './atl-bank-difficulty.js';\n" + source;
   source = "import { appendDuplicateCards, bankGrammarChip, createBankFilters, createInfinitiveAssignment, openBankReader } from './atl-bank-catalog.js';\n" + source;
   source = "import { contextualBankAnalysis, rulesVersion } from './atl-bank-context.js';\n" + source;

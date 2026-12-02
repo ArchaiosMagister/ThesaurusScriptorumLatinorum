@@ -8,6 +8,19 @@ export const periods = [
   ['refuerzo-3', 'Refuerzo del tercer trimestre']
 ];
 
+// Use the immutable programme stored with the edition, never the current template.
+export function notebookPeriodLabel(edition, period) {
+  const fallback = periods.find(([key]) => key === period)?.[1];
+  const match = /^(trimestre|refuerzo)-([123])$/u.exec(period ?? '');
+  if (!match || !edition?.curriculumProgram) return fallback;
+  try {
+    const program = JSON.parse(edition.curriculumProgram);
+    const title = program?.terms?.[Number(match[2]) - 1]?.title;
+    if (program?.version !== 1 || typeof title !== 'string' || !title.trim() || title.length > 140) return fallback;
+    return match[1] === 'refuerzo' ? 'Refuerzo · ' + title.trim() : title.trim();
+  } catch { return fallback; }
+}
+
 export const communities = [
   'Andalucía', 'Aragón', 'Asturias', 'Canarias', 'Cantabria', 'Castilla-La Mancha',
   'Castilla y León', 'Cataluña', 'Ceuta', 'Comunidad de Madrid', 'Comunidad Valenciana',

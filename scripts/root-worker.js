@@ -57,6 +57,12 @@ async function downloadPack(previous = null) {
   if (preparing) return preparing;
   preparing = (async () => {
     const cache = await caches.open(cacheName);
+    // A browser can evict individual entries after a successful download.
+    // Invalidate the marker before repair; only publish it again on success.
+    await cache.delete(marker);
+    for (const path of shell) {
+      if (!await cache.match(assetUrl(path))) await addVerified(cache, [path]);
+    }
     let reused = 0, downloaded = 0;
     for (let offset = 0; offset < files.length; offset += 8) {
       const missing = [];

@@ -86,7 +86,7 @@ export function simplifyNotebookOrganization(source) {
                 element.querySelector('.atl-organize-main input'))?.focus({ preventScroll: true });
         }
         e.placements.forEach((p, index) => {
-            const periodName = periods.find(([key]) => key === p.period)?.[1];
+            const periodName = notebookPeriodLabel(e, p.period);
             if (periodName && p.period !== e.placements[index - 1]?.period) {
                 const heading = node('li', 'atl-curriculum-period');
                 heading.append(node('h5', '', periodName));
@@ -172,10 +172,12 @@ export function simplifyNotebookOrganization(source) {
         const idx`);
   replace('        root.append(paperFor(edition, p, index, edition.placements.length));', `        const paper = paperFor(edition, p, index, edition.placements.length);
         const label = p.period !== edition.placements[index - 1]?.period
-            ? periods.find(([key]) => key === p.period)?.[1] : '';
+            ? notebookPeriodLabel(edition, p.period) : '';
         if (label) paper.prepend(node('h2', 'atl-curriculum-print-period', label));
+        const notice = index === 0 && quarterlyNotice(edition);
+        if (notice) paper.prepend(node('p', 'atl-curriculum-print-notice', notice));
         root.append(paper);`);
-  return "import { periods } from './atl-bank-curriculum.js';\n" + source;
+  return "import { quarterlyNotice } from '../core/quarterly-snapshot.js';\nimport { notebookPeriodLabel } from './atl-bank-curriculum.js';\n" + source;
 }
 
 export function simplifyNotebookHeader(source) {

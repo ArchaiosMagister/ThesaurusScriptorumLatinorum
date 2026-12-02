@@ -2,7 +2,7 @@ import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { bankTagIds } from './atl-bank-review.js';
 import { bindLatinContext } from '../../shared/latin-context-menu.js';
 import { bankTagAssignable, bankTagVisible, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, selectividadLabel, selectividadMetadata, unknownSelectividad } from './atl-bank-curriculum.js';
-import { communitySelect } from './atl-bank-planner.js';
+import { communitySelect } from './atl-bank-pau-editor.js';
 import { GRAMMAR_GROUP_IDS, matchesGrammarTag } from '../core/grammar-tags.js';
 import { foldLatin } from '../core/library.js';
 import { difficultyEvidence, difficultyText } from './atl-bank-difficulty.js';
