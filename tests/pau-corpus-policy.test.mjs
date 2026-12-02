@@ -53,3 +53,9 @@ test('una copia integral antigua conserva la fuente modificada aun sin instalaci
   assert.deepEqual(repaired.textRevisions[0].text,edited);
   assert.equal(repaired.notebooks[0].retainedTexts[0].revisionId,repaired.textRevisions[0].id);
 });
+
+test('la recuperación canónica no importa etiquetas locales ajenas a las fuentes PAU',()=>{
+ const old={...corpus,texts:[factory,imported],tags:[tag,parent]};
+ const result=get(restorePauRows(stores(old),stores(corpus),{validate,retainImported:true,preserveHistory:reconcilePauCorpus}));
+ assert.deepEqual(result.tags,[tag,parent]);
+});

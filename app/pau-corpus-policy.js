@@ -69,8 +69,16 @@ export function restorePauRows(incoming, local, { validate, retainImported = fal
   // original text or any notebook that refers to it.
   if (preserveHistory) {
     const canonicalSources = official.filter(text => isBundledPau(text) && !isPauModel(text));
+    const definitions = new Map(source.tags.map(tag=>[tag.id,tag]));
+    const needed = new Set();
+    function include(id) {
+      if (!id || needed.has(id)) return;
+      needed.add(id);
+      include(definitions.get(id)?.parentId);
+    }
+    for (const text of canonicalSources) for (const id of collectTagIds(text)) include(id);
     remote = preserveHistory(remote, {schemaVersion:source.schemaVersion,
-      texts:canonicalSources, tags:source.tags, notebooks:[]}, validate).corpus;
+      texts:canonicalSources, tags:source.tags.filter(tag=>needed.has(tag.id)), notebooks:[]}, validate).corpus;
   }
   const textMap = new Map(remote.texts.map(text => [text.id, text]));
   const tags = new Map(remote.tags.map(tag => [tag.id, tag]));
