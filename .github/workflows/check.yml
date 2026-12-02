@@ -34,5 +34,15 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps webkit
-      - run: npm run test:webkit -- -g 'la ficha Collatinus'
-      - run: npm run test:webkit
+      - name: Validación temprana de Collatinus e importación PAU
+        run: npm run test:webkit -- --max-failures=1 -g 'la ficha Collatinus|lote de Selectividad, revisión manual, exclusión y duplicados'
+      - name: Regresión completa de WebKit
+        run: npm run test:webkit
+      - name: Conservar evidencias de fallos de navegador
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
