@@ -1,0 +1,61 @@
+import { requiredPatch as patch } from './required-patch.mjs';
+
+export function editorialEditor(source) {
+  const fix=(a,b)=>{source=patch(source,a,b,'Mejoras editoriales de Examinator')};
+  fix("const changed = () => { M.persist(); M.preview(); };","const changed = () => { renderTextTools(); M.persist(); M.preview(); };");
+  fix('  M.renderEditor = function () {',String.raw`  function renderTextTools() {
+    const S = M.S, count = $('#atlWordCount'), selected = $('#atlSyntaxSelection'), clear = $('#atlSyntaxClear');
+    if (!S || !count) return;
+    const n = (String(S.texto || '').match(/\p{L}[\p{L}\p{M}]*/gu) || []).length;
+    count.textContent = n + (n === 1 ? ' palabra' : ' palabras');
+    const exact = M.Exam.syntaxText(S);
+    if (selected) selected.textContent = exact || 'Se analizará el texto completo. Selecciona una oración y abre el menú contextual.';
+    if (clear) clear.hidden = !exact;
+  }
+  M.renderEditor = function () {`);
+  fix('<span class="muted srcHint"></span><textarea data-k="texto"','<span class="muted srcHint"></span> <span id="atlWordCount" class="muted small" role="status"></span><textarea data-k="texto"');
+  fix('      </div>\n      <div class="card">\n        <h3>Palabras del texto','        <div class="row"><span class="small" id="atlSyntaxSelection"></span><button type="button" class="tbtn" id="atlSyntaxClear" data-act="atlSyntaxClear" hidden>Analizar todo el texto</button></div>\n      </div>\n      <div class="card">\n        <h3>Palabras del texto');
+  fix('    const act = b.dataset.act;',"    const act = b.dataset.act;\n    if (act === 'atlSyntaxClear') { delete S.atlSyntax; changed(); return; }");
+  fix('    renderWords(); renderVocab(); renderSubr(); renderQ4();\n  };','    renderWords(); renderVocab(); renderSubr(); renderQ4(); renderTextTools();\n  };');
+  fix("    if (S.texto !== S.textAnalyzed) {\n      box.innerHTML = '<div class=\"muted small\">Análisis del nuevo texto pendiente. No se mostrarán las entradas del texto anterior.</div>';\n      $('.vhint', ed).textContent = 'Comprueba el texto antes de exportar; puedes reintentarlo desde Word o PDF.';\n      return;\n    }","    const stale = S.texto !== S.textAnalyzed;\n    const visible = S.vocabItems.map((v,k) => [v,k]).filter(([v]) => !stale || v.manual);\n    const pending = stale ? 'Análisis pendiente. Las entradas manuales siguen disponibles. ' : '';");
+  fix('const on = S.vocabItems.filter((v) => v.on).length;','const on = visible.filter(([v]) => v.on).length;');
+  fix("$('.vhint', ed).textContent = description + (incomplete","$('.vhint', ed).textContent = pending + description + (incomplete");
+  fix("const order = S.vocabItems.map((v, k) => [v, k]).sort(","const order = visible.sort(");
+  fix("        M.Vocabulary.saveCorrection(v);","        if (v.atlForm) { changed(); M.toast('Entrada de esta forma conservada en el examen.'); return; }\n        M.Vocabulary.saveCorrection(v);");
+  fix("    delete S.atlContextPending;\n    delete S.atlSpelling;\n    delete S.atlQuestionAnchors;\n    S.subr = S.subr.filter(mark => !mark.anchor);\n    Object.assign(S, { source:","    delete S.atlSyntax;\n    delete S.atlContextPending;\n    delete S.atlSpelling;\n    delete S.atlQuestionAnchors;\n    S.subr = S.subr.filter(mark => !mark.anchor);\n    Object.assign(S, { source:");
+  fix('    if (textChanged) {\n      delete S.atlContextPending;',"    if (textChanged) {\n      M.atlLatinContext?.moveSyntax(S, d.text);\n      delete S.atlContextPending;");
+  return source;
+}
+
+export function editorialRender(source) {
+  const fix=(a,b)=>{source=patch(source,a,b,'Maquetación editorial de Examinator')};
+  fix('  E.vocabList = function (S) {',String.raw`  E.syntaxText = S => {
+    const a = S.atlSyntax, text = String(S.texto || '');
+    return a && Number.isSafeInteger(a.startUtf16) && Number.isSafeInteger(a.endUtf16) &&
+      a.startUtf16 >= 0 && a.endUtf16 <= text.length && a.startUtf16 < a.endUtf16 &&
+      text.slice(a.startUtf16,a.endUtf16) === a.exact ? a.exact : '';
+  };
+  E.vocabHeadRuns = head => {
+    const s = String(head || '');
+    const m = /^(.*?)\s*(\((?:[1-4](?:\.?[ªa])?|3\.?\s*mixta|irreg\.|adv\.|conj\.)\))$/iu.exec(s);
+    if (m) return [{t:m[1],i:true},{t:' '+m[2]+':'}];
+    const pp = /^(.*?)\s*\(pp\.\s+de\s+([^()]+)\)$/iu.exec(s);
+    if (pp) return [{t:pp[1],i:true},{t:' (pp. de '},{t:pp[2],i:true},{t:'):'}];
+    return [{t:s+':',i:true}];
+  };
+  E.vocabList = function (S) {`);
+  fix("    'Traducción del texto.',\n    ...(S.subr?.length ? ['Análisis morfológico de las palabras subrayadas.'] : []),\n    ...(E.q4(S).length ? ['Léxico.'] : [])\n  ] : E.questions.map((q) => S.documento === 'repaso' ? q.replace(/\\s*\\(\\d+p\\.\\)/g, '') : q);",String.raw`    E.questions[0], E.questions[1], E.questions[2],
+    E.q4(S).length > 2 ? 'Elige dos de estas ' + E.q4(S).length + ' preguntas (2p.):' : 'Léxico. (2p.)'
+  ].map(q => S.documento === 'repaso' ? q.replace(/\s*\(\d+p\.\)/g,'') : q)
+    .map((q,k) => k === 1 && E.syntaxText(S) ? q.replace('Análisis sintáctico del texto.', 'Análisis sintáctico de la siguiente oración del texto traducido.') : q)
+  : E.questions.map((q,k) => {
+    if (k === 1 && E.syntaxText(S)) q = q.replace('Análisis sintáctico del texto.', 'Análisis sintáctico de la siguiente oración del texto traducido.');
+    return S.documento === 'repaso' ? q.replace(/\s*\(\d+p\.\)/g, '') : q;
+  });`);
+  fix('<i>${esc(v.head)}:</i>','${runsHtml(E.vocabHeadRuns(v.head))}');
+  fix("[{ t: v.head + ':', i: true }, { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]","[...E.vocabHeadRuns(v.head), { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]");
+  fix('.page ol.q > li { font-weight: bold;','.page .syntaxSentence { font-weight: normal; font-style: italic; text-align: center; margin: 3pt 0 0; white-space: pre-wrap; }\n.page ol.q > li { font-weight: bold;');
+  fix('${esc(q)}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?','${esc(q)}${k === 1 && E.syntaxText(S) ? `<p class="syntaxSentence">${esc(E.syntaxText(S))}</p>` : \'\'}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?');
+  fix('    });\n    const hue = Math.round(E.q4Space(S) * 567);','      if (k === 1 && E.syntaxText(S)) body += para([{t:E.syntaxText(S),i:true}], \'<w:spacing w:before="60" w:after="0"/><w:ind w:left="709"/><w:jc w:val="center"/>\');\n    });\n    const hue = Math.round(E.q4Space(S) * 567);');
+  return source;
+}
