@@ -1,4 +1,5 @@
 import { quarterlyAuthor } from './quarterly-readings.js';
+import { sha256 } from './ratified-data.js';
 
 const supplements = new Set([
   'supplement.sall.cat.50.5', 'supplement.nep.alc.2.1', 'supplement.cic.deorat.3.41', 'supplement.sall.iug.85.24'
@@ -114,20 +115,46 @@ export function planLocalSeed(current, historical, seed, append = true) {
   } };
 }
 
-export function assertOfficialWitnesses(plan,seed) {
+// Exact before/after hashes of the 11 published factory witnesses that
+// differ from R29 (nine ligature conversions and two ratified readings).
+const r29FactoryVariants = new Map([["pau.cv.2006.septiembre.a","891193e45c7a17638c85d11d7f9d4b659e8fb43c91b3929e9f8ac9a8f3cc62d2","803a01936417e84accdcb70dd89cb43cb4dfd87b0dcc83b8fcd1a9b96b464fac"],["pau.cv.2008.junio.a","b59959510550e1e79c4dfa7d9411c78114ce96c7a99153ede67e57f5c91eb716","9b810fe36aa1c87dfb1d1a3169ca8ac212b3e5e4535c0a4697434f863f27414d"],["pau.cv.2008.septiembre.a","776624cbd6dd143c32c63c26099cdc926c72418427f39cb835a2d7eb7b3de639","18064ba220b0e64a027369d24ce02cdd06cd9b3cb844f013271cbbd7aa5fb736"],["pau.cv.2017.julio.a","63d266a09d8a4c972d2c9dd68f32082f58aa9af8d81ab2e70de152f3d332cc82","dd0c47d33096875d45fa4f9e385f85cbe38cdc3e33357ad42c01ea5c0c03d772"],["pau.cv.2018.junio.a","70df97eda9491e313b1bffeb16d5e833bea2ac5cb5ad1b84eba5b5d589535956","485f60289c007f7ccb71338c38292b9ef570999d8cc4853b0d8aa180c82e7cdd"],["pau.cv.2019.julio.a","9b2f11d0c0ddf4294c8c42eeb7326b17de20f16d64c7c517fe7f883c52152456","9120d00aa7489844b5fff9ad211b248a64207d122a2cc95090bbbbdbe8ec528d"],["pau.cv.2021.julio.a","dc938bc1901af5879cfe66f47c4e90c8ebb04b008101b3ea0f361fde108099ee","8ea51a25c65b4e384ae6bec0cdc4434aba323ddb98306ce512cb2acb24c7afbe"],["pau.cv.2025.julio.reserva.a","abce1635951ec3772e807fade7b31a7196840485c82f2c86cff848454c944684","59a44675651cd2fc1c6e6fb3c952c02dd48f36e16b8181a16a4b33653b36c5a5"],["pau.cv.2026.extraordinaria.a","61c2bf2cc80c2f7b1ec4bbad4e159ae979cfb5dff679de2ae1e67d36c8266816","b8a787398353e5a7475bc9434bcf00270192e49308fcb8e24f477952104ac25b"],["pau.national.seed.canarias-2026-ordinaria.b","2412506ae0539d2bbd718140347713e5e64d9e723b76619b91b900691ed6f7ec","213c698ac488384da62e1e1e79b5151d7af400cb0ad5128083d9498b4bf8b08e"],["pau.national.seed.pais-vasco-2025-extraordinaria.a-1","4f44e55912239c533940e69a5994875deb2eff412166771017fbfbd7b1f5aebe","1814fefa19920846a4c85c80c24613aae6ae95355c44839d93b7795e1235db89"]].map(([id,before,after])=>[id,{before,after}]));
+export async function isKnownR29FactoryVariant(text,canonical) {
+  const match=r29FactoryVariants.get(text?.id);
+  if(!match || canonical?.id!==text.id || bankProvenance(canonical)!=='selectividad' ||
+      typeof text.latin!=='string' || typeof canonical.latin!=='string') return false;
+  return await sha256(text.latin)===match.before && await sha256(canonical.latin)===match.after;
+}
+export async function verifiedR29FactoryVariants(current,historical,seed) {
+  const stored=new Map([...current.texts,...historical.texts].map(t=>[t.id,t]));
+  const known=new Set();
+  for(const canonical of seed.texts) {
+    if(await isKnownR29FactoryVariant(stored.get(canonical.id),canonical)) known.add(canonical.id);
+  }
+  return known;
+}
+export async function projectR29OfficialWitness(text,canonical) {
+  if(await isKnownR29FactoryVariant(text,canonical)) {
+    // The active bank uses the exact audited witness and its own anchors.
+    // Both original stores and historical notebook snapshots remain intact.
+    return structuredClone(canonical);
+  }
+  return text;
+}
+
+export function assertOfficialWitnesses(plan,seed,known=new Set()) {
   const official = new Set(seed.texts.filter(text => bankProvenance(text) === 'selectividad').map(text => text.id));
-  const disputed = plan.conflicts.filter(id => official.has(id));
+  const disputed = plan.conflicts.filter(id => official.has(id) && !known.has(id));
   if (disputed.length) throw Error('Hay fichas oficiales con latín distinto que requieren conciliación: ' + disputed.join(', '));
 }
 
 // Preserve the historical journal entries: rollback must not confuse prior
 // installations or teacher edits with rows introduced by the new release.
-export function planRatifiedUpgrade(current, historical, seed, previous, knownSeedIds) {
+export function planRatifiedUpgrade(current, historical, seed, previous, knownSeedIds, knownVariants) {
   if (!previous?.active) throw Error('No hay una incorporación anterior activa.');
   const known = knownSeedIds && new Set(knownSeedIds);
   const append = known ? new Set(seed.texts.filter(t=>!known.has(t.id)).map(t=>t.id)) : true;
   const plan = planLocalSeed(current, historical, seed, append);
-  assertOfficialWitnesses(plan,seed);
+  assertOfficialWitnesses(plan,seed,knownVariants);
   const priorAdditions = new Set(previous.additions.map(text => text.id));
   // An old journal may name a locally removed row. Never overwrite its
   // rollback baseline or silently resurrect a teacher's deletion.

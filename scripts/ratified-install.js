@@ -2,7 +2,7 @@ import * as releaseConfig from './ratified-release-config.js';
 const { releaseSha256: bundledSha256 } = releaseConfig;
 import { WorkspaceRepository } from '../storage/workspace-repository.js';
 import { sha256, validateRatifiedPackage, r29ProjectionHashes } from './ratified-data.js';
-import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade, assertOfficialWitnesses } from './ratified-bank.js';
+import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade, assertOfficialWitnesses, verifiedR29FactoryVariants } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
 
@@ -119,9 +119,10 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     }
     const snapshot = upgrading || scope ? await workspace.snapshot() : undefined;
     const current = snapshot ? (snapshot.corpus ?? { corpus: emptyCorpus(), revision: 0 }) : await workspace.loadCorpus();
-    const plan = upgrading ? planRatifiedUpgrade(current.corpus, historical, seed, previous, knownSeedIds) :
+    const knownVariants=scope ? await verifiedR29FactoryVariants(current.corpus,historical,seed) : undefined;
+    const plan = upgrading ? planRatifiedUpgrade(current.corpus, historical, seed, previous, knownSeedIds, knownVariants) :
       planLocalSeed(current.corpus, historical, seed, !previous?.active);
-    if (scope) assertOfficialWitnesses(plan,seed);
+    if (scope) assertOfficialWitnesses(plan,seed,knownVariants);
     if (upgrading || (scope && (current.corpus.texts.length || historical.texts.length || snapshot.editions.length))) {
       if (typeof protect !== 'function') throw Error('La migración requiere una copia de recuperación verificada.');
       const { assertPortableQuarterlyEditions } = await import('./quarterly-portability.js');
@@ -136,7 +137,7 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const classified = new Map(plan.classified);
     const journal = { active: true, releaseSha256, provenanceSchema: scope ? 2 : 1,
       ...(scope && {fromLegacy,seedIds:[...new Set([...(knownSeedIds ?? []), ...seed.texts.map(t=>t.id)])]}), retained: plan.retained,
-      conflicts: plan.conflicts,
+      conflicts: plan.conflicts.filter(id=>!knownVariants?.has(id)),
       classified: [...new Map([...(previous?.active ? previous.classified ?? [] : []),
         ...plan.classified.filter(([id]) => !priorAdditions.has(id))])],
       additions: [...normalized.texts.filter(text => addedIds.has(text.id)),

@@ -336,7 +336,7 @@ export function lexicalValuesForDocument(option) {
       ["button('Gestionar cuadernos', openNotebooks", "button('Todos los cuadernos', openNotebooks"]
     ], 'Entradas de Cuadernos');
     if (ratifiedRelease) {
-      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags } from './ratified-bank.js';\n" +
+      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness } from './ratified-bank.js';\n" +
         "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit, stageHistoricalAudit, supportsHistoricalAudit } from './ratified-install.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
       integrated = requiredPatches(integrated, [
@@ -378,15 +378,16 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       integrated = integrated.replaceAll(oldWorkspaceExport, "window.parent.document.getElementById('app-backup').click();");
       integrated = requiredPatch(integrated, '    return combineNotebookCorpora(editorial.corpus, historical.corpus);', `    const combined = combineNotebookCorpora(editorial.corpus, historical.corpus);
     if (!ratifiedJournal?.active) return combined;
-    return { ...combined, texts: combined.texts.map(text => {
-        const canonical = ratifiedRelease.data.texts.get(text.id);
-        if (!canonical) return text;
+    return { ...combined, texts: await Promise.all(combined.texts.map(async stored => {
+        const canonical = ratifiedRelease.data.texts.get(stored.id);
+        if (!canonical) return stored;
+        const text = ratifiedRelease.data.r29Scope ? await projectR29OfficialWitness(stored,canonical) : stored;
         const audited = ratifiedRelease.data.r29Scope ? projectAuditedTags(text, canonical) : text;
         if (canonical.latin !== text.latin) return { ...audited, bankProvenance: canonical.bankProvenance };
         return { ...audited, bankProvenance: canonical.bankProvenance,
             literaryForm: ratifiedRelease.data.r29Scope ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
             ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
-    }) };`, 'Metadatos aditivos de la V1');
+    })) };`, 'Metadatos aditivos de la V1');
       integrated = requiredPatch(integrated, "    const difficultySelect = el('select');", `    const literaryFormSelect = el('select');
     literaryFormSelect.setAttribute('aria-label', 'Forma literaria');
     literaryFormSelect.append(new Option('Todas las formas', ''), new Option('Prosa', 'prose'),

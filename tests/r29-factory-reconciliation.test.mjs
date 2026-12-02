@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projectR29OfficialWitness,verifiedR29FactoryVariants,planRatifiedUpgrade} from '../scripts/ratified-bank.js';
+const latin='Regante Fauno, Evander, Mercurii et Carmentis filius, simul cum matre eodem venit. Evander ob singularem eruditionem brevi tempore in familiaritatem Fauni se insinuavit, atque, ab eo hospitaliter exceptus, non parvum agri accepit in eo monte quem postea nos Palatium diximus.';
+const old={id:'pau.national.seed.canarias-2026-ordinaria.b',latin,tagIds:['gram.old'],bankProvenance:'selectividad',selectividad:{year:2026}};
+const fresh={...old,latin:latin.replace('Regante','Regnante'),tagIds:['gram.ratified.new']};
+test('reconcilia solo la variante exacta de fábrica sin tocar el original histórico',async()=>{
+ const empty={schemaVersion:1,texts:[],notebooks:[],tags:[]};
+ const historical={...empty,texts:[old],notebooks:[{id:'book',textIds:[old.id]}]};
+ const seed={...empty,texts:[fresh]}, previous={active:true,additions:[],tags:[]};
+ const before=structuredClone(historical);
+ const known=await verifiedR29FactoryVariants(empty,historical,seed);
+ assert.deepEqual([...known],[old.id]);
+ const plan=planRatifiedUpgrade(empty,historical,seed,previous,[old.id],known);
+ assert.deepEqual(plan.corpus,empty);
+ assert.deepEqual(historical,before);
+ assert.deepEqual(await projectR29OfficialWitness(old,fresh),fresh);
+ const changed={...old,latin:latin+'x'};
+ assert.deepEqual(await projectR29OfficialWitness(changed,fresh),changed);
+ assert.throws(()=>planRatifiedUpgrade(empty,{...historical,texts:[changed]},seed,previous,[old.id]),/conciliación/);
+});
