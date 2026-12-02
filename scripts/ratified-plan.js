@@ -103,6 +103,10 @@ export function ratifiedGuide(data, selection) {
   function appearsInTime(id, concept) {
     if (!selection || !concept.trimester) return true;
     const position = assigned.get(id);
+    if (position && concept.introducedAt) {
+      return position[0] > concept.introducedAt[0] ||
+        (position[0] === concept.introducedAt[0] && position[1] >= concept.introducedAt[1]);
+    }
     if (position) return position[0] <= concept.trimester;
     return data.placements.get(id).some(({ slot, status }) => status === 'admitido_en_modelo' && slot[0] <= concept.trimester);
   }
@@ -146,13 +150,18 @@ export function ratifiedGuide(data, selection) {
 }
 
 export function guideMarkdown(guide) {
-  const lines = ['# Guía gramatical del alumnado', '',
+  const lines = ['# Guía gramatical del alumnado', '', ...(guide.title ? [guide.title, ''] : []),
     'La gramática de fondo se consulta todo el curso. Cada bloque añade contenidos a los ya estudiados.', ''];
   const show = item => '- ' + item.exact + ' — ' + item.title + ' (' + item.id + '). ' + item.context;
   for (const section of guide.sections) {
     lines.push('## ' + section.title, '');
     for (const concept of section.concepts) lines.push('### ' + concept.label, concept.definition, '',
       ...(concept.examples.length ? concept.examples.map(show) : ['Sin ejemplo confirmado en esta selección.']), '');
+  }
+  if (guide.reviews?.length) {
+    lines.push('## Repaso programado', '');
+    for (const item of guide.reviews) lines.push('- ' + item.term + ' · ' + item.concept + ' · ' + item.anchored + '/' + item.quota + ' fichas ordinarias.');
+    lines.push('');
   }
   lines.push('## Consejos prácticos', '');
   for (const tip of guide.tips) lines.push(tip.advice, '', ...tip.examples.map(show), '');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bankTagVisible, buildCurriculum, planCurriculum, matchesInfinitive, matchesSelectividad, selectividadSession, selectividadLabel, compareSelectividadYear } from '../scripts/bank-curriculum.js';
+import { notebookPeriodLabel, bankTagVisible, buildCurriculum, planCurriculum, matchesInfinitive, matchesSelectividad, selectividadSession, selectividadLabel, compareSelectividadYear } from '../scripts/bank-curriculum.js';
 
 function row(index, level, ...tags) {
   return { text: { id: String(index), title: 'Pasaje ' + index }, level, tags };
@@ -131,4 +131,15 @@ test('la progresión cuenta una sola vez un ID aunque se solicite repetidamente'
   };
   const plan = planCurriculum([first], settings, () => false);
   assert.deepEqual(plan.coverage(plan.groups[0]), { candidates: 1, covered: ['form'], uncovered: ['syntax'], later: [] });
+});
+
+ test('las denominaciones de evaluación y refuerzo proceden de la programación guardada', () => {
+  const edition = { curriculumProgram: JSON.stringify({version:1, terms:[{title:'Primera evaluación personalizada'}, {title:'Segunda'}, {title:'Tercera'}]}) };
+  assert.equal(notebookPeriodLabel(edition,'trimestre-1'),'Primera evaluación personalizada');
+  assert.equal(notebookPeriodLabel(edition,'refuerzo-1'),'Refuerzo · Primera evaluación personalizada');
+  assert.equal(notebookPeriodLabel(edition,'trimestre-3'),'Tercera');
+  assert.equal(notebookPeriodLabel({},'trimestre-1'),'Primer trimestre');
+  assert.equal(notebookPeriodLabel({curriculumProgram:'bad'},'refuerzo-2'),'Refuerzo del segundo trimestre');
+  assert.equal(notebookPeriodLabel(edition,'repaso'),'Repaso y refuerzo');
+  assert.equal(notebookPeriodLabel(edition,undefined),undefined);
 });

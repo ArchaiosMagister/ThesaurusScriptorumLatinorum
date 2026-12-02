@@ -190,13 +190,13 @@ addEventListener('popstate', () => openSection(location.hash.slice(1)));
 addEventListener('hashchange', () => openSection(location.hash.slice(1)));
 // Inicia la navegación antes de esperar a registrar el Service Worker.
 openSection(location.hash.slice(1));
-let workerWarning;
-try {
-  await startApplicationWorker();
-} catch (error) {
-  workerWarning = 'No se pudo preparar el modo sin conexión: ' + error.message;
+// Service Worker registration may be slow or fail; backup and recovery must
+// remain available independently of offline support.
+if (location.hostname === '127.0.0.1' && location.pathname.startsWith('/ThesaurusLocal/')) {
+  for (const id of ['app-update', 'app-install', 'app-offline']) document.getElementById(id).hidden = true;
+} else {
+  void startApplicationWorker().catch(error => setStatus('No se pudo preparar el modo sin conexión: ' + error.message));
 }
-if (workerWarning) setStatus(workerWarning);
 setupBackup(prepareReload, setStatus, paused => {
   const exam = document.querySelector('#panel-examinator iframe')?.contentWindow.M;
   if (exam) exam.atlPauseAutosave = paused;

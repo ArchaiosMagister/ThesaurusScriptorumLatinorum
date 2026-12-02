@@ -1,4 +1,5 @@
-import { releaseSha256 } from './ratified-release-config.js';
+import * as releaseConfig from './ratified-release-config.js';
+const { releaseSha256 } = releaseConfig;
 import { sha256, validateRatifiedPackage } from './ratified-data.js';
 import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
@@ -7,9 +8,18 @@ import { emptyCorpus } from '../core/model.js';
 let load;
 export function loadRatifiedRelease() {
   return load ??= (async () => {
-    const response = await fetch(new URL('./ratified-release-' + releaseSha256 + '.json', import.meta.url));
-    if (!response.ok) throw Error('El banco ratificado no está disponible.');
-    const bytes = await response.arrayBuffer();
+    let bytes;
+    if (typeof releaseConfig.embeddedRelease === 'string') {
+      bytes = new TextEncoder().encode(releaseConfig.embeddedRelease);
+    } else {
+      try {
+        const response = await fetch(new URL('./ratified-release-' + releaseSha256 + '.json', import.meta.url));
+        if (!response.ok) throw Error('HTTP ' + response.status);
+        bytes = await response.arrayBuffer();
+      } catch (error) {
+        throw Error('Lectura del archivo del banco: ' + error.message, { cause: error });
+      }
+    }
     if (await sha256(bytes) !== releaseSha256) throw Error('La huella del banco ratificado no coincide.');
     const bundle = JSON.parse(new TextDecoder().decode(bytes));
     const data = await validateRatifiedPackage(bundle);
@@ -21,15 +31,27 @@ export function loadRatifiedRelease() {
 export async function installRatifiedSeed(workspace, historical, seed, reactivate = false) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const previous = await workspace.readRatifiedSeed();
-    if (previous?.active || (previous && !reactivate)) return previous;
+    if (previous?.active && previous.provenanceSchema === 1) return previous;
+    if (previous && !previous.active && !reactivate) return previous;
     const current = await workspace.loadCorpus();
-    const plan = planLocalSeed(current.corpus, historical, seed);
+    const plan = planLocalSeed(current.corpus, historical, seed, !previous?.active);
     const normalized = validateCorpus(plan.corpus);
     const addedIds = new Set(plan.additions.map(text => text.id));
     const addedTags = new Set(plan.tags.map(tag => tag.id));
-    const journal = { active: true, releaseSha256, retained: plan.retained, conflicts: plan.conflicts,
-      additions: normalized.texts.filter(text => addedIds.has(text.id)),
-      tags: normalized.tags.filter(tag => addedTags.has(tag.id)) };
+    const priorAdditions = new Map((previous?.active ? previous.additions : []).map(text => [text.id, text]));
+    const classified = new Map(plan.classified);
+    const journal = { active: true, releaseSha256, provenanceSchema: 1, retained: plan.retained,
+      conflicts: plan.conflicts, classified: plan.classified.filter(([id]) => !priorAdditions.has(id)),
+      additions: [...normalized.texts.filter(text => addedIds.has(text.id)),
+        ...[...priorAdditions.values()].map(text => {
+          const bankProvenance = classified.get(text.id);
+          if (!bankProvenance) return text;
+          // Place the new field where validateCorpus emits it so the
+          // byte-for-byte rollback comparison stays canonical.
+          return validateCorpus({ schemaVersion: normalized.schemaVersion, tags: normalized.tags, notebooks: [],
+            texts: [{ ...text, bankProvenance }] }).texts[0];
+        })],
+      tags: [...(previous?.active ? previous.tags : []), ...normalized.tags.filter(tag => addedTags.has(tag.id))] };
     try {
       await workspace.saveCorpus(normalized, current.revision, { previous, journal });
       return journal;
