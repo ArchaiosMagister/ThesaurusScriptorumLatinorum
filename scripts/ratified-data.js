@@ -47,9 +47,38 @@ export function evaluatePlacement(annotation, concepts, slot) {
   return verdict;
 }
 
-export async function validateRatifiedPackage(data) {
-  requireValid(data.format === 'thesaurus-ratified-test-v1' && data.productionCertified === false,
-    'Se requiere una entrega ratificada de pruebas.');
+// The original private acceptance fixture remains pinned to its original counts.
+// Production is a distinct, opt-in contract supplied by an independently verified seal.
+const legacyCounts = Object.freeze({ texts:401, evidence:10503, pau:259, prose:374, poetry:27,
+  blockedD26:7, pairs:114, states: Object.freeze({[present]:4497,[absent]:30029,[uncertain]:361,[unaudited]:0}) });
+
+export async function validateRatifiedPackage(data, productionSeal) {
+  const production = productionSeal !== undefined;
+  const expected = production ? productionSeal.counts : legacyCounts;
+  if (production) {
+    requireValid(productionSeal.format === 'scrinium-production-seal-v1' &&
+      ['local','public-pau'].includes(productionSeal.scope) &&
+      /^[a-f0-9]{64}$/u.test(productionSeal.manifestSha256) &&
+      data.manifestSha256 === productionSeal.manifestSha256 &&
+      data.format === 'thesaurus-ratified-production-v1' && data.productionCertified === true,
+      'Falta una certificación de producción compatible.');
+    requireValid(expected && ['texts','evidence','pau','prose','poetry','blockedD26','pairs'].every(key =>
+      Number.isSafeInteger(expected[key]) && expected[key] >= 0) &&
+      expected.texts > 0 && expected.texts <= 968 && expected.pau <= expected.texts &&
+      expected.prose + expected.poetry === expected.texts && expected.blockedD26 <= expected.texts &&
+      [...allowedStates].every(key => Number.isSafeInteger(expected.states?.[key]) && expected.states[key] >= 0) &&
+      expected.states[uncertain] === 0 && expected.states[unaudited] === 0 &&
+      expected.states[present] + expected.states[absent] === expected.texts * 87 &&
+      (productionSeal.scope !== 'public-pau' || expected.pau === expected.texts),
+      'El sello no acredita un censo completo sin indeterminaciones.');
+    requireValid(Array.isArray(data.exchange?.bank?.payload?.corpus?.notebooks) &&
+      data.exchange.bank.payload.corpus.notebooks.length === 0 &&
+      !(data.exchange.bank.payload.corpus.textRevisions?.length),
+      'Una entrega de fuentes no debe contener cuadernos ni revisiones privadas.');
+  } else {
+    requireValid(data.format === 'thesaurus-ratified-test-v1' && data.productionCertified === false,
+      'Se requiere una entrega ratificada de pruebas.');
+  }
   const { exchange, catalogue, evidence, matrix, duplicates } = data;
   requireValid(exchange.format === 'thesaurus-philological-exchange-draft' && exchange.version === 5, 'Versión de intercambio incompatible.');
   const texts = index(exchange.bank.payload.corpus.texts, x => x.id);
@@ -57,8 +86,8 @@ export async function validateRatifiedPackage(data) {
   const concepts = index(catalogue.concepts, x => x.id);
   const records = index(evidence.records, x => x.evidenceId);
   const rows = index(matrix.rows, x => x.id);
-  requireValid(texts.size === 401 && annotations.size === texts.size && rows.size === texts.size &&
-    concepts.size === 87 && records.size === 10503, 'Recuentos de la V1 incompatibles.');
+  requireValid(texts.size === expected.texts && annotations.size === texts.size && rows.size === texts.size &&
+    concepts.size === 87 && records.size === expected.evidence, 'Recuentos de la V1 incompatibles.');
 
   const program = [1, 2, 3].flatMap(term => matrix.program['T' + term].map((ids, i) => ({
     position: [term, i + 1], ids
@@ -101,10 +130,22 @@ export async function validateRatifiedPackage(data) {
   for (const [id, text] of texts) {
     const annotation = annotations.get(id);
     const row = rows.get(id);
-    requireValid(annotation?.latinSha256 === hashes.get(id) && exchange.bank.payload.latinHashes[id] === hashes.get(id) && row && annotation.profile.productionCertified === false,
+    requireValid(annotation?.latinSha256 === hashes.get(id) && exchange.bank.payload.latinHashes[id] === hashes.get(id) && row && annotation.profile.productionCertified === production,
       'La ficha no corresponde al SHA-256 de la auditoría: ' + id);
     requireValid(typeof annotation.PAU === 'boolean' && (!annotation.PAU || text.selectividad),
       'Procedencia PAU inválida: ' + id);
+    if (production) {
+      requireValid(![text.selectividad?.model, text.teacherDocx?.selectividad?.model].includes('Modelo orientativo') &&
+        (productionSeal.scope !== 'public-pau' || (annotation.PAU && text.selectividad &&
+          (!text.bankProvenance || text.bankProvenance === 'selectividad'))),
+        'Fuente no autorizada para esta entrega: ' + id);
+      requireValid([present, absent].includes(annotation.profile.imperativeD26) &&
+        typeof annotation.profile.imperativeReviewRef === 'string' && annotation.profile.imperativeReviewRef.trim(),
+        'D26 sin revisión explícita: ' + id);
+      for (const mark of [...(text.editorialUnderlines ?? []), ...(text.facsimileBold ?? [])])
+        checkAnchor({ ...mark, id, latinSha256: annotation.latinSha256,
+          exact: mark.exact ?? text.latin.slice(mark.startUtf16, mark.endUtf16) });
+    }
     for (const underline of text.teacherDocx?.underlines ?? []) {
       checkAnchor({ ...underline, id, latinSha256: annotation.latinSha256,
         exact: underline.exact ?? text.latin.slice(underline.startUtf16, underline.endUtf16) });
@@ -117,6 +158,7 @@ export async function validateRatifiedPackage(data) {
     const confirmed = [];
     for (const [concept, value] of Object.entries(annotation.featureStates)) {
       requireValid(concepts.has(concept) && allowedStates.has(value.state), 'Estado inválido: ' + id + ' ' + concept);
+      requireValid(!production || [present, absent].includes(value.state), 'Estado no cerrado: ' + id + ' ' + concept);
       totals[value.state]++;
       if (value.state === absent) requireValid(value.reviewRef, 'Ausencia sin revisión: ' + id + ' ' + concept);
       for (const [state, references] of Object.entries(value.evidence ?? {})) {
@@ -140,8 +182,8 @@ export async function validateRatifiedPackage(data) {
       .every(key => String(slot[key]) === String(row.slots[i]?.[key]))), 'La colocación recalculada difiere de la matriz: ' + id);
     placements.set(id, slots);
   }
-  requireValid(pau === 259 && prose === 374 && poetry === 27 && blockedD26 === 7 &&
-    totals[present] === 4497 && totals[absent] === 30029 && totals[uncertain] === 361 && totals[unaudited] === 0,
+  requireValid(pau === expected.pau && prose === expected.prose && poetry === expected.poetry && blockedD26 === expected.blockedD26 &&
+    [...allowedStates].every(state => totals[state] === expected.states[state]),
     'Recuentos de la V1 incompatibles.');
 
   const pairs = new Set();
@@ -159,7 +201,7 @@ export async function validateRatifiedPackage(data) {
       }
     }
   }
-  requireValid(pairs.size === 114, 'Inventario de pasajes coincidentes incompleto.');
+  requireValid(pairs.size === expected.pairs, 'Inventario de pasajes coincidentes incompleto.');
   return { texts, annotations, concepts, program, targets, placements, pairs, warnings, records, hashes,
-    relationships: catalogue.relationships, tips: data.tips, totals, blockedD26, productionCertified: false };
+    relationships: catalogue.relationships, tips: data.tips, totals, blockedD26, productionCertified: production };
 }
