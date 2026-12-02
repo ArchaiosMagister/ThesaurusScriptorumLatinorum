@@ -7,6 +7,14 @@ const structureFamilies = [
   /^gram\.(?:subjuntivo|verbo\.[^.]+\.subjuntivo\.[^.]+|ut\.(?:completiva|final|consecutiva)|ne\.(?:final|completiva)|cum\.historico|condicional)$/u
 ];
 
+// The audited bank and the ordinary bank use different IDs for the same families.
+const ratifiedFamilies = [
+  /^gram\.ratified\.inf\./u,
+  /^gram\.ratified\.(?:part\.concertado|aa)$/u,
+  /^gram\.ratified\.rel\./u,
+  /^gram\.ratified\.(?:verb\.[^.]+\.subjuntivo\.[^.]+|sub\.ut\.(?:completiva|final|consecutiva)|sub\.ne\.(?:final|completiva)|cum\.historico|sub\.condicional)$/u
+];
+
 const measured = new WeakMap();
 
 function measure(text) {
@@ -27,7 +35,7 @@ function measure(text) {
 export function assessBankDifficulty(text, automatic = []) {
   const { words, longest } = measure(text);
   const tags = [...(text.tagIds ?? []), ...automatic];
-  const structures = structureFamilies.filter(family => tags.some(id => family.test(id))).length;
+  const structures = structureFamilies.filter((family, index) => tags.some(id => family.test(id) || ratifiedFamilies[index].test(id))).length;
   const lengthBonus = Number(words >= 100 && (longest >= 18 || structures > 0));
   const scores = [lengthBonus, Number(longest >= 18) + Number(longest >= 32), Math.min(2, structures)];
   const estimate = words ? Math.min(5, 1 + scores.reduce((total, score) => total + score, 0)) : null;

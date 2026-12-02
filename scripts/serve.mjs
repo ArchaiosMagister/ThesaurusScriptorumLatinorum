@@ -1,10 +1,24 @@
 import { createServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { isIP } from 'node:net';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const base = '/ThesaurusScriptorumLatinorum/';
-const root = fileURLToPath(new URL('../dist', import.meta.url));
+const ratifiedTest = process.env.THESAURUS_RATIFIED_TEST === '1';
+const candidate = process.env.THESAURUS_CANDIDATE === '1';
+const bind = process.env.THESAURUS_PREVIEW_BIND || '127.0.0.1';
+const lan = bind !== '127.0.0.1';
+const privateAddress = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/u;
+if (lan && (!candidate || isIP(bind) !== 4 || !privateAddress.test(bind) || !process.env.THESAURUS_PREVIEW_PASSWORD ||
+    !process.env.THESAURUS_PREVIEW_CERT || !process.env.THESAURUS_PREVIEW_KEY)) {
+  throw Error('La previsualización en red requiere IP privada, candidata, TLS y contraseña.');
+}
+const expected = lan ? createHash('sha256').update('Basic ' + Buffer.from('docente:' +
+  process.env.THESAURUS_PREVIEW_PASSWORD).toString('base64')).digest() : null;
+const root = fileURLToPath(new URL(candidate ? '../dist-candidate' : ratifiedTest ? '../dist-ratified' : '../dist', import.meta.url));
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -18,7 +32,12 @@ const mime = {
   '.woff2': 'font/woff2'
 };
 
-createServer(async (request, response) => {
+async function handle(request, response) {
+  if (expected && !timingSafeEqual(expected, createHash('sha256').update(request.headers.authorization ?? '').digest())) {
+    response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Thesaurus"','Cache-Control': 'no-store' });
+    response.end('Previsualización docente privada');
+    return;
+  }
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
     if (!pathname.startsWith(base)) throw new Error('Ruta desconocida');
@@ -32,4 +51,9 @@ createServer(async (request, response) => {
     response.writeHead(404);
     response.end();
   }
-}).listen(8123, '127.0.0.1');
+}
+const server = lan ? createHttpsServer({
+  cert: await readFile(process.env.THESAURUS_PREVIEW_CERT),
+  key: await readFile(process.env.THESAURUS_PREVIEW_KEY)
+}, handle) : createServer(handle);
+server.listen(lan ? 8443 : candidate ? 8125 : ratifiedTest ? 8124 : 8123, bind);

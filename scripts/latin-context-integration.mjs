@@ -94,8 +94,11 @@ export function integrateContextFactory(source) {
   return patches(source, [
     ["import { validateEdition } from './edition-validation.js';", "import { validateEdition, fingerprintForMark } from './edition-validation.js';"],
     ['    placement.vocabulary =', `    if (text.grammaticalSpans?.length) placement.grammaticalSpans = text.grammaticalSpans.map(span => ({ ...span, id: nextId() }));
-    placement.text.markup = (text.editorialUnderlines ?? []).map(mark => ({
-        ...mark, id: nextId(), kind: 'morph-underline', reviewRequired: false,
+    placement.text.markup = [
+        ...(text.editorialUnderlines ?? []).map(mark => ({ ...mark, kind: 'morph-underline' })),
+        ...(text.facsimileBold ?? []).map(mark => ({ ...mark, kind: 'facsimile-bold' }))
+    ].map(mark => ({
+        ...mark, id: nextId(), reviewRequired: false,
         textFingerprint: fingerprintForMark(text.latin, mark.startUtf16, mark.endUtf16)
     }));
     placement.vocabulary =`]
@@ -110,7 +113,7 @@ export function integrateContextBank(source) {
     ['        if (!data.title || !data.latin)', `        const contextual = context.forSave(data.latin);
         if (!data.title || !data.latin)`],
     ['            if (same && data.difficulty', '            if (same && !contextual.changed && data.difficulty'],
-    ['            if (changedLatin && current.teacherDocx &&', `            if (changedLatin && !saveCopy && (current.selectividad || current.teacherDocx?.pauCv) &&
+    ['            if (changedLatin && current.teacherDocx &&', `            if (changedLatin && !saveCopy && selectividadMetadata(current) &&
                 (contextual.edited || !current.teacherDocx) && !window.confirm(
                 'Este es un texto de Selectividad. ¿Confirmas que quieres guardar el latín modificado?')) return;
             if (changedLatin && current.teacherDocx && !contextual.edited &&`],
