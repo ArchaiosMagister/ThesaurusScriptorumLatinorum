@@ -1,5 +1,5 @@
 import { nationalExamTextIdentity, isPauModel } from './pau-national-storage.js';
-import { reconcilePauCorpus, emptyPauCorpus } from './pau-canonical.js';
+import { reconcilePauCorpus, emptyPauCorpus, requiresPauRecovery } from './pau-canonical.js';
 
 export const nationalSeedVersion = 2;
 const seedTimestamp = '2026-11-28T00:00:00.000Z';
@@ -92,8 +92,7 @@ export async function installNationalSeed({ repo, loadCombinedCorpus, validateCo
     const result=reconcilePauCorpus(prepared,fresh,validateCorpus);
     if (result.corpus === current.corpus) return false;
     try {
-      if (result.repaired || (current.corpus.pauNationalSeedVersion && current.corpus.texts.some(isPauModel) &&
-          prepared.texts.length < current.corpus.texts.length)) {
+      if (requiresPauRecovery(current.corpus,result.corpus)) {
         if (!protect) throw Error('Falta la protección de la reparación PAU.');
         await protect('Antes de reparar el catálogo nacional de Selectividad');
       }

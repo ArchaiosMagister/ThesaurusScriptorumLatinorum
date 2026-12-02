@@ -37,3 +37,7 @@ Las restauraciones integrales verifican la huella de la copia original y aplican
 ## Séptima fase
 
 Ambos cargadores comprueban los registros documentales de fábrica contra el catálogo distribuido, incluso en instalaciones ya actualizadas. Las bajas se reconstruyen, las modificaciones anteriores se reparan y se guarda una copia integral de recuperación antes de modificar una ficha existente. Los cuadernos históricos vinculados conservan una revisión exacta. La marca docente legada se mantiene hasta su lectura por el registro independiente. La deduplicación de antiguas importaciones con identificadores distintos y la separación física de IndexedDB siguen pendientes; no se elimina información docente de forma automática.
+
+## Octava fase: protección previa a la migración
+
+La condición de copia de recuperación compara las fichas PAU realmente almacenadas antes de preparar el catálogo con las de la candidata final. Cubre modificaciones de etiquetas y retiradas de modelos incluso si falta el marcador de versión anterior. Las altas puramente aditivas no requieren copia adicional. Se incorpora una regresión unitaria; la certificación integral sigue pendiente.

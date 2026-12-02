@@ -1,4 +1,4 @@
-import { reconcilePauCorpus, emptyPauCorpus } from './pau-canonical.js';
+import { reconcilePauCorpus, emptyPauCorpus, requiresPauRecovery } from './pau-canonical.js';
 // Migración aditiva, única y transaccional. Los textos siguen siendo propios y editables.
 export const seedVersion = 3;
 // Factory fingerprints for backup recognition. Migration requires exact Latin equality.
@@ -1876,7 +1876,7 @@ export async function installPauCvSeed({repo,loadCombinedCorpus,validateCorpus,g
     const result=reconcilePauCorpus(prepared,fresh,validateCorpus);
     if(result.corpus===current.corpus)return false;
     try{
-      if(result.repaired) {
+      if(requiresPauRecovery(current.corpus,result.corpus)) {
         if(!protect) throw Error('Falta la protección de la reparación PAU CV.');
         await protect('Antes de reparar el catálogo valenciano de Selectividad');
       }

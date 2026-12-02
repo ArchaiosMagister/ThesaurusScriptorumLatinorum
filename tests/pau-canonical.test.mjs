@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reconcilePauCorpus,emptyPauCorpus} from '../scripts/pau-canonical.js';
+import {reconcilePauCorpus,emptyPauCorpus,requiresPauRecovery} from '../scripts/pau-canonical.js';
 const source={id:'pau.cv.2026.a',title:'Original',latin:'Roma est.',tagIds:['gram.nom'],selectividad:{year:2026}};
 const tag={id:'gram.nom',label:'Nom.',kind:'catalogue',parentId:null};
 const fresh={...emptyPauCorpus(),texts:[source],tags:[tag]};
@@ -30,4 +30,16 @@ test('no reemplaza definiciones incompatibles ni toca fichas personales',()=>{
  const result=reconcilePauCorpus({...emptyPauCorpus(),texts:[own]},fresh,validate);
  assert.equal(result.corpus.texts[0],own);
  assert.throws(()=>reconcilePauCorpus({...fresh,tags:[{...tag,label:'Distinta'}]},fresh,validate),/incompatible/);
+});
+
+
+test('la recuperación compara el original con el resultado completo de la migración',()=>{
+ const model={...source,id:'pau.national.seed.model.a',selectividad:{model:'Modelo orientativo'}};
+ const own={id:'doc.a',latin:'Caesar venit.',tagIds:[]};
+ const old={...fresh,texts:[source,model,own]};
+ assert.equal(requiresPauRecovery(old,{...old,texts:[source,own]}),true);
+ assert.equal(requiresPauRecovery(old,{...old,texts:[{...source,tagIds:[]},model,own]}),true);
+ assert.equal(requiresPauRecovery(old,structuredClone(old)),false);
+ assert.equal(requiresPauRecovery(old,{...old,texts:[...old.texts,{...source,id:'pau.cv.other'}]}),false);
+ assert.equal(requiresPauRecovery(old,{...old,texts:[source,model,{...own,latin:'Caesar fugit.'}]}),false);
 });

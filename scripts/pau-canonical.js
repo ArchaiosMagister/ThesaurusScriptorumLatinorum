@@ -13,6 +13,18 @@ function revisionId(text) {
   for(const char of canonical(text)) hash=BigInt.asUintN(64,(hash^BigInt(char.codePointAt(0)))*0x100000001b3n);
   return 'rev.pau.'+hash.toString(16);
 }
+// Compare the actual pre-migration snapshot with the final candidate.
+// A preparation step can modify or remove a record before reconciliation.
+export function requiresPauRecovery(before, after) {
+  const finalTexts = new Map(after.texts.map(text => [text.id, text]));
+  return before.texts.some(text => {
+    if (!text.selectividad && !text.id.startsWith('pau.cv.') &&
+        !text.id.startsWith('pau.national.seed.')) return false;
+    const final = finalTexts.get(text.id);
+    return !final || canonical(text) !== canonical(final);
+  });
+}
+
 export function reconcilePauCorpus(corpus, fresh, validate) {
   const texts = new Map(corpus.texts.map(text=>[text.id,text]));
   const tags = new Map(corpus.tags.map(tag=>[tag.id,tag]));
