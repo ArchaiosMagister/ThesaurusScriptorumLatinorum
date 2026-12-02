@@ -1,5 +1,8 @@
 import { assessBankDifficulty } from './bank-difficulty.js';
 
+// Capacity of the expanded corpus, not evidence that the bank is certified.
+export const maxQuarterlyTexts = 968;
+
 const uncreditedAuthor = 'sin-autor';
 const aliases = new Map([
   ['cesar', 'Julio César'], ['caesar', 'Julio César'],
@@ -31,7 +34,7 @@ export function validateQuarterlyReadingPreferences(program, authors) {
   for (const [index, term] of program.terms.entries()) {
     const rule = term?.authors;
     if (rule === undefined) continue;
-    if (!rule || !['only', 'exclude'].includes(rule.mode) || !Array.isArray(rule.ids) || rule.ids.length > 401 ||
+    if (!rule || !['only', 'exclude'].includes(rule.mode) || !Array.isArray(rule.ids) || rule.ids.length > maxQuarterlyTexts ||
         new Set(rule.ids).size !== rule.ids.length || rule.ids.some(id => typeof id !== 'string' || !id.trim() ||
           id.length > 250 || (authors && !authors.has(id))))
       throw Error('Revisa la lista de autores de la evaluación ' + (index + 1) + '.');

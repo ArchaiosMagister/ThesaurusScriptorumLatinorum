@@ -2,7 +2,7 @@ import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore }
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
 import { projectPauEditor, restorePauRows } from './pau-corpus-policy.js';
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
-import { validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
+import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
 import { saveRecoveryCopy } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision } from './dropbox-plan.js';
@@ -54,10 +54,10 @@ const isQuarterlyKey = key => /^atl-v1:programacion:[\da-f]{8}(?:-[\da-f]{4}){3}
 const validRatifiedId = id => typeof id === 'string' && /^[\w.:-]{1,250}$/u.test(id);
 function validateRatifiedJournal(row) {
   const j = row?.value;
-  const validList = (rows, getId) => Array.isArray(rows) && rows.length <= 401 &&
+  const validList = (rows, getId) => Array.isArray(rows) && rows.length <= maxQuarterlyTexts &&
     rows.every(row => validRatifiedId(getId(row))) && new Set(rows.map(getId)).size === rows.length;
   if (row?.key !== ratifiedJournalKey || typeof j?.active !== 'boolean' || !/^[a-f0-9]{64}$/u.test(j.releaseSha256) ||
-      (j.active && (!Number.isInteger(j.retained) || j.retained < 0 || j.retained > 401 ||
+      (j.active && (!Number.isInteger(j.retained) || j.retained < 0 || j.retained > maxQuarterlyTexts ||
       ![undefined, 1].includes(j.provenanceSchema) || !validList(j.conflicts, x => x) ||
       !validList(j.additions, x => x?.id) || !j.additions.every(x => typeof x.latin === 'string' && Array.isArray(x.tagIds)) ||
       !validList(j.tags, x => x?.id) || !j.tags.every(x => typeof x.label === 'string') ||
@@ -70,7 +70,7 @@ function validateQuarterlyPreference(value) {
   const record = JSON.parse(value), p = record?.program;
   // The editor additionally validates concept IDs and curricular constraints against the frozen catalogue.
   const title = x => typeof x === 'string' && x.trim() && x.length <= 140;
-  const count = x => Number.isInteger(x) && x >= 0 && x <= 401;
+  const count = x => Number.isInteger(x) && x >= 0 && x <= maxQuarterlyTexts;
   const goal = g => validRatifiedId(g?.id) && count(g.quota);
   if (new TextEncoder().encode(value).length > 256 * 1024 || !validRevision(record?.revision) || p?.version !== 1 || !title(p.title) ||
       !p.roles || Object.keys(p.roles).length !== 87 || Object.entries(p.roles).some(([id, role]) =>

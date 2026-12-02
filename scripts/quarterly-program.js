@@ -1,8 +1,8 @@
 import { evaluatePlacement, present } from './ratified-data.js';
-import { quarterlyAuthor, quarterlyAuthorAllowed, quarterlyAuthors, quarterlyDifficulty, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
+import { maxQuarterlyTexts, quarterlyAuthor, quarterlyAuthorAllowed, quarterlyAuthors, quarterlyDifficulty, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
 
 export const maxBlocks = 40;
-export const maxTexts = 401;
+export const maxTexts = maxQuarterlyTexts;
 // Shared format limit with the root backup validator; allow maximal Unicode titles.
 export const maxQuarterlyFileBytes = 256 * 1024;
 const byteLength = value => new TextEncoder().encode(value).length;
