@@ -337,7 +337,7 @@ export function lexicalValuesForDocument(option) {
     ], 'Entradas de Cuadernos');
     if (ratifiedRelease) {
       integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags } from './ratified-bank.js';\n" +
-        "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit } from './ratified-install.js';\n" +
+        "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit, stageHistoricalAudit, supportsHistoricalAudit } from './ratified-install.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
       integrated = requiredPatches(integrated, [
         ['const { edition, fingerprint, dependencies } = backup;',
@@ -488,6 +488,23 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     }
     ${ratifiedRelease ? `if (administration) {
         const active = ratifiedJournal?.active;
+        if (supportsHistoricalAudit) {
+            const archive = el('input');
+            archive.type = 'file';
+            archive.accept = '.json,application/json';
+            archive.hidden = true;
+            const archiveButton = button('Importar auditoría histórica', () => archive.click(), 'hbtn');
+            archive.addEventListener('change', async () => {
+                if (!archive.files?.length) return;
+                archiveButton.disabled = true;
+                try {
+                    await stageHistoricalAudit(archive.files[0]);
+                    M.toast('Auditoría histórica disponible localmente. Ya puedes recuperar los cuadernos o reintentar la actualización.');
+                } catch (error) { M.toast(error.message, 11000); }
+                finally { archive.value = ''; archiveButton.disabled = false; }
+            });
+            bankActions.append(archiveButton, archive);
+        }
         if (supportsPrivateAudit) {
             const file = el('input');
             file.type = 'file';

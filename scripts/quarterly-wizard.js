@@ -324,7 +324,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         const nextReport = summarizeQuarterly(recovered.data, recovered.selection);
         importGeneration++;
         resetResult();
-        const {sequenceVersion, acceptance, auditedSources, ...recoveredProgram} = recovered.program;
+        const {sequenceVersion, acceptance, auditedSources, auditReleaseSha256, ...recoveredProgram} = recovered.program;
         program = recoveredProgram;
         allowPoetry = recovered.allowPoetry;
         compiled = recovered.data;
@@ -973,7 +973,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
           period: (reinforcement ? 'refuerzo-' : 'trimestre-') + term, curriculumBlock,
           ...(item.pau ? { displayTitle: text.title + ' · ' + selectividadLabel(text) } : {}) };
       });
-      const id = await create(notebookTitle.trim(), entries, allowPoetry, JSON.stringify({...program, sequenceVersion: 18, acceptance: {recoveryOmissions: recoveryOmissions.length, partial: !report.complete || Boolean(recoveryOmissions.length), missingBlocks: report.missingBlocks, missingQuotas: report.missing, missingTexts: report.missingTexts, missingBlockPositions: report.blocks.filter(b=>b.introductionMissing).map(b=>b.position)}}));
+      const id = await create(notebookTitle.trim(), entries, allowPoetry, JSON.stringify({...program, sequenceVersion: initialData.r29Scope ? 29 : 18, ...(initialData.r29Scope && {auditReleaseSha256:initialData.auditReleaseSha256}), acceptance: {recoveryOmissions: recoveryOmissions.length, partial: !report.complete || Boolean(recoveryOmissions.length), missingBlocks: report.missingBlocks, missingQuotas: report.missing, missingTexts: report.missingTexts, missingBlockPositions: report.blocks.filter(b=>b.introductionMissing).map(b=>b.position)}}));
       saving = false;
       dirty = false;
       manualChanged = false;

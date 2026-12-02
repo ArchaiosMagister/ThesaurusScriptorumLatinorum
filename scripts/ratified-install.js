@@ -8,8 +8,10 @@ import { emptyCorpus } from '../core/model.js';
 
 let load;
 const privateSha = r29ProjectionHashes.local;
+export const legacyAuditSha = '59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe';
+export const supportsHistoricalAudit = Boolean(releaseConfig.r29Scope);
 const privateCacheName = 'scrinium-private-audit-r29:' + new URL('../../../',import.meta.url).href;
-const privateRequest = () => new Request(new URL('./local-audit-'+privateSha+'.json',import.meta.url));
+const auditRequest = digest => new Request(new URL('./local-audit-'+digest+'.json',import.meta.url));
 export const supportsPrivateAudit = releaseConfig.r29Scope === 'public-pau';
 
 async function decodeRelease(bytes, releaseSha256, scope, seal) {
@@ -20,32 +22,58 @@ async function decodeRelease(bytes, releaseSha256, scope, seal) {
     throw Error('Alcance R29 incompatible.');
   const data = await validateRatifiedPackage(bundle, seal);
   const seed = validateCorpus(prepareLocalSeed(data, bundle.exchange));
-  return { data: {...data,texts:new Map(seed.texts.map(t=>[t.id,t]))},seed,releaseSha256,scope };
+  return { data: {...data, auditReleaseSha256:releaseSha256,texts:new Map(seed.texts.map(t=>[t.id,t]))},seed,releaseSha256,scope };
 }
-let privateLoad;
-async function readPrivateAudit() {
-  return privateLoad ??= (async()=>{
+// CacheStorage is local to this origin. The immutable audit archive is never
+// requested from the network and never included in the public build.
+const archivedLoads = new Map();
+function archiveScope(digest) {
+  if(digest===privateSha) return 'local';
+  if(digest===r29ProjectionHashes['public-pau']) return 'public-pau';
+  if(digest===legacyAuditSha) return undefined;
+  throw Error('Huella de auditoría desconocida.');
+}
+async function readArchive(digest) {
+  const scope=archiveScope(digest);
+  if(!archivedLoads.has(digest)) archivedLoads.set(digest,(async()=>{
     const cache=await caches.open(privateCacheName);
-    const response=await cache.match(privateRequest());
-    if(!response) throw Error('Falta el archivo de auditoría privado R29. Vuelve a importarlo desde Administración; tus datos se conservan.');
-    return decodeRelease(await response.arrayBuffer(),privateSha,'local');
-  })().catch(error=>{privateLoad=undefined;throw error;});
+    const response=await cache.match(auditRequest(digest));
+    if(!response) throw Error('Falta el archivo de auditoría '+(digest===legacyAuditSha?'histórico R16':scope==='local'?'privado R29':'público R29')+'. Impórtalo desde Administración; tus datos se conservan.');
+    return decodeRelease(await response.arrayBuffer(),digest,scope);
+  })().catch(error=>{archivedLoads.delete(digest);throw error;}));
+  return archivedLoads.get(digest);
+}
+async function cacheAudit(file, allowed) {
+  if (!file || file.size > 30_000_000) throw Error('Selecciona el JSON de auditoría, no el ZIP.');
+  const bytes=await file.arrayBuffer(), digest=await sha256(bytes);
+  if(!allowed.includes(digest)) throw Error('El archivo no coincide con una auditoría autorizada.');
+  const result=await decodeRelease(bytes,digest,archiveScope(digest));
+  const cache=await caches.open(privateCacheName);
+  await cache.put(auditRequest(digest),new Response(bytes,{headers:{'Content-Type':'application/json'}}));
+  archivedLoads.delete(digest);
+  return result;
 }
 export async function stagePrivateAudit(file) {
   if (!supportsPrivateAudit) throw Error('Esta compilación no admite la ampliación privada.');
-  if (!file || file.size > 30_000_000) throw Error('Selecciona el JSON privado R29, no el ZIP.');
-  const bytes=await file.arrayBuffer();
-  const result=await decodeRelease(bytes,privateSha,'local');
-  const cache=await caches.open(privateCacheName);
-  await cache.put(privateRequest(),new Response(bytes,{headers:{'Content-Type':'application/json'}}));
-  privateLoad=undefined;
-  return result;
+  return cacheAudit(file,[privateSha]);
+}
+export async function stageHistoricalAudit(file) {
+  if (!supportsHistoricalAudit) throw Error('Esta compilación no admite archivos de auditoría históricos.');
+  return cacheAudit(file,[legacyAuditSha,r29ProjectionHashes['public-pau']]);
+}
+export async function loadRatifiedReleaseForSha(digest) {
+  if(digest===bundledSha256) return loadBundledRelease();
+  if(!supportsHistoricalAudit) throw Error('No se admite esta versión histórica de la auditoría.');
+  return readArchive(digest);
 }
 export async function loadRatifiedRelease() {
   if (supportsPrivateAudit) {
     const journal=await new WorkspaceRepository().readRatifiedSeed();
-    if(journal?.releaseSha256===privateSha) return readPrivateAudit();
+    if(journal?.releaseSha256===privateSha) return readArchive(privateSha);
   }
+  return loadBundledRelease();
+}
+async function loadBundledRelease() {
   return load ??= (async () => {
     const releaseSha256=bundledSha256;
     let bytes;

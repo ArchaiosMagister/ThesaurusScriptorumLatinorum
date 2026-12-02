@@ -3,6 +3,7 @@ export function quarterlySnapshot(edition) {
   try { program = JSON.parse(edition?.curriculumProgram ?? 'null'); }
   catch { return null; }
   if ([16, 17, 18].includes(program?.sequenceVersion)) return program;
+  if (program?.sequenceVersion === 29 && typeof program.auditReleaseSha256==='string' && /^[a-f0-9]{64}$/u.test(program.auditReleaseSha256)) return program;
   if (program && (Object.hasOwn(program, 'sequenceVersion') || Object.hasOwn(program, 'acceptance')))
     throw Error('La versión de la secuencia del cuaderno es incompatible.');
   return null;
