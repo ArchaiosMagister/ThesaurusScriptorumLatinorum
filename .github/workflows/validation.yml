@@ -47,6 +47,8 @@ jobs:
             vendor/cuaderno/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
+      - name: Verificar cobertura íntegra y sin duplicados de WebKit
+        run: node scripts/verify-webkit-shards.mjs
       - run: node --test tests/*.integration.mjs
       - run: npm test && npm run test:ipad-selection && node tests/collatinus-grammar-integration.mjs
         working-directory: vendor/cuaderno
@@ -71,6 +73,9 @@ jobs:
     name: WebKit (${{ matrix.suite }})
     needs: build
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -95,11 +100,9 @@ jobs:
           rm -rf dist
           mkdir -p dist
           tar -xzf "$RUNNER_TEMP/thesaurus-dist.tar.gz" -C dist
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps webkit
+      - name: Comprobar versión y arranque de WebKit preinstalado
+        run: |
+          node --input-type=module -e "import { webkit } from '@playwright/test'; const browser = await webkit.launch(); await browser.close();"
       # La prueba prioritaria se ejecuta una sola vez; los tres shards cubren el complemento.
       # No se modifica la concurrencia interna ni se habilitan reintentos.
       - name: Ejecutar pruebas de navegador
