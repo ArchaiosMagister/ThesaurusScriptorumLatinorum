@@ -1531,6 +1531,14 @@ test('la auditoría agrupa fichas por coincidencia y permite eliminar desde el e
   await expect(first.locator(':scope > details')).not.toHaveAttribute('open', '');
   await expect(second.locator(':scope > details')).toHaveAttribute('open', '');
   await expect(second.locator('summary').first()).toBeFocused();
+  await expect(second.getByRole('button', { name: 'Editar «Copia B»' })).toHaveCount(0);
+  await second.getByRole('button', { name: 'Consultar «Copia B»' }).click();
+  const pauReader = frame.locator('.modal').last();
+  await expect(pauReader.locator('.atl-reader-latin')).toHaveText('Secunda lux orta est.');
+  await expect(pauReader.getByRole('button', { name: 'Editar ficha', exact: true })).toBeHidden();
+  await expect(pauReader.getByRole('button', { name: 'Usar como examen', exact: true })).toBeVisible();
+  await pauReader.getByRole('button', { name: 'Volver al listado' }).click();
+  await expect(audit.getByRole('combobox', { name: 'Tipo de coincidencia' })).toHaveValue('identical');
   await identical.getByRole('button', { name: 'Editar «Dos»' }).click();
   const editor = frame.locator('.modal').last();
   const remove = editor.getByRole('button', { name: 'Eliminar del banco' });

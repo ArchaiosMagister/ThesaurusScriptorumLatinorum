@@ -345,8 +345,8 @@ export function appendDuplicateCards(target, pairs, sources, { kindLabel, source
         comparisons.append(comparison);
       }
       opened.append(comparisons);
-      const button = element('button', { type: 'button', className: 'hbtn', textContent: 'Editar ficha' });
-      button.setAttribute('aria-label', 'Editar «' + text.title + '»');
+      const button = element('button', { type: 'button', className: 'hbtn', textContent: text.selectividad ? 'Consultar ficha' : 'Editar ficha' });
+      button.setAttribute('aria-label', (text.selectividad ? 'Consultar «' : 'Editar «') + text.title + '»');
       button.addEventListener('click', () => edit(text));
       const footer = element('div', { className: 'atl-duplicate-card-footer' });
       footer.append(element('span', { className: 'small muted', textContent: 'Cuadernos · ' + referencedIn(text.id) }), button);

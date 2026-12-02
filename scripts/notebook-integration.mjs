@@ -780,7 +780,15 @@ window.addEventListener('atl-view', () => {
             edit(text) {
                 const state = { type: filter.value, query: search.value, limit: visible };
                 close();
-                openBankTextEditor(text, () => openDuplicateAudit(state));
+                if (text.selectividad) {
+                    const readOnly = () => { throw Error('La ficha de Selectividad es de solo lectura.'); };
+                    openBankReader({ texts: [text], selected: text, catalogue: allGrammarTags(corpus),
+                        modal: (...args) => M.modal(...args), edit: readOnly, tag: readOnly, remove: readOnly,
+                        usage: showTextUses, difficultyFor: item => assessBankDifficulty(item),
+                        isProtected: () => true, useExam: item => useBankText(item, 'examinator'),
+                        useNotebook: item => useBankText(item, 'cuadernos'),
+                        onClose: () => openDuplicateAudit(state), onError: error => M.toast(error.message, 7000) });
+                } else openBankTextEditor(text, () => openDuplicateAudit(state));
             }
         });
 ` + source.slice(afterPairs);
