@@ -1,7 +1,7 @@
 import * as releaseConfig from './ratified-release-config.js';
 const { releaseSha256 } = releaseConfig;
 import { sha256, validateRatifiedPackage } from './ratified-data.js';
-import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed } from './ratified-bank.js';
+import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
 
@@ -31,6 +31,7 @@ export function loadRatifiedRelease() {
 export async function installRatifiedSeed(workspace, historical, seed, reactivate = false) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const previous = await workspace.readRatifiedSeed();
+    assertRatifiedJournalCompatibility(previous, releaseSha256);
     if (previous?.active && previous.provenanceSchema === 1) return previous;
     if (previous && !previous.active && !reactivate) return previous;
     const current = await workspace.loadCorpus();
@@ -71,7 +72,7 @@ export async function deactivateRatifiedSeed(workspace, historical) {
   const historicalBooks = { placements: historical.notebooks.flatMap(book =>
     book.textIds.map(sourceId => ({ source: { sourceId } }))) };
   const rollback = rollbackLocalSeed(current.corpus, previous, [...editions, historicalBooks]);
-  const journal = { active: false, releaseSha256 };
+  const journal = { active: false, releaseSha256: previous.releaseSha256 };
   await workspace.saveCorpus(rollback, current.revision, { previous, journal,
     expectedWorkspaceRevision: snapshot.workspaceRevision });
   return journal;

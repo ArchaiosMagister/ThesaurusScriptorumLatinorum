@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from '../scripts/quarterly-readings.js';
 import { maxTexts, checkQuarterlyProgram } from '../scripts/quarterly-program.js';
+import { assertRatifiedJournalCompatibility } from '../scripts/ratified-bank.js';
 
 test('la programación y el filtro de autores admiten la ampliación sin perder límites', () => {
   assert.equal(maxTexts, 968);
@@ -23,4 +24,14 @@ test('la restauración integral usa el mismo límite que el editor', async () =>
   assert.match(source,/rows\.length <= maxQuarterlyTexts/);
   assert.match(source,/j\.retained > maxQuarterlyTexts/);
   assert.match(source,/x <= maxQuarterlyTexts/);
+});
+
+test('una huella diferente no se confunde con un banco ya instalado', () => {
+  const prior = {active:true,releaseSha256:'a'.repeat(64),provenanceSchema:1};
+  const original = structuredClone(prior);
+  assert.throws(()=>assertRatifiedJournalCompatibility(prior,'b'.repeat(64)),/migración verificada/);
+  assert.deepEqual(prior,original);
+  assert.doesNotThrow(()=>assertRatifiedJournalCompatibility(prior,prior.releaseSha256));
+  assert.doesNotThrow(()=>assertRatifiedJournalCompatibility({...prior,active:false},'b'.repeat(64)));
+  assert.doesNotThrow(()=>assertRatifiedJournalCompatibility(undefined,'b'.repeat(64)));
 });

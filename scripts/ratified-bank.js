@@ -71,6 +71,13 @@ export function assertQuarterlySourceCurrent(data, liveTexts, plan) {
   }
 }
 
+// An active journal belongs to one exact release. Treat a new release as
+// a migration requiring its own verified plan, never as an already installed bank.
+export function assertRatifiedJournalCompatibility(previous, nextSha256) {
+  if (previous?.active && previous.releaseSha256 !== nextSha256)
+    throw Error('Hay una versión distinta del banco activa. Se requiere una migración verificada; tus datos no se han modificado.');
+}
+
 export function planLocalSeed(current, historical, seed, append = true) {
   const existing = new Map([...current.texts, ...historical.texts].map(text => [text.id, text]));
   const knownTags = new Set([...current.tags, ...historical.tags].map(tag => tag.id));
