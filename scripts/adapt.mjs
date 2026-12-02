@@ -405,14 +405,14 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         "const bankSections = { general: 'Banco general', exams: 'Selectividad', supplements: 'Suplementos didácticos', admin: 'Importación y administración' };", 'Apartado de suplementos');
       integrated = requiredPatch(integrated, "    admin: { ...defaultBankState, visible: new Map() }",
         "    supplements: { ...defaultBankState, visible: new Map() },\n    admin: { ...defaultBankState, visible: new Map() }", 'Estado de suplementos');
-      integrated = requiredPatch(integrated, '    const scopedTexts = dedicated ? examTexts : corpus.texts;',
+      integrated = requiredPatch(integrated, '    const scopedTexts = dedicated ? examTexts : bankTexts;',
         `    const supplementSection = section === 'supplements';
     const scopedTexts = dedicated ? examTexts : supplementSection ?
-        corpus.texts.filter(text => bankProvenance(text) === 'supplement') : corpus.texts;`, 'Alcance por procedencia');
-      integrated = requiredPatch(integrated, '    const examTexts = corpus.texts.filter(text => selectividadMetadata(text) && !isPauModel(text));',
-        "    const examTexts = corpus.texts.filter(text => bankProvenance(text) === 'selectividad' && !isPauModel(text));", 'Censo PAU');
-      integrated = requiredPatch(integrated, '        return corpus.texts.filter(t => {\n            const author',
-        '        return scopedTexts.filter(t => {\n            const author', 'Filtro por procedencia');
+        bankTexts.filter(text => bankProvenance(text) === 'supplement') : bankTexts;`, 'Alcance por procedencia');
+      integrated = requiredPatch(integrated, '    const examTexts = bankTexts.filter(text => selectividadMetadata(text) && !isPauModel(text));',
+        "    const examTexts = bankTexts.filter(text => bankProvenance(text) === 'selectividad' && !isPauModel(text));", 'Censo PAU');
+      integrated = requiredPatch(integrated, '        return pauGroups.active.filter(t => {\n            const author',
+        "        return pauGroups.active.filter(t => {\n            if (supplementSection && bankProvenance(t) !== 'supplement') return false;\n            const author", 'Filtro por procedencia');
       integrated = requiredPatch(integrated,
         `            appendBankSection('Textos elegidos', matching.filter(text => !selectividadMetadata(text)));
             appendBankSection('Selectividad', matching.filter(text => selectividadMetadata(text)));`,
