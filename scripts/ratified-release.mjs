@@ -4,7 +4,7 @@ import { projectR29 } from './r29-projection.mjs';
 import { verifyProductionBank } from './verify-production-bank.mjs';
 import { prepareLocalSeed } from './ratified-bank.js';
 import { join } from 'node:path';
-import { sha256, stagedBankSha256, validateRatifiedPackage } from './ratified-data.js';
+import { sha256, stagedBankSha256, validateRatifiedPackage, r29ProjectionHashes } from './ratified-data.js';
 
 export async function packageRatifiedRelease(source, ui) {
   const bytes = await readFile(source);
@@ -77,4 +77,27 @@ export async function packageR29Release(source, scope, ui) {
     'export const legacyReleaseSha256 = "59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe";\n'+
     'export const legacySeedIds = '+JSON.stringify(legacyIds)+';\n');
   return {digest,scope,productionCertified:false,texts:data.texts.size};
+}
+
+// Build the public candidate from the already-redacted projection alone.
+ // The original private R29 source must not be required on a public runner.
+export async function packagePublicR29Projection(source,ui) {
+  const bytes=await readFile(source);
+  const digest=await sha256(bytes);
+  if(digest!==r29ProjectionHashes['public-pau']) throw Error('La proyección pública R29 no coincide con su huella.');
+  const bundle=JSON.parse(new TextDecoder().decode(bytes));
+  if(bundle.r29Projection?.scope!=='public-pau'||bundle.productionCertified!==false) throw Error('Alcance de la proyección incompatible.');
+  const data=await validateRatifiedPackage(bundle);
+  const {validateCorpus}=await import(pathToFileURL(join(ui,'../core/validation.js')).href);
+  validateCorpus(prepareLocalSeed(data,bundle.exchange));
+  // The frozen public projection contains the 249 retained R16 PAU first,
+  // followed by the 567 additions. The ten excluded models are not seeded.
+  const legacyIds=[...data.texts.keys()].slice(0,249);
+  await writeFile(join(ui,'ratified-release-'+digest+'.json'),bytes);
+  await writeFile(join(ui,'ratified-release-config.js'),
+    'export const releaseSha256 = '+JSON.stringify(digest)+';\n'+
+    'export const r29Scope = "public-pau";\n'+
+    'export const legacyReleaseSha256 = "59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe";\n'+
+    'export const legacySeedIds = '+JSON.stringify(legacyIds)+';\n');
+  return {digest,scope:'public-pau',productionCertified:false,texts:data.texts.size};
 }

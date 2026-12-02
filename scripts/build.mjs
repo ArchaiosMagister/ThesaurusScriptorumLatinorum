@@ -1,4 +1,4 @@
-import { packageRatifiedRelease, packageCertifiedRelease, packageR29Release } from './ratified-release.mjs';
+import { packageRatifiedRelease, packageCertifiedRelease, packageR29Release, packagePublicR29Projection } from './ratified-release.mjs';
 import { publishBuild } from './publish-build.mjs';
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -24,7 +24,10 @@ const r29Source = process.env.SCRINIUM_R29_BANK;
 const r29Scope = process.env.SCRINIUM_R29_SCOPE;
 if (Boolean(r29Source) !== Boolean(r29Scope) || (r29Source && (legacySource || certifiedSource || ratifiedTest)))
   throw Error('R29 exige un alcance explícito y un modo de compilación independiente.');
-const releaseSource = legacySource || certifiedSource || r29Source;
+const publicProjection=process.env.SCRINIUM_PUBLIC_R29_BANK;
+if (publicProjection && (legacySource || certifiedSource || r29Source || ratifiedTest))
+  throw Error('Selecciona exclusivamente la proyección pública R29.');
+const releaseSource = legacySource || certifiedSource || r29Source || publicProjection;
 const output = join(root, releaseSource ? 'dist-candidate' : ratifiedTest ? 'dist-ratified' : 'dist');
 const staging = join(root, releaseSource ? 'dist-build-candidate' : ratifiedTest ? 'dist-build-ratified' : 'dist-build');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -104,7 +107,8 @@ await cp(join(root, 'scripts', 'personal-academic.js'), join(shared, 'personal-a
 await cp(join(root, 'scripts', 'latin-library.js'), join(shared, 'latin-library.js'));
 await prepareLibrary(notebook, exam, shared);
 await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest, Boolean(releaseSource));
-if (r29Source) await packageR29Release(r29Source, r29Scope, join(notebook, 'ui'));
+if (publicProjection) await packagePublicR29Projection(publicProjection, join(notebook, 'ui'));
+else if (r29Source) await packageR29Release(r29Source, r29Scope, join(notebook, 'ui'));
 else if (certifiedSource) await packageCertifiedRelease(certifiedSource, certifiedSeal, join(notebook, 'ui'));
 else if (legacySource) await packageRatifiedRelease(legacySource, join(notebook, 'ui'));
 await adaptModule(exam, 'examinator', [''], academicRevision);

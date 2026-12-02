@@ -20,6 +20,7 @@ try {
   delete env.THESAURUS_RATIFIED_TEST;
   delete env.SCRINIUM_R29_BANK;
   delete env.SCRINIUM_R29_SCOPE;
+  delete env.SCRINIUM_PUBLIC_R29_BANK;
   execFileSync(process.execPath,['scripts/build.mjs'],{env,stdio:'inherit'});
   const dir='dist-candidate/modulos/cuaderno-integrado/ui/';
   const delivered = await readFile(dir+'ratified-release-'+seal.packageSha256+'.json');
