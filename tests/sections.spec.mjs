@@ -1481,7 +1481,7 @@ test('el selector común de tema está visible en Examinator y sincroniza las tr
 
 test('la auditoría agrupa fichas por coincidencia y permite eliminar desde el editor', async ({ page }) => {
   await page.goto(path);
-  await expect(page.getByRole('heading', { name: 'Thesaurus Scriptorum Latinorum', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Scrinium', exact: true })).toBeVisible();
   const frame = await seedBank(page);
   await frame.locator('html').evaluate(async () => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
