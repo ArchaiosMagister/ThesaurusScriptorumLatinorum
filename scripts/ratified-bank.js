@@ -103,6 +103,25 @@ export function planLocalSeed(current, historical, seed, append = true) {
   } };
 }
 
+// Preserve the historical journal entries: rollback must not confuse prior
+// installations or teacher edits with rows introduced by the new release.
+export function planRatifiedUpgrade(current, historical, seed, previous) {
+  if (!previous?.active) throw Error('No hay una incorporación anterior activa.');
+  const plan = planLocalSeed(current, historical, seed, true);
+  const official = new Set(seed.texts.filter(text => bankProvenance(text) === 'selectividad').map(text => text.id));
+  const disputed = plan.conflicts.filter(id => official.has(id));
+  if (disputed.length) throw Error('Hay fichas oficiales con latín distinto que requieren conciliación: ' + disputed.join(', '));
+  const priorAdditions = new Set(previous.additions.map(text => text.id));
+  // An old journal may name a locally removed row. Never overwrite its
+  // rollback baseline or silently resurrect a teacher's deletion.
+  if (plan.additions.some(text => priorAdditions.has(text.id)))
+    throw Error('Hay fichas retiradas de la versión anterior; se requiere revisión antes de reintroducirlas.');
+  const priorTags = new Set(previous.tags.map(tag => tag.id));
+  if (plan.tags.some(tag => priorTags.has(tag.id)))
+    throw Error('Hay etiquetas retiradas de la versión anterior; se requiere revisión.');
+  return plan;
+}
+
 export function rollbackLocalSeed(corpus, journal, editions) {
   const placements = editions.flatMap(edition => edition.placements);
   const usedTexts = new Set([...placements.map(item => item.source.sourceId),

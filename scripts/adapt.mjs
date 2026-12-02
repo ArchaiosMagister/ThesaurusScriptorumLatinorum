@@ -362,7 +362,7 @@ async function activateRatified(reactivate = false) {
     let historical;
     try { ({ corpus: historical } = await repo.load()); }
     catch (error) { throw Error('Lectura del banco local: ' + error.message, { cause: error }); }
-    try { ratifiedJournal = await installRatifiedSeed(workspace, historical, ratifiedRelease.seed, reactivate); }
+    try { ratifiedJournal = await installRatifiedSeed(workspace, historical, ratifiedRelease.seed, reactivate, { protect: async reason => (await import('../../../backup-store.js')).protectLocal(reason) }); }
     catch (error) { throw Error('Incorporación al almacenamiento local: ' + error.message, { cause: error }); }
 }
 async function loadCombinedCorpus() {`, 'Carga local de la V1');

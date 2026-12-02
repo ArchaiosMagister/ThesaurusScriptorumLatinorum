@@ -1,7 +1,7 @@
 import * as releaseConfig from './ratified-release-config.js';
 const { releaseSha256 } = releaseConfig;
 import { sha256, validateRatifiedPackage } from './ratified-data.js';
-import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility } from './ratified-bank.js';
+import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
 
@@ -30,21 +30,33 @@ export function loadRatifiedRelease() {
   })().catch(error => { load = undefined; throw error; });
 }
 
-export async function installRatifiedSeed(workspace, historical, seed, reactivate = false) {
+export async function installRatifiedSeed(workspace, historical, seed, reactivate = false, { protect } = {}) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const previous = await workspace.readRatifiedSeed();
-    assertRatifiedJournalCompatibility(previous, releaseSha256);
-    if (previous?.active && previous.provenanceSchema === 1) return previous;
+    const upgrading = previous?.active && previous.releaseSha256 !== releaseSha256;
+    if (!upgrading || !releaseConfig.productionSeal) assertRatifiedJournalCompatibility(previous, releaseSha256);
+    if (previous?.active && !upgrading && previous.provenanceSchema === 1) return previous;
     if (previous && !previous.active && !reactivate) return previous;
-    const current = await workspace.loadCorpus();
-    const plan = planLocalSeed(current.corpus, historical, seed, !previous?.active);
+    const snapshot = upgrading ? await workspace.snapshot() : undefined;
+    const current = snapshot ? (snapshot.corpus ?? { corpus: emptyCorpus(), revision: 0 }) : await workspace.loadCorpus();
+    const plan = upgrading ? planRatifiedUpgrade(current.corpus, historical, seed, previous) :
+      planLocalSeed(current.corpus, historical, seed, !previous?.active);
+    if (upgrading) {
+      if (typeof protect !== 'function') throw Error('La migración requiere una copia de recuperación verificada.');
+      const { assertPortableQuarterlyEditions } = await import('./quarterly-portability.js');
+      await assertPortableQuarterlyEditions([...snapshot.editions.map(row => row.edition),
+        ...snapshot.history.flatMap(event => [event.before, event.after]).filter(Boolean)]);
+      await protect('Antes de actualizar el banco ratificado');
+    }
     const normalized = validateCorpus(plan.corpus);
     const addedIds = new Set(plan.additions.map(text => text.id));
     const addedTags = new Set(plan.tags.map(tag => tag.id));
     const priorAdditions = new Map((previous?.active ? previous.additions : []).map(text => [text.id, text]));
     const classified = new Map(plan.classified);
     const journal = { active: true, releaseSha256, provenanceSchema: 1, retained: plan.retained,
-      conflicts: plan.conflicts, classified: plan.classified.filter(([id]) => !priorAdditions.has(id)),
+      conflicts: plan.conflicts,
+      classified: [...new Map([...(previous?.active ? previous.classified ?? [] : []),
+        ...plan.classified.filter(([id]) => !priorAdditions.has(id))])],
       additions: [...normalized.texts.filter(text => addedIds.has(text.id)),
         ...[...priorAdditions.values()].map(text => {
           const bankProvenance = classified.get(text.id);
@@ -56,7 +68,8 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
         })],
       tags: [...(previous?.active ? previous.tags : []), ...normalized.tags.filter(tag => addedTags.has(tag.id))] };
     try {
-      await workspace.saveCorpus(normalized, current.revision, { previous, journal });
+      await workspace.saveCorpus(normalized, current.revision, { previous, journal,
+        ...(snapshot && { expectedWorkspaceRevision: snapshot.workspaceRevision }) });
       return journal;
     } catch (error) {
       if (error.name !== 'WorkspaceConflictError' || attempt === 2) throw error;

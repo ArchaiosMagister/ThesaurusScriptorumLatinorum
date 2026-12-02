@@ -6,6 +6,7 @@ import { assertQuarterlyEdition } from './quarterly-edition.js';
 export async function assertPortableQuarterlyEditions(editions) {
   const programs = new Map(), checked = new Set();
   for (const edition of editions) {
+    if (!edition) continue;
     const program = quarterlySnapshot(edition);
     if (!program) continue;
     const { data } = await loadRatifiedRelease();
