@@ -12,37 +12,18 @@ permissions:
   contents: read
 
 jobs:
+  validate:
+    uses: ./.github/workflows/validation.yml
+
+  # Conservar el nombre histórico del check requerido por la protección de ramas.
   integrated:
+    name: integrated
+    needs: validate
+    if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm test
-      - run: npm run build
-      - run: node --test tests/*.integration.mjs
-      - run: npm test && npm run test:ipad-selection && node tests/collatinus-grammar-integration.mjs
-        working-directory: vendor/cuaderno
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps webkit
-      - name: Validación temprana de Collatinus e importación PAU
-        run: npm run test:webkit -- --max-failures=1 -g 'la ficha Collatinus|lote de Selectividad, revisión manual, exclusión y duplicados'
-      - name: Regresión completa de WebKit
-        run: npm run test:webkit
-      - name: Conservar evidencias de fallos de navegador
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: webkit-failures
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Exigir que todas las comprobaciones hayan pasado
+        env:
+          RESULT: ${{ needs.validate.result }}
+        run: test "$RESULT" = success
