@@ -41,8 +41,8 @@ async function loadBank() {
 
 function sourceData(text) {
   return {
-    urn: '', text: text.latin, author: text.source.author ?? '',
-    obra: text.source.work ?? '', cita: text.source.reference ?? '',
+    urn: '', text: text.latin, author: text.source?.author?.trim() || text.teacherDocx?.author?.trim() || '',
+    obra: text.source?.work?.trim() || text.teacherDocx?.work?.trim() || '', cita: text.source?.reference?.trim() || text.teacherDocx?.reference?.trim() || '',
     bank: { id: text.id, updatedAt: text.updatedAt, title: text.title,
       underlines: text.teacherDocx?.pauCv ? [] : text.editorialUnderlines ?? text.teacherDocx?.underlines ?? [],
       ...(text.teacherDocx?.pauCv ? { pau: text.teacherDocx } : {}),
