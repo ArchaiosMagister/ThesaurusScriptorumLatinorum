@@ -133,7 +133,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
       const url = URL.createObjectURL(blob);
       const link = element('a');
       link.href = url;
-      link.download = 'Thesaurus-' + type + '-' + data.exportedAt.slice(0, 10) + '.json';
+      link.download = 'Scrinium-' + type + '-' + data.exportedAt.slice(0, 10) + '.json';
       document.body.append(link);
       link.click();
       link.remove();
@@ -195,7 +195,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
   function downloadHistory(copy) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(copy)], { type: 'application/json' }));
     const link = element('a');
-    link.download = 'Thesaurus-recuperacion-' + copy.exportedAt.slice(0, 10) + '.json';
+    link.download = 'Scrinium-recuperacion-' + copy.exportedAt.slice(0, 10) + '.json';
     link.href = url;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
