@@ -336,7 +336,7 @@ export function lexicalValuesForDocument(option) {
       ["button('Gestionar cuadernos', openNotebooks", "button('Todos los cuadernos', openNotebooks"]
     ], 'Entradas de Cuadernos');
     if (ratifiedRelease) {
-      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness } from './ratified-bank.js';\n" +
+      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness, isExactAuditedWitness } from './ratified-bank.js';\n" +
         "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit, stageHistoricalAudit, supportsHistoricalAudit } from './ratified-install.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
       integrated = requiredPatches(integrated, [
@@ -444,8 +444,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         M.toast('No se pudo incorporar el banco ratificado: ' + error.message, 7000);
     }
 ` + integrated.slice(seedEnd);
+      const isAudited = 'isExactAuditedWitness(ratifiedJournal?.active ? ratifiedRelease?.data : undefined, text)';
       integrated = integrated.replaceAll('!isPristineNationalSeed(text, nationalSeedSignatures)',
-        '!ratifiedRelease?.data.texts.has(text.id) && !isPristineNationalSeed(text, nationalSeedSignatures)');
+        '!' + isAudited + ' && !isPristineNationalSeed(text, nationalSeedSignatures)');
+      integrated = requiredPatch(integrated, '    const setAnalysis = (text, result) => {',
+        '    const setAnalysis = (text, result) => {\n        if (' + isAudited + ') return;', 'Excluir propuestas históricas de fichas auditadas');
     }
     if (ratifiedRelease) {
       // The generic planner's PAU form and community selector remain in use;

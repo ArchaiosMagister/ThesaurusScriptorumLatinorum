@@ -52,12 +52,19 @@ function bindEditorialText(data, canonical, current) {
 // The audited catalogue is a read-only projection of an exact Latin witness.
  // Preserve editorial and historical tags in the stored corpus; they cannot
  // override R29's confirmed grammatical labels or transfer them to edited Latin.
+export function isExactAuditedWitness(data,text) {
+  const canonical=data?.texts.get(text.id);
+  return Boolean(canonical && canonical.latin===text.latin);
+}
 export function projectAuditedTags(text, canonical) {
-  if (!canonical || canonical.latin !== text.latin) return {...text,
-    tagIds:(text.tagIds ?? []).filter(id=>!id.startsWith('gram.ratified.'))};
+  const exact=Boolean(canonical && canonical.latin===text.latin);
+  const retain=id=>!id.startsWith(exact?'gram.':'gram.ratified.');
+  // Retain original spans in storage; historical grammar cannot override R29.
+  const spans=text.grammaticalSpans?.map(span=>({...span,tagIds:span.tagIds.filter(retain)}))
+    .filter(span=>span.tagIds.length);
   return {...text,tagIds:[...new Set([
-    ...(text.tagIds ?? []).filter(id=>!id.startsWith('gram.')),
-    ...canonical.tagIds])]};
+    ...(text.tagIds ?? []).filter(retain),...(exact?canonical.tagIds:[])])],
+    ...(spans && {grammaticalSpans:spans})};
 }
 
 export function bindLocalRatifiedTexts(data, liveTexts) {
@@ -136,7 +143,16 @@ export async function projectR29OfficialWitness(text,canonical) {
   if(await isKnownR29FactoryVariant(text,canonical)) {
     // The active bank uses the exact audited witness and its own anchors.
     // Both original stores and historical notebook snapshots remain intact.
-    return structuredClone(canonical);
+    return {...structuredClone(canonical),...(text.selectividad?.hecho===true&&
+      {selectividad:{...canonical.selectividad,hecho:true}})};
+  }
+  if (canonical?.id===text.id && canonical.latin===text.latin && bankProvenance(canonical)==='selectividad') {
+    // Official metadata comes from R29; original editorial fields stay stored.
+    const selectividad={...canonical.selectividad,...(text.selectividad?.hecho===true&&{hecho:true})};
+    return {...text,title:canonical.title,source:{...canonical.source},selectividad,
+      ...(canonical.pauCv&&{pauCv:canonical.pauCv}),
+      ...(canonical.facsimileBold&&{facsimileBold:structuredClone(canonical.facsimileBold)}),
+      ...(canonical.editorialUnderlines&&{editorialUnderlines:structuredClone(canonical.editorialUnderlines)})};
   }
   return text;
 }
