@@ -1,4 +1,5 @@
 export const stagedBankSha256 = '2b0a704524ad22d6b38f23cb5f3241accef7acf2c19bc49358870cb093aa69ee';
+export const r29SourceSha256 = '988ca7b182cfed0409d96c604fda4a4c2b1e2ebe270468a4d2f5f0277a9fa50e';
 export const present = 'presencia_confirmada';
 export const absent = 'ausencia_confirmada';
 export const uncertain = 'indeterminado';
@@ -31,6 +32,7 @@ function placementOrder(position) {
 export function evaluatePlacement(annotation, concepts, slot) {
   const verdict = { slot, confirmedBlockers: [], uncertainBlockers: [], unreviewedBlockers: [], otherBlockers: [] };
   if (annotation?.profile?.imperativeD26 !== absent) verdict.otherBlockers.push('D26');
+  if (annotation?.profile?.precautionaryBlockers?.includes('VETO_PREVENTIVO_FUTURO')) verdict.otherBlockers.push('VETO_PREVENTIVO_FUTURO');
   for (const concept of concepts) {
     if (concept.role !== 'excluido' &&
         (!concept.introducedAt || placementOrder(concept.introducedAt) <= placementOrder(slot))) continue;
@@ -52,9 +54,30 @@ export function evaluatePlacement(annotation, concepts, slot) {
 const legacyCounts = Object.freeze({ texts:401, evidence:10503, pau:259, prose:374, poetry:27,
   blockedD26:7, pairs:114, states: Object.freeze({[present]:4497,[absent]:30029,[uncertain]:361,[unaudited]:0}) });
 
+const r29Counts = Object.freeze({
+  source: {texts:968,evidence:22161,pau:826,prose:818,poetry:150,blockedD26:24,pairs:354,states:{[present]:11071,[absent]:73145,[uncertain]:0,[unaudited]:0}},
+  local: {texts:958,evidence:21887,pau:816,prose:809,poetry:149,blockedD26:24,pairs:342,states:{[present]:10962,[absent]:72384,[uncertain]:0,[unaudited]:0}},
+  'public-pau': {texts:816,evidence:17828,pau:816,prose:667,poetry:149,blockedD26:24,pairs:257,states:{[present]:9214,[absent]:61778,[uncertain]:0,[unaudited]:0}}
+});
+const precautionIds = new Set(['pau.national.ampliacion.732ead733c9995b4f12e-p02-l019',
+  'pau.national.ampliacion.e52604318ade29c525db-p02-l015','pau.national.ampliacion.c044239d61461d521ddd-p02-l014']);
+
 export async function validateRatifiedPackage(data, productionSeal) {
   const production = productionSeal !== undefined;
-  const expected = production ? productionSeal.counts : legacyCounts;
+  const r29 = data.expansion?.version === 'R29-ratificada-1' ? 'source' : data.r29Projection?.scope;
+  requireValid(!r29 || Object.hasOwn(r29Counts, r29), 'Proyección R29 desconocida.');
+  requireValid(!r29 || !production, 'R29 sigue sin certificación de producción.');
+  if (r29 === 'source') {
+    requireValid(data.expansion.baseSha256 === stagedBankSha256 && data.expansion.baseTextCount === 401 &&
+      data.expansion.productionCertified === false && data.expansion.newTextIds?.length === 567 &&
+      String(data.exchange.bank.payload.corpus.texts.slice(401).map(t=>t.id)) === String(data.expansion.newTextIds),
+      'Ampliación R29 incompatible.');
+  } else if (r29) {
+    requireValid(data.r29Projection.sourceSha256 === r29SourceSha256 && !data.expansion &&
+      data.exchange.bank.payload.corpus.notebooks?.length === 0 &&
+      !(data.exchange.bank.payload.corpus.textRevisions?.length), 'Proyección R29 incompatible.');
+  }
+  const expected = production ? productionSeal.counts : r29 ? r29Counts[r29] : legacyCounts;
   if (production) {
     requireValid(productionSeal.format === 'scrinium-production-seal-v1' &&
       ['local','public-pau'].includes(productionSeal.scope) &&
@@ -134,6 +157,18 @@ export async function validateRatifiedPackage(data, productionSeal) {
       'La ficha no corresponde al SHA-256 de la auditoría: ' + id);
     requireValid(typeof annotation.PAU === 'boolean' && (!annotation.PAU || text.selectividad),
       'Procedencia PAU inválida: ' + id);
+    if (r29) {
+      requireValid(String(annotation.profile.precautionaryBlockers ?? []) === (precautionIds.has(id) ? 'VETO_PREVENTIVO_FUTURO' : ''),
+        'Veto preventivo ratificado incompatible: ' + id);
+      requireValid([present, absent].includes(annotation.profile.imperativeD26) && annotation.profile.imperativeReviewRef,
+        'D26 sin revisión explícita: ' + id);
+      requireValid(r29 === 'source' || text.selectividad?.model !== 'Modelo orientativo',
+        'Modelo orientativo en la proyección: ' + id);
+      if (r29 === 'public-pau') requireValid(annotation.PAU && !text.notes && !text.selectividad?.hecho &&
+        (!text.bankProvenance || text.bankProvenance === 'selectividad'), 'Información privada en proyección PAU: ' + id);
+      for (const mark of [...(text.editorialUnderlines ?? []), ...(text.facsimileBold ?? [])])
+        checkAnchor({ ...mark, id, latinSha256: annotation.latinSha256 });
+    }
     if (production) {
       requireValid(![text.selectividad?.model, text.teacherDocx?.selectividad?.model].includes('Modelo orientativo') &&
         (productionSeal.scope !== 'public-pau' || (annotation.PAU && text.selectividad &&
