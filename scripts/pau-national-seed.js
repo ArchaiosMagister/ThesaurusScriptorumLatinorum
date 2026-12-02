@@ -1,4 +1,5 @@
 import { nationalExamTextIdentity, isPauModel } from './pau-national-storage.js';
+import { reconcilePauCorpus, emptyPauCorpus } from './pau-canonical.js';
 
 export const nationalSeedVersion = 2;
 const seedTimestamp = '2026-11-28T00:00:00.000Z';
@@ -76,21 +77,27 @@ export function prepareNationalSeed(corpus, existing, exams, validate, catalogue
   return validate({ ...corpus, texts, tags: [...tags.values()], pauNationalSeedVersion: nationalSeedVersion });
 }
 
-export async function installNationalSeed({ repo, loadCombinedCorpus, validateCorpus, grammarCatalogue, signatures }) {
-  const initial = (await repo.load()).corpus;
-  if (initial.pauNationalSeedVersion >= nationalSeedVersion && !initial.texts.some(isPauModel)) return false;
+export async function installNationalSeed({ repo, loadCombinedCorpus, validateCorpus, grammarCatalogue, signatures, protect }) {
   const response = await fetch(new URL('./atl-pau-national-seed.json', import.meta.url));
   if (!response.ok) throw Error('No se ha podido cargar el catálogo de Selectividad.');
   const exams = await response.json();
   if (!Array.isArray(exams)) throw Error('El catálogo de Selectividad no es válido.');
+  if (!exams.length) return false;
   for (let attempt = 0; attempt < 3; attempt++) {
     const current = await repo.load();
     const existing = await loadCombinedCorpus();
-    const next = prepareNationalSeed(current.corpus, existing, exams, validateCorpus,
-      grammarCatalogue(current.corpus), signatures);
-    if (next === current.corpus) return false;
+    const catalogue=grammarCatalogue(current.corpus);
+    const fresh=prepareNationalSeed(emptyPauCorpus(),emptyPauCorpus(),exams,validateCorpus,catalogue,signatures);
+    const prepared=prepareNationalSeed(current.corpus,existing,exams,validateCorpus,catalogue,signatures);
+    const result=reconcilePauCorpus(prepared,fresh,validateCorpus);
+    if (result.corpus === current.corpus) return false;
     try {
-      await repo.save(next, current.revision);
+      if (result.repaired || (current.corpus.pauNationalSeedVersion && current.corpus.texts.some(isPauModel) &&
+          prepared.texts.length < current.corpus.texts.length)) {
+        if (!protect) throw Error('Falta la protección de la reparación PAU.');
+        await protect('Antes de reparar el catálogo nacional de Selectividad');
+      }
+      await repo.save(result.corpus, current.revision);
       return true;
     } catch (error) {
       if (error.name !== 'RevisionConflictError' || attempt === 2) throw error;

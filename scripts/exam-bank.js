@@ -29,7 +29,8 @@ async function loadBank() {
     const [historical, editorial] = await Promise.all([repo.load(), workspace.loadCorpus()]);
     return combineNotebookCorpora(editorial.corpus, historical.corpus);
   };
-  const options = {repo, loadCombinedCorpus, validateCorpus, grammarCatalogue:allGrammarTags};
+  const options = {repo, loadCombinedCorpus, validateCorpus, grammarCatalogue:allGrammarTags,
+    protect: async reason => (await import('../../backup-store.js')).protectLocal(reason)};
   for (const install of [installPauCvSeed, installNationalSeed]) {
     try { await install({...options, signatures:nationalSeedSignatures}); }
     catch (error) {

@@ -33,3 +33,7 @@ Dropbox proyecta únicamente las fichas personales/importadas y las dependencias
 ## Sexta fase
 
 Las restauraciones integrales verifican la huella de la copia original y aplican un destino protegido que rehidrata el corpus oficial instalado y conserva fuentes PAU importadas ausentes. Los conflictos históricos o alteraciones de importaciones siguen bloqueados. La verificación posterior compara la huella del destino efectivo, no la huella del documento original si la protección cambia su contenido. Se actualiza la regresión de bajas antiguas y el paquete PWA de pruebas.
+
+## Séptima fase
+
+Ambos cargadores comprueban los registros documentales de fábrica contra el catálogo distribuido, incluso en instalaciones ya actualizadas. Las bajas se reconstruyen, las modificaciones anteriores se reparan y se guarda una copia integral de recuperación antes de modificar una ficha existente. Los cuadernos históricos vinculados conservan una revisión exacta. La marca docente legada se mantiene hasta su lectura por el registro independiente. La deduplicación de antiguas importaciones con identificadores distintos y la separación física de IndexedDB siguen pendientes; no se elimina información docente de forma automática.

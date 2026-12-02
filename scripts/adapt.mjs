@@ -192,6 +192,7 @@ export function lexicalValuesForDocument(option) {
     for (const file of ['pdf','parser','cyl','profiles','historic','import','storage'])
       await cp(new URL('./pau-national-' + file + '.js', import.meta.url), join(directory, 'ui', 'pau-national-' + file + '.js'));
     await cp(new URL('./teacher-txt.js', import.meta.url), join(directory, 'ui', 'teacher-txt.js'));
+    await cp(new URL('./pau-canonical.js', import.meta.url), join(directory, 'ui', 'pau-canonical.js'));
     const pauSeedData = await readFile(new URL('./pau-cv-seed-data.json', import.meta.url), 'utf8');
     const pauSeedScript = await readFile(new URL('./pau-cv-seed.js', import.meta.url), 'utf8');
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.json'), pauSeedData);
@@ -695,7 +696,7 @@ export function lexicalValuesForDocument(option) {
         '../ui/atl-pwa.js', '../ui/atl-bank-catalog.js', '../ui/atl-bank-review.js', '../ui/atl-bank-difficulty.js', '../ui/atl-bank-curriculum.js', '../ui/atl-bank-planner.js',
         '../ui/atl-bank-editorial-context.js', '../ui/atl-notebook-context.js', '../ui/atl-notebook-context-academic.js', '../../shared/latin-context-edit.js', '../../shared/latin-context-menu.js', '../../shared/latin-context-academic.js',
         '../core/atl-marked-latin.js', '../ui/atl-bank-vocabulary.js', '../ui/atl-pau-cv-seed.js', '../ui/atl-pau-cv-seed.json', '../ui/pau-national-seed.js', '../ui/atl-pau-national-seed.json',
-        '../ui/atl-pau-national-signatures.js', '../ui/pau-national-storage.js', '../../shared/text-usage.js');
+        '../ui/atl-pau-national-signatures.js', '../ui/pau-national-storage.js', '../ui/pau-canonical.js', '../../shared/text-usage.js');
     }
     await writeFile(workerPath, requiredPatch(worker, marker, marker + additions.map(path => JSON.stringify(path)).join(',') + ',', workerPath));
   }

@@ -3,7 +3,7 @@ import { isolateAnalysis } from './isolated-analysis.mjs';
 
 test.beforeEach(async ({context}) => isolateAnalysis(context));
 
-test('el banco inicial reúne las 17 comunidades y conserva metadatos, etiquetas y bajas', async ({page}) => {
+test('el banco inicial reúne las 17 comunidades y conserva metadatos y etiquetas y restaura bajas del catálogo oficial', async ({page}) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', {name:'Banco de textos propios'});
@@ -37,7 +37,7 @@ test('el banco inicial reúne las 17 comunidades y conserva metadatos, etiquetas
   expect(report).toEqual({factory:true,modified:false,finalUt:true,regions:17});
   await page.reload();
   await search.fill('Escaramuzas entre César y Ariovisto');
-  await expect(card).toHaveCount(0);
+  await expect(card).toHaveCount(1);
 });
 
 test('Examinator encuentra el catálogo al abrirse directamente', async ({page}) => {

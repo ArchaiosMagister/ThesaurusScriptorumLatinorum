@@ -92,15 +92,16 @@ function renderHome() {`);
   source = "import { importPauCv } from './atl-pau-cv-import.js';\n" + source;
   source = "import { downloadTeacherTxtTemplate, readTeacherTxt } from './teacher-txt.js';\n" + source;
   replace('        await composer.open();\n        wireButtons();', `        await composer.open();
+    const protect = async reason => (await import('../../../backup-store.js')).protectLocal(reason);
     try {
-        if (await installPauCvSeed({ repo, loadCombinedCorpus, validateCorpus, grammarCatalogue: allGrammarTags })) await reload();
+        if (await installPauCvSeed({ repo, loadCombinedCorpus, validateCorpus, grammarCatalogue: allGrammarTags, protect })) await reload();
     } catch (error) {
         console.warn('Banco inicial PAU CV:', error);
         M.toast('No se ha podido incorporar el banco inicial PAU CV. Tus datos no se han modificado.', 7000);
     }
     try {
         if (await installNationalSeed({ repo, loadCombinedCorpus, validateCorpus, grammarCatalogue: allGrammarTags,
-            signatures: nationalSeedSignatures })) await reload();
+            signatures: nationalSeedSignatures, protect })) await reload();
     } catch (error) {
         console.warn('Catálogo inicial de Selectividad:', error);
         M.toast('No se ha podido cargar el catálogo inicial de Selectividad.', 7000);
