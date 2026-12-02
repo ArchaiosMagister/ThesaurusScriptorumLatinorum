@@ -379,8 +379,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     return { ...combined, texts: combined.texts.map(text => {
         const canonical = ratifiedRelease.data.texts.get(text.id);
         if (!canonical) return text;
-        if (canonical.latin !== text.latin) return { ...projectAuditedTags(text, canonical), bankProvenance: canonical.bankProvenance };
-        return { ...projectAuditedTags(text, canonical), bankProvenance: canonical.bankProvenance, literaryForm: canonical.literaryForm,
+        const audited = ratifiedRelease.data.r29Scope ? projectAuditedTags(text, canonical) : text;
+        if (canonical.latin !== text.latin) return { ...audited, bankProvenance: canonical.bankProvenance };
+        return { ...audited, bankProvenance: canonical.bankProvenance,
+            literaryForm: ratifiedRelease.data.r29Scope ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
             ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
     }) };`, 'Metadatos aditivos de la V1');
       integrated = requiredPatch(integrated, "    const difficultySelect = el('select');", `    const literaryFormSelect = el('select');

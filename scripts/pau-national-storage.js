@@ -69,7 +69,7 @@ export function pauDocumentaryKey(text, cvIdentity) {
 // is deterministic across devices and prefers the distributed official source.
 export function groupPauDuplicates(texts, cvIdentity) {
   const buckets=new Map(), membersById=new Map(), hiddenIds=new Set();
-  const bundled=t=>t.id.startsWith('pau.cv.')||t.id.startsWith('pau.national.seed.');
+  const bundled=t=>t.id.startsWith('pau.cv.')||t.id.startsWith('pau.national.seed.')||t.id.startsWith('pau.national.ampliacion.');
   const compare=(a,b)=>a<b?-1:a>b?1:0;
   for(const text of texts){
     const key=pauDocumentaryKey(text,cvIdentity);

@@ -1,7 +1,7 @@
 // Shipped PAU records have reserved IDs; locally imported official records
 // have doc.* or pau.national.<digest> IDs and are portable, read-only sources.
 export const isBundledPau = text => typeof text?.id === 'string' &&
-  (text.id.startsWith('pau.cv.') || text.id.startsWith('pau.national.seed.'));
+  (text.id.startsWith('pau.cv.') || text.id.startsWith('pau.national.seed.') || text.id.startsWith('pau.national.ampliacion.'));
 export const isPauModel = text => text?.selectividad?.model === 'Modelo orientativo';
 
 const versions = ['pauCvSeedVersion', 'pauNationalSeedVersion'];

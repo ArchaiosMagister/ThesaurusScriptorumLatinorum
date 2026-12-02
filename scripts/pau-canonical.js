@@ -19,7 +19,7 @@ export function requiresPauRecovery(before, after) {
   const finalTexts = new Map(after.texts.map(text => [text.id, text]));
   return before.texts.some(text => {
     if (!text.selectividad && !text.id.startsWith('pau.cv.') &&
-        !text.id.startsWith('pau.national.seed.')) return false;
+        !text.id.startsWith('pau.national.seed.') && !text.id.startsWith('pau.national.ampliacion.')) return false;
     const final = finalTexts.get(text.id);
     return !final || canonical(text) !== canonical(final);
   });

@@ -242,5 +242,5 @@ export async function validateRatifiedPackage(data, productionSeal) {
   }
   requireValid(pairs.size === expected.pairs, 'Inventario de pasajes coincidentes incompleto.');
   return { texts, annotations, concepts, program, targets, placements, pairs, warnings, records, hashes,
-    relationships: catalogue.relationships, tips: data.tips, totals, blockedD26, productionCertified: production };
+    relationships: catalogue.relationships, tips: data.tips, totals, blockedD26, productionCertified: production, ...(r29 && {r29Scope:r29}) };
 }
