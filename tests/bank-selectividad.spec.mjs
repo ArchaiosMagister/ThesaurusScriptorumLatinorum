@@ -44,7 +44,7 @@ test.beforeEach(({ context }) => isolateAnalysis(context));
 test('Selectividad combina facetas, muestra el censo completo y separa la administración', async ({ page }) => {
   const { bank, frame } = await openBank(page, [
     { title: 'General', author: 'Autor sin examen' },
-    { title: 'Ordinaria reciente', author: 'Autora Z', selectividad: exam(2026, 'Aragón', 'Ordinaria', 'Examen oficial'), tags: ['gram.ablativo.absoluto'] },
+    { title: 'Ordinaria reciente', author: 'Autora Z', selectividad: { ...exam(2026, 'Aragón', 'Ordinaria', 'Examen oficial'), sourceUrl: 'https://example.com/official.pdf' }, tags: ['gram.ablativo.absoluto'] },
     { title: 'Extraordinaria anterior', author: 'Autora A', selectividad: exam(2025, 'Aragón', 'Extraordinaria', 'Examen oficial') },
     { title: 'Modelo de práctica', author: 'Autora de modelo', latin: 'Nautae ad insulam navigant.', selectividad: { ...exam(2026, 'Galicia', null, 'Modelo orientativo'), option: 'B', series: '1', sourceUrl: 'https://example.com/latin.pdf' } },
     { title: 'Convocatoria valenciana', pauCv: '2006 SEPTIEMBRE / B' },
@@ -55,7 +55,8 @@ test('Selectividad combina facetas, muestra el censo completo y separa la admini
   await expect(cards(bank)).toHaveCount(1);
   await selectividad(bank).click();
   await expect(selectividad(bank)).toHaveAttribute('aria-current', 'page');
-  await expect(cards(bank)).toHaveCount(5);
+  await expect(cards(bank)).toHaveCount(4);
+  await expect(cards(bank).filter({ hasText: 'Modelo de práctica' })).toHaveCount(0);
   await expect(cards(bank).first()).toContainText('Ordinaria reciente');
   await expect(cards(bank).last()).toContainText('Año sin indicar · Comunidad sin indicar');
   const historicalMetadata = cards(bank).filter({ hasText: 'Convocatoria valenciana' }).locator('.atl-card-exam');
@@ -92,25 +93,20 @@ test('Selectividad combina facetas, muestra el censo completo y separa la admini
   await bank.getByRole('button', { name: 'Restablecer vista' }).click();
   await sort.selectOption('exam-community');
   await expect(cards(bank).first()).toContainText('Aragón');
-  await model.selectOption('Modelo orientativo');
+  await expect(model.locator('option[value="Modelo orientativo"]')).toHaveCount(0);
+  await model.selectOption('Examen oficial');
+  await author.selectOption('Autora Z');
   await expect(cards(bank)).toHaveCount(1);
   await cards(bank).first().click();
-  const editor = frame.locator('.atl-bank-editor-modal');
-  await editor.getByRole('textbox', { name: 'Título didáctico' }).fill('Modelo revisado');
-  await editor.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(editor).toBeHidden();
-  await expect(model).toHaveValue('Modelo orientativo');
-  await expect(cards(bank).first()).toContainText('2026 · Modelo orientativo · Serie 1 · Opción B · Galicia');
-  await cards(bank).first().click();
-  await expect(editor.getByRole('link', { name: 'Consultar el examen original' })).toHaveAttribute('href', 'https://example.com/latin.pdf');
-  await editor.getByRole('button', { name: 'Cancelar' }).click();
-  await author.selectOption('Autora de modelo');
-  await cards(bank).first().click();
-  await editor.getByRole('textbox', { name: 'Autor', exact: true }).fill('Autora revisada');
-  await editor.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(editor).toBeHidden();
-  await expect(author).toHaveValue('Autora de modelo');
-  await expect(cards(bank)).toHaveCount(0);
+  const reader = frame.locator('.atl-bank-reader');
+  await expect(reader).toBeVisible();
+  await expect(reader.getByRole('link', { name: 'Consultar el examen original' })).toHaveAttribute('href', 'https://example.com/official.pdf');
+  await expect(reader.getByRole('button', { name: 'Editar ficha' })).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: 'Etiquetar', exact: true })).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: 'Quitar del banco' })).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: 'Usar como examen' })).toBeVisible();
+  await expect(reader.getByRole('button', { name: 'Usar para cuaderno' })).toBeVisible();
+  await frame.getByRole('button', { name: 'Volver al listado' }).click();
   await bank.getByRole('button', { name: 'Importación y administración' }).click();
   await expect(bank.getByRole('button', { name: 'Importar PDF · Selectividad' })).toBeVisible();
   await expect(search).toBeHidden();
@@ -120,11 +116,11 @@ test('Selectividad combina facetas, muestra el censo completo y separa la admini
   await bank.getByRole('button', { name: 'Banco general', exact: true }).click();
   await expect(general).toHaveValue('Autor sin examen');
   await selectividad(bank).click();
-  await expect(model).toHaveValue('Modelo orientativo');
+  await expect(model).toHaveValue('Examen oficial');
   await expect(sort).toHaveValue('exam-community');
 });
 
-test('leer, editar, guardar y navegar mantienen la lista filtrada y su desplazamiento', async ({ page }) => {
+test('leer y navegar por fichas PAU inmutables mantiene la lista filtrada y su desplazamiento', async ({ page }) => {
   const { bank, frame } = await openBank(page, Array.from({ length: 40 }, (_, i) => ({
     title: 'Ficha ' + String(i + 1).padStart(2, '0'),
     automatic: 'gram.pron.posesivo',
@@ -151,16 +147,14 @@ test('leer, editar, guardar y navegar mantienen la lista filtrada y su desplazam
   await reader.getByRole('button', { name: 'Anterior', exact: true }).click();
   await expect(reader.getByRole('heading', { name: 'Ficha 37' })).toBeVisible();
   await reader.getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await reader.getByRole('button', { name: 'Editar ficha' }).click();
-  const editor = frame.locator('.atl-bank-editor-modal');
-  await editor.getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await expect(editor.getByRole('textbox', { name: 'Título didáctico' })).toHaveValue('Ficha 39');
-  await expect(editor.getByRole('button', { name: 'Siguiente', exact: true })).toBeDisabled();
-  await editor.getByRole('button', { name: 'Anterior', exact: true }).click();
-  await editor.getByRole('textbox', { name: 'Título didáctico' }).fill('Ficha 38 revisada');
-  await editor.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(editor).toBeHidden();
-  await expect(card).toContainText('Ficha 38 revisada');
+  await expect(reader.getByRole('button', { name: 'Editar ficha' })).toHaveCount(0);
+  await reader.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await expect(reader.getByRole('heading', { name: 'Ficha 39' })).toBeVisible();
+  await expect(reader.getByRole('button', { name: 'Siguiente', exact: true })).toBeDisabled();
+  await reader.getByRole('button', { name: 'Anterior', exact: true }).click();
+  await frame.getByRole('button', { name: 'Volver al listado' }).click();
+  await expect(reader).toBeHidden();
+  await expect(card).toContainText('Ficha 38');
   await expect(community).toHaveValue('Aragón');
   await expect(cards(bank)).toHaveCount(39);
   await expect.poll(async () => Math.abs((await scroll()) - before)).toBeLessThan(12);
@@ -171,37 +165,34 @@ test('leer, editar, guardar y navegar mantienen la lista filtrada y su desplazam
   }
 });
 
-test('una ficha legada protege el latín y evita sobrescribir el progreso de otra sesión', async ({ page }) => {
+test('una ficha legada es inmutable y su progreso se guarda por separado', async ({ page }) => {
   const { bank, frame } = await openBank(page, [{ title: 'Ficha legada', pauCv: '2006 JUNIO / A' }]);
   await selectividad(bank).click();
-  await cards(bank).first().click();
-  const editor = frame.locator('.atl-bank-editor-modal');
-  const classification = editor.getByRole('checkbox', { name: 'Selectividad', exact: true });
-  await expect(classification).toBeChecked();
-  await expect(classification).toBeDisabled();
-  const latin = editor.getByRole('textbox', { name: 'Texto latino', exact: true });
-  const save = editor.getByRole('button', { name: 'Guardar cambios' });
-  await latin.fill('Puella rosam portat.');
-  const warning = page.waitForEvent('dialog');
-  await Promise.all([save.click(), warning.then(async dialog => {
-    expect(dialog.message()).toContain('Este es un texto de Selectividad');
-    await dialog.dismiss();
-  })]);
-  await expect(editor).toBeVisible();
-  await latin.fill('Puella aquam portat.');
-  await editor.getByRole('textbox', { name: 'Título didáctico' }).fill('Ficha editada');
-  await frame.locator('html').evaluate(async () => {
+  const before = await frame.locator('html').evaluate(async () => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
-    const repo = new IndexedDbCorpusRepository();
-    const { corpus, revision } = await repo.load();
-    const texts = corpus.texts.map(text => ({ ...text, selectividad: { hecho: true } }));
-    await repo.save({ ...corpus, texts }, revision);
+    const { corpus } = await new IndexedDbCorpusRepository().load();
+    return corpus.texts.find(text => text.id === 'fixture.selectividad.0');
   });
-  await save.click();
-  await expect(frame.getByText(/La fuente se modificó en otra pestaña/)).toBeVisible();
-  await expect(editor).toBeVisible();
+  await cards(bank).first().click();
+  const reader = frame.locator('.atl-bank-reader');
+  await expect(reader).toBeVisible();
+  await expect(reader.getByRole('button', { name: 'Editar ficha' })).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: 'Etiquetar', exact: true })).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: 'Quitar del banco' })).toHaveCount(0);
+  await frame.getByRole('button', { name: 'Volver al listado' }).click();
+  const done = bank.getByRole('checkbox', { name: 'Hecho: Ficha legada' });
+  await done.check();
+  await expect(done).toBeChecked();
+  const after = await frame.locator('html').evaluate(async () => {
+    const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
+    const { corpus } = await new IndexedDbCorpusRepository().load();
+    return { text: corpus.texts.find(text => text.id === 'fixture.selectividad.0'),
+      progress: JSON.parse(localStorage.getItem('atl-v1:pau-progress-v1')) };
+  });
+  expect(after.text).toEqual(before);
+  expect(after.progress).toContainEqual(['fixture.selectividad.0', { done: true }]);
   await page.reload();
   await selectividad(bank).click();
   await expect(cards(bank).first()).toContainText('Ficha legada');
-  await expect(bank.getByRole('checkbox', { name: 'Hecho: Ficha legada' })).toBeChecked();
+  await expect(done).toBeChecked();
 });
