@@ -150,3 +150,12 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+test('la identidad PWA es exclusiva y permanece dentro del ámbito publicado', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../app/manifest.webmanifest', import.meta.url), 'utf8'));
+  const url = new URL('https://example.test/ThesaurusScriptorumLatinorum/manifest.webmanifest');
+  const start = new URL(manifest.start_url, url);
+  assert.equal(new URL(manifest.id, start.origin).pathname, '/ThesaurusScriptorumLatinorum/');
+  assert.equal(start.href, new URL(manifest.scope, url).href);
+});
