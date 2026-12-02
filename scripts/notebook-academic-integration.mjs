@@ -29,8 +29,8 @@ export function integrateBankContextAcademic(source) {
     const match = !annotated && before.corpus.texts.find(t => t.latin === input.latin.trim()`],
     ["        await repo.save(upsertText(before.corpus, input, id, new Date().toISOString()), before.revision);", `        const updated = upsertText(before.corpus, input, id, new Date().toISOString());
         await repo.save(attachBankSpans(updated, id, input.grammaticalSpans, allGrammarTags(corpus)), before.revision);`],
-    ["    const match = exactWord || matches[0];", `    const annotated = clean.editorialUnderlines?.length || clean.grammaticalSpans?.length || clean.vocabulary?.length;
-    const match = exactWord || (!annotated ? matches[0] : undefined);`],
+    ["    const match = exactWord || matches.find(text => !text.selectividad);", `    const annotated = clean.editorialUnderlines?.length || clean.grammaticalSpans?.length || clean.vocabulary?.length;
+    const match = exactWord || (!annotated ? matches.find(text => !text.selectividad) : undefined);`],
     ["    const updated = upsertText(saved.corpus, { ...clean, id }, id, at);", `    const updated = attachBankSpans(upsertText(saved.corpus, { ...clean, id }, id, at),
         id, clean.grammaticalSpans, allGrammarTags(corpus));`],
     ["                if (needsReview) reviewNotice = ' Revisa los anclajes afectados por los cambios en el latín.';",
