@@ -37,7 +37,7 @@ export function editorialRender(source) {
   };
   E.vocabHeadRuns = head => {
     const s = String(head || '');
-    const m = /^(.*?)\s*(\((?:[1-4](?:\.?[ªa])?|3\.?\s*mixta|irreg\.|adv\.|conj\.)\))$/iu.exec(s);
+    const m = /^(.*?)\s*(\((?:[1-4](?:\.?[ªa])?|3\.?[ªa]?\s*mixta|irreg\.|adv\.|conj\.)\))$/iu.exec(s);
     if (m) return [{t:m[1],i:true},{t:' '+m[2]+':'}];
     const pp = /^(.*?)\s*\(pp\.\s+de\s+([^()]+)\)$/iu.exec(s);
     if (pp) return [{t:pp[1],i:true},{t:' (pp. de '},{t:pp[2],i:true},{t:'):'}];
@@ -58,4 +58,57 @@ export function editorialRender(source) {
   fix('${esc(q)}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?','${esc(q)}${k === 1 && E.syntaxText(S) ? `<p class="syntaxSentence">${esc(E.syntaxText(S))}</p>` : \'\'}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?');
   fix('    });\n    const hue = Math.round(E.q4Space(S) * 567);','      if (k === 1 && E.syntaxText(S)) body += para([{t:E.syntaxText(S),i:true}], \'<w:spacing w:before="60" w:after="0"/><w:ind w:left="709"/><w:jc w:val="center"/>\');\n    });\n    const hue = Math.round(E.q4Space(S) * 567);');
   return source;
+}
+
+
+export function editorialMotor(source){
+  source=patch(source,'    const head = X.enunciado(lem, mode || \'modelo\');\n    const full = X.enunciado(lem, \'todas\');','    const head = X.vocabEnunciado(lem, mode || \'modelo\');\n    const full = X.vocabEnunciado(lem, \'todas\');','Enunciado de vocabulario');
+  source=patch(source,'out.push({ lid, head: vocabLigatures(head, full, X.headOf(lem)), trad: g.trad, note: g.note,','out.push({ lid, head: vocabLigatures(head, full, X.headOf(lem)), participleHead: vocabLigatures(X.participleHead(lem,mode || \'modelo\'),X.participleHead(lem,\'todas\'),X.headOf(lem)), pos: lem.pos, trad: g.trad, note: g.note,','Participios del vocabulario');
+  return patch(source,'module.exports = { lat, formsOf, form1, qty, syllableInfo, shortGloss, catOf, enunciado, headOf, plain, atone, deramise };',String.raw`// Collatinus distingue modelos de flexión: su ascendencia NO equivale
+// necesariamente a la conjugación (audio hereda de capio, por ejemplo).
+const vocabConjugations = {
+  amo:'1ª', do:'1ª', imitor:'1ª', moneo:'2ª', licet:'2ª', uereor:'2ª',
+  lego:'3ª', dico:'3ª', edo:'3ª', sequor:'3ª', capio:'3ª mixta', facio:'3ª mixta',
+  patior:'3ª mixta', morior:'3ª mixta', audio:'4ª', scio:'4ª', potior:'4ª',
+  fero:'irreg.', aio:'irreg.', uolo:'irreg.', nolo:'irreg.', malo:'irreg.',
+  sum:'irreg.', absum:'irreg.', possum:'irreg.', prosum:'irreg.', fio:'irreg.', eo:'irreg.'
+};
+function participleHead(L, mode) {
+  if (!(L.pos || '').includes('v')) return '';
+  const p = form1(L,303), f = form1(L,315), n = form1(L,327);
+  if (!p || !f || !n) return '';
+  return qty(p,mode)+', –a, –um (pp. de '+qty(headOf(L),mode)+')';
+}
+function vocabEnunciado(L, mode) {
+  const pos = L.pos || '', lemma = headOf(L);
+  if (pos.includes('v') && !pos.includes('n')) {
+    const conj = vocabConjugations[L.modeleNom];
+    const present = form1(L,121) || lemma;
+    const deponent = /r$/.test(plain(present));
+    const perfect = form1(L,139), supine = form1(L,265);
+    const pp = form1(L,303) || (supine && supine.replace(/[uūŭ]m$/u,'us'));
+    const parts = [qty(present,mode)];
+    if (deponent && pp) parts.push(qty(pp,mode)+' sum');
+    if (!deponent && perfect) parts.push(qty(perfect,mode));
+    // Semideponentes: no atribuir un perfecto sintético inexistente.
+    if (!deponent && !perfect && pp && /\bsum\b/.test(L.indMorph || '')) parts.push(qty(pp,mode)+' sum');
+    else if (!deponent && supine) parts.push(qty(supine,mode));
+    return parts.join(', ')+(conj?' ('+conj+')':'');
+  }
+  const base=enunciado(L,mode);
+  // c = conjunción, d = adverbio. El contexto resolverá c/d en la interfaz.
+  if (pos && /^[cd]+$/.test(pos)) return base + (pos.includes('c')?' (conj.)':' (adv.)');
+  return base;
+}
+module.exports = { lat, formsOf, form1, qty, syllableInfo, shortGloss, catOf, enunciado, vocabEnunciado, participleHead, headOf, plain, atone, deramise };`,'Paradigmas del vocabulario');
+}
+
+export function editorialVocabulary(source){
+  return patch(source,'      const preferred = V.find([t && t.lplain, t && t.lemma, e.head]);',String.raw`      const selected = tokens.filter(token=>token.sel?.lid===e.lid);
+      if (e.pos?.includes('c') && e.pos?.includes('d')) {
+        const readings = selected.map(token=>token.sel?.morpho||'');
+        const adv = readings.length && readings.every(reading=>/adverbio/i.test(reading));
+        if (adv) e.head = e.head.replace(/\s*\(conj\.\)$/u,' (adv.)');
+      }
+      const preferred = V.find([t && t.lplain, t && t.lemma, e.head]);`,'Categoría contextual de las partículas');
 }
