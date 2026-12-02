@@ -251,7 +251,7 @@ export function lexicalValuesForDocument(option) {
     if (!ratifiedRelease) await cp(new URL('./bank-planner.js', import.meta.url), join(directory, 'ui', 'atl-bank-planner.js'));
     if (ratifiedTest || ratifiedRelease) {
       const ui = join(directory, 'ui');
-      for (const name of ['ratified-data.js', 'ratified-plan.js', 'ratified-plan-worker.js', 'ratified-bank.js', 'quarterly-program.js', 'quarterly-selection.js'])
+      for (const name of ['ratified-data.js', 'ratified-plan.js', 'ratified-plan-worker.js', 'ratified-bank.js', 'r29-documentary.js', 'quarterly-program.js', 'quarterly-selection.js'])
         await cp(new URL('./' + name, import.meta.url), join(ui, name));
       if (!ratifiedRelease) await cp(new URL('./ratified-planner-ui.js', import.meta.url), join(ui, 'ratified-planner-ui.js'));
       if (ratifiedRelease) for (const name of ['ratified-install.js', 'quarterly-wizard.js', 'quarterly-edition.js', 'quarterly-portability.js'])

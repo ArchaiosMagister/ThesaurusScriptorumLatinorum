@@ -1,5 +1,6 @@
 import { quarterlyAuthor } from './quarterly-readings.js';
 import { sha256 } from './ratified-data.js';
+import { applyR29DocumentaryCorrection, assertR29DocumentaryCoverage } from './r29-documentary.js';
 
 const supplements = new Set([
   'supplement.sall.cat.50.5', 'supplement.nep.alc.2.1', 'supplement.cic.deorat.3.41', 'supplement.sall.iug.85.24'
@@ -16,13 +17,14 @@ export function bankProvenance(text, auditedPau = false) {
 export const ratifiedTag = id => 'gram.ratified.' + id;
 
 export function prepareLocalSeed(data, exchange) {
+  assertR29DocumentaryCoverage(data);
   return {
     schemaVersion: exchange.bank.payload.corpus.schemaVersion,
     notebooks: [],
     tags: [...data.concepts.values()].map(concept => ({
       id: ratifiedTag(concept.id), label: concept.label, kind: 'catalogue', parentId: null
     })),
-    texts: [...data.texts.values()].map(({ pauArchiveSource, teacherDocx: doc, origin, ...text }) => {
+    texts: [...data.texts.values()].map(text=>applyR29DocumentaryCorrection(data,text)).map(({ pauArchiveSource, teacherDocx: doc, origin, ...text }) => {
       const source = { author: null, work: null, reference: null, ...text.source };
       const teacherDocx = doc && {
         lexical: { preverb: [], phonetics: [], prefix: [], latinism: [] },
@@ -152,7 +154,11 @@ export async function projectR29OfficialWitness(text,canonical) {
     return {...text,title:canonical.title,source:{...canonical.source},selectividad,
       ...(canonical.pauCv&&{pauCv:canonical.pauCv}),
       ...(canonical.facsimileBold&&{facsimileBold:structuredClone(canonical.facsimileBold)}),
-      ...(canonical.editorialUnderlines&&{editorialUnderlines:structuredClone(canonical.editorialUnderlines)})};
+      ...(canonical.editorialUnderlines&&{editorialUnderlines:structuredClone(canonical.editorialUnderlines)}),
+      ...(canonical.teacherDocx&&{teacherDocx:{...(text.teacherDocx??canonical.teacherDocx),
+        underlines:structuredClone(canonical.teacherDocx.underlines??[]),
+        reference:canonical.teacherDocx.reference,
+        warnings:[...new Set([...(text.teacherDocx?.warnings??[]),...(canonical.teacherDocx.warnings??[])])]}})};
   }
   return text;
 }
