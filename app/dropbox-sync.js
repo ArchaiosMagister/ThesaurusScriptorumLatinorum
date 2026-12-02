@@ -242,7 +242,7 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
   // Una restauración explícita es unidireccional: nunca publica ni combina datos.
   // También permite salir de una sincronización interrumpida, conservando una copia local.
   if (restoreFromCloud) {
-    if (!remote) throw new Error('No existe una copia de Thesaurus en Dropbox. No se han modificado los datos locales.');
+    if (!remote) throw new Error('No existe una copia de Scrinium en Dropbox. No se han modificado los datos locales.');
     const before = await fingerprints(local.rows);
     const after = syncTargetRows(remote.data, local.rows);
     await protectLocal('Antes de sustituir este dispositivo por la copia de Dropbox');
