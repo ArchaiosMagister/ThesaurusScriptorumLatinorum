@@ -1,4 +1,4 @@
-import { editorialEditor, editorialRender } from './exam-editorial-improvements.mjs';
+import { editorialEditor, editorialRender, editorialMotor, editorialVocabulary } from './exam-editorial-improvements.mjs';
 import { integrateContextNotebookPreview, integrateContextNotebookWord } from './notebook-context-render.mjs';
 import { integrateNotebookContextCard, integrateExamContextCard } from './context-reading-card.mjs';
 import { integrateBankContextAcademic, integrateBankSpanValidation, integrateBankSpanWrites, integrateNotebookExerciseValidation,
@@ -605,6 +605,10 @@ export function lexicalValuesForDocument(option) {
 `);
     if (proposals === originalProposals) throw new Error('Revisar el sorteo fonético de Examinator.');
     await writeFile(join(directory, 'js', 'atl-exam-propose.js'), proposals);
+    const motorPath = join(directory, 'js', 'motor.js');
+    const vocabularyPath = join(directory, 'js', 'vocabulario.js');
+    await writeFile(motorPath, editorialMotor(await readFile(motorPath, 'utf8')));
+    await writeFile(vocabularyPath, editorialVocabulary(await readFile(vocabularyPath, 'utf8')));
     examRevision = createHash('sha256').update(editor).update(morphology).update(bankScript).update(start).update(usage).update(lists).update(library)
       .update(filters).update(proposals).update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
       .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI)
