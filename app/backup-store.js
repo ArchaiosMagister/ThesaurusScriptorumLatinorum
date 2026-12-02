@@ -1,6 +1,7 @@
 import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
 import { projectPauEditor, restorePauRows } from './pau-corpus-policy.js';
+import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
 import { saveRecoveryCopy } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision } from './dropbox-plan.js';
@@ -275,13 +276,25 @@ function protectedRestoreData(payload, local) {
   const explicit = Object.hasOwn(result.preferences, pauProgressKey)
     ? JSON.parse(result.preferences[pauProgressKey]) : [];
   const { editor: withoutProgress, progress } = syncProgressProjection(editor, explicit);
-  const projected = projectPauEditor(withoutProgress);
-  for (const [name, stores] of Object.entries(projected)) {
+  // Do not apply Dropbox's lossy projection to a full backup: on a fresh
+  // installation it would erase old factory records before reconciliation.
+  for (const [name, stores] of Object.entries(withoutProgress)) {
     result.databases[name] = restorePauRows(stores, local.databases[name] ?? {corpus:[]}, {
-      validate: validateCorpus, equal, retainImported: true
+      validate: validateCorpus, equal, retainImported: true, preserveHistory: reconcilePauCorpus
     });
   }
-  if (progress.length) result.preferences[pauProgressKey] = JSON.stringify(progress);
+  const incomingIds = new Set(Object.values(editor).flatMap(stores =>
+    (stores.corpus?.[0]?.[1]?.corpus?.texts ?? []).map(text=>text.id)));
+  const localProgress = Object.hasOwn(local.preferences,pauProgressKey)
+    ? JSON.parse(local.preferences[pauProgressKey]) : [];
+  const retainedProgress = syncProgressProjection(
+    Object.fromEntries([corpusName,workspaceName].filter(name=>local.databases[name]).map(name=>[name,local.databases[name]])),
+    localProgress).progress;
+  const marks = new Map(progress);
+  for (const [id,state] of retainedProgress)
+    if (!incomingIds.has(id) && !marks.has(id)) marks.set(id,state);
+  const combinedProgress = validatePauProgress([...marks]);
+  if (combinedProgress.length) result.preferences[pauProgressKey] = JSON.stringify(combinedProgress);
   else delete result.preferences[pauProgressKey];
   return validateData(result);
 }

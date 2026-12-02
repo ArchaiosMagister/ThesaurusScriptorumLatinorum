@@ -43,3 +43,11 @@ test('la recuperación compara el original con el resultado completo de la migra
  assert.equal(requiresPauRecovery(old,{...old,texts:[...old.texts,{...source,id:'pau.cv.other'}]}),false);
  assert.equal(requiresPauRecovery(old,{...old,texts:[source,model,{...own,latin:'Caesar fugit.'}]}),false);
 });
+
+test('archiva las modificaciones anteriores aunque no haya un cuaderno histórico asociado',()=>{
+ const edited={...source,notes:'Anotación propia',latin:'Roma magna est.'};
+ const repaired=reconcilePauCorpus({...fresh,texts:[edited]},fresh,validate).corpus;
+ assert.deepEqual(repaired.texts,[source]);
+ assert.deepEqual(repaired.textRevisions[0].text,edited);
+ assert.equal(reconcilePauCorpus(repaired,fresh,validate).corpus,repaired);
+});

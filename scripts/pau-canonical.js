@@ -43,11 +43,11 @@ export function reconcilePauCorpus(corpus, fresh, validate) {
     // In addition, historical notebooks receive an exact local snapshot.
     const affected=notebooks.filter(book=>book.textIds.includes(previous.id) &&
       !(book.retainedTexts??[]).some(row=>row.textId===previous.id));
+    const id=revisionId(previous);
+    if(revisions.has(id)&&canonical(revisions.get(id).text)!==canonical(previous))
+      throw Error('Colisión en la revisión histórica PAU.');
+    revisions.set(id,{id,text:previous});
     if(affected.length) {
-      const id=revisionId(previous);
-      if(revisions.has(id)&&canonical(revisions.get(id).text)!==canonical(previous))
-        throw Error('Colisión en la revisión histórica PAU.');
-      revisions.set(id,{id,text:previous});
       const ids=new Set(affected.map(book=>book.id));
       notebooks=notebooks.map(book=>ids.has(book.id)?{...book,retainedTexts:[
         ...(book.retainedTexts??[]),{textId:previous.id,revisionId:id}]}:book);

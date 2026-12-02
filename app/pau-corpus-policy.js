@@ -50,7 +50,7 @@ export function projectPauEditor(editor) {
 
 // Reattach the installed factory records to a personal snapshot. A source
 // imported by a teacher has no factory equivalent and cannot be overwritten.
-export function restorePauRows(incoming, local, { validate, retainImported = false, equal = (a,b) => JSON.stringify(a) === JSON.stringify(b) }) {
+export function restorePauRows(incoming, local, { validate, retainImported = false, preserveHistory, equal = (a,b) => JSON.stringify(a) === JSON.stringify(b) }) {
   const next = structuredClone(incoming);
   const installed = local.corpus?.[0]?.[1];
   if (!installed) return next;
@@ -63,7 +63,15 @@ export function restorePauRows(incoming, local, { validate, retainImported = fal
     row = { ...installed, corpus: { schemaVersion: source.schemaVersion, texts: [], tags: [], notebooks: [] } };
     next.corpus = [['current', row]];
   }
-  const remote = row.corpus;
+  let remote = row.corpus;
+  // A verified full backup may contain edited factory rows from old releases.
+  // Reconcile those against installed sources without throwing away the
+  // original text or any notebook that refers to it.
+  if (preserveHistory) {
+    const canonicalSources = official.filter(text => isBundledPau(text) && !isPauModel(text));
+    remote = preserveHistory(remote, {schemaVersion:source.schemaVersion,
+      texts:canonicalSources, tags:source.tags, notebooks:[]}, validate).corpus;
+  }
   const textMap = new Map(remote.texts.map(text => [text.id, text]));
   const tags = new Map(remote.tags.map(tag => [tag.id, tag]));
   const localTags = new Map(source.tags.map(tag => [tag.id, tag]));

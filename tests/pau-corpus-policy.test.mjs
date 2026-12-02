@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectPauCorpus, projectPauEditor, restorePauRows} from '../app/pau-corpus-policy.js';
+import {reconcilePauCorpus} from '../scripts/pau-canonical.js';
 
 const factory = {id:'pau.cv.2026.junio.a',latin:'Roma est.',tagIds:['gram.nom'],selectividad:{year:2026}};
 const imported = {id:'doc.a',latin:'Caesar venit.',tagIds:[],selectividad:{year:2010}};
@@ -40,4 +41,15 @@ test('una restauración integral conserva fuentes importadas ausentes sin borrar
   const restored=get(restorePauRows(incoming,stores(corpus),{validate,retainImported:true}));
   assert.deepEqual(restored.texts,[factory,imported]);
   assert.throws(()=>restorePauRows(incoming,stores(corpus),{validate}),/no contiene/);
+});
+
+test('una copia integral antigua conserva la fuente modificada aun sin instalación previa',()=>{
+  const edited={...factory,latin:'Roma magna est.',notes:'Anotación antigua'};
+  const old={...corpus,texts:[edited,imported],notebooks:[{id:'old',textIds:[factory.id]}]};
+  const restored=get(restorePauRows(stores(old),{corpus:[]},{validate,retainImported:true,preserveHistory:reconcilePauCorpus}));
+  assert.deepEqual(restored,old);
+  const repaired=get(restorePauRows(stores(old),stores(corpus),{validate,retainImported:true,preserveHistory:reconcilePauCorpus}));
+  assert.deepEqual(repaired.texts.find(t=>t.id===factory.id),factory);
+  assert.deepEqual(repaired.textRevisions[0].text,edited);
+  assert.equal(repaired.notebooks[0].retainedTexts[0].revisionId,repaired.textRevisions[0].id);
 });
