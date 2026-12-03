@@ -190,6 +190,9 @@ export function simplifyNotebookOrganization(source) {
         const notice = index === 0 && quarterlyNotice(edition);
         if (notice) paper.prepend(node('p', 'atl-curriculum-print-notice', notice));
         root.append(paper);`);
+  replace("    latin.style.marginBottom = extraLatinSpacingPt(f.fontSizePt, f.lineSpacingPt) + 'pt';", `    const halfLeading = extraLatinSpacingPt(f.fontSizePt, f.lineSpacingPt) / 2;
+    latin.style.marginTop = 'calc(.18em - ' + halfLeading + 'pt)';
+    latin.style.marginBottom = 'calc(3pt - ' + halfLeading + 'pt)';`);
   return "import { quarterlyNotice } from '../core/quarterly-snapshot.js';\nimport { notebookPeriodLabel } from './atl-bank-curriculum.js';\n" + source;
 }
 

@@ -1969,3 +1969,20 @@
   .atl-notebook-header #btnSettings { min-height: 44px; }
   .atl-organize-format { scroll-margin-block-start: .5rem; }
 }
+
+@media screen {
+  #editor .atl-bank .cuaderno-home-text-snippet,
+  .atl-bank-reader .atl-reader-latin,
+  .atl-bank-edit-form .atl-edit-latin-field :is(textarea, .atl-edit-latin-render) {
+    font-family: Palatino, 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    font-style: italic;
+  }
+  #editor .atl-bank [data-phase-one] .atl-search-toolbar {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  #editor .atl-bank [data-phase-one] .atl-search-toolbar .cuaderno-bank-search { grid-column: auto; }
+}
+@media screen and (max-width: 600px) {
+  #editor .atl-bank [data-phase-one] .atl-search-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .atl-bank-display { justify-self: end; }
+}

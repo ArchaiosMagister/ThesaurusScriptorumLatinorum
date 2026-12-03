@@ -30,9 +30,9 @@ test('importar PDF PAU CV crea las dos fichas con metadatos y evita repetir la m
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
-  await openBankAdd(bank);
   const importButton=bank.getByRole('button',{name:'Importar PDF · PAU CV',exact:true});
   async function upload(){
+    await openBankAdd(bank);
     const chooser=page.waitForEvent('filechooser');
     await importButton.click();
     await (await chooser).setFiles({name:'pau-prueba.pdf',mimeType:'application/pdf',buffer:pdfFixture()});

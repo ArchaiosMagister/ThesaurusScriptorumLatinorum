@@ -1,4 +1,4 @@
-import { closeBankFilters, editBankCard, openActions, openBankAdd, openBankFilters, openBankManagement, openNotebookAdd, selectBankFilter, tagBankCard } from './scrinium-ui.mjs';
+import { orderBank, closeBankFilters, editBankCard, openActions, openBankAdd, openBankFilters, openBankManagement, openNotebookAdd, selectBankFilter, tagBankCard } from './scrinium-ui.mjs';
 import {isolateAnalysis} from './isolated-analysis.mjs';
 import { expect, test, isolateBank } from './isolated-bank.mjs';
 
@@ -297,8 +297,8 @@ test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se
   await expect(cards).toHaveCount(1);
   await expect(card).toBeVisible();
   await selectBankFilter(bank, 'characteristics', difficulty, '');
-  const order = bank.getByRole('combobox', { name: 'Ordenar textos del banco' });
-  await order.selectOption('difficulty-desc');
+  const order = bank.getByRole('combobox', { name: 'Ordenar textos del banco', includeHidden: true });
+  await orderBank(bank, order, 'difficulty-desc');
   await expect(cards.first()).toHaveText(/Cuatro/);
   await page.reload();
   await expect(card.locator('.atl-card-difficulty')).toHaveText('5/5');
@@ -849,7 +849,7 @@ test('un Word importado desde Cuadernos se guarda en el banco con sus marcas', a
   await page.reload();
   const card = frame.locator('.atl-bank-card').first();
   await expect(card).toBeVisible();
-  await card.click();
+  await editBankCard(card);
 
   const editor = frame.locator('.modal').last();
   const revisedLatin = 'Finito bello, Romani legatos in Aegyptum miserunt.';

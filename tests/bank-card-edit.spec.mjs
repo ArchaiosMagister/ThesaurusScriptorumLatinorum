@@ -232,7 +232,7 @@ test('en iPhone los grupos se pliegan, buscar abre coincidencias y limpiar etiqu
   await openBankFilters(bank, 'grammar');
   const panel = bank.locator('.atl-grammar-filters');
   const forms = panel.locator('[data-family="gram.formas"]');
-  await expect(forms.locator('summary')).toBeVisible();
+  await expect(forms.locator(':scope > summary')).toBeVisible();
   await expect(forms).not.toHaveAttribute('open', '');
   await panel.getByRole('searchbox', { name: 'Buscar etiquetas gramaticales' }).fill('infinitivo de presente');
   await expect(forms).toHaveAttribute('open', '');

@@ -15,9 +15,9 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
-  await openBankAdd(bank);
   const picker=bank.getByRole('button',{name:'Importar PDF · Selectividad',exact:true});
   async function upload(){
+    await openBankAdd(bank);
     const chooser=page.waitForEvent('filechooser');
     await picker.click();
     await (await chooser).setFiles([

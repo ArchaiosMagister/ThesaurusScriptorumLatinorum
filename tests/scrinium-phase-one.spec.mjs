@@ -1,3 +1,4 @@
+import { orderBank } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 import { isolateAnalysis } from './isolated-analysis.mjs';
 
@@ -37,11 +38,11 @@ test('el filtro modal conserva criterios, orden, foco y lectura al regresar', as
   const all = bank.getByRole('button', { name: 'Todos', exact: true });
   const search = bank.getByRole('searchbox');
   const toggle = bank.getByRole('button', { name: /^Filtros \(/ });
-  const sort = bank.getByRole('combobox', { name: 'Ordenar textos del banco' });
+  const sort = bank.getByRole('combobox', { name: 'Ordenar textos del banco', includeHidden: true });
   const drawer = frame.getByRole('dialog', { name: 'Filtros' });
   await expect(all).toHaveAttribute('aria-pressed', 'true');
   await search.fill('Historiae');
-  await sort.selectOption('author-desc');
+  await orderBank(bank, sort, 'author-desc');
   await toggle.press('Enter');
   await expect(drawer).toBeVisible();
   await drawer.locator('summary').getByText('Gramática', { exact: true }).click();
@@ -54,6 +55,12 @@ test('el filtro modal conserva criterios, orden, foco y lectura al regresar', as
   await drawer.getByRole('button', { name: 'Ver resultados' }).click();
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAccessibleName('Filtros (2 activos)');
+  await toggle.click();
+  const tally = drawer.locator('#atl-tag-count-gram\\.ablativo\\.absoluto');
+  await expect(tally).toHaveText('1');
+  await tagQuery.first().fill('pasivo perfecto');
+  await expect(drawer.getByRole('checkbox', { name: 'Perfecto de indicativo pasivo', exact: true })).toBeVisible();
+  await drawer.getByRole('button', { name: 'Ver resultados' }).click();
   const card = bank.locator('.atl-bank-card');
   await expect(card).toHaveCount(1);
   await card.press('Enter');
@@ -171,4 +178,31 @@ test('Formato y ajustes abre el interlineado del cuaderno y lo conserva al recar
   await format.click();
   if (await group.getAttribute('open') === null) await group.locator('summary').click();
   await expect(extra).toHaveValue('8');
+
+  const geometry = await frame.locator('html').evaluate(async () => {
+    const { WorkspaceRepository } = await import('../storage/workspace-repository.js');
+    const { renderNotebookPrintPages } = await import('../ui/atl-edition.js');
+    const { edition } = (await new WorkspaceRepository().listEditions())
+      .find(record => record.edition.title === 'Cuaderno de interlineado');
+    const measure = added => {
+      const copy = structuredClone(edition);
+      copy.format.lineSpacingPt = copy.format.fontSizePt * 1.2 + added;
+      copy.placements[0].text.latin = 'Prima linea.\nSecunda linea.';
+      const print = renderNotebookPrintPages(copy);
+      print.style.cssText = 'display:block;position:absolute;inset:0 auto auto 0;visibility:hidden';
+      document.body.append(print);
+      const latin = print.querySelector('.edition-latin');
+      const heading = print.querySelector('.edition-paper-head');
+      const range = document.createRange();
+      range.selectNodeContents(latin);
+      const rects = [...range.getClientRects()].filter(rect => rect.width);
+      const gap = rects[0].top - heading.getBoundingClientRect().bottom;
+      const leading = rects.at(-1).top - rects[0].top;
+      print.remove();
+      return { gap, leading };
+    };
+    return [measure(0), measure(10)];
+  });
+  expect(Math.abs(geometry[0].gap - geometry[1].gap)).toBeLessThan(1);
+  expect(geometry[1].leading - geometry[0].leading).toBeGreaterThan(12);
 });

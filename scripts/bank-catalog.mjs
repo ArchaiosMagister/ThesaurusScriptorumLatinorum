@@ -77,7 +77,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   const exams = texts.map(selectividadMetadata).filter(Boolean);
   const years = [...new Set([...exams.map(exam => exam.year), Number(state.examYear)].filter(Boolean))].sort((a, b) => b - a);
   examYear.append(new Option('Todos los años', ''), ...years.map(year => new Option(String(year), String(year))));
-  if (state.dedicated) examYear.append(new Option('Año sin indicar', unknownSelectividad));
+  examYear.append(new Option('Año sin indicar', unknownSelectividad));
   examYear.value = state.examYear;
   const examSession = element('select');
   examSession.setAttribute('aria-label', 'Filtrar por convocatoria de Selectividad');
@@ -100,7 +100,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   examProgress.value = state.examProgress ?? '';
   const examCommunity = communitySelect('Todas las comunidades');
   examCommunity.setAttribute('aria-label', 'Filtrar por comunidad autónoma');
-  if (state.dedicated) {
+  {
     const counts = new Map();
     for (const exam of exams) {
       const key = exam.community ?? unknownSelectividad;
@@ -166,19 +166,22 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   }
   const compareLabels = (a, b) => compare(a.label, b.label);
   const tagsById = new Map(catalogue.map(tag => [tag.id, tag]));
-  const taggedTexts = new Map();
-  for (const text of texts) {
-    for (const id of text.tagIds) {
-      // Count a passage once per ancestor even when it carries several subtypes.
-      let tag = tagsById.get(id);
-      const seen = new Set();
-      while (tag && !seen.has(tag.id)) {
-        seen.add(tag.id);
-        if (!taggedTexts.has(tag.id)) taggedTexts.set(tag.id, new Set());
-        taggedTexts.get(tag.id).add(text.id);
-        tag = tagsById.get(tag.parentId);
+  function countTags(available, tagsFor) {
+    const taggedTexts = new Map();
+    for (const text of available) {
+      for (const id of tagsFor(text)) {
+        // Count a passage once per ancestor even when it carries several subtypes.
+        let tag = tagsById.get(id);
+        const seen = new Set();
+        while (tag && !seen.has(tag.id)) {
+          seen.add(tag.id);
+          if (!taggedTexts.has(tag.id)) taggedTexts.set(tag.id, new Set());
+          taggedTexts.get(tag.id).add(text.id);
+          tag = tagsById.get(tag.parentId);
+        }
       }
     }
+    return taggedTexts;
   }
   const subgroups = new Map();
   function tagContainer(id, group) {
@@ -199,14 +202,12 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   for (const tag of catalogue.filter(tag => bankTagVisible(tag.id) && !isInfinitiveTag(tag.id)).sort(compareLabels)) {
     const check = element('input', { type: 'checkbox', value: tag.id, checked: state.tags.includes(tag.id) });
     const row = element('label', { className: 'atl-tag-option' });
-    const count = taggedTexts.get(tag.id)?.size ?? 0;
-    const tally = element('span', { className: 'atl-tag-text-count', textContent: String(count) });
+    const tally = element('span', { className: 'atl-tag-text-count' });
     tally.id = 'atl-tag-count-' + tag.id;
-    tally.setAttribute('aria-label', count + ' textos con etiqueta confirmada');
     check.setAttribute('aria-describedby', tally.id);
     row.append(check, element('span', { textContent: tag.label }));
     const parent = tagsById.get(tag.parentId);
-    selections.set(tag.id, { check, row, terms: foldLatin([tag.label, parent?.label ?? ''].join(' ')) });
+    selections.set(tag.id, { check, row, tally, terms: foldLatin([tag.label, parent?.label ?? ''].join(' ')) });
     check.addEventListener('change', onChange);
     const group = GRAMMAR_GROUP_IDS.find(id => matchesGrammarTag(tag.id, id, catalogue)) ?? 'custom';
     tagContainer(tag.parentId, group).append(row);
@@ -250,7 +251,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     infGroup.hidden = !query.split(/\s+/u).every(term => infTerms.includes(term));
     let found = !infGroup.hidden;
     for (const { row, terms } of selections.values()) {
-      row.hidden = !terms.includes(query);
+      row.hidden = !query.split(/\s+/u).every(term => terms.includes(term));
       found ||= !row.hidden;
     }
     for (const section of disclosures) {
@@ -277,7 +278,13 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     updateInfinitive();
     onChange();
   });
-  function refresh() {
+  function refresh(available = texts, tagsFor = bankTagIds) {
+    const taggedTexts = countTags(available, tagsFor);
+    for (const [id, { tally }] of selections) {
+      const count = taggedTexts.get(id)?.size ?? 0;
+      tally.textContent = String(count);
+      tally.setAttribute('aria-label', count + ' textos disponibles');
+    }
     const selected = [...selections.values()].filter(({check}) => check.checked).length + Number(infinitive.checked);
     selectedCount.textContent = selected ? selected + (selected === 1 ? ' etiqueta activa' : ' etiquetas activas') : 'Ninguna etiqueta activa';
     clear.disabled = !selected;

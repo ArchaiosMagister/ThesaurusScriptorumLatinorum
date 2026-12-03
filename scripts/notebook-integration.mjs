@@ -915,7 +915,7 @@ window.addEventListener('atl-view', () => {
     else sortSelect.append(new Option('Dificultad: menor primero', 'difficulty-asc'),
         new Option('Dificultad: mayor primero', 'difficulty-desc'),
         new Option('Selectividad: año ascendente', 'exam-year-asc'),
-        new Option('Selectividad: año descendente', 'exam-year-desc'));
+        new Option('Selectividad: año descendente', 'exam-year-desc'), new Option('Comunidad: A–Z', 'exam-community'));
     const pendingFor = id => bankState.includePending ? pendingIndex.get(id) ?? [] : [];
     const setAnalysis = (text, result) => {
         analysisIndex.set(text.id, result);

@@ -1,4 +1,4 @@
-import { closeBankFilters, openBankAdd, openBankFilters, selectBankFilter } from './scrinium-ui.mjs';
+import { orderBank, closeBankFilters, openBankAdd, openBankFilters, selectBankFilter } from './scrinium-ui.mjs';
 import {isolateAnalysis} from './isolated-analysis.mjs';
 import {expect,test} from '@playwright/test';
 import { isolateBank } from './isolated-bank.mjs';
@@ -10,7 +10,7 @@ test('el banco inicial PAU CV se instala una vez, persiste y protege las fichas'
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  await expect(bank.getByText('Mostrando 88 de 88 textos', {exact:true})).toBeVisible({timeout:30000});
- const author=bank.getByRole('combobox',{name:'Filtrar textos por autor'});
+ const author=bank.getByRole('combobox',{name:'Filtrar textos por autor',includeHidden:true});
  await expect(author.locator('option').filter({hasText:/^Julio César$/})).toHaveCount(1);
  await expect(author.locator('option').filter({hasText:/^César$/})).toHaveCount(0);
  await selectBankFilter(bank, 'bibliography', author, {label:'Julio César'});
@@ -92,10 +92,10 @@ test('orden por año PAU y convocatoria visible en las tarjetas y la ficha',asyn
  await expect(bank.getByText('Mostrando 88 de 88 textos',{exact:true})).toBeVisible({timeout:30000});
  await bank.getByRole('button',{name:'Selectividad',exact:true}).click();
  const sort=bank.getByRole('combobox',{name:/Ordenar/});
- await sort.selectOption('exam-year-asc');
+ await orderBank(bank, sort, 'exam-year-asc');
  const first=bank.locator('.atl-bank-card').first();
  await expect(first).toContainText('Selectividad · 2006 · Ordinaria (junio) · Opción A');
- await sort.selectOption('exam-year-desc');
+ await orderBank(bank, sort, 'exam-year-desc');
  await expect(first).toContainText('Selectividad · 2026 · Ordinaria · Opción A');
  await first.click();
  await expect(frame.locator('.modal').last().locator('.atl-reader-exam').filter({hasText:'Ordinaria · Opción A'})).toBeVisible();
