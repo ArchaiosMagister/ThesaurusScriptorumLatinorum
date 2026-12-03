@@ -90,9 +90,9 @@ export async function packagePublicR29Projection(source,ui) {
   const data=await validateRatifiedPackage(bundle);
   const {validateCorpus}=await import(pathToFileURL(join(ui,'../core/validation.js')).href);
   validateCorpus(prepareLocalSeed(data,bundle.exchange));
-  // The frozen public projection contains the 249 retained R16 PAU first,
-  // followed by the 567 additions. The ten excluded models are not seeded.
-  const legacyIds=[...data.texts.keys()].slice(0,249);
+  // The frozen public projection contains the 247 retained R16 PAU first,
+  // followed by the 567 additions. The twelve excluded models are not seeded.
+  const legacyIds=[...data.texts.keys()].slice(0,247);
   await writeFile(join(ui,'ratified-release-'+digest+'.json'),bytes);
   await writeFile(join(ui,'ratified-release-config.js'),
     'export const releaseSha256 = '+JSON.stringify(digest)+';\n'+

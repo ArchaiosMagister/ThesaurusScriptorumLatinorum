@@ -1,3 +1,4 @@
+import { isPauModel } from '../app/pau-corpus-policy.js';
 import { editorialEditor, editorialRender, editorialMotor, editorialVocabulary } from './exam-editorial-improvements.mjs';
 import { integrateQuarterlyEntry } from './quarterly-entry.mjs';
 import { integrateRatifiedJournal } from './ratified-integration.mjs';
@@ -280,6 +281,9 @@ export function lexicalValuesForDocument(option) {
     await cp(new URL('./pau-cv-import.js', import.meta.url), join(directory, 'ui', 'atl-pau-cv-import.js'));
     for (const file of ['pdf','parser','cyl','profiles','historic','import','storage'])
       await cp(new URL('./pau-national-' + file + '.js', import.meta.url), join(directory, 'ui', 'pau-national-' + file + '.js'));
+    const nationalStorage = new URL('./pau-national-storage.js', import.meta.url);
+    await writeFile(join(directory, 'ui', 'pau-national-storage.js'),
+      (await readFile(nationalStorage, 'utf8')).replaceAll('../app/pau-corpus-policy.js', '../../../pau-corpus-policy.js'));
     await cp(new URL('./teacher-txt.js', import.meta.url), join(directory, 'ui', 'teacher-txt.js'));
     await cp(new URL('./pau-canonical.js', import.meta.url), join(directory, 'ui', 'pau-canonical.js'));
     const pauSeedData = await readFile(new URL('./pau-cv-seed-data.json', import.meta.url), 'utf8');
@@ -288,7 +292,8 @@ export function lexicalValuesForDocument(option) {
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.js'), pauSeedScript);
     // Keep documentary models in the source audit, not the distributed catalogue.
     const nationalSeed = JSON.stringify(JSON.parse(await readFile(new URL('./pau-national-seed-data.json', import.meta.url), 'utf8'))
-      .filter(exam => exam.model === 'Examen oficial'));
+      .filter(exam => exam.model === 'Examen oficial' &&
+        exam.passages.every(passage => !isPauModel(nationalSeedText(exam, passage)))));
     const signatures = Object.fromEntries(JSON.parse(nationalSeed).flatMap(exam => exam.passages.map(passage => {
       const text = nationalSeedText(exam, passage);
       return [text.id, nationalSeedSignature(text)];

@@ -4,7 +4,7 @@ import {isolateAnalysis} from './isolated-analysis.mjs';
 const root='/ThesaurusScriptorumLatinorum/';
 const modules=root+'modulos/cuaderno-integrado/';
 const scope=process.env.SCRINIUM_ACCEPTANCE_SCOPE ?? 'synthetic';
-const expected={synthetic:3,local:958,'public-pau':816}[scope];
+const expected={synthetic:3,local:956,'public-pau':814}[scope];
 if(!expected)throw Error('Alcance de aceptación inválido');
 test.beforeEach(({context})=>isolateAnalysis(context));
 const frameOf=page=>page.frameLocator('#panel-cuaderno iframe');
@@ -30,7 +30,7 @@ test('la candidata incorpora el banco y conserva las acciones inmutables PAU',as
  await bank.getByRole('button',{name:'Selectividad',exact:true}).click();
  await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(expected);
  const actual=await state(frame);
- expect(actual).toMatchObject({count:expected,pau:scope==='synthetic'?3:816,active:true,certified:scope==='synthetic',concepts:87,targets:57,modelInData:false,veto:true});
+ expect(actual).toMatchObject({count:expected,pau:scope==='synthetic'?3:814,active:true,certified:scope==='synthetic',concepts:87,targets:57,modelInData:false,veto:true});
  if(scope!=='synthetic')expect(actual.scope).toBe(scope);
  const cards=bank.locator('.atl-bank-card');
  await expect(cards.first()).toBeVisible();
@@ -82,7 +82,7 @@ test('migración real desde R16 conserva las fichas y cuadernos históricos',asy
  },{modules,old,prior});
  await page.goto(root);
  const frame=frameOf(page);
- await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(958);
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(956);
  const stored=await frame.locator('html').evaluate(async(_,modules)=>{
   const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
   const repo=new WorkspaceRepository();
@@ -140,15 +140,15 @@ test('la PWA pública importa R29 privado sin petición de red y lo recupera tra
  page.on('request',req=>{if(req.url().includes('local-audit-'))outbound.push(req.url());});
  await page.goto(root);
  const frame=frameOf(page),bank=frame.getByRole('region',{name:'Banco de textos propios'});
- await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(816);
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(814);
  await bank.getByRole('button',{name:'Importación y administración'}).click();
  const chooser=page.waitForEvent('filechooser');
  await bank.getByRole('button',{name:'Importar auditoría privada R29'}).click();
  await (await chooser).setFiles(process.env.SCRINIUM_ACCEPTANCE_PRIVATE_JSON);
- await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(958);
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(956);
  expect((await state(frame)).scope).toBe('local');
  expect((await state(frame)).certified).toBe(false);
  await page.reload();
- await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(958);
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(956);
  expect(outbound).toEqual([]);
 });

@@ -1,8 +1,8 @@
 export const stagedBankSha256 = '2b0a704524ad22d6b38f23cb5f3241accef7acf2c19bc49358870cb093aa69ee';
 export const r29SourceSha256 = '988ca7b182cfed0409d96c604fda4a4c2b1e2ebe270468a4d2f5f0277a9fa50e';
 export const r29ProjectionHashes = Object.freeze({
-  local: '03a513c0de0a209438cd5eb93ec28fed94a7b932000925334a9a0ed89d907316',
-  'public-pau': '071aac4afaad923ee070496e882c1dd6324d9cb7334352c2668b79f000319474'
+  local: 'e1ea4b91770d416377c7c3bd98e4a812ef35481e54941ccf9288d06f530a3275',
+  'public-pau': '1957edaaf1ad18564b59d6063b7aed080030e057dbe4f7adef157b01ea408097'
 });
 export const present = 'presencia_confirmada';
 export const absent = 'ausencia_confirmada';
@@ -60,8 +60,8 @@ const legacyCounts = Object.freeze({ texts:401, evidence:10503, pau:259, prose:3
 
 const r29Counts = Object.freeze({
   source: {texts:968,evidence:22161,pau:826,prose:818,poetry:150,blockedD26:24,pairs:354,states:{[present]:11071,[absent]:73145,[uncertain]:0,[unaudited]:0}},
-  local: {texts:958,evidence:21887,pau:816,prose:809,poetry:149,blockedD26:24,pairs:342,states:{[present]:10962,[absent]:72384,[uncertain]:0,[unaudited]:0}},
-  'public-pau': {texts:816,evidence:17828,pau:816,prose:667,poetry:149,blockedD26:24,pairs:257,states:{[present]:9214,[absent]:61778,[uncertain]:0,[unaudited]:0}}
+  local: {texts:956,evidence:21847,pau:814,prose:807,poetry:149,blockedD26:24,pairs:337,states:{[present]:10946,[absent]:72226,[uncertain]:0,[unaudited]:0}},
+  'public-pau': {texts:814,evidence:17788,pau:814,prose:665,poetry:149,blockedD26:24,pairs:252,states:{[present]:9198,[absent]:61620,[uncertain]:0,[unaudited]:0}}
 });
 const precautionIds = new Set(['pau.national.ampliacion.732ead733c9995b4f12e-p02-l019',
   'pau.national.ampliacion.e52604318ade29c525db-p02-l015','pau.national.ampliacion.c044239d61461d521ddd-p02-l014']);

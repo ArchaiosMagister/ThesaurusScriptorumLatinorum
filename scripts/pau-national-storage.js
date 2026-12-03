@@ -1,6 +1,5 @@
-export function isPauModel(text) {
-  return text?.selectividad?.model === 'Modelo orientativo';
-}
+export { isPauModel } from '../app/pau-corpus-policy.js';
+import { isPauModel } from '../app/pau-corpus-policy.js';
 
 export function nationalExamTextIdentity(text) {
   const exam = text.selectividad;

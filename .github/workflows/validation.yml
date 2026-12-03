@@ -2,11 +2,6 @@ name: Protocolo común de validación
 
 on:
   workflow_call:
-    inputs:
-      prepare-pages:
-        description: Preparar el artefacto de Pages solo tras superar todas las pruebas
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -189,22 +184,3 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
-  package:
-    name: Preparar artefacto certificado de Pages
-    if: inputs.prepare-pages
-    needs: [unit, build, webkit, candidate-webkit]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: thesaurus-dist
-          path: ${{ runner.temp }}
-      - name: Verificar y recuperar la compilación sometida a pruebas
-        run: |
-          (cd "$RUNNER_TEMP" && sha256sum -c thesaurus-dist.sha256)
-          mkdir -p dist
-          tar -xzf "$RUNNER_TEMP/thesaurus-dist.tar.gz" -C dist
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist

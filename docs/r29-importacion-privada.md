@@ -1,8 +1,9 @@
 # R29: aceptación pública, importación local y archivo histórico
 
-**No publicar antes de certificar el resultado.** Los paquetes R29 mantienen
-`productionCertified: false`. Ninguno de estos modos modifica `dist` ni
-activa Pages.
+La publicación requiere aceptación técnica con los bancos reales. La
+certificación filológica sigue pendiente (`productionCertified: false`).
+La compilación local genera `dist-candidate` y la publicación de Pages toma
+los archivos exactos de la candidata pública ya probada.
 
 ## Compilación candidata sin fuente privada
 
@@ -24,7 +25,7 @@ THESAURUS_CANDIDATE=1 SCRINIUM_ACCEPTANCE_SCOPE=public-pau \
 
 ## En el navegador
 
-- El banco PAU de la candidata pública incorpora las 816 fichas.
+- El banco PAU de la candidata pública incorpora las 814 fichas.
 - En Banco > Importación y administración > Importar auditoría privada R29,
   selecciona el JSON local descomprimido. No selecciones el ZIP.
 - La aplicación comprueba la huella exacta, guarda el archivo en CacheStorage
@@ -51,3 +52,17 @@ datos. Si creaste un cuaderno público R29, conserva también ese JSON.
 La prueba sintética de navegador verifica transacciones reales de IndexedDB.
 Las pruebas del banco completo exigen los archivos reales fuera del repo.
 No presentar la prueba sintética como una certificación filológica.
+
+## Publicación técnica
+
+Ejecutar las 21 pruebas WebKit en los tres perfiles con
+`playwright.r29-real.config.mjs`, primero desde la compilación pública y
+luego desde la local. Archivar **la compilación pública probada**, antes de
+generar la privada, y calcular su SHA-256. Mantener el JSON privado, la
+auditoría histórica y los resultados de navegador fuera de GitHub.
+
+Al publicar desde `main`, el flujo de Pages recibe el identificador del
+archivo público en Releases, el SHA-256 del archivo y el commit probado.
+Comprueba que el árbol de `main` y el del commit probado son idénticos,
+verifica el archivo descargado y comprueba la huella y alcance de su banco.
+Pages recibe esos archivos sin recompilarlos.

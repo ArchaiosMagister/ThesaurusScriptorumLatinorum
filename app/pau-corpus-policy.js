@@ -2,7 +2,12 @@
 // have doc.* or pau.national.<digest> IDs and are portable, read-only sources.
 export const isBundledPau = text => typeof text?.id === 'string' &&
   (text.id.startsWith('pau.cv.') || text.id.startsWith('pau.national.seed.') || text.id.startsWith('pau.national.ampliacion.'));
-export const isPauModel = text => text?.selectividad?.model === 'Modelo orientativo';
+const extremaduraModelIds = new Set([
+  'pau.national.seed.extremadura-2025-ordinaria.texto',
+  'pau.national.seed.extremadura-2026-ordinaria.texto',
+]);
+export const isPauModel = text => text?.selectividad?.model === 'Modelo orientativo' ||
+  extremaduraModelIds.has(text?.id);
 
 const versions = ['pauCvSeedVersion', 'pauNationalSeedVersion'];
 

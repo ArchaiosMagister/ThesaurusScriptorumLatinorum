@@ -1,3 +1,4 @@
+import { isPauModel } from '../app/pau-corpus-policy.js';
 import { sha256, r29SourceSha256, r29ProjectionHashes, validateRatifiedPackage } from './ratified-data.js';
 
 const pick = (obj, keys) => Object.fromEntries(keys.filter(k=>Object.hasOwn(obj,k)).map(k=>[k,obj[k]]));
@@ -26,7 +27,7 @@ export async function projectR29(bytes, scope) {
   const checked = await validateRatifiedPackage(source);
   const {exchange,catalogue,evidence,matrix,duplicates,tips} = source;
   const corpus = exchange.bank.payload.corpus;
-  const texts = corpus.texts.filter(t=>t.selectividad?.model !== 'Modelo orientativo' &&
+  const texts = corpus.texts.filter(t=>!isPauModel(t) &&
     (scope==='local' || checked.annotations.get(t.id).PAU)).map(t=>projectText(t,scope));
   const ids = new Set(texts.map(t=>t.id));
   const records = evidence.records.filter(e=>ids.has(e.anchor.id)).map(e=>pick(e,
