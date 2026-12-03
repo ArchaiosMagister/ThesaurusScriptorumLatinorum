@@ -63,24 +63,26 @@ export function modernizeBank(source) {
     "el('h4', '', bankSections[section])");
   replace("    bankActions.append(button('Pegar en el banco', () => pasteText('bank'), 'hbtn primary'), button('Biblioteca latina', openLibrary, 'hbtn'), button('Importar Word al banco', () => importWord('bank'), 'hbtn'), button('Auditar textos repetidos', openDuplicateAudit, 'hbtn'));",
     `    const addActions = el('div', 'atl-bank-action-group');
-    addActions.setAttribute('aria-label', 'Añadir textos');
-    if (!dedicated) {
-        addActions.append(button('Pegar en el banco', () => pasteText('bank'), 'hbtn primary'),
-            button('Biblioteca latina', openLibrary, 'hbtn'));
-        bankActions.append(addActions);
+    const addMenu = actionDisclosure('Añadir', 'atl-add-menu');
+    const management = actionDisclosure('⋯', 'atl-management');
+    management.summary.setAttribute('aria-label', 'Gestión del banco');
+    const maintenance = management.panel;
+    for (const link of [...nav.children]) {
+        if (link.textContent !== 'Importación y administración' && !link.hasAttribute('aria-current'))
+            maintenance.append(link);
     }
-    if (administration) {
-        const importDocuments = button('Importar Word al banco', () => importWord('bank'), 'hbtn');
-        importDocuments.title = 'Selecciona archivos Word o TXT';
-        addActions.append(importDocuments, button('Descargar plantilla TXT', downloadTeacherTxtTemplate, 'hbtn'),
-            button('Importar PDF · PAU CV', openPauCvImport, 'hbtn'),
-            button('Importar PDF · Selectividad', openNationalPauImport, 'hbtn'));
-        const maintenance = el('div', 'atl-bank-action-group');
-        maintenance.setAttribute('aria-label', 'Administrar el banco');
-        maintenance.append(button('Auditar textos repetidos', openDuplicateAudit, 'hbtn'),
-            button('Importar o exportar copias JSON', () => window.parent.document.getElementById('app-backup').click(), 'hbtn'));
-        bankActions.append(maintenance);
-    }`);
+    nav.remove();
+    addMenu.panel.append(button('Pegar texto', () => pasteText('bank'), 'hbtn'),
+        button('Biblioteca latina', openLibrary, 'hbtn'),
+        button('Importar Word o TXT', () => importWord('bank'), 'hbtn'),
+        button('Importar PDF · PAU CV', openPauCvImport, 'hbtn'),
+        button('Importar PDF · Selectividad', openNationalPauImport, 'hbtn'));
+    maintenance.append(button('Auditar textos repetidos', openDuplicateAudit, 'hbtn'),
+        button('Importar o exportar copias JSON', () => window.parent.document.getElementById('app-backup').click(), 'hbtn'),
+        button('Descargar plantilla TXT', downloadTeacherTxtTemplate, 'hbtn'));
+    addActions.append(addMenu.menu, management.menu);
+    bankActions.append(addActions);
+`);
   const from = source.indexOf("    bankToolbar.append(bankField('Buscar'");
   const to = source.indexOf('    const resetBankFilters', from);
   if (from < 0 || to < 0) throw Error('Revisar los filtros del banco.');
@@ -93,26 +95,41 @@ export function modernizeBank(source) {
     searchClear.hidden = !search.value;
     searchField.append(searchClear);
     bankToolbar.append(searchField);
-    if (!dedicated) bankToolbar.append(bankField('Curso', filters.course, 'atl-primary-course'));
-    else bankToolbar.append(bankField('Comunidad autónoma', filters.examCommunity, ''),
-        bankField('Año', filters.examYear, ''), bankField('Convocatoria', filters.examSession, ''),
-        bankField('Modelo', filters.examModel, ''));
-    bankToolbar.append(bankField('Autor', authorSelect, ''), bankField('Dificultad', difficultySelect, ''),
-        bankField('Ordenar por', sortSelect, ''));
-    const moreFilters = el('div', 'atl-bank-more');
+    const viewSelect = el('select');
+    viewSelect.append(new Option('Por corpus', 'grouped'), new Option('Lista continua', 'list'));
+    viewSelect.value = bankState.view ?? 'grouped';
+    viewSelect.addEventListener('change', () => {
+        bankState.view = viewSelect.value;
+        populate();
+    });
+    bankToolbar.append(bankField('Ordenar por', sortSelect, ''), bankField('Vista', viewSelect, ''));
+    const moreFilters = el('dialog', 'atl-bank-more atl-filter-drawer');
     moreFilters.id = 'atl-bank-more-filters';
-    moreFilters.hidden = !bankState.moreFilters;
-    const filterToggle = button('Más filtros', () => {
-        moreFilters.hidden = !moreFilters.hidden;
-        bankState.moreFilters = !moreFilters.hidden;
-        filterToggle.setAttribute('aria-expanded', String(bankState.moreFilters));
+    moreFilters.setAttribute('aria-labelledby', 'atl-filter-title');
+    const filterToggle = button('Filtros', () => {
+        moreFilters.showModal();
+        filterToggle.setAttribute('aria-expanded', 'true');
     }, 'hbtn atl-filter-toggle');
-    filterToggle.setAttribute('aria-label', 'Más filtros');
     filterToggle.setAttribute('aria-controls', moreFilters.id);
-    filterToggle.setAttribute('aria-expanded', String(!moreFilters.hidden));
+    filterToggle.setAttribute('aria-haspopup', 'dialog');
+    filterToggle.setAttribute('aria-expanded', 'false');
+    moreFilters.addEventListener('close', () => {
+        filterToggle.setAttribute('aria-expanded', 'false');
+        filterToggle.focus({ preventScroll: true });
+    });
+    const filterHeader = el('header', 'atl-filter-header');
+    const filterTitle = el('h3', '', 'Filtros');
+    filterTitle.id = 'atl-filter-title';
+    const closeFilters = button('Cerrar', () => moreFilters.close(), 'hbtn');
+    closeFilters.autofocus = true;
+    filterHeader.append(filterTitle, closeFilters);
     const filterFields = el('div', 'atl-bank-more-fields');
-    filterFields.append(bankField('Obra', filters.work, ''), bankField('Referencia', filters.reference, ''),
-        bankField('Procedencia', filters.origin, ''), bankField('Uso', filters.usage, ''));
+    filterFields.append(bankField('Autor', authorSelect, ''), bankField('Obra', filters.work, ''),
+        bankField('Referencia', filters.reference, ''));
+    const characteristics = el('div', 'atl-bank-more-fields');
+    characteristics.append(bankField('Curso', filters.course, ''), bankField('Dificultad', difficultySelect, ''));
+    const provenance = el('div', 'atl-bank-more-fields');
+    provenance.append(bankField('Procedencia', filters.origin, ''), bankField('Uso', filters.usage, ''));
     const advancedTop = el('div', 'atl-advanced-top');
     const advancedSection = (title, id, content, active) => {
         const details = el('details', 'atl-advanced-section');
@@ -121,14 +138,14 @@ export function modernizeBank(source) {
         summary.append(el('span', '', title));
         details.append(summary, content);
         bankState.advancedOpen ??= {};
-        details.open = bankState.advancedOpen[id] ?? (!matchMedia('(max-width: 550px)').matches || active);
+        details.open = bankState.advancedOpen[id] ?? active;
         details.addEventListener('toggle', () => { bankState.advancedOpen[id] = details.open; });
         return details;
     };
     const examFields = el('div', 'atl-bank-more-fields');
-    if (!dedicated) examFields.append(filters.examLabel, filters.excludeExamLabel,
-        bankField('Año de Selectividad', filters.examYear, ''), bankField('Comunidad autónoma', filters.examCommunity, ''));
-    examFields.append(bankField('Estado', filters.examProgress, ''));
+    examFields.append(bankField('Comunidad autónoma', filters.examCommunity, ''), bankField('Año', filters.examYear, ''),
+        bankField('Convocatoria', filters.examSession, ''), bankField('Modelo', filters.examModel, ''), bankField('Opción', filters.examOption, ''),
+        bankField('Estado', filters.examProgress, ''));
     const progressBar = el('div', 'atl-pau-progress');
     const pauTexts = examTexts.filter(text => selectividadMetadata(text) && !isPauModel(text));
     const doneCount = pauTexts.filter(pauIsDone).length;
@@ -143,89 +160,97 @@ export function modernizeBank(source) {
     }, 'hbtn');
     resetDone.disabled = !doneCount;
     progressBar.append(progressSummary, resetDone);
-    (administration ? bankActions : examFields).append(progressBar);
-    advancedTop.append(advancedSection(dedicated ? 'Progreso de Selectividad' : 'Selectividad', 'pau', examFields,
-        Boolean(bankState.exam || bankState.excludeExam || bankState.examYear || bankState.examCommunity || bankState.examProgress)),
-        advancedSection('Obra, procedencia y uso', 'origin', filterFields, Boolean(bankState.work || bankState.reference || bankState.origin || bankState.usage)));
-    moreFilters.append(advancedTop);
-    const filterChips = el('div', 'grammar-chips atl-bank-active-tags');
-    filterChips.setAttribute('aria-label', 'Etiquetas de filtro activas');
-` + source.slice(to);
-  replace('    bank.append(bankToolbar, filters.panel);', `    const shortcuts = el('div', 'grammar-chips atl-bank-tag-shortcuts');
-    shortcuts.setAttribute('aria-label', 'Etiquetas usadas en el banco');
-    const counts = new Map();
-    for (const text of scopedTexts) for (const id of text.tagIds) counts.set(id, (counts.get(id) ?? 0) + 1);
-    const frequent = catalogue.filter(tag => counts.has(tag.id) && bankTagVisible(tag.id) && !isInfinitiveTag(tag.id)).sort((a, b) =>
-        Number(b.kind === 'custom') - Number(a.kind === 'custom') ||
-        counts.get(b.id) - counts.get(a.id) || bankCollator.compare(a.label, b.label)).slice(0, 5);
-    const quickTags = new Map();
-    for (const item of frequent) {
-        const chip = button(item.label + ' · ' + counts.get(item.id), () => filters.toggleTag(item.id), 'grammar-chip atl-bank-tag-chip');
-        chip.dataset.group = GRAMMAR_GROUP_IDS.find(group => matchesGrammarTag(item.id, group, catalogue)) ?? 'custom';
-        chip.setAttribute('aria-label', 'Ver textos con «' + item.label + '»');
-        quickTags.set(item.id, chip);
-        shortcuts.append(chip);
-    }
-    const quick = el('div', 'atl-bank-quick-tags');
-    quick.hidden = !frequent.length;
-    quick.append(el('span', 'atl-quick-label', 'Etiquetas frecuentes'), shortcuts);
-    const grammarBlock = el('section', 'atl-advanced-grammar');
-    const grammarTitle = el('h5', 'atl-facet-heading', 'Gramática');
-    grammarBlock.append(grammarTitle, filters.panel);
-    moreFilters.append(grammarBlock);
-    const showResults = button('Ver resultados', () => {
-        moreFilters.hidden = true;
-        bankState.moreFilters = false;
-        filterToggle.setAttribute('aria-expanded', 'false');
-        filterToggle.focus({ preventScroll: true });
-        resultsHeader.scrollIntoView({ block: 'nearest' });
-    }, 'hbtn atl-show-results');
-    moreFilters.append(showResults);
-    const searchPanel = el('div', 'atl-bank-search-panel');
-    searchPanel.append(bankToolbar);
-    searchPanel.hidden = administration;
-    bank.append(searchPanel);`);
-  replace('    bank.append(bankResultCount);', `    const resultsHeader = el('div', 'atl-bank-results-header');
-    const filterCount = el('span', 'atl-filter-count');
-    filterCount.textContent = '0';
-    filterCount.setAttribute('aria-hidden', 'true');
-    filterToggle.replaceChildren(el('span', '', 'Más filtros'), filterCount);
-    const filterTools = el('div', 'atl-filter-tools');
-    const examShortcut = button('Solo Selectividad', () => {
-        filters.setExamMode(filters.read().exam ? 'all' : 'only');
-    }, 'hbtn atl-exam-shortcut');
-    const excludeExamShortcut = button('Excluir Selectividad', () => {
-        filters.setExamMode(filters.read().excludeExam ? 'all' : 'exclude');
-    }, 'hbtn atl-filter-switch');
-    excludeExamShortcut.setAttribute('aria-label', 'Excluir Selectividad');
-    excludeExamShortcut.setAttribute('aria-pressed', String(filters.read().excludeExam));
-    examShortcut.setAttribute('aria-label', 'Solo Selectividad');
-    examShortcut.setAttribute('aria-pressed', String(filters.read().exam));
-    filterTools.setAttribute('aria-label', 'Controles de filtrado');
-    examShortcut.classList.add('atl-filter-switch');
-    resetBankFilters.classList.add('atl-filter-reset');
-    if (!dedicated) filterTools.append(examShortcut, excludeExamShortcut);
-    filterTools.append(filterToggle, resetBankFilters);
+    maintenance.append(progressBar);
+    advancedTop.append(advancedSection('Gramática', 'grammar', filters.panel, Boolean(bankState.tags.length || bankState.includePending)),
+        advancedSection('Autor, obra y referencia', 'bibliography', filterFields, Boolean(bankState.author !== 'all' || bankState.work || bankState.reference)),
+        advancedSection('Selectividad', 'pau', examFields, Boolean(bankState.examYear || bankState.examCommunity || bankState.examProgress || bankState.examSession || bankState.examModel || bankState.examOption)),
+        advancedSection('Características del texto', 'characteristics', characteristics, Boolean(bankState.course || bankState.difficulty)),
+        advancedSection('Procedencia y uso', 'origin', provenance, Boolean(bankState.origin || bankState.usage)));
+    moreFilters.append(filterHeader, advancedTop);
     if (dedicated) {
         const archive = el('details', 'atl-exam-archive');
         archive.append(el('summary', '', 'Archivo por comunidades'));
-        archive.open = Boolean(bankState.archiveOpen);
-        archive.addEventListener('toggle', () => { bankState.archiveOpen = archive.open; });
         const list = el('div', 'atl-exam-community-list');
         for (const option of [...filters.examCommunity.options].slice(1)) {
-            const browse = button(option.label, () => {
+            list.append(button(option.label, () => {
                 filters.examCommunity.value = option.value;
-                populate();
+                filters.examCommunity.dispatchEvent(new Event('change'));
                 filters.examCommunity.focus({ preventScroll: true });
-                searchPanel.scrollIntoView({ block: 'start' });
-            }, 'hbtn');
-            list.append(browse);
+            }, 'hbtn'));
         }
         archive.append(list);
-        bank.insertBefore(archive, searchPanel);
+        examFields.append(archive);
     }
+    const filterChips = el('div', 'grammar-chips atl-bank-active-tags');
+    filterChips.setAttribute('aria-label', 'Filtros activos');
+    filterChips.addEventListener('click', event => {
+        if (event.target.closest('button')) filterToggle.focus({ preventScroll: true });
+    });
+` + source.slice(to);
+  replace('    const refreshResults = () => {', `    let refreshAfterActions = false;
+    bank.addEventListener('toggle', event => {
+        if (!refreshAfterActions || !event.target.matches('.atl-actions') || bank.querySelector('.atl-actions[open]')) return;
+        refreshAfterActions = false;
+        refreshResults();
+    }, true);
+    const refreshResults = () => {`);
+  replace('            if (activePointers.size) { refreshResults(); return; }', `            if (bank.querySelector('.atl-actions[open]')) {
+                refreshAfterActions = true;
+                return;
+            }
+            if (activePointers.size) { refreshResults(); return; }`);
+  replace('        if (activePointers.size) refreshResults(); else populate();', '        refreshResults();');
+  replace('    refreshBankUses = () => { if (bank.isConnected && bankState.usage) populate(); };',
+    '    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };');
+  replace('    bankToolbar.append(resetBankFilters);', '');
+  replace("    const showBank = view === 'banco';", `    const showBank = view === 'banco';
+    if (!showBank) bankView?.querySelector('.atl-filter-drawer[open]')?.close();`);
+  replace("            bankView.querySelector('[aria-current=\"page\"]').focus({ preventScroll: true });",
+    "            bankView.querySelector('.atl-management summary')?.focus({ preventScroll: true });");
+  replace("        sortSelect.value = defaultSort;\n        difficultySelect.value = '';",
+    "        difficultySelect.value = '';");
+  replace("        search.value = '';\n        authorSelect.value = 'all';", "        authorSelect.value = 'all';");
+  replace("        resetBankFilters.disabled = !isFiltered && sortSelect.value === defaultSort && criteria.mode === 'all';",
+    "        resetBankFilters.disabled = !filterChips.childElementCount;");
+  replace("    bankHeading.append(bankHeadingCopy, el('span', 'cuaderno-bank-total', scopedTexts.length + (scopedTexts.length === 1 ? ' texto distinto' : ' textos distintos')));",
+    "    bankHeading.append(bankHeadingCopy);");
+
+  replace('    bank.append(bankToolbar, filters.panel);', `    const showResults = button('Ver resultados', () => moreFilters.close(), 'hbtn primary');
+    const filterFooter = el('footer', 'atl-filter-footer');
+    filterFooter.append(resetBankFilters, showResults);
+    moreFilters.append(filterFooter);
+    const searchPanel = el('div', 'atl-bank-search-panel');
+    searchPanel.append(bankToolbar);
+    bank.append(searchPanel, moreFilters);`);
+  replace('    bank.append(bankResultCount);', `    const resultsHeader = el('div', 'atl-bank-results-header');
+    const filterCount = el('span', 'atl-filter-count');
+    filterCount.setAttribute('aria-hidden', 'true');
+    filterToggle.replaceChildren(el('span', '', 'Filtros'), filterCount);
+    const filterTools = el('div', 'atl-filter-tools');
+    const corpusOptions = el('div', 'atl-corpus-options');
+    corpusOptions.setAttribute('role', 'group');
+    corpusOptions.setAttribute('aria-label', 'Corpus');
+    const corpusButtons = new Map();
+    for (const [mode, label] of [['all', 'Todos'], ['only', 'Selectividad'], ['exclude', 'No PAU']]) {
+        const option = button(label, () => filters.setExamMode(mode), 'hbtn');
+        corpusButtons.set(mode, option);
+        corpusOptions.append(option);
+    }
+    resetBankFilters.textContent = 'Limpiar filtros';
+    resetBankFilters.classList.add('atl-filter-reset');
+    if (!dedicated) filterTools.append(corpusOptions);
+    filterTools.append(filterToggle);
     resultsHeader.append(bankResultCount);
-    searchPanel.append(filterTools, quick, filterChips, moreFilters, resultsHeader);`);
+    searchPanel.append(filterTools, filterChips, resultsHeader);`);
+  replace("        } else if (dedicated) {\n            appendBankSection('Textos de Selectividad', matching);",
+    "        } else if (viewSelect.value === 'list') {\n            appendBankSection('Resultados', matching);\n        } else if (dedicated) {\n            appendBankSection('Textos de Selectividad', matching);");
+  replace("        selectedButton.textContent = isFiltered ? 'Seleccionar resultados (' + matching.length + ')' :\n            'Seleccionar todo el banco (' + matching.length + ')';",
+    "        selectedButton.textContent = 'Seleccionar resultados (' + matching.length + ')';");
+  replace("        const isFiltered = Boolean(search.value.trim() || difficultySelect.value || criteria.work || criteria.reference.trim() || criteria.origin || criteria.usage || criteria.course || criteria.exam || criteria.excludeExam || criteria.examYear || criteria.examCommunity || criteria.examProgress || criteria.examSession || criteria.examModel ||\n            criteria.tags.length || criteria.includePending) || authorSelect.value !== 'all';", "");
+  replace('examSession, examModel, infTime, infVoice } = filters.read();', 'examSession, examModel, examOption, infTime, infVoice } = filters.read();');
+  replace('            if (examSession || examModel) {', '            if (examSession || examModel || examOption) {');
+  replace("                if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;",
+    "                if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;\n                if (examOption && metadata?.option !== examOption) return false;");
   replace('    bank.append(bulk);', '    resultsHeader.append(bulk);');
   replace(`    bulk.append(el('p', 'small muted', 'Selecciona los resultados de la búsqueda o marca textos individuales. ' +
         'Los cuadernos editoriales no se borrarán. Los textos de cuadernos históricos están protegidos.'));`, '');
@@ -238,16 +263,27 @@ export function modernizeBank(source) {
     '            selectedForRemoval.add(text.id);');
   replace("            selection.append(checkbox, el('span', '', 'Seleccionar'));", '            selection.append(checkbox);');
 
-  replace("    const bulk = el('div', 'cuaderno-bank-bulk');", `    const bulk = el('details', 'cuaderno-bank-bulk');
-    const bulkHeading = el('summary', '', 'Gestionar selección');`);
+  replace("    const bulk = el('div', 'cuaderno-bank-bulk');", `    const bulk = el('div', 'cuaderno-bank-bulk');
+    const bulkHeading = button('Seleccionar', () => {
+        bankState.selecting = !bankState.selecting;
+        bank.dataset.selecting = String(bankState.selecting);
+        bulkHeading.setAttribute('aria-pressed', String(bankState.selecting));
+        bulkActions.hidden = !bankState.selecting;
+        if (!bankState.selecting) selectedForRemoval.clear();
+        updateSelection();
+    }, 'hbtn');
+    bulkHeading.setAttribute('aria-pressed', String(Boolean(bankState.selecting)));
+    bank.dataset.selecting = String(Boolean(bankState.selecting));
+    bank.dataset.phaseOne = 'true';`);
   replace('    bulk.append(selectedButton, deselect, removeSelected, selectionCount);', `    const bulkActions = el('div', 'atl-bank-action-group');
     const exportSelected = button('Exportar textos seleccionados', () =>
         window.parent.atlExportSelectedTexts([...selectedForRemoval]), 'hbtn');
     exportSelected.disabled = true;
     window.atlBankExportScope = administration ? undefined : () => ({ selected: [...selectedForRemoval], filtered: currentResults().map(text => text.id) });
     bulkActions.append(selectedButton, deselect, removeSelected, exportSelected, selectionCount);
+    bulkActions.hidden = !bankState.selecting;
     bulk.append(bulkHeading, bulkActions);`);
-  replace('        removeSelected.disabled = selectedForRemoval.size === 0;', `        bulkHeading.textContent = selectedForRemoval.size ? 'Gestionar selección · ' + selectedForRemoval.size : 'Gestionar selección';
+  replace('        removeSelected.disabled = selectedForRemoval.size === 0;', `        bulkHeading.textContent = bankState.selecting ? 'Salir de la selección' : 'Seleccionar';
         exportSelected.disabled = selectedForRemoval.size === 0;
         exportSelected.textContent = 'Exportar textos seleccionados (' + selectedForRemoval.size + ')';
         const protectedSelection = [...selectedForRemoval].some(id => protectedIds.has(id));
@@ -257,8 +293,11 @@ export function modernizeBank(source) {
             const actions = el('div', 'atl-bank-card-actions');
             const tagAction = button('Etiquetar', () => openFromList(restoreFocus => tagBankText(text, restoreFocus, navigation)), 'tbtn sm');
             tagAction.setAttribute('aria-label', 'Etiquetar «' + text.title + '»');
-            const readAction = button('Leer', openReader, 'tbtn sm');
-            readAction.setAttribute('aria-label', 'Leer «' + text.title + '»');
+            const use = actionDisclosure('Usar', 'atl-card-use');
+            use.panel.append(button('Usar como examen', () => useBankText(text, 'examinator'), 'tbtn sm'),
+                button('Usar para cuaderno', () => useBankText(text, 'cuadernos'), 'tbtn sm'));
+            const more = actionDisclosure('⋯', 'atl-card-more');
+            more.summary.setAttribute('aria-label', 'Acciones de «' + text.title + '»');
             if (selectividadMetadata(text) && !isPauModel(text)) {
                 const done = el('input');
                 done.type = 'checkbox';
@@ -278,7 +317,12 @@ export function modernizeBank(source) {
                 });
                 actions.append(doneLabel);
             }
-            actions.append(readAction, button('Usar como examen', () => useBankText(text, 'examinator'), 'tbtn sm'),\n                button('Usar para cuaderno', () => useBankText(text, 'cuadernos'), 'tbtn sm'));\n            if (!selectividadMetadata(text)) actions.append(tagAction);\n            actions.append(selection);
+            more.panel.append(button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'));
+            if (!selectividadMetadata(text)) {
+                more.panel.append(button('Editar ficha', () => openFromList(restoreFocus => openBankTextEditor(text, restoreFocus, navigation)), 'tbtn sm'), tagAction);
+                if (!protectedIds.has(text.id)) more.panel.append(button('Eliminar del banco', () => removeBankText(text), 'tbtn sm'));
+            }
+            actions.append(use.menu, more.menu, selection);
             footer.append(actions);`);
   replace("                if (item) chips.append(el('span', 'grammar-chip', item.label));", `                if (item) {
                     const chip = button(item.label, () => filters.toggleTag(id), 'grammar-chip atl-bank-tag-chip');
@@ -288,10 +332,10 @@ export function modernizeBank(source) {
                     chips.append(chip);
                 }`);
   replace('            row.append(chips);', '            footer.prepend(chips);\n            row.append(footer);');
-  replace('        const isFiltered = Boolean(search.value.trim()', `        filters.refresh();
+  replace('        if (criteria.usage && !usesReady) {', `        filters.refresh();
         filterChips.replaceChildren();
-        examShortcut.setAttribute('aria-pressed', String(criteria.exam));
-        excludeExamShortcut.setAttribute('aria-pressed', String(criteria.excludeExam));
+        const corpusMode = criteria.exam ? 'only' : criteria.excludeExam ? 'exclude' : 'all';
+        for (const [mode, option] of corpusButtons) option.setAttribute('aria-pressed', String(mode === corpusMode));
         searchClear.hidden = !search.value;
         const clearFacet = (label, control, value) => {
             const chip = button(label + ' ×', () => {
@@ -316,6 +360,7 @@ export function modernizeBank(source) {
         activeSelect(filters.examProgress, 'Estado PAU');
         activeSelect(filters.examSession, 'Convocatoria');
         activeSelect(filters.examModel, 'Modelo');
+        activeSelect(filters.examOption, 'Opción');
         if (criteria.reference.trim()) clearFacet('Referencia: ' + criteria.reference.trim(), filters.reference, '');
         if (criteria.exam) clearFacet('Solo Selectividad', filters.examLabel.querySelector('input'), '');
         if (criteria.excludeExam) clearFacet('Excluir Selectividad', filters.excludeExamLabel.querySelector('input'), '');
@@ -328,13 +373,6 @@ export function modernizeBank(source) {
             filterChips.append(chip);
         }
         if (criteria.mode !== 'all') clearFacet('Coincidencia: alguna etiqueta', filters.panel.querySelector('#atl-grammar-match'), 'all');
-        const advancedCount = [criteria.work, criteria.reference.trim(), criteria.origin, criteria.usage,
-            criteria.examYear, criteria.examCommunity, criteria.examProgress, criteria.examSession, criteria.examModel, criteria.includePending, criteria.mode !== 'all', ...criteria.tags].filter(Boolean).length;
-        filterCount.textContent = String(advancedCount);
-        filterCount.dataset.empty = String(!advancedCount);
-        filterToggle.dataset.hasFilters = String(advancedCount > 0);
-        filterToggle.title = advancedCount ? advancedCount + ' filtros avanzados activos' : 'Sin filtros avanzados activos';
-        for (const [id, chip] of quickTags) chip.setAttribute('aria-pressed', String(criteria.tags.includes(id)));
         for (const id of criteria.tags) {
             const item = catalogue.find(tag => tag.id === id);
             if (!item) continue;
@@ -344,7 +382,92 @@ export function modernizeBank(source) {
             chip.setAttribute('aria-label', 'Quitar filtro «' + label + '»');
             filterChips.append(chip);
         }
-        const isFiltered = Boolean(search.value.trim()`);
+        filterCount.textContent = String(filterChips.childElementCount);
+        filterToggle.setAttribute('aria-label', 'Filtros (' + filterChips.childElementCount + ' activos)');
+        if (criteria.usage && !usesReady) {`);
+  replace('function renderBank() {', `function actionDisclosure(label, className) {
+    const menu = el('details', 'atl-actions ' + className);
+    const summary = el('summary', 'hbtn', label);
+    const panel = el('div', 'atl-actions-panel');
+    menu.append(summary, panel);
+    menu.setAttribute('name', 'atl-action-disclosure');
+    menu.addEventListener('focusout', event => {
+        if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+    });
+    menu.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || !menu.open) return;
+        event.stopPropagation();
+        menu.open = false;
+        summary.focus();
+    });
+    panel.addEventListener('click', event => {
+        if (!event.target.closest('button')) return;
+        if (panel.contains(document.activeElement)) summary.focus({ preventScroll: true });
+        menu.open = false;
+    });
+    return { menu, summary, panel };
+}
+function renderBank() {`);
+  replace("            read.addEventListener('click', () => selectividadMetadata(text) ? openReader() : openFromList(restoreFocus => openBankTextEditor(text, restoreFocus, navigation)));",
+    "            read.addEventListener('click', () => openReader());");
+  replace("            read.title = selectividadMetadata(text) ? 'Consultar ficha de Selectividad' : 'Editar ficha';",
+    "            read.title = 'Abrir ficha de lectura';\n            read.setAttribute('aria-label', 'Abrir ficha de «' + text.title + '»');");
+  replace("            titleGroup.append(el('strong', '', text.title));\n            titleGroup.append(el('span', 'cuaderno-home-text-source', source || 'Autor y obra sin indicar'));",
+    `            titleGroup.append(el('strong', 'atl-card-citation', source || text.title));
+            if (source && text.title !== source) titleGroup.append(el('span', 'cuaderno-home-text-source', text.title));`);
+  replace("            if (excerpt)\n                titleGroup.append(el('span', 'cuaderno-home-text-snippet', excerpt.slice(0, 115) + (excerpt.length > 115 ? '…' : '')));",
+    `            const origin = text.origin?.kind === 'library' ? 'Biblioteca latina' :
+                text.origin?.kind === 'own' ? 'Texto propio' : 'Procedencia sin registrar';
+            if (!label) titleGroup.append(el('span', 'atl-card-provenance', origin));
+            if (excerpt) {
+                const snippet = el('span', 'cuaderno-home-text-snippet', excerpt);
+                snippet.lang = 'la';
+                titleGroup.append(snippet);
+            }`);
+  replace("            rowSummary.append(read);", `            const words = text.latin.trim().split(/\\s+/u).filter(Boolean).length;
+            titleGroup.append(el('span', 'atl-card-word-count', words + (words === 1 ? ' palabra' : ' palabras')));
+            rowSummary.append(read);`);
+  replace("            if (remaining) chips.append(el('span', 'small muted', '+' + remaining));",
+    "            if (remaining) chips.append(button('+' + remaining + ' etiquetas', openReader, 'grammar-chip'));");
+  replace("        card.append(cover, meta);", `        card.append(cover);
+        if (edition.notebookCourse || edition.academicYear) card.append(meta);`);
+  replace("        const buttons = el('div', 'cuaderno-home-card-actions');\n        buttons.append(button('Abrir', () => openNotebook(edition.id), 'hbtn primary'), button('Hacer copia', async () => {",
+    `        const notebookActions = actionDisclosure('⋯', 'atl-notebook-actions');
+        notebookActions.summary.setAttribute('aria-label', 'Acciones de «' + edition.title + '»');
+        const buttons = notebookActions.panel;
+        buttons.append(button('Renombrar y editar datos', () => editNotebookMetadata(record), 'hbtn'),
+            button('Duplicar cuaderno', async () => {
+                await writeSource(async () => {
+                    if (!await composer.flush()) throw Error('Hay cambios pendientes de guardar.');
+                    const saved = await workspace.loadEdition(edition.id);
+                    if (!saved) throw Error('El cuaderno ya no está disponible.');
+                    const id = 'edition.copy.' + crypto.randomUUID();
+                    const timestamp = new Date().toISOString();
+                    const clone = { ...saved.edition, id, legacyNotebookId: null,
+                        title: saved.edition.title.slice(0, 190) + ' (copia)', createdAt: timestamp, updatedAt: timestamp };
+                    await workspace.commitEdition(id, 0, { command: 'ui.duplicate-notebook', targetId: id, timestamp }, () => clone);
+                    await openNotebook(id);
+                });
+            }, 'hbtn'));
+        buttons.append(button('Descargar copia del cuaderno', async () => {`);
+  replace("        buttons.append(button('Editar datos', () => editNotebookMetadata(record), 'hbtn'));\n        card.append(buttons);",
+    "        card.append(notebookActions.menu);");
+  replace("    const course = field('Curso',", "    const title = field('Título', edition.title, '', 200);\n    const course = field('Curso',");
+  replace("return { ...previous, updatedAt: timestamp, notebookCourse: course.value.trim(), academicYear: year.value.trim() };",
+    "return { ...previous, updatedAt: timestamp, title: title.value.trim() || previous.title, notebookCourse: course.value.trim(), academicYear: year.value.trim() };");
+  replace("    actions.append(button('Importar cuaderno', () => restore.click(), 'hbtn'), restore);",
+    `    const copies = actionDisclosure('Copias de seguridad', 'atl-notebook-copies');
+    copies.panel.append(button('Importar cuaderno', () => restore.click(), 'hbtn'), restore);
+    actions.append(copies.menu);`);
+  replace("    home.append(backups);", "    copies.panel.append(...[...backups.children].slice(1));");
+  replace("    const exports = el('div', 'cuaderno-header-exports');",
+    "    const exportMenu = actionDisclosure('Exportar', 'cuaderno-header-exports');");
+  replace("    exports.append(word, pdf);", "    exportMenu.panel.append(word, pdf);");
+  replace("    header.append(exports);", "    header.append(exportMenu.menu);");
+  replace("        addPanel.append(actions);", `        const add = actionDisclosure('Añadir textos', 'atl-notebook-add');
+        add.panel.append(...primary.children, ...secondary.children);
+        addPanel.append(add.menu);`);
+
   // Work on the generated tag editor alone; keep its persistence and Collatinus handlers.
   const tagStart = source.indexOf('function tagBankText(');
   const tagEnd = source.indexOf('function pasteText(', tagStart);
@@ -465,4 +588,25 @@ export function modernizeBank(source) {
     dialog.el.querySelector('.mh').insertBefore(nav, dialog.el.querySelector('.xbtn'));` + editor.slice(afterModal + "dialog.el.classList.add('atl-bank-tag-modal');".length);
   source = source.slice(0, tagStart) + editor + source.slice(tagEnd);
   return source;
+}
+
+export function placePublicQuarterlyEntry(source) {
+  const start = source.indexOf('    function openPlanner() {');
+  const end = source.indexOf('    let analysisRequest =', start);
+  if (start < 0 || end < 0) throw Error('Revisar el acceso al creador trimestral.');
+  const bankLauncher = "    if (!administration) bankActions.append(plannerButton);";
+  const localPlanner = source.slice(start, end);
+  const launcher = localPlanner.slice(0, localPlanner.indexOf(bankLauncher))
+    .replace('    function openPlanner() {', `function publicQuarterlyEntry(results) {
+    const catalogue = allGrammarTags(corpus);
+    function openPlanner() {`)
+    .replace('filtered ? currentResults() : bankTexts.filter(text => !isPauModel(text))',
+      'filtered && results ? results() : pauGroups.active.filter(text => !isPauModel(text))');
+  if (!launcher.includes('filtered && results')) throw Error('Revisar el origen de textos del creador.');
+  const access = launcher + '    return plannerButton;\n}\n';
+  source = source.slice(0, start) + '    maintenance.append(publicQuarterlyEntry(currentResults));\n' +
+    localPlanner.slice(localPlanner.indexOf(bankLauncher) + bankLauncher.length) + source.slice(end);
+  return source.replace('function renderHome() {', access + `function renderHome() {`)
+    .replace("    actions.append(copies.menu);",
+      "    actions.append(publicQuarterlyEntry(() => bankStates.general.results?.() ?? pauGroups.active), copies.menu);");
 }

@@ -1,3 +1,4 @@
+import { openActions } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 
 test('la portada de cuadernos muestra tarjetas y conserva los datos académicos', async ({ page }) => {
@@ -11,8 +12,9 @@ test('la portada de cuadernos muestra tarjetas y conserva los datos académicos'
   await page.reload();
   const card = frame.locator('.cuaderno-home-card').filter({ hasText: 'Lecturas de prueba' });
   await expect(card.getByText('0 textos', { exact: true })).toBeVisible();
-  await expect(card.getByText('Sin especificar', { exact: true })).toHaveCount(2);
-  await card.getByRole('button', { name: 'Editar datos' }).click();
+  await expect(card.getByText('Sin especificar', { exact: true })).toHaveCount(0);
+  await openActions(card, 'atl-notebook-actions');
+  await card.getByRole('button', { name: 'Renombrar y editar datos' }).click();
   const modal = frame.locator('.modal').last();
   await modal.getByRole('textbox', { name: 'Curso', exact: true }).fill('2.º de Bachillerato');
   await modal.getByRole('textbox', { name: 'Curso académico', exact: true }).fill('2026-2027');

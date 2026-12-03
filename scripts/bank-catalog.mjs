@@ -89,6 +89,11 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   examModel.append(new Option('Todos los modelos', ''), new Option('Examen oficial', 'Examen oficial'),
     new Option('Modelo sin indicar', unknownSelectividad));
   examModel.value = state.examModel ?? '';
+  const examOption = element('select');
+  const options = [...new Set(exams.map(exam => exam.option).filter(Boolean))].sort(compare);
+  examOption.append(new Option('Todas las opciones', ''),
+    ...options.map(option => new Option('Opción ' + option, option)));
+  examOption.value = state.examOption ?? '';
   const examProgress = element('select');
   examProgress.setAttribute('aria-label', 'Filtrar por estado de Selectividad');
   examProgress.append(new Option('Todos los estados', ''), new Option('Hechos', 'done'), new Option('Por hacer', 'todo'));
@@ -111,13 +116,13 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     exam.checked = mode === 'only';
     excludeExam.checked = mode === 'exclude';
     // Year and community refer exclusively to PAU; excluding PAU clears them.
-    if (excludeExam.checked) examYear.value = examCommunity.value = examProgress.value = examSession.value = examModel.value = '';
+    if (excludeExam.checked) examYear.value = examCommunity.value = examProgress.value = examSession.value = examModel.value = examOption.value = '';
     onChange();
   }
-  if (excludeExam.checked) examYear.value = examCommunity.value = examProgress.value = examSession.value = examModel.value = '';
+  if (excludeExam.checked) examYear.value = examCommunity.value = examProgress.value = examSession.value = examModel.value = examOption.value = '';
   exam.addEventListener('change', () => setExamMode(exam.checked ? 'only' : 'all'));
   excludeExam.addEventListener('change', () => setExamMode(excludeExam.checked ? 'exclude' : 'all'));
-  for (const control of [examYear, examCommunity, examProgress, examSession, examModel]) control.addEventListener('change', () => {
+  for (const control of [examYear, examCommunity, examProgress, examSession, examModel, examOption]) control.addEventListener('change', () => {
     if (control.value) excludeExam.checked = false;
     onChange();
   });
@@ -160,15 +165,53 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     list.append(section);
   }
   const compareLabels = (a, b) => compare(a.label, b.label);
+  const tagsById = new Map(catalogue.map(tag => [tag.id, tag]));
+  const taggedTexts = new Map();
+  for (const text of texts) {
+    for (const id of text.tagIds) {
+      // Count a passage once per ancestor even when it carries several subtypes.
+      let tag = tagsById.get(id);
+      const seen = new Set();
+      while (tag && !seen.has(tag.id)) {
+        seen.add(tag.id);
+        if (!taggedTexts.has(tag.id)) taggedTexts.set(tag.id, new Set());
+        taggedTexts.get(tag.id).add(text.id);
+        tag = tagsById.get(tag.parentId);
+      }
+    }
+  }
+  const subgroups = new Map();
+  function tagContainer(id, group) {
+    const tag = tagsById.get(id);
+    if (!tag || id === group || !matchesGrammarTag(id, group, catalogue)) return groups.get(group).options;
+    if (!subgroups.has(id)) {
+      const section = element('details', { className: 'atl-tag-subgroup' });
+      section.append(element('summary', { textContent: tag.label }));
+      section.open = state.grammarOpen[id] ?? state.tags.some(active => matchesGrammarTag(active, id, catalogue));
+      section.addEventListener('toggle', () => {
+        if (!tagQuery.value.trim() && !beforeSearch) state.grammarOpen[id] = section.open;
+      });
+      tagContainer(tag.parentId, group).append(section);
+      subgroups.set(id, section);
+    }
+    return subgroups.get(id);
+  }
   for (const tag of catalogue.filter(tag => bankTagVisible(tag.id) && !isInfinitiveTag(tag.id)).sort(compareLabels)) {
     const check = element('input', { type: 'checkbox', value: tag.id, checked: state.tags.includes(tag.id) });
     const row = element('label', { className: 'atl-tag-option' });
+    const count = taggedTexts.get(tag.id)?.size ?? 0;
+    const tally = element('span', { className: 'atl-tag-text-count', textContent: String(count) });
+    tally.id = 'atl-tag-count-' + tag.id;
+    tally.setAttribute('aria-label', count + ' textos con etiqueta confirmada');
+    check.setAttribute('aria-describedby', tally.id);
     row.append(check, element('span', { textContent: tag.label }));
-    const parent = catalogue.find(item => item.id === tag.parentId);
+    const parent = tagsById.get(tag.parentId);
     selections.set(tag.id, { check, row, terms: foldLatin([tag.label, parent?.label ?? ''].join(' ')) });
     check.addEventListener('change', onChange);
     const group = GRAMMAR_GROUP_IDS.find(id => matchesGrammarTag(tag.id, id, catalogue)) ?? 'custom';
-    groups.get(group).options.append(row);
+    tagContainer(tag.parentId, group).append(row);
+    row.append(tally);
+    check.setAttribute('aria-label', tag.label);
   }
   const infinitive = element('input', { type: 'checkbox', checked: state.tags.includes(infinitiveId) });
   const infinitiveLabel = element('label', { className: 'atl-tag-option' });
@@ -191,6 +234,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   };
   infGroup.append(infinitiveLabel, facetLabel('Tiempo', infTime), facetLabel('Voz', infVoice));
   groups.get('gram.formas').options.prepend(infGroup);
+  const disclosures = [...[...groups.values()].map(({section}) => section), ...subgroups.values()];
   function updateInfinitive() {
     infTime.disabled = infVoice.disabled = !infinitive.checked;
     if (!infinitive.checked) infTime.value = infVoice.value = '';
@@ -201,7 +245,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   list.append(noTags);
   const findTags = () => {
     const query = foldLatin(tagQuery.value.trim());
-    if (query && !beforeSearch) beforeSearch = new Map([...groups].map(([id, {section}]) => [id, section.open]));
+    if (query && !beforeSearch) beforeSearch = new Map(disclosures.map(section => [section, section.open]));
     const infTerms = foldLatin('forma de infinitivo tiempo voz ' + infinitiveTenses.join(' ') + ' ' + infinitiveVoices.join(' '));
     infGroup.hidden = !query.split(/\s+/u).every(term => infTerms.includes(term));
     let found = !infGroup.hidden;
@@ -209,10 +253,10 @@ export function createBankFilters(texts, catalogue, state, onChange) {
       row.hidden = !terms.includes(query);
       found ||= !row.hidden;
     }
-    for (const [id, { section, options }] of groups) {
-      section.hidden = !(id === 'gram.formas' && !infGroup.hidden) && !Array.from(options.children).some(row => row.matches('.atl-tag-option:not([hidden])'));
+    for (const section of disclosures) {
+      section.hidden = !section.querySelector('.atl-tag-option:not([hidden]):not(.atl-infinitive-filters *), .atl-infinitive-filters:not([hidden])');
       if (query && !section.hidden) section.open = true;
-      else if (!query && beforeSearch) section.open = beforeSearch.get(id);
+      else if (!query && beforeSearch) section.open = beforeSearch.get(section);
     }
     if (!query) beforeSearch = null;
     noTags.hidden = found;
@@ -225,8 +269,8 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   const expand = element('button', { type: 'button', className: 'hbtn', textContent: 'Desplegar todas' });
   const collapse = element('button', { type: 'button', className: 'hbtn', textContent: 'Plegar todas' });
   const clear = element('button', { type: 'button', className: 'hbtn', textContent: 'Limpiar etiquetas' });
-  expand.addEventListener('click', () => { for (const {section} of groups.values()) if (!section.hidden) section.open = true; });
-  collapse.addEventListener('click', () => { for (const {section} of groups.values()) section.open = false; });
+  expand.addEventListener('click', () => { for (const section of disclosures) if (!section.hidden) section.open = true; });
+  collapse.addEventListener('click', () => { for (const section of disclosures) section.open = false; });
   clear.addEventListener('click', () => {
     for (const {check} of selections.values()) check.checked = false;
     infinitive.checked = false;
@@ -240,7 +284,8 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     for (const [id, {section, options, counter}] of groups) {
       const controls = [...options.querySelectorAll('input[type="checkbox"]')];
       const count = controls.filter(check => check.checked).length;
-      counter.textContent = count ? count + ' / ' + controls.length : String(controls.length);
+      const passages = taggedTexts.get(id)?.size ?? 0;
+      counter.textContent = count ? count + ' activas · ' + passages + ' textos' : passages + ' textos';
       counter.dataset.selected = String(Boolean(count));
       section.dataset.selected = String(Boolean(count));
     }
@@ -254,7 +299,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     const tags = [...selections.values()].flatMap(({ check }) => check.checked ? [check.value] : []);
     if (infinitive.checked) tags.push(infinitiveId);
     return { infTime: infTime.value, infVoice: infVoice.value, work: work.value, reference: reference.value, origin: origin.value,
-      course: course.value, usage: usage.value, exam: exam.checked, excludeExam: excludeExam.checked, examYear: examYear.value, examCommunity: examCommunity.value, examProgress: examProgress.value, examSession: examSession.value, examModel: examModel.value, mode: mode.value, tags, includePending: pending.checked };
+      course: course.value, usage: usage.value, exam: exam.checked, excludeExam: excludeExam.checked, examYear: examYear.value, examCommunity: examCommunity.value, examProgress: examProgress.value, examSession: examSession.value, examModel: examModel.value, examOption: examOption.value, mode: mode.value, tags, includePending: pending.checked };
   }
   function reset() {
     work.value = '';
@@ -266,7 +311,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     excludeExam.checked = false;
     examYear.value = '';
     examCommunity.value = '';
-    examProgress.value = examSession.value = examModel.value = '';
+    examProgress.value = examSession.value = examModel.value = examOption.value = '';
     mode.value = 'all';
     pending.checked = false;
     infinitive.checked = false;
@@ -300,7 +345,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     const voice = second || (infinitiveVoices.includes(first) ? first : '');
     return infinitive.checked && infTime.value === tense && infVoice.value === voice;
   }
-  return { panel, work, reference, origin, course, usage, examLabel, excludeExamLabel, examYear, examCommunity, examProgress, examSession, examModel, setExamMode, read, reset, toggleTag, isActive, refresh };
+  return { panel, work, reference, origin, course, usage, examLabel, excludeExamLabel, examYear, examCommunity, examProgress, examSession, examModel, examOption, setExamMode, read, reset, toggleTag, isActive, refresh };
 }
 
 export function appendDuplicateCards(target, pairs, sources, { kindLabel, sourceReference, referencedIn, passage, edit }) {

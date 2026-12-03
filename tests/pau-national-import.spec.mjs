@@ -1,3 +1,4 @@
+import { openBankAdd } from './scrinium-ui.mjs';
 import { expect,test } from './isolated-bank.mjs';
 import { examPdf } from './fixtures/pau-national-pdf.mjs';
 
@@ -14,9 +15,9 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
+  await openBankAdd(bank);
   const picker=bank.getByRole('button',{name:'Importar PDF · Selectividad',exact:true});
   async function upload(){
-    await bank.getByRole('button',{name:'Importación y administración'}).click();
     const chooser=page.waitForEvent('filechooser');
     await picker.click();
     await (await chooser).setFiles([
@@ -30,7 +31,6 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
   async function save(modal){
     await modal.getByRole('button',{name:'Guardar fichas seleccionadas'}).click();
     await expect(modal).toBeHidden();
-    await bank.getByRole('button',{name:'Banco general',exact:true}).click();
   }
   const modal=await upload();
   const automatic=modal.locator('section.atl-pau-pair').filter({hasText:'automatico.pdf'});
@@ -57,7 +57,7 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
   await expect(reader.locator('.atl-reader-latin')).toContainText('Puer aquam portat');
   await expect(reader.getByRole('button',{name:'Editar ficha',exact:true})).toBeHidden();
   await reader.getByRole('button',{name:'Volver al listado'}).click();
-  await bank.getByRole('button',{name:'Excluir Selectividad',exact:true}).click();
+  await bank.getByRole('button',{name:'No PAU',exact:true}).click();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(0);
 
   await page.getByRole('tab',{name:'Examinator'}).click();
@@ -115,8 +115,8 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
 test('lote rechaza un HTML renombrado y avisa de copias idénticas',async({page})=>{
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
-  await frame.getByRole('button',{name:'Importación y administración'}).click();
   const chooser=page.waitForEvent('filechooser');
+  await openBankAdd(frame);
   await frame.getByRole('button',{name:'Importar PDF · Selectividad',exact:true}).click();
   await (await chooser).setFiles([
     {name:'examen.pdf',mimeType:'application/pdf',buffer:explicit},
@@ -155,8 +155,9 @@ test('el importador nacional lee el primer PDF después de preparar la PWA sin r
     offline=true;
     await page.reload();
     const frame=page.frameLocator('#panel-cuaderno iframe');
-    await frame.getByRole('button',{name:'Importación y administración'}).click();
     const chooser=page.waitForEvent('filechooser');
+    await openBankAdd(frame);
+    await openBankAdd(frame);
     await frame.getByRole('button',{name:'Importar PDF · Selectividad',exact:true}).click();
     await (await chooser).setFiles({name:'sin-red.pdf',mimeType:'application/pdf',buffer:explicit});
     const modal=frame.locator('.modal').last();
@@ -168,8 +169,8 @@ test('el importador nacional lee el primer PDF después de preparar la PWA sin r
 test('un PDF histórico abre la revisión manual y ofrece propuestas a petición',async({page})=>{
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
-  await frame.getByRole('button',{name:'Importación y administración'}).click();
   const chooser=page.waitForEvent('filechooser');
+  await openBankAdd(frame);
   await frame.getByRole('button',{name:'Importar PDF · Selectividad',exact:true}).click();
   await (await chooser).setFiles({name:'historico.pdf',mimeType:'application/pdf',buffer:examPdf([
     'Universidad de Oviedo','Convocatoria ordinaria 2024','LATÍN II',

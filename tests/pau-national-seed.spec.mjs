@@ -1,3 +1,4 @@
+import { openNotebookAdd } from './scrinium-ui.mjs';
 import { expect, test } from '@playwright/test';
 import { isolateAnalysis } from './isolated-analysis.mjs';
 
@@ -171,6 +172,7 @@ test('agrupa una antigua importación PAU sin borrar su nota, su identificador n
   await page.getByRole('tab',{name:'Cuadernos'}).click();
   page.once('dialog',dialog=>dialog.accept('Cuaderno de agrupación PAU'));
   await frame.getByRole('button',{name:'Nuevo cuaderno',exact:true}).click();
+  await openNotebookAdd(frame);
   await frame.getByRole('button',{name:'Banco propio',exact:true}).click();
   const chooser=frame.locator('.original-bank-picker');
   await chooser.getByRole('searchbox',{name:'Buscar textos guardados'}).fill('Importación docente anterior');

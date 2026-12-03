@@ -1,3 +1,4 @@
+import { closeBankFilters, editBankCard, openActions, openBankAdd, openBankFilters, openBankManagement, openNotebookAdd, selectBankFilter, tagBankCard } from './scrinium-ui.mjs';
 import {isolateAnalysis} from './isolated-analysis.mjs';
 import { expect, test, isolateBank } from './isolated-bank.mjs';
 
@@ -59,8 +60,9 @@ test('arrancan los tres módulos reales y se conserva el editor al cambiar de pe
   const notebookFrame = page.locator('#panel-cuaderno iframe');
   const notebook = notebookFrame.contentFrame();
   const bank = notebook.getByRole('region', { name: 'Banco de textos propios' });
-  await bank.getByRole('button', { name: 'Importación y administración' }).click();
-  await expect(bank.getByRole('button', { name: 'Importar Word al banco' })).toBeVisible();
+  await openBankAdd(bank);
+  await expect(bank.getByRole('button', { name: 'Importar Word o TXT' })).toBeVisible();
+  await openBankManagement(bank);
   await expect(bank.getByRole('button', { name: 'Auditar textos repetidos' })).toBeVisible();
   await expect(notebook.getByRole('heading', { name: 'Mis cuadernos' })).toBeHidden();
   await expect(notebook.getByRole('button', { name: 'Nuevo cuaderno', exact: true, includeHidden: true })).toBeHidden();
@@ -89,12 +91,12 @@ test('el banco conserva la búsqueda al cambiar de pestaña y permite guardar te
   await page.goto(path);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
   const bank = notebook.getByRole('region', { name: 'Banco de textos propios' });
-  await bank.getByRole('button', { name: 'Importación y administración' }).click();
   const wordPicker = page.waitForEvent('filechooser');
-  await bank.getByRole('button', { name: 'Importar Word al banco' }).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button', { name: 'Importar Word o TXT' }).click();
   expect(await (await wordPicker).element().getAttribute('accept')).toContain('.docx');
-  await bank.getByRole('button', { name: 'Banco general', exact: true }).click();
-  await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button', { name: 'Pegar texto' }).click();
   const modal = notebook.locator('.modal').last();
   await modal.getByRole('textbox', { name: 'Título' }).fill('Comienzo de la guerra de las Galias');
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
@@ -104,7 +106,7 @@ test('el banco conserva la búsqueda al cambiar de pestaña y permite guardar te
   await modal.getByRole('textbox', { name: 'Texto latino' }).fill('Gallia est omnis divisa in partes tres.');
   await modal.getByRole('button', { name: 'Guardar en el banco' }).click();
   const search = bank.getByRole('searchbox');
-  await expect(bank.getByText('1 texto distinto', { exact: true })).toBeVisible();
+  await expect(bank.getByRole('status').first()).toContainText('Mostrando 1 de 1');
   await search.fill('Gallia');
   await expect(bank.getByText('Comienzo de la guerra de las Galias', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
@@ -138,6 +140,7 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await expect(edition).toBeHidden();
   await expect(notebook.locator('#preview')).toBeHidden();
+  await openBankAdd(bank);
   await bank.getByRole('button', { name: 'Biblioteca latina' }).click();
   const library = notebook.locator('#lib');
   await expect(library.getByRole('button', { name: 'Volver al banco' })).toBeVisible();
@@ -153,9 +156,9 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
     selection.addRange(range);
   });
   await library.getByRole('button', { name: 'Guardar en el banco' }).click();
-  await expect(bank.getByText('1 texto distinto', { exact: true })).toBeVisible();
+  await expect(bank.getByRole('status').first()).toContainText('Mostrando 1 de 1');
   const count = bank.getByRole('status').first();
-  await bank.getByText('Más filtros', { exact: true }).click();
+  await openBankFilters(bank, 'origin');
   const origin = bank.getByRole('combobox', { name: 'Filtrar textos por procedencia' });
   const usage = bank.getByRole('combobox', { name: 'Filtrar textos por uso' });
   await origin.selectOption('own');
@@ -169,19 +172,22 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
   await expect(edition).toHaveValue(editionId);
   await expect(bank).toBeHidden();
+  await openNotebookAdd(notebook);
   await notebook.getByRole('button', { name: 'Banco propio', exact: true }).click();
   await notebook.locator('.original-bank-picker').getByRole('button', { name: /^Añadir «/ }).click();
   await expect(notebook.locator('.original-bank-picker')).toBeHidden();
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
+  await openBankFilters(bank, 'origin');
   await expect(origin).toHaveValue('library');
   await expect(usage).toHaveValue('used');
+  await closeBankFilters(bank);
   await expect(count).toContainText('Mostrando 1 de 1');
   await expect(bank.getByText('Usado en documentos', { exact: true })).toBeVisible();
 });
 
 async function seedBank(page) {
   const frame = page.frameLocator('#panel-cuaderno iframe');
-  await frame.getByRole('button', { name: 'Banco general', exact: true }).waitFor();
+  await frame.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
   await frame.locator('html').evaluate(async () => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     const { WorkspaceRepository } = await import('../storage/workspace-repository.js');
@@ -212,7 +218,7 @@ async function seedBank(page) {
     await workspace.saveCorpus(editorial, workspaceBefore.revision);
   });
   await page.reload();
-  await frame.getByText('4 textos distintos', { exact: true }).waitFor();
+  await frame.getByText('Mostrando 4 de 4 textos', { exact: true }).waitFor();
   return frame;
 }
 
@@ -220,12 +226,14 @@ test('el lector combina obra, búsqueda y etiquetas y recorre el orden de refere
   await page.goto(path);
   const frame = await seedBank(page);
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
-  await bank.getByText('Más filtros', { exact: true }).click();
+  await openBankFilters(bank, 'origin', 'bibliography');
   await bank.getByRole('combobox', { name: 'Filtrar textos por procedencia' }).selectOption('unknown');
   await expect(bank.getByRole('status').first()).toContainText('Mostrando 1 de 4');
   await bank.getByRole('combobox', { name: 'Filtrar textos por procedencia' }).selectOption('');
   await bank.getByRole('combobox', { name: 'Filtrar textos por obra' }).selectOption('Bellum Gallicum');
+  await closeBankFilters(bank);
   await bank.getByRole('searchbox', { name: 'Buscar en banco de textos propios' }).fill('lux');
+  await openBankFilters(bank, 'grammar');
   for (const label of ['Ablativo absoluto', 'Participio concertado']) {
     const checkbox = bank.getByRole('checkbox', { name: label, exact: true, includeHidden: true });
     await checkbox.evaluate(node => {
@@ -234,14 +242,15 @@ test('el lector combina obra, búsqueda y etiquetas y recorre el orden de refere
     await checkbox.check();
   }
   await expect(bank.getByRole('status').first()).toContainText('Mostrando 2 de 4');
-  await expect(bank.locator('.atl-bank-card .cuaderno-home-text-source')).toHaveText([
+  await expect(bank.locator('.atl-bank-card .atl-card-citation')).toHaveText([
     'César · Bellum Gallicum · 2', 'César · Bellum Gallicum · 10'
   ]);
   const reference = bank.getByRole('textbox', { name: 'Filtrar textos por referencia' });
   await reference.fill('2');
   await expect(bank.getByRole('status').first()).toContainText('Mostrando 1 de 4');
   await reference.clear();
-  await bank.getByRole('button', { name: 'Leer «Dos»' }).click();
+  await closeBankFilters(bank);
+  await bank.getByRole('button', { name: 'Abrir ficha de «Dos»' }).click();
   const reader = frame.locator('.atl-bank-reader');
   await expect(reader.getByRole('status')).toHaveText('1 de 2');
   await expect(reader.getByRole('button', { name: 'Anterior', exact: true })).toBeDisabled();
@@ -250,6 +259,7 @@ test('el lector combina obra, búsqueda y etiquetas y recorre el orden de refere
   await expect(reader.getByRole('status')).toHaveText('2 de 2');
   await frame.getByRole('button', { name: 'Volver al listado' }).click();
   await expect(bank.getByRole('searchbox', { name: 'Buscar en banco de textos propios' })).toHaveValue('lux');
+  await openBankFilters(bank, 'grammar');
   await bank.getByRole('combobox', { name: 'Coincidencia gramatical' }).selectOption('any');
   await expect(bank.getByRole('status').first()).toContainText('Mostrando 3 de 4');
 });
@@ -260,7 +270,7 @@ test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const listing = bank.locator('.cuaderno-home-bank-list');
   await expect(listing.locator(':scope > article')).toHaveCount(4);
-  await expect(listing.locator('details')).toHaveCount(0);
+  await expect(listing.locator('details[open]')).toHaveCount(0);
   const columns = () => listing.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length);
   expect(await columns()).toBeGreaterThan(1);
   const viewport = page.viewportSize();
@@ -270,8 +280,8 @@ test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se
   await page.setViewportSize(viewport);
 
   const cards = listing.locator('.atl-bank-card');
-  const card = bank.getByRole('button', { name: /^Cuatro / });
-  await bank.getByRole('button', { name: 'Leer «Cuatro»' }).click();
+  const card = bank.getByRole('button', { name: 'Abrir ficha de «Cuatro»' });
+  await bank.getByRole('button', { name: 'Abrir ficha de «Cuatro»' }).click();
   const reader = frame.locator('.atl-bank-reader');
   await expect(reader.locator('.atl-reader-difficulty')).toContainText('Estimada');
   await reader.getByRole('button', { name: 'Editar ficha', exact: true }).click();
@@ -283,10 +293,10 @@ test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se
   await editor.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(card.locator('.atl-card-difficulty')).toHaveAttribute('data-manual', 'true');
   const difficulty = bank.getByRole('combobox', { name: 'Filtrar textos por dificultad' });
-  await difficulty.selectOption('5');
+  await selectBankFilter(bank, 'characteristics', difficulty, '5');
   await expect(cards).toHaveCount(1);
   await expect(card).toBeVisible();
-  await difficulty.selectOption('');
+  await selectBankFilter(bank, 'characteristics', difficulty, '');
   const order = bank.getByRole('combobox', { name: 'Ordenar textos del banco' });
   await order.selectOption('difficulty-desc');
   await expect(cards.first()).toHaveText(/Cuatro/);
@@ -303,13 +313,13 @@ test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se
   });
   expect(stored).toEqual([5, 5]);
 
-  await bank.getByRole('button', { name: 'Leer «Cuatro»' }).click();
+  await bank.getByRole('button', { name: 'Abrir ficha de «Cuatro»' }).click();
   await expect(reader.locator('.atl-reader-difficulty')).toContainText('Docente');
   await reader.getByRole('button', { name: 'Editar ficha', exact: true }).click();
   await teacher.selectOption('');
   await editor.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(card.locator('.atl-card-difficulty')).toHaveAttribute('data-manual', 'false');
-  await difficulty.selectOption('5');
+  await selectBankFilter(bank, 'characteristics', difficulty, '5');
   await expect(cards).toHaveCount(0);
 });
 
@@ -317,7 +327,7 @@ test('agrupa los infinitivos y aplica tiempo y voz sobre la misma forma', async 
   await page.goto(path);
   const frame = await seedBank(page);
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
-  const edit = title => bank.getByRole('button', { name: 'Etiquetar «' + title + '»', exact: true }).click();
+  const edit = title => tagBankCard(bank, title);
   const modal = frame.locator('.modal').last();
   async function assign(tense, voice) {
     await modal.getByRole('combobox', { name: 'Tiempo del infinitivo' }).selectOption(tense);
@@ -334,7 +344,8 @@ test('agrupa los infinitivos y aplica tiempo y voz sobre la misma forma', async 
   await expect(modal.locator('.cuaderno-bank-manual')).toHaveAttribute('open', '');
   await assign('presente', 'pasivo');
   await modal.getByRole('button', { name: 'Guardar etiquetas' }).click();
-  await bank.getByRole('button', { name: 'Más filtros' }).click();
+  await openBankFilters(bank, 'grammar');
+  await bank.getByRole('button', { name: 'Desplegar todas' }).click();
   await expect(bank.getByRole('checkbox', { name: 'Forma de infinitivo', exact: true })).toHaveCount(1);
   const forms = bank.locator('.atl-filter-family[data-family="gram.formas"]');
   await expect(forms.getByRole('checkbox', { name: 'Forma de infinitivo', exact: true })).toBeVisible();
@@ -363,7 +374,7 @@ test('Selectividad combina año y comunidad, y el Banco ofrece etiquetas gramati
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const modal = frame.locator('.modal').last();
   async function mark(title, year, community) {
-    await bank.getByRole('button', { name: new RegExp('^' + title + ' ') }).click();
+    await editBankCard(bank.getByRole('button', { name: 'Abrir ficha de «' + title + '»' }));
 
     await modal.getByRole('checkbox', { name: 'Selectividad', exact: true }).check();
     await modal.getByRole('spinbutton', { name: 'Año de Selectividad' }).fill(year);
@@ -374,8 +385,8 @@ test('Selectividad combina año y comunidad, y el Banco ofrece etiquetas gramati
   await mark('Uno', '2024', 'Andalucía');
   await mark('Dos', '2025', 'Galicia');
   await page.reload();
-  await bank.getByRole('button', { name: 'Más filtros' }).click();
-  await bank.getByRole('checkbox', { name: 'Solo Selectividad' }).check();
+  await bank.getByRole('group', { name: 'Corpus' }).getByRole('button', { name: 'Selectividad' }).click();
+  await openBankFilters(bank, 'pau');
   const listing = bank.getByRole('region', { name: 'Selectividad', exact: true });
   await expect(listing.locator('article')).toHaveCount(2);
   await bank.getByRole('combobox', { name: 'Filtrar por año de Selectividad' }).selectOption('2025');
@@ -383,12 +394,14 @@ test('Selectividad combina año y comunidad, y el Banco ofrece etiquetas gramati
   await expect(listing.locator('article')).toHaveCount(0);
   await bank.getByRole('combobox', { name: 'Filtrar por comunidad autónoma' }).selectOption('Galicia');
   await expect(listing.locator('article')).toHaveCount(1);
-  await listing.getByRole('button', { name: 'Leer «Dos»' }).click();
+  await closeBankFilters(bank);
+  await listing.getByRole('button', { name: 'Abrir ficha de «Dos»' }).click();
   await expect(frame.locator('.atl-reader-exam')).toHaveText('Selectividad · 2025 · Galicia');
   await modal.getByRole('button', { name: 'Volver al listado' }).click();
+  await openBankFilters(bank, 'grammar');
   await expect(bank.getByRole('checkbox', { name: 'Demostrativo', exact: true })).toHaveCount(0);
   await expect(bank.getByRole('checkbox', { name: 'Cum preposición', exact: true })).toHaveCount(0);
-  await expect(bank.getByRole('checkbox', { name: /^Demostrativo / })).toHaveCount(3);
+  await expect(bank.getByRole('checkbox', { name: /^Demostrativo /, includeHidden: true })).toHaveCount(3);
 });
 
 test('planifica 50 lecturas con etiquetas trimestrales y refuerzo independiente', async ({ page }) => {
@@ -412,6 +425,7 @@ test('planifica 50 lecturas con etiquetas trimestrales y refuerzo independiente'
     await repository.save(corpus, before.revision);
   });
   await page.reload();
+  await openBankManagement(bank);
   await bank.getByRole('button', { name: 'Crear cuaderno por trimestres' }).click();
   const dialog = frame.getByRole('dialog', { name: 'Crear cuaderno por trimestres' });
   const panel = frame.locator('.atl-bank-planner');
@@ -555,6 +569,7 @@ test('el selector trimestral en móvil combina accesos rápidos y conserva una p
     }));
   }, history);
   await page.reload();
+  await openBankManagement(bank);
   await bank.getByRole('button', { name: 'Crear cuaderno por trimestres' }).click();
   const panel = frame.locator('.atl-bank-planner');
   const picker = panel.getByRole('group', { name: 'Selección de etiquetas para primer trimestre' });
@@ -631,7 +646,7 @@ test('Examinator importa una copia del texto y mantiene el acceso a Perseus', as
   await expect(exam.getByRole('button', { name: 'Elegir un fragmento…' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
-  await bankFrame.getByRole('button', { name: /^Dos / }).click();
+  await editBankCard(bankFrame.getByRole('button', { name: 'Abrir ficha de «Dos»' }));
 
   const dialog = bankFrame.locator('.modal').last();
   await dialog.getByRole('textbox', { name: 'Texto latino' }).fill('Roma clara est et antiqua.');
@@ -654,7 +669,7 @@ test('Examinator importa una copia del texto y mantiene el acceso a Perseus', as
 test('el control de actualización de la cabecera comprueba la PWA unificada', async ({ page }) => {
   await page.goto(path);
   const frame = page.frameLocator('#panel-cuaderno iframe');
-  await frame.getByRole('button', { name: 'Banco general', exact: true }).waitFor();
+  await frame.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
   const update = page.getByRole('button', { name: 'Actualizar', exact: true });
   await expect(update).toBeVisible();
   await update.click();
@@ -677,6 +692,7 @@ test('Cuadernos incorpora varios pasajes y actualiza solo la copia elegida', asy
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
   page.once('dialog', dialog => dialog.accept('Lecturas compartidas'));
   await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  await openNotebookAdd(frame);
   await frame.getByRole('button', { name: 'Banco propio', exact: true }).click();
   const picker = frame.locator('.original-bank-picker');
   await picker.getByRole('checkbox', { name: 'Seleccionar «Uno»' }).check();
@@ -692,7 +708,7 @@ test('Cuadernos incorpora varios pasajes y actualiza solo la copia elegida', asy
   expect(before.edition.placements[1].grammaticalTagIds).toContain('gram.ablativo.absoluto');
 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
-  await frame.getByRole('button', { name: /^Dos / }).click();
+  await frame.getByRole('button', { name: 'Abrir ficha de «Dos»' }).click();
 
   const dialog = frame.locator('.modal').last();
   await dialog.getByRole('textbox', { name: 'Texto latino' }).fill('Secunda lux iterum orta est.');
@@ -741,7 +757,7 @@ test('Cuadernos incorpora varios pasajes y actualiza solo la copia elegida', asy
   await card.getByRole('button', { name: 'Abrir', exact: true }).click();
   expect((await notebookSnapshot(frame, 'Lecturas compartidas')).edition.placements[0]).toEqual(before.edition.placements[0]);
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
-  await expect(frame.getByText('4 textos distintos', { exact: true })).toBeVisible();
+  await expect(frame.getByText('Mostrando 4 de 4 textos', { exact: true })).toBeVisible();
 });
 
 test('un Word importado desde Cuadernos se guarda en el banco con sus marcas', async ({ page }) => {
@@ -772,6 +788,7 @@ test('un Word importado desde Cuadernos se guarda en el banco con sus marcas', a
     };
   });
   const pending = page.waitForEvent('filechooser');
+  await openNotebookAdd(frame);
   await frame.getByRole('button', { name: 'Importar Word', exact: true }).click();
   await (await pending).setFiles({ name: 'eutropio.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer });
   await expect(frame.locator('.word-review-item')).toContainText('2 subrayados');
@@ -798,6 +815,7 @@ test('un Word importado desde Cuadernos se guarda en el banco con sus marcas', a
     provenance: { provider: 'Collatinus (propuesta contextual)' }
   });
   const download = page.waitForEvent('download');
+  await openActions(frame, 'cuaderno-header-exports');
   await frame.locator('#btnDocx').click();
   const wordDraft = frame.getByRole('button', { name: 'Exportar borrador Word' });
   await expect(wordDraft.or(frame.locator('.edition-save-state').filter({ hasText: /DOCX.*preparado/ }))).toBeVisible();
@@ -807,16 +825,17 @@ test('un Word importado desde Cuadernos se guarda en el banco con sus marcas', a
   await frame.locator('html').evaluate(() => {
     window.print = () => { document.body.dataset.printOpened = 'true'; };
   });
+  await openActions(frame, 'cuaderno-header-exports');
   await frame.locator('#btnPdf').click();
   const pdfDraft = frame.getByRole('button', { name: 'Imprimir borrador / Guardar PDF' });
   await expect(pdfDraft.or(frame.locator('body[data-print-opened]'))).toBeVisible();
   if (await pdfDraft.isVisible()) await pdfDraft.click();
   await expect(frame.locator('.edition-print-root')).toContainText('tractum est');
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
-  await expect(frame.getByText('1 texto distinto', { exact: true })).toBeVisible();
-  await frame.getByRole('button', { name: 'Importación y administración' }).click();
+  await expect(frame.getByText('Mostrando 1 de 1 texto', { exact: true })).toBeVisible();
   const duplicate = page.waitForEvent('filechooser');
-  await frame.getByRole('button', { name: 'Importar Word al banco' }).click();
+  await openBankAdd(frame);
+  await frame.getByRole('button', { name: 'Importar Word o TXT' }).click();
   await (await duplicate).setFiles({ name: 'eutropio.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer });
   const review = frame.locator('.word-review');
   await expect(review).toContainText('texto idéntico');
@@ -876,7 +895,7 @@ test('Examinator actualiza el pasaje solo al confirmar y el archivo conserva el 
   const before = await snapshot();
 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
-  await bank.getByRole('button', { name: /^Dos / }).click();
+  await editBankCard(bank.getByRole('button', { name: 'Abrir ficha de «Dos»' }));
 
   const edit = bank.locator('.modal').last();
   await edit.getByRole('textbox', { name: 'Texto latino' }).fill('Secunda lux Romam illuminavit.');
@@ -937,7 +956,7 @@ test('Examinator recupera un archivo de formato anterior sin exigir vínculo al 
 test('las listas académicas personales se usan en Cuadernos con procedencia local', async ({ page }) => {
   await page.goto(path);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
-  await notebook.getByRole('button', { name: 'Banco general', exact: true }).waitFor();
+  await notebook.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
   await page.getByRole('button', { name: 'Listas académicas', exact: true }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
   await exam.getByRole('button', { name: 'Prefijos', exact: true }).click();
@@ -991,7 +1010,7 @@ test('el historial local distingue coincidencias anteriores y permite volver a a
       notebooks: [...saved.corpus.notebooks, { id: 'hist.lecturas', title: 'Lecturas históricas', textIds: ['doc.uno', 'doc.dos'] }]
     }, saved.revision);
   });
-  await bank.getByRole('button', { name: 'Leer «Dos»' }).click();
+  await bank.getByRole('button', { name: 'Abrir ficha de «Dos»' }).click();
   await bank.getByRole('button', { name: 'Ver usos anteriores' }).click();
   await expect(bank.getByText(/Coincidencia exacta · examen «Examen registrado»/)).toBeVisible();
   await expect(bank.getByText(/histórico «Lecturas históricas» · texto 2/)).toBeVisible();
@@ -999,7 +1018,7 @@ test('el historial local distingue coincidencias anteriores y permite volver a a
   await expect(bank.locator('.modal details[open]').getByText('Secunda lux orta est.', { exact: true })).toBeVisible();
   await bank.locator('.modal').getByRole('button', { name: 'Cerrar', exact: true }).last().click();
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
-  await bank.getByRole('button', { name: 'Leer «Dos»' }).click();
+  await bank.getByRole('button', { name: 'Abrir ficha de «Dos»' }).click();
   await bank.getByRole('button', { name: 'Ver usos anteriores' }).click();
   page.once('dialog', prompt => prompt.accept());
   await bank.getByRole('button', { name: 'Abrir examen' }).click();
@@ -1120,8 +1139,9 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
     offline = true;
     await page.reload();
     const notebook = page.frameLocator('#panel-cuaderno iframe');
-    await expect(notebook.getByRole('button', { name: 'Banco general', exact: true })).toBeVisible();
-    await notebook.getByRole('button', { name: 'Pegar en el banco' }).click();
+    await expect(notebook.getByRole('searchbox', { name: /Buscar en banco/ })).toBeVisible();
+    await openBankAdd(notebook);
+    await notebook.getByRole('button', { name: 'Pegar texto' }).click();
     const paste = notebook.locator('.modal').last();
     await paste.getByRole('textbox', { name: 'Título' }).fill('Análisis sin red');
     await paste.getByRole('textbox', { name: 'Texto latino' }).fill('Suas copias.');
@@ -1215,7 +1235,7 @@ test('la copia integral recupera banco, examen y listas y detecta diferencias an
     restored.once('dialog', prompt => prompt.accept());
     await restored.getByRole('button', { name: 'Recuperar copia' }).click();
     await expect(restored.locator('#app-status')).toHaveText('Copia recuperada y verificada.');
-    await expect(restored.frameLocator('#panel-cuaderno iframe').getByText('4 textos distintos', { exact: true })).toBeVisible();
+    await expect(restored.frameLocator('#panel-cuaderno iframe').getByText('Mostrando 4 de 4 textos', { exact: true })).toBeVisible();
     await restored.getByRole('tab', { name: 'Examinator' }).click();
     const recoveredExam = restored.frameLocator('#panel-examinator iframe');
     await expect(recoveredExam.locator('[data-k="titulo"]')).toHaveValue('Examen de la copia');
@@ -1275,7 +1295,7 @@ test('el panel de copias migra los formatos anteriores v1 y v2 de Cuaderno', asy
       copy.once('dialog', prompt => prompt.accept());
       await copy.getByRole('button', { name: 'Recuperar copia' }).click();
       const bank = copy.frameLocator('#panel-cuaderno iframe');
-      await expect(bank.getByText((index === 0 ? '3' : '4') + ' textos distintos', { exact: true })).toBeVisible();
+      await expect(bank.getByText(index === 0 ? 'Mostrando 3 de 3 textos' : 'Mostrando 4 de 4 textos', { exact: true })).toBeVisible();
     } finally {
       await fresh.close();
     }
@@ -1288,12 +1308,13 @@ test('el banco filtra propuestas reales de Collatinus solo al incluirlas y conse
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const paste = frame.locator('.modal').last();
-  const card = bank.getByRole('button', { name: /^Pasaje de revisión / });
-  await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
+  const card = bank.getByRole('button', { name: 'Abrir ficha de «Pasaje de revisión»' });
+  await openBankAdd(bank);
+  await bank.getByRole('button', { name: 'Pegar texto' }).click();
   await paste.getByRole('textbox', { name: 'Título' }).fill('Pasaje de revisión');
   await paste.getByRole('textbox', { name: 'Texto latino' }).fill('Amatus est. Loquitur. Liber legendus.');
   await paste.getByRole('button', { name: 'Guardar en el banco' }).click();
-  await bank.getByRole('button', { name: 'Leer «Pasaje de revisión»' }).click();
+  await bank.getByRole('button', { name: 'Abrir ficha de «Pasaje de revisión»' }).click();
   await frame.getByRole('button', { name: 'Etiquetar', exact: true }).click();
   const review = frame.locator('.modal').last();
   const candidate = review.locator('.grammar-proposal-card').filter({ hasText: 'Amatus est · Perfecto de indicativo pasivo · Pendiente' }).first();
@@ -1301,7 +1322,7 @@ test('el banco filtra propuestas reales de Collatinus solo al incluirlas y conse
   await review.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await page.reload();
 
-  await bank.getByText('Más filtros', { exact: true }).click();
+  await bank.getByRole('button', { name: /^Filtros \(/ }).click();
   const passive = bank.getByRole('checkbox', { name: 'Voz pasiva', exact: true, includeHidden: true });
   await passive.evaluate(node => {
     for (let group = node.closest('details'); group; group = group.parentElement.closest('details')) group.open = true;
@@ -1312,7 +1333,8 @@ test('el banco filtra propuestas reales de Collatinus solo al incluirlas y conse
   await include.check();
   await expect(bank.getByRole('status').first()).toContainText('Mostrando 1 de 1');
   await expect(bank.getByText('Pendiente: Perfecto de indicativo pasivo', { exact: true })).toBeVisible();
-  await bank.getByRole('button', { name: 'Leer «Pasaje de revisión»' }).click();
+  await closeBankFilters(bank);
+  await bank.getByRole('button', { name: 'Abrir ficha de «Pasaje de revisión»' }).click();
   await expect(frame.locator('.atl-bank-reader')).toContainText('Propuestas pendientes:');
   await frame.getByRole('button', { name: 'Etiquetar', exact: true }).click();
   await expect(candidate).toBeVisible();
@@ -1321,17 +1343,19 @@ test('el banco filtra propuestas reales de Collatinus solo al incluirlas y conse
   await candidate.getByRole('button', { name: 'Aceptar', exact: true }).click();
   await review.getByRole('button', { name: 'Guardar etiquetas', exact: true }).click();
   await expect(review).toBeHidden();
+  await openBankFilters(bank, 'grammar');
   await include.uncheck();
+  await closeBankFilters(bank);
   await expect(bank.getByRole('status').first()).toContainText('Mostrando 1 de 1');
   await expect(bank.getByText('Perfecto de indicativo pasivo', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(bank.getByText('Pendiente: Perfecto de indicativo pasivo', { exact: true })).toBeHidden();
 
-  await card.click();
+  await editBankCard(card);
 
   await review.getByRole('textbox', { name: 'Texto latino' }).fill('Postea. Amatus est. Loquitur. Liber legendus.');
   await review.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(review).toBeHidden();
-  await bank.getByRole('button', { name: 'Leer «Pasaje de revisión»' }).click();
+  await bank.getByRole('button', { name: 'Abrir ficha de «Pasaje de revisión»' }).click();
   await frame.getByRole('button', { name: 'Etiquetar', exact: true }).click();
   const confirmed = review.locator('.grammar-proposal-card').filter({ hasText: 'Amatus est · Perfecto de indicativo pasivo · Confirmada' }).first();
   await confirmed.locator(':scope > summary').click();
@@ -1343,14 +1367,15 @@ test('el Banco etiqueta la concordancia sin intervención y respeta su descarte 
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const modal = frame.locator('.modal').last();
-  const card = bank.getByRole('button', { name: /^Concordancia de prueba / });
-  await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
+  const card = bank.getByRole('button', { name: 'Abrir ficha de «Concordancia de prueba»' });
+  await openBankAdd(bank);
+  await bank.getByRole('button', { name: 'Pegar texto' }).click();
   await modal.getByRole('textbox', { name: 'Título' }).fill('Concordancia de prueba');
   await modal.getByRole('textbox', { name: 'Texto latino' }).fill('Suas copias.');
   await modal.getByRole('button', { name: 'Guardar en el banco' }).click();
   const automatic = bank.getByText('Posesivos · Automática', { exact: true });
   await expect(automatic).toBeVisible();
-  await bank.getByText('Más filtros', { exact: true }).click();
+  await bank.getByRole('button', { name: /^Filtros \(/ }).click();
   const pronouns = bank.getByRole('checkbox', { name: 'Posesivos', exact: true, includeHidden: true });
   await pronouns.evaluate(node => {
     for (let group = node.closest('details'); group; group = group.parentElement.closest('details')) group.open = true;
@@ -1358,13 +1383,14 @@ test('el Banco etiqueta la concordancia sin intervención y respeta su descarte 
   await pronouns.check();
   await expect(card).toBeVisible();
   await pronouns.uncheck();
-  await card.click();
+  await closeBankFilters(bank);
+  await editBankCard(card);
   const editorTag = modal.locator('.atl-reader-automatic .grammar-chip');
   await expect(editorTag).toHaveText('Posesivos');
   await expect(editorTag).toHaveAttribute('data-group', 'gram.pronombres');
   await expect(editorTag).toHaveCSS('border-top-style', 'none');
   await modal.getByRole('button', { name: 'Cancelar', exact: true }).click();
-  await bank.getByRole('button', { name: 'Leer «Concordancia de prueba»' }).click();
+  await bank.getByRole('button', { name: 'Abrir ficha de «Concordancia de prueba»' }).click();
   const readerTag = modal.locator('.atl-reader-automatic .grammar-chip');
   await expect(readerTag).toHaveText('Posesivos');
   await expect(readerTag).toHaveAttribute('data-group', 'gram.pronombres');
@@ -1378,12 +1404,12 @@ test('el Banco etiqueta la concordancia sin intervención y respeta su descarte 
   await agreement.getByRole('button', { name: 'Descartar', exact: true }).click();
   await modal.getByRole('button', { name: 'Guardar etiquetas', exact: true }).click();
   await expect(automatic).toHaveCount(0);
-  await card.click();
+  await editBankCard(card);
 
   await modal.getByRole('textbox', { name: 'Texto latino' }).fill('Postea. Suas copias.');
   await modal.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(card).toBeVisible();
-  await bank.getByRole('button', { name: 'Leer «Concordancia de prueba»' }).click();
+  await bank.getByRole('button', { name: 'Abrir ficha de «Concordancia de prueba»' }).click();
   await frame.getByRole('button', { name: 'Etiquetar', exact: true }).click();
   await expect(modal.getByText('Suas copias · Posesivos · Descartada', { exact: true })).toBeVisible();
 });
@@ -1391,8 +1417,8 @@ test('el Banco etiqueta la concordancia sin intervención y respeta su descarte 
 test('una ficha editorial recuperada admite notas y vocabulario reutilizables', async ({ page }) => {
   await page.goto(path);
   const frame = await seedBank(page);
-  const card = frame.getByRole('button', { name: /^Cuatro / });
-  await card.click();
+  const card = frame.getByRole('button', { name: 'Abrir ficha de «Cuatro»' });
+  await editBankCard(card);
 
   const form = frame.locator('.modal').last();
   if (!await form.getByRole('textbox', { name: 'Notas de la ficha' }).isVisible()) await form.getByText('Notas y contexto', { exact: true }).click();
@@ -1403,7 +1429,7 @@ test('una ficha editorial recuperada admite notas y vocabulario reutilizables', 
   await form.getByRole('textbox', { name: 'Traducción de vocabulario' }).fill('luz');
   await form.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(form).toBeHidden();
-  await frame.getByRole('button', { name: 'Leer «Cuatro»' }).click();
+  await frame.getByRole('button', { name: 'Abrir ficha de «Cuatro»' }).click();
   const reader = frame.locator('.atl-bank-reader');
   await expect(reader.getByText('Nota de la ficha editorial')).toBeVisible();
   await reader.getByText('Vocabulario de la ficha', { exact: true }).click();
@@ -1412,6 +1438,7 @@ test('una ficha editorial recuperada admite notas y vocabulario reutilizables', 
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
   page.once('dialog', prompt => prompt.accept('Vocabulario recuperado'));
   await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  await openNotebookAdd(frame);
   await frame.getByRole('button', { name: 'Banco propio', exact: true }).click();
   await frame.getByRole('button', { name: 'Añadir «Cuatro» al cuaderno' }).click();
   await expect.poll(async () => (await notebookSnapshot(frame, 'Vocabulario recuperado')).edition.placements[0]?.vocabulary)
@@ -1421,7 +1448,7 @@ test('una ficha editorial recuperada admite notas y vocabulario reutilizables', 
 test('Examinator usa el banco fonético multietiqueta de Cuadernos', async ({ page }) => {
   await page.goto(path);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
-  await notebook.getByRole('button', { name: 'Banco general', exact: true }).waitFor();
+  await notebook.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
   const banks = await notebook.locator('html').evaluate(async () => {
     const { createOfflineTeacherBankV1 } = await import('../core/academic-teacher-bank.js');
     const { bank } = createOfflineTeacherBankV1();
@@ -1471,7 +1498,7 @@ test('el selector común de tema está visible en Examinator y sincroniza las tr
   await expect(exam.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   const notebook = page.frameLocator('#panel-cuaderno iframe');
-  await expect(notebook.getByRole('button', { name: 'Banco general', exact: true })).toBeVisible();
+  await expect(notebook.getByRole('searchbox', { name: /Buscar en banco/ })).toBeVisible();
   await expect(notebook.locator('html')).toHaveAttribute('data-cuaderno-theme', 'dark');
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
   await theme.selectOption('oled');
@@ -1509,9 +1536,9 @@ test('la auditoría agrupa fichas por coincidencia y permite eliminar desde el e
   await expect(chosen.locator('.atl-bank-card')).toHaveCount(6);
   await expect(exams.locator('.atl-bank-card')).toHaveCount(1);
   await expect(exams.locator('.atl-bank-card')).toContainText('Copia B');
-  await bank.getByRole('button', { name: 'Excluir Selectividad', exact: true }).click();
+  await bank.getByRole('button', { name: 'No PAU', exact: true }).click();
   await expect(exams).toHaveCount(0);
-  await bank.getByRole('button', { name: 'Importación y administración' }).click();
+  await openBankManagement(bank);
   await bank.getByRole('button', { name: 'Auditar textos repetidos' }).click();
   const audit = frame.locator('.cuaderno-duplicate-audit');
   await expect(audit.getByText(/7 textos revisados/)).toBeVisible();
@@ -1564,6 +1591,7 @@ test('la auditoría agrupa fichas por coincidencia y permite eliminar desde el e
 test('Cuadernos y Examinator muestran las mismas obras en desplegables de autor', async ({ page }) => {
   await page.goto(path);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
+  await openBankAdd(notebook);
   await notebook.getByRole('button', { name: 'Biblioteca latina' }).click();
   const notebookLibrary = notebook.locator('#lib');
   const entries = library => library.locator('.atl-library-author').evaluateAll(groups =>
@@ -1620,6 +1648,7 @@ test('Cuadernos regenera términos de léxico conservando los demás', async ({ 
   const notebook = page.frameLocator('#panel-cuaderno iframe');
   page.once('dialog', prompt => prompt.accept('Cuaderno de léxico'));
   await notebook.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  await openNotebookAdd(notebook);
   await notebook.getByRole('button', { name: 'Pegar texto', exact: true }).click();
   const paste = notebook.locator('.original-paste');
   await paste.getByRole('textbox', { name: 'Texto latino' }).fill(lexicalPassage);
@@ -1688,7 +1717,7 @@ test('las descargas de biblioteca se comparten y las antiguas siguen disponibles
   });
   await page.goto(path);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
-  await notebook.getByRole('button', { name: 'Biblioteca latina' }).waitFor();
+  await notebook.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
   const works = await notebook.locator('html').evaluate(async (_, urn) => {
     const { latinLibrary } = await import('../../shared/latin-library.js');
     const entries = await latinLibrary.call('catalog');
@@ -1712,6 +1741,7 @@ test('las descargas de biblioteca se comparten y las antiguas siguen disponibles
     }
     return { old: old.i, downloaded: downloaded.i, author: downloaded.author };
   }, oldUrn);
+  await openBankAdd(notebook);
   await notebook.getByRole('button', { name: 'Biblioteca latina' }).click();
   const notebookLibrary = notebook.locator('#lib');
   await notebookLibrary.locator('.lf').fill('Amiano Marcelino');
@@ -1729,6 +1759,7 @@ test('las descargas de biblioteca se comparten y las antiguas siguen disponibles
   await examLibrary.getByRole('button', { name: 'Descargar las marcadas' }).click();
   await expect(newWork).toHaveClass(/\bhave\b/);
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
+  await openBankAdd(notebook);
   await notebook.getByRole('button', { name: 'Biblioteca latina' }).click();
   await notebookLibrary.locator('.lf').fill(works.author);
   await notebookLibrary.locator(`.lrow.have[data-i="${works.downloaded}"]`).click();
@@ -1741,6 +1772,7 @@ test('Cuadernos reúne preguntas y vocabulario en la misma columna', async ({ pa
   const notebook = page.frameLocator('#panel-cuaderno iframe');
   page.once('dialog', prompt => prompt.accept('Editor de preguntas'));
   await notebook.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  await openNotebookAdd(notebook);
   await notebook.getByRole('button', { name: 'Pegar texto', exact: true }).click();
   const paste = notebook.locator('.original-paste');
   await paste.getByRole('textbox', { name: 'Texto latino' }).fill(lexicalPassage);
@@ -1789,6 +1821,7 @@ test('Cuadernos ofrece el vocabulario completo y conserva las entradas y selecci
   const notebook = page.frameLocator('#panel-cuaderno iframe');
   page.once('dialog', prompt => prompt.accept('Cuaderno de vocabulario'));
   await notebook.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  await openNotebookAdd(notebook);
   await notebook.getByRole('button', { name: 'Pegar texto', exact: true }).click();
   const paste = notebook.locator('.original-paste');
   await paste.getByRole('textbox', { name: 'Texto latino' })
@@ -1833,6 +1866,7 @@ test('ambos editores permiten elegir una aparición de una palabra repetida para
   const notebook = page.frameLocator('#panel-cuaderno iframe');
   page.once('dialog', prompt => prompt.accept('Subrayados elegidos'));
   await notebook.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  await openNotebookAdd(notebook);
   await notebook.getByRole('button', { name: 'Pegar texto', exact: true }).click();
   const paste = notebook.locator('.original-paste');
   await paste.getByRole('textbox', { name: 'Texto latino' }).fill(latin);
@@ -1950,7 +1984,7 @@ test('el banco permite crear, reutilizar y filtrar etiquetas propias desde las t
   const notebook = await seedBank(page);
   const bank = notebook.getByRole('region', { name: 'Banco de textos propios' });
   const modal = notebook.locator('.modal').last();
-  const open = title => bank.getByRole('button', { name: 'Etiquetar «' + title + '»', exact: true }).click();
+  const open = title => tagBankCard(bank, title);
   const name = modal.getByRole('textbox', { name: 'Nombre de etiqueta propia' });
   await open('Uno');
   await name.fill('Repaso de invierno');
@@ -1969,7 +2003,7 @@ test('el banco permite crear, reutilizar y filtrar etiquetas propias desde las t
   await expect(chip).toHaveCount(2);
   await page.reload();
   await expect(chip).toHaveCount(2);
-  await bank.getByText('Más filtros', { exact: true }).click();
+  await bank.getByRole('button', { name: /^Filtros \(/ }).click();
   const shortcut = bank.getByRole('button', { name: 'Ver textos con «Repaso de invierno»' });
   await expect(shortcut).toContainText('· 2');
   await shortcut.click();
@@ -2070,6 +2104,7 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
   const notebook = page.frameLocator('#panel-cuaderno iframe');
   page.once('dialog', dialog => dialog.accept('Subrayado desde Collatinus'));
   await notebook.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  await openNotebookAdd(notebook);
   await notebook.getByRole('button', { name: 'Pegar texto', exact: true }).click();
   const paste = notebook.locator('.original-paste');
   await paste.getByRole('textbox', { name: 'Texto latino' }).fill(latin);
@@ -2263,7 +2298,7 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
     await tablet.locator('#dropbox-dialog').getByRole('button', { name: 'Sincronizar ahora' }).click();
     await reloaded;
     await expect(tablet.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
-    await expect(tablet.frameLocator('#panel-cuaderno iframe').getByText('4 textos distintos', { exact: true })).toBeVisible();
+    await expect(tablet.frameLocator('#panel-cuaderno iframe').getByText('Mostrando 4 de 4 textos', { exact: true })).toBeVisible();
     expect(await tablet.evaluate(async () => {
       const { loadUsageIndex, savedExam } = await import('./modulos/shared/text-usage.js');
       const index = await loadUsageIndex();
@@ -2451,7 +2486,7 @@ test('etiquetas por curso: filtrar el Banco y excluir un curso en un cuaderno pe
   const frame = await seedBank(page);
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   async function tagCourse(title, course) {
-    await bank.getByRole('button', { name: new RegExp('^' + title + ' ') }).click();
+    await editBankCard(bank.getByRole('button', { name: 'Abrir ficha de «' + title + '»' }));
 
     const editor = frame.locator('.modal').last();
     await editor.getByRole('checkbox', { name: course === '1bach' ? '1.º Bachillerato' : '2.º Bachillerato' }).check();
@@ -2461,16 +2496,16 @@ test('etiquetas por curso: filtrar el Banco y excluir un curso en un cuaderno pe
   await tagCourse('Uno', '1bach');
   await tagCourse('Dos', '2bach');
   const filter = bank.getByRole('combobox', { name: 'Filtrar textos por curso' });
-  await expect(filter).toBeVisible();
-  await expect(bank.getByRole('button', { name: 'Más filtros' })).toHaveAttribute('aria-expanded', 'false');
-  await filter.selectOption('unassigned');
+  await expect(filter).toBeHidden();
+  await expect(bank.getByRole('button', { name: /^Filtros \(/ })).toHaveAttribute('aria-expanded', 'false');
+  await selectBankFilter(bank, 'characteristics', filter, 'unassigned');
   await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
   await bank.getByRole('button', { name: 'Quitar filtro «Curso: Sin curso asignado»' }).click();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(4);
-  await filter.selectOption('1bach');
+  await selectBankFilter(bank, 'characteristics', filter, '1bach');
   await expect(bank.locator('.atl-bank-card')).toHaveCount(1);
   await expect(bank.locator('.atl-bank-card').first()).toContainText('Uno');
-  await filter.selectOption('2bach');
+  await selectBankFilter(bank, 'characteristics', filter, '2bach');
   await expect(bank.locator('.atl-bank-card')).toHaveCount(1);
   await expect(bank.locator('.atl-bank-card').first()).toContainText('Dos');
 
@@ -2479,6 +2514,7 @@ test('etiquetas por curso: filtrar el Banco y excluir un curso en un cuaderno pe
   await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
   const exclude = frame.getByRole('combobox', { name: 'Curso excluido del cuaderno' });
   await exclude.selectOption('1bach');
+  await openNotebookAdd(frame);
   await frame.getByRole('button', { name: 'Banco propio', exact: true }).click();
   const chooser = frame.locator('.original-bank-picker');
   await expect(chooser.getByRole('checkbox', { name: 'Seleccionar «Uno»' })).toHaveCount(0);
@@ -2500,7 +2536,9 @@ test('etiquetas por curso: filtrar el Banco y excluir un curso en un cuaderno pe
 test('la copia de Dropbox incluye las etiquetas automáticas además de las confirmadas', async ({ page }) => {
   await page.goto(path);
   const frame = await seedBank(page);
-  await frame.getByRole('button', { name: 'Pegar en el banco' }).click();
+  await openBankAdd(frame);
+  await openBankAdd(frame);
+  await frame.getByRole('button', { name: 'Pegar texto' }).click();
   const editor = frame.locator('.modal').last();
   await editor.getByRole('textbox', { name: 'Título' }).fill('Posesivos para Dropbox');
   await editor.getByRole('textbox', { name: 'Texto latino' }).fill('Suas copias duxit.');
@@ -2538,14 +2576,14 @@ test('el mensaje de Dropbox completado se oculta sin borrar otras notificaciones
   await expect(page.locator('#app-status')).toBeHidden({ timeout: 10000 });
 });
 
-test('el buscador deja a mano curso, autor y etiquetas y permite limpiar la búsqueda en móvil', async ({ page }) => {
+test('el buscador conserva los filtros en el panel y permite limpiar la búsqueda en móvil', async ({ page }) => {
   await page.goto(path);
   const frame = await seedBank(page);
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   for (const width of [390, 820, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(bank.getByRole('combobox', { name: 'Filtrar textos por curso' })).toBeVisible();
-    await expect(bank.getByRole('combobox', { name: 'Filtrar textos por autor' })).toBeVisible();
+    await expect(bank.getByRole('combobox', { name: 'Filtrar textos por curso' })).toBeHidden();
+    await expect(bank.getByRole('combobox', { name: 'Filtrar textos por autor' })).toBeHidden();
     await expect(bank.getByRole('combobox', { name: 'Filtrar textos por obra' })).toBeHidden();
     expect(await bank.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   }
@@ -2555,9 +2593,9 @@ test('el buscador deja a mano curso, autor y etiquetas y permite limpiar la bús
   await bank.getByRole('button', { name: 'Borrar búsqueda' }).click();
   await expect(search).toHaveValue('');
   await expect(bank.locator('.atl-bank-card')).toHaveCount(4);
-  await bank.getByRole('button', { name: 'Más filtros' }).click();
+  await openBankFilters(bank, 'bibliography');
   await expect(bank.getByRole('combobox', { name: 'Filtrar textos por obra' })).toBeVisible();
-  await bank.getByRole('button', { name: 'Más filtros' }).click();
+  await closeBankFilters(bank);
   await expect(bank.getByRole('combobox', { name: 'Filtrar textos por obra' })).toBeHidden();
 });
 
@@ -2612,6 +2650,7 @@ test('exporta una selección y reimporta las etiquetas filológicas sin tocar el
     await repo.save(attachGrammarTags(state.corpus, text.id, [...text.tagIds, custom.id], [custom]), state.revision);
   });
   await page.reload();
+  await openBankManagement(bank);
   await bank.getByRole('button', { name: 'Crear cuaderno por trimestres' }).click();
   const planner = frame.locator('.atl-bank-planner');
   await planner.getByRole('checkbox', { name: 'Aceptar advertencias y crear el cuaderno con esta selección' }).check();
@@ -2622,7 +2661,7 @@ test('exporta una selección y reimporta las etiquetas filológicas sin tocar el
 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   const manage = bank.locator('.cuaderno-bank-bulk');
-  await manage.locator('summary').click();
+  await manage.getByRole('button', { name: 'Seleccionar', exact: true }).click();
   const exportSelection = manage.getByRole('button', { name: /^Exportar textos seleccionados/ });
   await expect(exportSelection).toBeDisabled();
   await bank.getByRole('checkbox', { name: 'Seleccionar texto: Uno' }).check();
@@ -2770,17 +2809,17 @@ test('la tarjeta y la lectura muestran todas las etiquetas confirmadas, incluido
  await page.goto(path);
  const frame=await seedBank(page);
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
- await bank.getByRole('button',{name:/^Dos /}).click();
+ await editBankCard(bank.getByRole('button',{name:'Abrir ficha de «Dos»'}));
  const editor=frame.locator('.atl-bank-editor-modal');
  const confirmed=editor.getByRole('region',{name:'Etiquetas gramaticales confirmadas'});
  await expect(confirmed.getByText('Ablativo absoluto',{exact:true})).toBeVisible();
  await expect(confirmed.getByText('Participio concertado',{exact:true})).toBeVisible();
  await editor.getByRole('button',{name:'Cancelar',exact:true}).click();
- await bank.getByRole('button',{name:'Leer «Dos»'}).click();
+ await bank.getByRole('button',{name: 'Abrir ficha de «Dos»'}).click();
  const reader=frame.locator('.atl-bank-reader');
  await expect(reader.getByRole('region',{name:'Etiquetas gramaticales confirmadas'}).getByText('Ablativo absoluto',{exact:true})).toBeVisible();
  await frame.getByRole('button',{name:'Volver al listado'}).click();
- await bank.getByRole('button',{name:'Más filtros',exact:true}).click();
+ await bank.getByRole('button',{name:/^Filtros \(/}).click();
  for(const label of ['Participio de perfecto pasivo','Perfecto de indicativo pasivo','Pluscuamperfecto de indicativo pasivo','Perfecto de subjuntivo pasivo','Pluscuamperfecto de subjuntivo pasivo'])
    await expect(bank.getByRole('checkbox',{name:label,exact:true,includeHidden:true})).toHaveCount(1);
 });

@@ -1,3 +1,4 @@
+import { openActions, openNotebookAdd } from './scrinium-ui.mjs';
 import { isolateBank } from './isolated-bank.mjs';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
@@ -55,6 +56,7 @@ test('Cuadernos incorpora un PAU reciente y mantiene las marcas y el léxico en 
  await page.getByRole('tab',{name:'Cuadernos'}).click();
  page.once('dialog',d=>d.accept('Auditoría PAU exportación'));
  await frame.getByRole('button',{name:'Nuevo cuaderno',exact:true}).click();
+ await openNotebookAdd(frame);
  await frame.getByRole('button',{name:'Banco propio',exact:true}).click();
  const picker=frame.locator('.original-bank-picker');
  await picker.getByRole('searchbox',{name:'Buscar textos guardados'}).fill(recent.title);
@@ -62,6 +64,7 @@ test('Cuadernos incorpora un PAU reciente y mantiene las marcas y el léxico en 
  await picker.getByRole('button',{name:'Añadir seleccionados (1)'}).click();
  await expect(picker).toBeHidden();
  await frame.locator('html').evaluate(()=>{window.print=()=>{document.body.dataset.printOpened='true';};});
+ await openActions(frame, 'cuaderno-header-exports');
  await frame.locator('#btnPdf').click();
  const draft=frame.getByRole('button',{name:'Imprimir borrador / Guardar PDF'});
  await expect(draft.or(frame.locator('body[data-print-opened]'))).toBeVisible();

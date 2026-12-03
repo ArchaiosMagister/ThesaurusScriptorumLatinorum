@@ -1,3 +1,4 @@
+import { openBankAdd, openBankManagement, openNotebookAdd } from './scrinium-ui.mjs';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from './isolated-bank.mjs';
 
@@ -13,8 +14,8 @@ test('descarga e importa TXT por el selector de Word y completa los apartados va
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
-  await bank.getByRole('button',{name:'Importación y administración'}).click();
   const download=page.waitForEvent('download');
+  await openBankManagement(bank);
   await bank.getByRole('button',{name:'Descargar plantilla TXT'}).click();
   const template=await download;
   expect(template.suggestedFilename()).toBe('plantilla-importar-latin.txt');
@@ -22,7 +23,8 @@ test('descarga e importa TXT por el selector de Word y completa los apartados va
   expect(content).toContain('Título:\nAutor:\nObra:\nTexto:');
 
   const chooser=page.waitForEvent('filechooser');
-  await bank.getByRole('button',{name:'Importar Word al banco'}).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button',{name:'Importar Word o TXT'}).click();
   await (await chooser).setFiles(file);
   const review=frame.locator('.word-review');
   await expect(review.getByRole('textbox',{name:'Título del texto'})).toHaveValue(title);
@@ -30,7 +32,6 @@ test('descarga e importa TXT por el selector de Word y completa los apartados va
   await expect(review.getByRole('textbox',{name:'Obra',exact:true})).toHaveValue('Obra de prueba');
   await frame.getByRole('button',{name:'Guardar en el banco',exact:true}).click();
   await expect(review).toBeHidden();
-  await bank.getByRole('button',{name:'Banco general',exact:true}).click();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(1);
 
   await page.getByRole('tab',{name:'Examinator'}).click();
@@ -55,6 +56,7 @@ test('Cuadernos conserva las preguntas del TXT y genera los apartados que faltan
   page.once('dialog',dialog=>dialog.accept('Cuaderno TXT'));
   await frame.getByRole('button',{name:'Nuevo cuaderno',exact:true}).click();
   const chooser=page.waitForEvent('filechooser');
+  await openNotebookAdd(frame);
   await frame.getByRole('button',{name:'Importar Word',exact:true}).click();
   await (await chooser).setFiles(file);
   await frame.getByRole('button',{name:'Incorporar al cuaderno',exact:true}).click();
