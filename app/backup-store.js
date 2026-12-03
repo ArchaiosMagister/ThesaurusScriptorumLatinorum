@@ -15,7 +15,7 @@ import { readBackup } from './modulos/cuaderno-integrado/core/backup.js';
 import { allGrammarTags, attachGrammarTags } from './modulos/cuaderno-integrado/core/grammar-tags.js';
 import { emptyCorpus } from './modulos/cuaderno-integrado/core/model.js';
 import { bankReviewKey } from './modulos/cuaderno-integrado/ui/atl-bank-review.js';
-import { partialFormat, partialTypes, subsetCorpus, mergeBank, parseProposals, tagChanges, validateTemplateRows } from './partial-backup.js';
+import { partialFormat, partialTypes, subsetCorpus, mergeBank, parseProposals, tagChanges, validateTemplateRows, sameGrammarTag } from './partial-backup.js';
 import { combineNotebookCorpora, createNotebookBackup, readWorkspaceBackup } from './modulos/cuaderno-integrado/storage/workspace-backup.js';
 
 const isFactoryCorpus = corpus => isPristinePauFactory(corpus, nationalSeedSignatures, isPristineSeed, allGrammarTags(corpus));
@@ -897,7 +897,7 @@ function notebookImport(stores, incoming, historical, editorial) {
   const tags = new Map(deps.corpus.tags.map(tag => [tag.id, tag]));
   const all = new Map(catalogue.map(tag => [tag.id, tag]));
   for (const tag of incomingCorpus.tags) {
-    if (all.has(tag.id) && !equal(all.get(tag.id), tag)) conflicts.push(tag.label + ' · definición incompatible');
+    if (all.has(tag.id) && !sameGrammarTag(all.get(tag.id), tag)) conflicts.push(tag.label + ' · definición incompatible');
     else tags.set(tag.id, tag);
   }
   const meta = new Map(stores.meta);

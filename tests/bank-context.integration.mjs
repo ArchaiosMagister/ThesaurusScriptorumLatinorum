@@ -295,3 +295,39 @@ test('datación: la importación filológica conserva el texto y distingue el su
   assert.equal(matchesGrammarFilters([child], ['gram.participio'], tags), false);
   assert.equal(matchesGrammarFilters([child], ['gram.part.perfecto.pasivo'], tags), false);
 });
+
+test('las copias parciales admiten las etiquetas contextuales sin depender del orden de sus claves', async () => {
+  const { mergeBank, sameGrammarTag } = await import('../dist/partial-backup.js');
+  const { emptyCorpus } = await import('../dist/modulos/cuaderno-integrado/core/model.js');
+  const { validateCorpus } = await import('../dist/modulos/cuaderno-integrado/core/validation.js');
+  const { upsertText } = await import('../dist/modulos/cuaderno-integrado/core/editor-operations.js');
+  const { allGrammarTags, attachGrammarTags } = await import('../dist/modulos/cuaderno-integrado/core/grammar-tags.js');
+  const { contextualTags } = await import('../scripts/bank-context.js');
+  const base = emptyCorpus(), id = 'doc.import-contextual';
+  const date = '2026-12-03T00:00:00.000Z';
+  const latin = 'Cicerone consule, omnes consenserunt.';
+  const tags = contextualTags.map(tag => tag.id);
+  const incoming = validateCorpus(attachGrammarTags(upsertText(base,
+    { id, title: 'Prueba de importación', latin, author: 'Caesar', work: 'Test', reference: '1' },
+    id, date), id, tags));
+  const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+  const catalogue = allGrammarTags(base);
+  const result = mergeBank(base, [], incoming, equal, catalogue);
+  assert.deepEqual(result.conflicts, []);
+  assert.equal(result.added.length, 1);
+  assert.equal(result.corpus.texts[0].latin, latin);
+  assert.deepEqual(result.corpus.texts[0].tagIds, tags);
+  for (const tag of contextualTags) {
+    const normalized = incoming.tags.find(t => t.id === tag.id);
+    assert.ok(normalized);
+    assert.equal(sameGrammarTag(tag, normalized), true, tag.id);
+    for (const change of [{ label: 'Distinta' }, { kind: 'custom' }, { parentId: null }]) {
+      assert.equal(sameGrammarTag(tag, { ...normalized, ...change }), false, tag.id);
+      const incompatible = catalogue.map(t => t.id === tag.id ? { ...t, ...change } : t);
+      assert.ok(mergeBank(base, [], incoming, equal, incompatible).conflicts.includes(tag.label + ' · definición de etiqueta incompatible'));
+    }
+  }
+  assert.ok(mergeBank(result.corpus, result.corpus.texts,
+    { ...incoming, texts: incoming.texts.map(t => ({ ...t, title: 'Otro título' })) },
+    equal, catalogue).conflicts.some(s => s.includes('identificador o pasaje coincidente')));
+});
