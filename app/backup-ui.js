@@ -155,12 +155,13 @@ export function setupBackup(prepare, status, pauseAutosave) {
     }
   });
 
-  async function comparePartial({ selected, removeCustom } = {}, render = true) {
+  async function comparePartial({ selected, removeCustom, allowPassageMatches } = {}, render = true) {
     if (restoring) return;
     apply.disabled = true;
     const ticket = ++importRevision;
     const { planPartial } = await import('./backup-store.js');
-    const options = { selected: selected ?? null, removeCustom: Boolean(removeCustom) };
+    const options = { selected: selected ?? null, removeCustom: Boolean(removeCustom),
+      allowPassageMatches: Boolean(allowPassageMatches) };
     const result = await planPartial(partial, options);
     if (ticket !== importRevision || restoring) return;
     partialPlan = result;
@@ -168,8 +169,20 @@ export function setupBackup(prepare, status, pauseAutosave) {
     apply.textContent = labels[result.type];
     apply.disabled = !result.changes || Boolean(result.conflicts.length);
     if (result.type !== 'tag-exchange') {
+      if (result.type === 'bank' && render) {
+        importItems.replaceChildren();
+        if (result.passageMatches.length) {
+          const { label, input } = checkbox('Incorporar también los textos con pasajes coincidentes',
+            'allow-passage-matches', options.allowPassageMatches);
+          input.addEventListener('change', () => comparePartial({ allowPassageMatches: input.checked }, false)
+            .catch(error => summary(error.message)));
+          importItems.append(label);
+        }
+      }
       summary(result.conflicts.length ? labels[result.type] + ' · Conflictos que requieren revisión.\n' + result.conflicts.join('\n')
-        : 'Vista previa · ' + result.changes + ' elementos por incorporar o actualizar.');
+        : 'Vista previa · ' + result.changes + ' elementos por incorporar o actualizar.' +
+          (options.allowPassageMatches && result.passageMatches.length
+            ? ' Coincidencias por pasaje: ' + result.passageMatches.length + '. Se crearán fichas separadas.' : ''));
       return;
     }
     summary('Vista previa · ' + result.changes + ' fichas seleccionadas para actualizar. ' +
