@@ -91,6 +91,24 @@ export function protectQuarterlyComposer(source) {
                 draft = current ? structuredClone(current.edition) : null;`);
   source = required(source, '            active = id;\n            current = snapshot;',
     '            await assertPortableQuarterlyEditions([snapshot.edition]);\n            active = id;\n            current = snapshot;');
+  source = required(source, '    function changeEdition(id) {', `    function canEnrichOnSelection() {
+        const program = quarterlySnapshot(draft);
+        // Opening or browsing a historical edition must not write new analysis into it.
+        return !program || program.sequenceVersion >= 29;
+    }
+    function changeEdition(id) {`);
+  const enrich = `            if (autoApply && activePlacement) await academics.classifyMarkedMorphology(activePlacement.id);
+            await completeVocabularyForSelection();`;
+  if (source.split(enrich).length !== 3) throw Error('Revisar el análisis al abrir y navegar por un cuaderno.');
+  source = source.replaceAll(enrich, `            if (canEnrichOnSelection()) {
+                if (autoApply && activePlacement) await academics.classifyMarkedMorphology(activePlacement.id);
+                await completeVocabularyForSelection();
+            }`);
+  source = required(source, `        if (autoApply) await academics.classifyMarkedMorphology(placementId);
+        await completeVocabularyForSelection();`, `        if (canEnrichOnSelection()) {
+            if (autoApply) await academics.classifyMarkedMorphology(placementId);
+            await completeVocabularyForSelection();
+        }`);
   source = required(source, "            const saved = await workspace.commitEdition(id, 0, { command: 'ui.create-direct-notebook', targetId: id, timestamp: at }, () => fresh);",
     "            if (curriculumProgram) await assertPortableQuarterlyEditions([fresh]);\n            const saved = await workspace.commitEdition(id, 0, { command: 'ui.create-direct-notebook', targetId: id, timestamp: at }, () => fresh);");
   source = required(source, '            draft = operation(draft, now());', '            const next = operation(draft, now());\n            assertQuarterlyStructure(draft, next);\n            draft = next;');

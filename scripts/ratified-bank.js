@@ -2,15 +2,10 @@ import { quarterlyAuthor } from './quarterly-readings.js';
 import { sha256 } from './ratified-data.js';
 import { applyR29DocumentaryCorrection, assertR29DocumentaryCoverage } from './r29-documentary.js';
 
-const supplements = new Set([
-  'supplement.sall.cat.50.5', 'supplement.nep.alc.2.1', 'supplement.cic.deorat.3.41', 'supplement.sall.iug.85.24'
-]);
-
 export function bankProvenance(text, auditedPau = false) {
   if (auditedPau || text.selectividad || text.pauCv || text.teacherDocx?.pauCv ||
       text.teacherDocx?.nationalPau || text.bankProvenance === 'selectividad') return 'selectividad';
-  if (supplements.has(text.id) || text.bankProvenance === 'supplement' ||
-      text.origin?.provenance === 'supplement-D25') return 'supplement';
+  if (text.bankProvenance === 'supplement' || text.origin?.provenance === 'supplement-D25') return 'supplement';
   return text.origin?.kind === 'library' ? 'library' : 'personal';
 }
 
@@ -24,7 +19,9 @@ export function prepareLocalSeed(data, exchange) {
     tags: [...data.concepts.values()].map(concept => ({
       id: ratifiedTag(concept.id), label: concept.label, kind: 'catalogue', parentId: null
     })),
-    texts: [...data.texts.values()].map(text=>applyR29DocumentaryCorrection(data,text)).map(({ pauArchiveSource, teacherDocx: doc, origin, ...text }) => {
+    texts: [...data.texts.values()].map(raw => {
+      const corrected = applyR29DocumentaryCorrection(data, raw);
+      const { pauArchiveSource, teacherDocx: doc, origin, ...text } = corrected;
       const source = { author: null, work: null, reference: null, ...text.source };
       const teacherDocx = doc && {
         lexical: { preverb: [], phonetics: [], prefix: [], latinism: [] },
@@ -34,7 +31,7 @@ export function prepareLocalSeed(data, exchange) {
       };
       const localOrigin = origin?.kind === 'library' ? { kind: 'library', urn: origin.urn } : { kind: 'own' };
       return { ...text, source, origin: localOrigin,
-        bankProvenance: bankProvenance(text, data.annotations.get(text.id).PAU), ...(teacherDocx && { teacherDocx }),
+        bankProvenance: bankProvenance(corrected, data.annotations.get(text.id).PAU), ...(teacherDocx && { teacherDocx }),
         createdAt: text.createdAt ?? '2026-11-29T00:00:00.000Z',
         updatedAt: text.updatedAt ?? text.createdAt ?? '2026-11-29T00:00:00.000Z',
         tagIds: data.annotations.get(text.id).candidateTagIds.map(ratifiedTag) };
