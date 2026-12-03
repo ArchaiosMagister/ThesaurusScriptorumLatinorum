@@ -3,9 +3,7 @@
   body[data-atl-bank="true"] > header,
   #editor > [hidden],
   body[data-atl-bank="true"] > header .brand,
-  body[data-atl-bank="true"] > .cuaderno-header-more,
   .cuaderno-home-pwa,
-  .cuaderno-header-more .cuaderno-pwa-controls,
   body[data-atl-bank="true"] [data-atl-bank-overlay="false"],
   body[data-atl-bank="false"] [data-atl-bank-overlay="true"] {
     display: none !important;
@@ -1959,4 +1957,15 @@
   #editor .atl-bank [data-phase-one] .atl-filter-drawer[open] { width: 100%; }
   #editor .atl-bank [data-phase-one] .atl-filter-tools { justify-content: start; gap: .35rem; }
   #editor .atl-bank [data-phase-one] .atl-bank-card-actions { justify-content: end; }
+}
+
+@media screen {
+  body[data-has-editor="true"] > header.atl-notebook-header {
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .atl-notebook-header #btnSettings { min-height: 44px; }
+  .atl-organize-format { scroll-margin-block-start: .5rem; }
 }

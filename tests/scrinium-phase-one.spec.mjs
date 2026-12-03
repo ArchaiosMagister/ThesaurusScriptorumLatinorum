@@ -138,3 +138,37 @@ test('cuadernos ofrece creación, tarjetas y acciones de editor sin afectar Exam
   await expect.poll(() => exam.locator('html').evaluate(() => Boolean(window.M?.S))).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('Formato y ajustes abre el interlineado del cuaderno y lo conserva al recargar', async ({ page }) => {
+  const { frame, bank } = await openBank(page);
+  await page.getByRole('tab', { name: 'Cuadernos' }).click();
+  page.once('dialog', dialog => dialog.accept('Cuaderno de interlineado'));
+  await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  const format = frame.getByRole('button', { name: 'Formato y ajustes', exact: true });
+  const spacing = frame.locator('.atl-organize-format');
+  await format.click();
+  await expect(spacing).toHaveAttribute('open', '');
+  await expect(frame.locator('.cuaderno-header-more-trigger')).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Banco de textos' }).click();
+  const card = bank.locator('article').filter({ hasText: 'Auctor proprius' });
+  await card.locator('.atl-card-use summary').click();
+  await card.getByRole('button', { name: 'Usar para cuaderno' }).click();
+  const picker = frame.getByRole('dialog', { name: 'Usar para cuaderno' });
+  await picker.locator('.original-open-row').filter({ hasText: 'Cuaderno de interlineado' })
+    .getByRole('button', { name: 'Añadir', exact: true }).click();
+  await expect(picker).toBeHidden();
+  await format.click();
+  const group = spacing.locator('.edition-format-spacing');
+  if (await group.getAttribute('open') === null) await group.locator('summary').click();
+  const extra = group.getByRole('spinbutton', { name: 'Espacio adicional entre líneas (pt)' });
+  await extra.fill('8');
+  await spacing.getByRole('button', { name: 'Aplicar a todos los textos' }).click();
+  await expect(spacing.getByRole('status')).toHaveText('Formato guardado para todos los textos del cuaderno.');
+  await page.reload();
+  const open = frame.getByRole('button', { name: 'Abrir cuaderno «Cuaderno de interlineado»' });
+  await open.click();
+  await format.click();
+  if (await group.getAttribute('open') === null) await group.locator('summary').click();
+  await expect(extra).toHaveValue('8');
+});
