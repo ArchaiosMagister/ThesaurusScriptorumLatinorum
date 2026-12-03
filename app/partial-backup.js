@@ -12,6 +12,12 @@ const ids = items => new Set(items.map(item => item.id));
 const sameSet = (a, b) => a.length === b.length && a.every(id => b.includes(id));
 const idPattern = /^[\w.:-]{1,120}$/u;
 
+// The validator normalizes property order, whereas contextual catalogue entries
+// may have been constructed in another order. Compare semantic fields only.
+export function sameGrammarTag(a, b) {
+  return a.id === b.id && a.label === b.label && a.kind === b.kind && a.parentId === b.parentId;
+}
+
 export function subsetCorpus(corpus, texts, extraTags = []) {
   const catalogue = new Map(allGrammarTags(corpus).map(tag => [tag.id, tag]));
   const tags = new Map();
@@ -69,7 +75,7 @@ export function mergeBank(local, deposits, incoming, equal, catalogue = allGramm
   const known = new Map(catalogue.map(tag => [tag.id, tag]));
   const tags = new Map(local.tags.map(tag => [tag.id, tag]));
   for (const tag of needed.tags) {
-    if (known.has(tag.id) && !equal(known.get(tag.id), tag))
+    if (known.has(tag.id) && !sameGrammarTag(known.get(tag.id), tag))
       conflicts.push(tag.label + ' · definición de etiqueta incompatible');
     else tags.set(tag.id, tag);
   }
@@ -116,7 +122,7 @@ export async function tagChanges(incoming, local, proposals, storage, removeCust
         const tag = catalogue.get(id);
         const old = originalTags.get(id);
         return !tag || (isRetiredTag(id) && !original.includes(id)) ||
-          (old && (old.kind !== tag.kind || old.label !== tag.label || old.parentId !== tag.parentId));
+          (old && !sameGrammarTag(old, tag));
       });
       if (incompatible.length) row.issue = 'Etiquetas desconocidas o incompatibles: ' + incompatible.join(', ');
       else if (added.length || removed.length) {
