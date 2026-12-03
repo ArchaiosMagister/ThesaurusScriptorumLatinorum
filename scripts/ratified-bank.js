@@ -48,6 +48,17 @@ function bindEditorialText(data, canonical, current) {
     bankProvenance: canonical.bankProvenance ?? bankProvenance(canonical, data.annotations.get(canonical.id)?.PAU) };
 }
 
+// These consular dating formulas supplement the frozen R29 catalogue in the bank view.
+const r29ConsularDates = new Map([
+  ['pau.cv.2023.julio.b', 'C. Duillio et Cn. Cornelio Asina consulibus'],
+  ['pau.national.archive.castilla-la-mancha-2008-extraordinaria.a', 'M. Messalā M. Pisone consulibus'],
+  ['pau.national.archive.baleares-2018-ordinaria.a', 'M. Aemilio Paulo et Ser. Fuluio Nobiliore consulibus'],
+  ['pau.national.ampliacion.667b584978313986d454-p01-l017', 'Marco Messala et Marco Pisone consulibus'],
+  ['pau.national.ampliacion.dd1a68c91ee9d9f7d7ec-p01-l033', 'P. Claudiō Pulchrō L. Iuniō consulibus'],
+  ['pau.national.ampliacion.3d9346c7617123966ad2-p01-l015', 'M. Tullio Cicerone oratore et C. Antonio consulibus'],
+  ['pau.national.ampliacion.05c8f2a20b5793b67bdc-p01-l015', 'C. Duillio et Cn. Cornelio Asina consulibus'],
+]);
+
 // The audited catalogue is a read-only projection of an exact Latin witness.
  // Preserve editorial and historical tags in the stored corpus; they cannot
  // override R29's confirmed grammatical labels or transfer them to edited Latin.
@@ -57,12 +68,16 @@ export function isExactAuditedWitness(data,text) {
 }
 export function projectAuditedTags(text, canonical) {
   const exact=Boolean(canonical && canonical.latin===text.latin);
+  const date = r29ConsularDates.get(text.id);
+  const dated = exact && canonical.id === text.id && date &&
+    bankProvenance(canonical) === 'selectividad' && text.latin.includes(date);
   const retain=id=>!id.startsWith(exact?'gram.':'gram.ratified.');
   // Retain original spans in storage; historical grammar cannot override R29.
   const spans=text.grammaticalSpans?.map(span=>({...span,tagIds:span.tagIds.filter(retain)}))
     .filter(span=>span.tagIds.length);
   return {...text,tagIds:[...new Set([
-    ...(text.tagIds ?? []).filter(retain),...(exact?canonical.tagIds:[])])],
+    ...(text.tagIds ?? []).filter(retain),...(exact?canonical.tagIds:[]),
+    ...(dated ? ['gram.ablativo.absoluto.datacion'] : [])])],
     ...(spans && {grammaticalSpans:spans})};
 }
 

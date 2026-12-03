@@ -25,3 +25,19 @@ test('la ficha PAU de latín idéntico muestra metadatos ratificados sin modific
  assert.deepEqual(result.selectividad,{year:2025,session:'Ordinaria',hecho:true});
  assert.deepEqual(old,before);
 });
+
+test('la datación consular se añade solo a la vista del testimonio PAU cotejado', () => {
+  const latin = 'C. Duillio et Cn. Cornelio Asina consulibus in mari dimicaverunt.';
+  const id = 'pau.cv.2023.julio.b';
+  const date = 'gram.ablativo.absoluto.datacion';
+  const source = { id, latin, tagIds: ['gram.ratified.aa'], bankProvenance: 'selectividad' };
+  const stored = { id, latin, tagIds: ['custom.lectura'] };
+  assert.deepEqual(projectAuditedTags(stored, source).tagIds, ['custom.lectura', 'gram.ratified.aa', date]);
+  assert.deepEqual(stored.tagIds, ['custom.lectura']);
+  assert.deepEqual(source.tagIds, ['gram.ratified.aa']);
+  assert.ok(!projectAuditedTags({ ...stored, id: 'doc.otra-version' }, source).tagIds.includes(date));
+  assert.ok(!projectAuditedTags({ ...stored, latin: latin + ' Deinde.' }, source).tagIds.includes(date));
+  const otherLatin = 'Cornelius Cinna, unus ex consulibus, bellum reparavit.';
+  const other = { ...source, latin: otherLatin };
+  assert.ok(!projectAuditedTags(other, other).tagIds.includes(date));
+});
