@@ -41,9 +41,10 @@ function passageWindows(key) {
   return windows;
 }
 
-export function mergeBank(local, deposits, incoming, equal, catalogue = allGrammarTags(local)) {
+export function mergeBank(local, deposits, incoming, equal, catalogue = allGrammarTags(local), { allowPassageMatches = false } = {}) {
   const added = [];
   const conflicts = [];
+  const passageMatches = [];
   const indexed = new Map(deposits.map(text => [text.id, text]));
   const keys = new Set();
   const passages = new Map();
@@ -61,9 +62,11 @@ export function mergeBank(local, deposits, incoming, equal, catalogue = allGramm
     const old = indexed.get(text.id);
     if (old && equal(old, text)) continue;
     const key = normalizedLatinKey(text.latin);
-    if (old || keys.has(key) ||
+    const passageMatch = keys.has(key) ||
         findPossibleDuplicates([...new Set([...passageWindows(key)].flatMap(window => passages.get(window) ?? []))],
-          { latin: text.latin, ...text.source }).some(item => item.kind === 'overlap')) {
+          { latin: text.latin, ...text.source }).some(item => item.kind === 'overlap');
+    if (passageMatch && !old) passageMatches.push(text.id);
+    if (old || (passageMatch && !allowPassageMatches)) {
       conflicts.push(text.title + ' · identificador o pasaje coincidente');
       continue;
     }
@@ -79,8 +82,8 @@ export function mergeBank(local, deposits, incoming, equal, catalogue = allGramm
       conflicts.push(tag.label + ' · definición de etiqueta incompatible');
     else tags.set(tag.id, tag);
   }
-  if (conflicts.length) return { conflicts, added, corpus: local };
-  return { conflicts, added, corpus: validateCorpus({ ...local, tags: [...tags.values()], texts: [...local.texts, ...added] }) };
+  if (conflicts.length) return { conflicts, added, passageMatches, corpus: local };
+  return { conflicts, added, passageMatches, corpus: validateCorpus({ ...local, tags: [...tags.values()], texts: [...local.texts, ...added] }) };
 }
 
 export function parseProposals(proposals, baseline) {

@@ -920,13 +920,13 @@ function notebookImport(stores, incoming, historical, editorial) {
   return { conflicts, changed, next };
 }
 
-export async function planPartial(envelope, { removeCustom = false, selected = null } = {}) {
+export async function planPartial(envelope, { removeCustom = false, selected = null, allowPassageMatches = false } = {}) {
   const { type, payload } = envelope;
   const data = await readLocal();
   const { combined, historical, editorial } = corpora(data);
   const banks = {};
   const preferences = {};
-  let changes = 0, conflicts = [], items = [];
+  let changes = 0, conflicts = [], items = [], passageMatches = [];
   const replace = (name, after, stores = Object.keys(after)) => {
     // IndexedDB reads records in key order, not insertion order. Preserve
     // the order of content inside a record; normalize only storage keys.
@@ -948,7 +948,8 @@ export async function planPartial(envelope, { removeCustom = false, selected = n
     }
     changes = Object.keys(preferences).length;
   } else if (type === 'bank') {
-    const result = mergeBank(historical, combined.texts, payload.corpus, equal, allGrammarTags(combined));
+    const result = mergeBank(historical, combined.texts, payload.corpus, equal, allGrammarTags(combined), { allowPassageMatches });
+    passageMatches = result.passageMatches;
     conflicts = result.conflicts;
     changes = result.added.length;
     if (changes) replace(corpusName, withCorpus(data.databases[corpusName], result.corpus));
@@ -990,7 +991,7 @@ export async function planPartial(envelope, { removeCustom = false, selected = n
     validateData({ databases, preferences: { ...data.preferences,
       ...Object.fromEntries(Object.entries(preferences).map(([key, value]) => [key, value.after])) } });
   }
-  return { type, changes, conflicts, items, banks, preferences };
+  return { type, changes, conflicts, items, banks, preferences, passageMatches };
 }
 
 export async function restorePartial(envelope, expected, options) {

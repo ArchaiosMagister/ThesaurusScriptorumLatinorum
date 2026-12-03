@@ -331,3 +331,23 @@ test('las copias parciales admiten las etiquetas contextuales sin depender del o
     { ...incoming, texts: incoming.texts.map(t => ({ ...t, title: 'Otro título' })) },
     equal, catalogue).conflicts.some(s => s.includes('identificador o pasaje coincidente')));
 });
+
+test('la importación puede conservar pasajes coincidentes con identificadores distintos', async () => {
+  const { mergeBank } = await import('../dist/partial-backup.js');
+  const { emptyCorpus } = await import('../dist/modulos/cuaderno-integrado/core/model.js');
+  const { upsertText } = await import('../dist/modulos/cuaderno-integrado/core/editor-operations.js');
+  const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const draft = { title: 'Pasaje existente', latin: 'Cicerone consule, omnes consenserunt.',
+    author: 'Caesar', work: 'Test', reference: '1' };
+  const date = '2026-12-03T00:00:00.000Z';
+  const base = upsertText(emptyCorpus(), draft, 'doc.existente', date);
+  const incoming = upsertText(emptyCorpus(), { ...draft, title: 'Ficha propia' }, 'doc.propia', date);
+  const simulate = (source, options) => mergeBank(base, base.texts, source, equal, undefined, options);
+  assert.equal(simulate(incoming).conflicts.length, 1);
+  const allowed = simulate(incoming, { allowPassageMatches: true });
+  assert.deepEqual(allowed.conflicts, []);
+  assert.deepEqual(allowed.passageMatches, ['doc.propia']);
+  assert.deepEqual(allowed.corpus.texts, [...base.texts, ...incoming.texts]);
+  const duplicateId = upsertText(emptyCorpus(), { ...draft, title: 'Ficha discrepante' }, 'doc.existente', date);
+  assert.equal(simulate(duplicateId, { allowPassageMatches: true }).conflicts.length, 1);
+});
