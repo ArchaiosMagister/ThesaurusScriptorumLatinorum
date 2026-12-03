@@ -1,3 +1,4 @@
+import { openActions, openBankManagement } from './scrinium-ui.mjs';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { isolateAnalysis } from './isolated-analysis.mjs';
@@ -68,9 +69,10 @@ test('banco automático, introducciones, edición, exportaciones y recuperación
   expect(markdown).toContain('Introducciones pendientes en 2.1');
   expect(markdown).toContain('2.7 Relativa sustantivada');
   await create.click();
-  await expect(frame.locator('#btnDocx')).toBeVisible();
+  await expect(frame.locator('.cuaderno-header-exports summary')).toBeVisible();
   await expect(frame.getByText(/Propuesta parcial\. Introducciones pendientes en/).first()).toBeVisible();
   const wordEvent = page.waitForEvent('download');
+  await openActions(frame, 'cuaderno-header-exports');
   await frame.locator('#btnDocx').click();
   const confirmation = frame.getByRole('button', { name: 'Exportar borrador Word', exact: true });
   if (await confirmation.isVisible()) await confirmation.click();
@@ -80,6 +82,7 @@ test('banco automático, introducciones, edición, exportaciones y recuperación
   for (const fragment of ['>Evaluación 1</w:t>', 'Propuesta parcial.', '2.7 Relativa sustantivada', 'His rebus', 'Coacto']) expect(xml).toContain(fragment);
   if (info.project.name === 'escritorio') await word.saveAs(info.outputPath('cuaderno.docx'));
   await frame.locator('html').evaluate(() => { window.print = () => { document.body.dataset.printOpened = 'true'; }; });
+  await openActions(frame, 'cuaderno-header-exports');
   await frame.locator('#btnPdf').click();
   const print = frame.getByRole('button', { name: 'Imprimir borrador / Guardar PDF', exact: true });
   if (await print.isVisible()) await print.click();
@@ -211,8 +214,8 @@ test('migración repetida y rollback conservan modificaciones locales y cuaderno
     await repo.saveCorpus({ ...current.corpus, texts: current.corpus.texts.map(text => text.id === entry.id ? changed : text) }, current.revision);
     return changed;
   }, modules);
-  await frame.getByRole('button', { name: 'Importación y administración', exact: true }).click();
   page.once('dialog', dialog => dialog.accept());
+  await openBankManagement(frame);
   await frame.getByRole('button', { name: 'Revertir incorporación del banco ratificado', exact: true }).click();
   await expect(frame.getByRole('button', { name: 'Incorporar banco ratificado', exact: true })).toBeVisible();
   const rolledBack = await snapshot();
@@ -334,7 +337,7 @@ test('los dos tipos de cuaderno se ofrecen directamente desde Cuadernos', async 
   await page.goto(root + '#cuadernos');
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const catalogue = frame.locator('.atl-notebook-catalog');
-  await expect(catalogue.getByRole('button', {name:'Crear cuaderno manual', exact:true})).toBeVisible();
+  await expect(catalogue.getByRole('button', {name:'Nuevo cuaderno', exact:true})).toBeVisible();
   await catalogue.getByRole('button', {name:'Crear cuaderno por trimestres', exact:true}).click();
   await expect(frame.getByRole('dialog', {name:'Creador trimestral · Latín II'})).toBeVisible();
 });
@@ -405,7 +408,7 @@ test('R18 guarda la dificultad y permite incluir o excluir autores de cada evalu
   await wizard.getByLabel('Acepto guardar el cuaderno como propuesta parcial').check();
   await wizard.getByLabel('Título del cuaderno').fill('Comprobación de autores');
   await wizard.getByRole('button', { name: 'Crear cuaderno', exact: true }).click();
-  await expect(frame.locator('#btnDocx')).toBeVisible();
+  await expect(frame.locator('.cuaderno-header-exports summary')).toBeVisible();
   const selected = await inner(page).evaluate(async modules => {
     const { WorkspaceRepository } = await import(modules + 'storage/workspace-repository.js');
     const { quarterlyAuthor } = await import(modules + 'ui/quarterly-readings.js');

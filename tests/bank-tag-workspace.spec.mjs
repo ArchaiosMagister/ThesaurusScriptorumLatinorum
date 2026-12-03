@@ -1,14 +1,16 @@
+import { editBankCard, openBankAdd, selectBankFilter, tagBankCard } from './scrinium-ui.mjs';
 import {test,expect} from './isolated-bank.mjs';
 test('etiquetado con texto y catálogo visibles, selección persistente y filtros', async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/');
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
- await bank.getByRole('button',{name:'Pegar en el banco'}).click();
+ await openBankAdd(bank);
+ await bank.getByRole('button',{name:'Pegar texto'}).click();
  const modal=frame.locator('.modal').last();
  await modal.getByRole('textbox',{name:'Título',exact:true}).fill('Texto para etiquetar');
  await modal.getByRole('textbox',{name:'Texto latino',exact:true}).fill('Caesar, acceptis litteris, profectus est.');
  await modal.getByRole('button',{name:'Guardar en el banco'}).click();
- await bank.getByRole('button',{name:'Etiquetar «Texto para etiquetar»',exact:true}).click();
+ await tagBankCard(bank, 'Texto para etiquetar');
  await expect(modal).toHaveClass(/atl-bank-tag-modal/);
  await expect(modal.locator('.cuaderno-review-passage')).toContainText('acceptis litteris');
  await expect(modal.locator('.cuaderno-bank-manual')).toHaveAttribute('open','');
@@ -19,7 +21,7 @@ test('etiquetado con texto y catálogo visibles, selección persistente y filtro
  await expect(modal.locator('.cuaderno-bank-current')).toContainText(/Ablativo absoluto/i);
  await modal.getByRole('button',{name:'Guardar etiquetas',exact:true}).click();
  await expect(modal).toBeHidden();
- await bank.getByRole('button',{name:'Etiquetar «Texto para etiquetar»',exact:true}).click();
+ await tagBankCard(bank, 'Texto para etiquetar');
  await expect(modal.locator('.cuaderno-bank-current')).toContainText(/Ablativo absoluto/i);
 });
 
@@ -33,14 +35,15 @@ test('etiquetar recorre los resultados filtrados y guarda antes de avanzar', asy
   ['B excluido','Senatus populusque Romanus.','Cicerón'],
   ['C tercero','Caesar exercitum in Galliam ducit.','César']
  ]){
-  await bank.getByRole('button',{name:'Pegar en el banco'}).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button',{name:'Pegar texto'}).click();
   await modal.getByRole('textbox',{name:'Título',exact:true}).fill(title);
   await modal.getByRole('textbox',{name:'Autor',exact:true}).fill(author);
   await modal.getByRole('textbox',{name:'Texto latino',exact:true}).fill(latin);
   await modal.getByRole('button',{name:'Guardar en el banco'}).click();
  }
- await bank.getByRole('combobox',{name:'Filtrar textos por autor'}).selectOption({label:'César'});
- await bank.getByRole('button',{name:'Etiquetar «A primero»',exact:true}).click();
+ await selectBankFilter(bank, 'bibliography', bank.getByRole('combobox',{name:'Filtrar textos por autor'}), {label:'César'});
+ await tagBankCard(bank, 'A primero');
  await expect(modal.locator('.atl-edit-position')).toHaveText('1 de 2');
  await expect(modal.getByRole('button',{name:'Anterior',exact:true})).toBeDisabled();
  await modal.getByRole('searchbox',{name:'Buscar etiqueta en el catálogo'}).fill('ablativo absoluto');
@@ -69,11 +72,12 @@ test('una edición concurrente de etiquetas no se sobrescribe',async({page})=>{
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  const modal=frame.locator('.modal').last();
- await bank.getByRole('button',{name:'Pegar en el banco'}).click();
+ await openBankAdd(bank);
+ await bank.getByRole('button',{name:'Pegar texto'}).click();
  await modal.getByRole('textbox',{name:'Título',exact:true}).fill('Etiquetas simultáneas');
  await modal.getByRole('textbox',{name:'Texto latino',exact:true}).fill('Caesar, acceptis litteris, profectus est.');
  await modal.getByRole('button',{name:'Guardar en el banco'}).click();
- await bank.getByRole('button',{name:'Etiquetar «Etiquetas simultáneas»',exact:true}).click();
+ await tagBankCard(bank, 'Etiquetas simultáneas');
  await modal.getByRole('searchbox',{name:'Buscar etiqueta en el catálogo'}).fill('ablativo absoluto');
  await modal.locator('.cuaderno-bank-tag-options').getByRole('checkbox',{name:/Ablativo absoluto/i}).first().check();
  await frame.locator('html').evaluate(async()=>{
@@ -99,11 +103,12 @@ test('editar etiquetas desde la ficha guarda cambios y vuelve a la ficha actuali
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', {name:'Banco de textos propios'});
   const modal = frame.locator('.modal').last();
-  await bank.getByRole('button',{name:'Pegar en el banco'}).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button',{name:'Pegar texto'}).click();
   await modal.getByRole('textbox',{name:'Título',exact:true}).fill('Ficha de etiquetas');
   await modal.getByRole('textbox',{name:'Texto latino',exact:true}).fill('Caesar, acceptis litteris, profectus est.');
   await modal.getByRole('button',{name:'Guardar en el banco'}).click();
-  await bank.locator('.atl-bank-card').click();
+  await editBankCard(bank.locator('.atl-bank-card'));
   await modal.getByRole('textbox',{name:'Título didáctico'}).fill('Ficha corregida');
   page.once('dialog', d => d.dismiss());
   await modal.getByRole('button',{name:'Editar etiquetas',exact:true}).click();

@@ -1,3 +1,4 @@
+import { openBankAdd } from './scrinium-ui.mjs';
 import { expect,test } from './isolated-bank.mjs';
 
 // Small selectable-text PDF in the old format. No third-party fixture or network.
@@ -29,9 +30,9 @@ test('importar PDF PAU CV crea las dos fichas con metadatos y evita repetir la m
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
+  await openBankAdd(bank);
   const importButton=bank.getByRole('button',{name:'Importar PDF · PAU CV',exact:true});
   async function upload(){
-    await bank.getByRole('button',{name:'Importación y administración'}).click();
     const chooser=page.waitForEvent('filechooser');
     await importButton.click();
     await (await chooser).setFiles({name:'pau-prueba.pdf',mimeType:'application/pdf',buffer:pdfFixture()});
@@ -41,7 +42,6 @@ test('importar PDF PAU CV crea las dos fichas con metadatos y evita repetir la m
     await expect(modal.getByRole('textbox',{name:'Formas morfológicas B',exact:true})).toHaveValue('ego, venissem, menses, renovavi');
     await modal.getByRole('button',{name:'Importar fichas al banco'}).click();
     await expect(modal).toBeHidden();
-    await bank.getByRole('button',{name:'Banco general',exact:true}).click();
   }
   await upload();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(2);

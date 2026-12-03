@@ -1,3 +1,4 @@
+import { openBankAdd } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 
 async function mockDropbox(page, enabled) {
@@ -55,7 +56,8 @@ test('Dropbox automático espera hasta cerrar el formulario del banco', async ({
   await dialog.locator('#dropbox-auto').check();
   await dialog.getByRole('button', {name: 'Cerrar', exact: true}).click();
   const frame = page.frameLocator('#panel-cuaderno iframe');
-  await frame.getByRole('button', {name: 'Pegar en el banco'}).click();
+  await openBankAdd(frame);
+  await frame.getByRole('button', {name: 'Pegar texto'}).click();
   const modal = frame.locator('.modal').last();
   await expect(modal.getByRole('textbox', {name: 'Título', exact: true})).toBeVisible();
   await page.waitForTimeout(4000);

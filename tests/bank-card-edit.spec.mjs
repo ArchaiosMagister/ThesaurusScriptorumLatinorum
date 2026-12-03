@@ -1,3 +1,4 @@
+import { closeBankFilters, editBankCard, openBankAdd, openBankFilters, openBankManagement, selectBankFilter } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 
 test('el margen superior coincide con la banda del título en los tres temas', async ({ page }) => {
@@ -14,22 +15,23 @@ test('el margen superior coincide con la banda del título en los tres temas', a
   }
 });
 
-test('la tarjeta abre el editor directamente y Leer conserva el lector', async ({ page }) => {
+test('la tarjeta abre el lector y su menú permite editar', async ({ page }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
-  await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button', { name: 'Pegar texto' }).click();
   const modal = frame.locator('.modal').last();
   await modal.getByRole('textbox', { name: 'Título' }).fill('Texto de prueba');
   await modal.getByRole('textbox', { name: 'Texto latino' }).fill('Gallia est omnis divisa in partes tres.');
   await modal.getByRole('button', { name: 'Guardar en el banco' }).click();
   const card = bank.locator('.atl-bank-card');
-  await card.click();
+  await editBankCard(card);
   await expect(modal.locator('.atl-bank-edit-form')).toBeVisible();
   await expect(modal.getByRole('textbox', { name: 'Texto latino' })).toHaveValue('Gallia est omnis divisa in partes tres.');
   await expect(frame.locator('.atl-bank-reader')).toHaveCount(0);
   await modal.getByRole('button', { name: 'Cancelar' }).click();
-  await bank.getByRole('button', { name: 'Leer «Texto de prueba»' }).click();
+  await bank.getByRole('button', { name: 'Abrir ficha de «Texto de prueba»' }).click();
   await expect(frame.locator('.atl-bank-reader')).toBeVisible();
   await frame.getByRole('button', { name: 'Volver al listado' }).click();
 });
@@ -44,15 +46,16 @@ test('el editor navega solo por resultados filtrados y protege los cambios', asy
     ['B excluido','Senatus populusque Romanus.','Cicerón'],
     ['C tercero','Caesar exercitum in Galliam ducit.','César']
   ]){
-    await bank.getByRole('button',{name:'Pegar en el banco'}).click();
+    await openBankAdd(bank);
+    await bank.getByRole('button',{name:'Pegar texto'}).click();
     await modal.getByRole('textbox',{name:'Título',exact:true}).fill(title);
     await modal.getByRole('textbox',{name:'Autor',exact:true}).fill(author);
     await modal.getByRole('textbox',{name:'Texto latino',exact:true}).fill(latin);
     await modal.getByRole('button',{name:'Guardar en el banco'}).click();
   }
-  await bank.getByRole('combobox',{name:'Filtrar textos por autor'}).selectOption({label:'César'});
+  await selectBankFilter(bank, 'bibliography', bank.getByRole('combobox',{name:'Filtrar textos por autor'}), {label:'César'});
   await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
-  await bank.locator('.atl-bank-card').filter({hasText:'A primero'}).click();
+  await editBankCard(bank.locator('.atl-bank-card').filter({hasText:'A primero'}));
   await expect(modal.locator('.atl-edit-position')).toHaveText('1 de 2');
   await expect(modal.getByRole('button',{name:'Anterior',exact:true})).toBeDisabled();
   await modal.getByRole('button',{name:'Siguiente',exact:true}).click();
@@ -75,12 +78,13 @@ test('fallo de validación al navegar no deja un destino pendiente',async({page}
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  const modal=frame.locator('.modal').last();
  for(const [title,latin] of [['A uno','Roma magna est.'],['B dos','Gallia clara est.']]){
-  await bank.getByRole('button',{name:'Pegar en el banco'}).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button',{name:'Pegar texto'}).click();
   await modal.getByRole('textbox',{name:'Título',exact:true}).fill(title);
   await modal.getByRole('textbox',{name:'Texto latino',exact:true}).fill(latin);
   await modal.getByRole('button',{name:'Guardar en el banco'}).click();
  }
- await bank.locator('.atl-bank-card').filter({hasText:'A uno'}).click();
+ await editBankCard(bank.locator('.atl-bank-card').filter({hasText:'A uno'}));
  await modal.getByRole('textbox',{name:'Título didáctico'}).fill('');
  page.once('dialog',d=>d.accept());
  await modal.getByRole('button',{name:'Siguiente',exact:true}).click();
@@ -95,12 +99,13 @@ test('la ficha PAU conserva la dificultad y no ofrece edición ni retirada',asyn
  await page.goto('/ThesaurusScriptorumLatinorum/');
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
- await bank.getByRole('button',{name:'Pegar en el banco'}).click();
+ await openBankAdd(bank);
+ await bank.getByRole('button',{name:'Pegar texto'}).click();
  const modal=frame.locator('.modal').last();
  await modal.getByRole('textbox',{name:'Título',exact:true}).fill('Clasificación reversible');
  await modal.getByRole('textbox',{name:'Texto latino',exact:true}).fill('Roma magna est.');
  await modal.getByRole('button',{name:'Guardar en el banco'}).click();
- await bank.locator('.atl-bank-card').click();
+ await editBankCard(bank.locator('.atl-bank-card'));
  await modal.getByRole('combobox',{name:'Dificultad docente'}).selectOption('5');
  await modal.getByRole('checkbox',{name:'Selectividad',exact:true}).check();
  await modal.getByRole('spinbutton',{name:'Año de Selectividad'}).fill('2026');
@@ -122,12 +127,13 @@ test('el campo latino de la ficha crece y encoge según el texto y el ancho disp
   const shortText = 'Roma magna est.';
   const longText = Array(12).fill('Gallia est omnis divisa in partes tres.').join('\n');
   for (const [title, latin] of [['A breve', shortText], ['B extenso', longText]]) {
-    await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
+    await openBankAdd(bank);
+    await bank.getByRole('button', { name: 'Pegar texto' }).click();
     await modal.getByRole('textbox', { name: 'Título', exact: true }).fill(title);
     await modal.getByRole('textbox', { name: 'Texto latino', exact: true }).fill(latin);
     await modal.getByRole('button', { name: 'Guardar en el banco' }).click();
   }
-  await bank.locator('.atl-bank-card').filter({ hasText: 'A breve' }).click();
+  await editBankCard(bank.locator('.atl-bank-card').filter({ hasText: 'A breve' }));
   const latin = modal.getByRole('textbox', { name: 'Texto latino', exact: true });
   const dimensions = () => latin.evaluate(node => ({
     height: node.getBoundingClientRect().height,
@@ -156,12 +162,13 @@ test('Selectividad: marcar hecho, filtrar, conservar al recargar y reiniciar tod
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const modal = frame.locator('.modal').last();
   for (const [title, latin, pau] of [['A PAU','Roma magna est.',true], ['B PAU','Gallia clara est.',true], ['C ordinario','Italia pulchra est.',false]]) {
-    await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
+    await openBankAdd(bank);
+    await bank.getByRole('button', { name: 'Pegar texto' }).click();
     await modal.getByRole('textbox', { name: 'Título', exact: true }).fill(title);
     await modal.getByRole('textbox', { name: 'Texto latino', exact: true }).fill(latin);
     await modal.getByRole('button', { name: 'Guardar en el banco' }).click();
     if (pau) {
-      await bank.locator('.atl-bank-card').filter({ hasText: title }).click();
+      await editBankCard(bank.locator('.atl-bank-card').filter({ hasText: title }));
       await modal.getByRole('checkbox', { name: 'Selectividad', exact: true }).check();
       await modal.getByRole('button', { name: 'Guardar cambios' }).click();
     }
@@ -178,18 +185,22 @@ test('Selectividad: marcar hecho, filtrar, conservar al recargar y reiniciar tod
   await page.reload();
   await expect(first).toBeChecked();
   await expect(second).toBeChecked();
-  await bank.getByRole('button', { name: 'Más filtros' }).click();
+  await openBankFilters(bank, 'grammar');
+  await openBankFilters(bank, 'pau');
   const progress = bank.getByRole('combobox', { name: 'Filtrar por estado de Selectividad' });
   await progress.selectOption('done');
   await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
+  await closeBankFilters(bank);
   const reset = bank.getByRole('button', { name: 'Reiniciar todos los «Hecho»' });
+  await openBankManagement(bank);
   page.once('dialog', d => d.dismiss());
   await reset.click();
   await expect(first).toBeChecked();
+  await openBankManagement(bank);
   page.once('dialog', d => d.accept());
   await reset.click();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(0);
-  await progress.selectOption('todo');
+  await selectBankFilter(bank, 'pau', progress, 'todo');
   await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
   await expect(first).not.toBeChecked();
   await expect(second).not.toBeChecked();
@@ -199,7 +210,7 @@ test('los filtros gramaticales se ajustan a la pantalla estrecha sin desbordar',
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const bank = page.frameLocator('#panel-cuaderno iframe').getByRole('region', { name: 'Banco de textos propios' });
-  await bank.getByRole('button', { name: 'Más filtros' }).click();
+  await openBankFilters(bank, 'grammar');
   const panel = bank.locator('.atl-grammar-filters');
   await expect(panel).toBeVisible();
   expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
@@ -216,8 +227,9 @@ test('en iPhone los grupos se pliegan, buscar abre coincidencias y limpiar etiqu
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const bank = page.frameLocator('#panel-cuaderno iframe').getByRole('region', { name: 'Banco de textos propios' });
+  await openBankFilters(bank, 'characteristics');
   await bank.getByRole('combobox', { name: 'Filtrar textos por curso' }).selectOption('1bach');
-  await bank.getByRole('button', { name: 'Más filtros' }).click();
+  await openBankFilters(bank, 'grammar');
   const panel = bank.locator('.atl-grammar-filters');
   const forms = panel.locator('[data-family="gram.formas"]');
   await expect(forms.locator('summary')).toBeVisible();
@@ -237,7 +249,7 @@ test('en iPhone los grupos se pliegan, buscar abre coincidencias y limpiar etiqu
   await expect(panel.locator('.atl-grammar-count')).toHaveText('Ninguna etiqueta activa');
   await expect(bank.getByRole('combobox', { name: 'Filtrar textos por curso' })).toHaveValue('1bach');
   await bank.getByRole('button', { name: 'Ver resultados' }).click();
-  await expect(bank.getByRole('button', { name: 'Más filtros' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(bank.getByRole('button', { name: /^Filtros \(/ })).toHaveAttribute('aria-expanded', 'false');
 });
 
 
@@ -247,12 +259,13 @@ test('la ficha conserva navegación y guardado accesibles durante la lectura de 
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const modal = frame.locator('.modal').last();
-  await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button', { name: 'Pegar texto' }).click();
   await modal.getByRole('textbox', { name: 'Título', exact: true }).fill('Pasaje extenso');
   await modal.getByRole('textbox', { name: 'Autor', exact: true }).fill('César');
   await modal.getByRole('textbox', { name: 'Texto latino', exact: true }).fill(Array(30).fill('Gallia est omnis divisa in partes tres.').join('\n'));
   await modal.getByRole('button', { name: 'Guardar en el banco' }).click();
-  await bank.locator('.atl-bank-card').click();
+  await editBankCard(bank.locator('.atl-bank-card'));
   const body = modal.locator('.mb');
   const latin = modal.getByRole('textbox', { name: 'Texto latino', exact: true });
   const snippet = bank.locator('.cuaderno-home-text-snippet');
@@ -283,7 +296,7 @@ test('la ficha conserva navegación y guardado accesibles durante la lectura de 
   await footer.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(modal).toBeHidden();
   await page.reload();
-  await bank.locator('.atl-bank-card').click();
+  await editBankCard(bank.locator('.atl-bank-card'));
   await expect(latin).toHaveValue(revised);
 });
 
@@ -295,12 +308,13 @@ test('el año PAU se destaca en la tarjeta sin afectar a textos ordinarios', asy
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
   const modal=frame.locator('.modal').last();
   for(const [title,latin,pau] of [['A examen','Roma magna est.',true],['B ordinario','Gallia clara est.',false]]){
-    await bank.getByRole('button',{name:'Pegar en el banco'}).click();
+    await openBankAdd(bank);
+    await bank.getByRole('button',{name:'Pegar texto'}).click();
     await modal.getByRole('textbox',{name:'Título',exact:true}).fill(title);
     await modal.getByRole('textbox',{name:'Texto latino',exact:true}).fill(latin);
     await modal.getByRole('button',{name:'Guardar en el banco'}).click();
     if(pau){
-      await bank.locator('.atl-bank-card').filter({hasText:title}).click();
+      await editBankCard(bank.locator('.atl-bank-card').filter({hasText:title}));
       await modal.getByRole('checkbox',{name:'Selectividad',exact:true}).check();
       await modal.getByRole('spinbutton',{name:'Año de Selectividad'}).fill('2025');
       await modal.getByRole('button',{name:'Guardar cambios'}).click();
@@ -324,11 +338,12 @@ test('la ficha muestra los diptongos confirmados y conserva el original al edita
   const reading = modal.locator('.atl-edit-latin-render');
   const original = 'Caesar proelium narrat. […] Poeta Cæsarem laudat.';
   const title = 'Caesar, lectura en castellano';
-  await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button', { name: 'Pegar texto' }).click();
   await modal.getByRole('textbox', { name: 'Título', exact: true }).fill(title);
   await latin.fill(original);
   await modal.getByRole('button', { name: 'Guardar en el banco' }).click();
-  await bank.locator('.atl-bank-card').click();
+  await editBankCard(bank.locator('.atl-bank-card'));
   await expect(reading).toHaveText('Cæsar prœlium narrat. […] Poeta Cæsarem laudat.');
   await expect(reading.locator('.edition-roman')).toHaveText('[…]');
   await expect(latin).toHaveValue(original);
@@ -341,7 +356,7 @@ test('la ficha muestra los diptongos confirmados y conserva el original al edita
   await latin.blur();
   await expect(reading).toHaveText('CÆSAR prœlium vincit. […] Poeta Cæsarem laudat.');
   await modal.getByRole('button', { name: 'Guardar cambios' }).click();
-  await bank.locator('.atl-bank-card').click();
+  await editBankCard(bank.locator('.atl-bank-card'));
   await expect(latin).toHaveValue(revised);
   await expect(reading).toHaveText('CÆSAR prœlium vincit. […] Poeta Cæsarem laudat.');
 });

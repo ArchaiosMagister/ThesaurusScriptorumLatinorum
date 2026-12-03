@@ -1,3 +1,4 @@
+import { editBankCard, openBankAdd, openNotebookAdd } from './scrinium-ui.mjs';
 import { writeFile } from 'node:fs/promises';
 import { test, expect } from './isolated-bank.mjs';
 
@@ -33,14 +34,15 @@ async function bankFixture(page, annotate = false) {
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const dialog = frame.locator('.modal').last();
-  await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button', { name: 'Pegar texto' }).click();
   await dialog.getByRole('textbox', { name: 'Título', exact: true }).fill('Fuente contextual');
   const latin = dialog.getByRole('textbox', { name: 'Texto latino', exact: true });
   await latin.fill(original);
   if (annotate) await action(frame, latin, 'cognito consilio', 'Subrayar');
   await dialog.getByRole('button', { name: 'Guardar en el banco' }).click();
   const card = bank.locator('.atl-bank-card').filter({ hasText: 'Fuente contextual' });
-  await card.click();
+  await editBankCard(card);
   return { frame, bank, card, dialog, field: dialog.getByRole('textbox', { name: 'Texto latino', exact: true }) };
 }
 
@@ -196,7 +198,7 @@ test('Banco consulta Collatinus, guarda vocabulario revisado y filtra una etique
   expect(stored.grammaticalSpans).toMatchObject([{ startUtf16: 7, exact: 'cognito consilio hostium', tagIds: ['gram.ablativo.absoluto'] }]);
   expect(stored.vocabulary).toMatchObject([{ meaning: 'enemigos en este pasaje', origin: 'manual' }]);
 
-  await bank.getByRole('button', { name: 'Leer «Fuente contextual»' }).click();
+  await bank.getByRole('button', { name: 'Abrir ficha de «Fuente contextual»' }).click();
   const readOnly = frame.locator('.atl-reader-latin');
   await readOnly.evaluate(field => {
     field.focus({ preventScroll: true });
@@ -277,6 +279,7 @@ test('Cuaderno incorpora un ejercicio compatible sin regenerar las otras opcione
   const frame = page.frameLocator('#panel-cuaderno iframe');
   page.once('dialog', prompt => prompt.accept('Ejercicios contextuales'));
   await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  await openNotebookAdd(frame);
   await frame.getByRole('button', { name: 'Pegar texto', exact: true }).click();
   const paste = frame.locator('.original-paste');
   const latin = 'Cæsar lupum portum abbatem advocatum conspexit.';

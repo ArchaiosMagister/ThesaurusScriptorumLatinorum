@@ -27,9 +27,22 @@ export function simplifyNotebookOrganization(source) {
                 element.querySelector('.edition-mobile-switch .btn-primary')?.focus({ preventScroll: true });
             },`);
   replace("    let menu = 'questions', mobile = 'config';", "    let menu = 'notebook', mobile = 'config';");
+  replace('    return { element, open: () => refresh(), flush, importLegacyNotebook,', `    function openFormat() {
+        if (!draft || !session) return;
+        menu = 'notebook';
+        mobile = 'config';
+        organizationSections.add('Formato y portada');
+        paint();
+        const section = element.querySelector('.atl-organize-format');
+        const summary = section?.querySelector('summary');
+        section?.scrollIntoView({ block: 'start' });
+        summary?.focus({ preventScroll: true });
+    }
+    return { element, open: () => refresh(), openFormat, flush, importLegacyNotebook,`);
   replace("    function menuNotebook(panel) {", `    const organizationSections = new Set();
     function organizationSection(panel, label, renderSection) {
         const section = node('details', 'card atl-organize-section');
+        if (label === 'Formato y portada') section.classList.add('atl-organize-format');
         section.open = organizationSections.has(label);
         const body = node('div', 'atl-organize-section-body');
         let rendered = false;
@@ -205,5 +218,22 @@ export function stableNotebookOverview(source) {
     tools.append(backups);`);
   replace("        addPanel.append(el('h4', '', 'Añadir textos'));",
     "        addPanel.setAttribute('aria-label', 'Añadir textos al cuaderno');");
+  const formatStart = source.indexOf('function selectFormat() {');
+  const formatEnd = source.indexOf('function exportDoc(', formatStart);
+  if (formatStart < 0 || formatEnd < 0) throw Error('Revisar el acceso al formato de Cuadernos.');
+  source = source.slice(0, formatStart) + `function selectFormat() {
+    if (!active()) { M.toast('Abre un cuaderno para configurar el formato.'); return; }
+    composer.openFormat();
+}
+` + source.slice(formatEnd);
+  const moreStart = source.indexOf('    // Menú flotante fuera del encabezado');
+  const moreEnd = source.indexOf('    document.body.append(more);', moreStart);
+  if (moreStart < 0 || moreEnd < 0) throw Error('Revisar los controles de la cabecera de Cuadernos.');
+  source = source.slice(0, moreStart) + `    const setting = get('btnSettings');
+    setting.textContent = 'Formato y ajustes';
+    header.classList.add('atl-notebook-header');
+    header.append(exportMenu.menu, setting);
+    if (appearance) header.append(appearance);` +
+    source.slice(moreEnd + '    document.body.append(more);'.length);
   return source;
 }

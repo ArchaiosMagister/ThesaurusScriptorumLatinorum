@@ -1,3 +1,4 @@
+import { openBankAdd } from './scrinium-ui.mjs';
 import { expect,test } from './isolated-bank.mjs';
 test('copias y formularios comparten controles legibles en los tres temas',async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/');
@@ -13,7 +14,8 @@ test('copias y formularios comparten controles legibles en los tres temas',async
   expect(root.overflow).toBeLessThanOrEqual(1);
   expect(root.radius).toBeGreaterThanOrEqual(10);
   await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
-  await bank.getByRole('button',{name:'Pegar en el banco'}).click();
+  await openBankAdd(bank);
+  await bank.getByRole('button',{name:'Pegar texto'}).click();
   const modal=frame.locator('.modal').last();
   const field=modal.getByRole('textbox',{name:'Título',exact:true});
   await expect(field).toBeVisible();

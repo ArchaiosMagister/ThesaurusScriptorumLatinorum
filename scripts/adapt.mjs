@@ -11,7 +11,7 @@ import { integrateContextGrammar, integrateContextNotebook, integrateContextCorp
 import { requiredPatch, requiredPatches, requiredReplaceAll } from './required-patch.mjs';
 import { integratePeriodValidation, integrateCurriculumComposer, integrateCurriculumExport, protectQuarterlyComposer } from './curriculum-integration.mjs';
 import { simplifyNotebookOrganization, simplifyNotebookHeader, stableNotebookOverview } from './notebook-organizer.mjs';
-import { modernizeBank } from './bank-interface.mjs';
+import { modernizeBank, placePublicQuarterlyEntry } from './bank-interface.mjs';
 import { sharedExamEditorStyle, alignNotebookEditorMarkup } from './exam-editor-style.mjs';
 import { integrateExamMorphology } from './exam-morphology-integration.mjs';
 import { integrateLatinReadingCard, integrateReadingCardPreview } from './reading-card-integration.mjs';
@@ -403,10 +403,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       integrated = requiredPatch(integrated, "        difficultySelect.value = '';", `        difficultySelect.value = '';
         literaryFormSelect.value = '';
         bankState.literaryForm = '';`, 'Restablecer la forma literaria');
-      integrated = requiredPatch(integrated, 'Boolean(search.value.trim() || difficultySelect.value',
-        'Boolean(search.value.trim() || literaryFormSelect.value || difficultySelect.value', 'Contador de filtros');
-      integrated = requiredPatch(integrated, '    const filterFields =', `    bankToolbar.append(bankField('Forma literaria', literaryFormSelect, ''));
-    const filterFields =`, 'Filtro de forma literaria');
+      integrated = requiredPatch(integrated, "        activeSelect(difficultySelect, 'Dificultad');",
+        "        activeSelect(difficultySelect, 'Dificultad');\n        activeSelect(literaryFormSelect, 'Forma literaria');", 'Etiqueta de forma literaria');
+      integrated = requiredPatch(integrated, "    characteristics.append(bankField('Curso',", `    characteristics.append(bankField('Forma literaria', literaryFormSelect, ''));
+    characteristics.append(bankField('Curso',`, 'Filtro de forma literaria');
       integrated = requiredPatch(integrated, "            if (difficultySelect.value && String(difficultyFor(t).level) !== difficultySelect.value) return false;",
         `            if (literaryFormSelect.value && (t.literaryForm ?? 'unknown') !== literaryFormSelect.value) return false;
             if (difficultySelect.value && String(difficultyFor(t).level) !== difficultySelect.value) return false;`, 'Filtro de forma literaria');
@@ -495,7 +495,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         }), 'hbtn');
         bankActions.append(ratifiedButton);
     }
-    ${ratifiedRelease ? `if (administration) {
+    ${ratifiedRelease ? `{
         const active = ratifiedJournal?.active;
         if (supportsHistoricalAudit) {
             const archive = el('input');
@@ -512,7 +512,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
                 } catch (error) { M.toast(error.message, 11000); }
                 finally { archive.value = ''; archiveButton.disabled = false; }
             });
-            bankActions.append(archiveButton, archive);
+            maintenance.append(archiveButton, archive);
         }
         if (supportsPrivateAudit) {
             const file = el('input');
@@ -535,9 +535,9 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
                 } catch (error) { M.toast(error.message + ' Tus datos se conservan.', 11000); }
                 finally { file.value = ''; importPrivate.disabled = false; }
             });
-            bankActions.append(importPrivate, file);
+            maintenance.append(importPrivate, file);
         }
-        bankActions.append(button(active ? 'Revertir incorporación del banco ratificado' : 'Incorporar banco ratificado', () => {
+        maintenance.append(button(active ? 'Revertir incorporación del banco ratificado' : 'Incorporar banco ratificado', () => {
             if (active && !window.confirm('Se retirarán las fichas de la V1 que sigan intactas y sin uso en cuadernos. ¿Continuar?')) return;
             void writeSource(async () => {
                 if (active) {
@@ -552,6 +552,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     }` : ''}`, 'Programación ratificada');
     }
     if (ratifiedRelease) integrated = integrateQuarterlyEntry(integrated);
+    else integrated = placePublicQuarterlyEntry(integrated);
     await writeFile(join(directory, 'ui', 'atl-repertorios.js'), requiredPatch(integrated,
       'if (current.teacherDocx && (!changedLatin || contextual.edited)) {',
       'if (current.teacherDocx && (!changedLatin || contextual.edited || current.teacherDocx.nationalPau)) {',
