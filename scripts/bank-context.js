@@ -19,6 +19,8 @@ const compoundTense = { presente: 'perfecto', imperfecto: 'pluscuamperfecto', fu
 const perfectParticiple = /^participio de perfecto (activo|pasivo): nominativo (?:masculino|femenino|neutro) (singular|plural)$/u;
 const temporalLabels = ['presente', 'imperfecto', 'futuro', 'perfecto', 'pluscuamperfecto', 'futuro anterior'];
 export const contextualTags = [
+  // Nominal chronological construction: not an independent participial form.
+  { id: 'gram.ablativo.absoluto.datacion', label: 'Ablativo de datación', parentId: 'gram.ablativo.absoluto' },
   { id: 'gram.concordancia.nominal', label: 'Concordancia nominal', parentId: 'gram.formas' },
   { id: 'gram.verbo', label: 'Formas verbales personales', parentId: 'gram.formas' },
   { id: 'gram.pron.posesivo', label: 'Posesivos', parentId: 'gram.pronombres' },

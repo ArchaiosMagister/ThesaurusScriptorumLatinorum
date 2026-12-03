@@ -217,7 +217,7 @@ test('el selector audita el catálogo integrado completo sin repetir etiquetas',
   const branch = (section, label) => tree.find(entry => entry.label === section).children.find(entry => entry.label === label);
   const branchIds = (section, label) => flatten([branch(section, label)]);
   assert.deepEqual(branchIds('Infinitivos', 'Construcciones'), ['gram.infinitivo']);
-  assert.deepEqual(branchIds('Participios', 'Construcciones'), ['gram.participio', 'gram.ablativo.absoluto']);
+  assert.deepEqual(branchIds('Participios', 'Construcciones'), ['gram.ablativo.absoluto.datacion', 'gram.participio', 'gram.ablativo.absoluto']);
   assert.deepEqual(branchIds('Pronombres', 'Relativo'), ['gram.relativo', 'gram.relativo.enlace', 'gram.pron.relativo']);
   assert.deepEqual(branchIds('Pronombres', 'Otros pronombres'), ['gram.pron.posesivo']);
   assert.deepEqual(branchIds('Otras subordinadas', 'Finales con ut o ne'), ['gram.ut.final', 'gram.ne.final']);
@@ -268,4 +268,30 @@ test('la importación indexada conserva las decisiones del detector de duplicado
   const result = mergeBank(validateCorpus(local), local.texts, validateCorpus(incoming), (a,b) => JSON.stringify(a) === JSON.stringify(b));
   assert.deepEqual(result.added.map(text => text.id), added.map(text => text.id));
   assert.deepEqual(result.conflicts.map(value => value.split(' · ')[0]), conflicts);
+});
+
+test('datación: la importación filológica conserva el texto y distingue el subtipo', async () => {
+  const { tagChanges, parseProposals } = await import('../dist/partial-backup.js');
+  const { emptyCorpus } = await import('../dist/modulos/cuaderno-integrado/core/model.js');
+  const { upsertText } = await import('../dist/modulos/cuaderno-integrado/core/editor-operations.js');
+  const { allGrammarTags, attachGrammarTags, matchesGrammarFilters } = await import('../dist/modulos/cuaderno-integrado/core/grammar-tags.js');
+  const id = 'doc.datacion';
+  const date = '2026-12-03T00:00:00.000Z';
+  const latin = 'M. Messala M. Pisone consulibus, Orgetorix coniurationem fecit.';
+  const parent = 'gram.ablativo.absoluto', child = parent + '.datacion';
+  const local = attachGrammarTags(upsertText(emptyCorpus(), { id, title: 'Datación', latin,
+    author: 'Caesar', work: 'De bello Gallico', reference: 'I 2' }, id, date), id, [parent]);
+  const proposals = parseProposals([{ id, tagIds: [child] }], local.texts);
+  const rows = await tagChanges(local, local, proposals, { getItem: () => null }, false);
+  assert.equal(rows[0].issue, '');
+  assert.deepEqual(rows[0].added, [child]);
+  assert.deepEqual(rows[0].removed, [parent]);
+  const changed = attachGrammarTags(local, id, rows[0].next);
+  assert.equal(changed.texts[0].latin, latin);
+  assert.deepEqual(changed.texts[0].tagIds, [child]);
+  const tags = allGrammarTags(changed);
+  assert.equal(matchesGrammarFilters([child], [parent], tags), true);
+  assert.equal(matchesGrammarFilters([parent], [child], tags), false);
+  assert.equal(matchesGrammarFilters([child], ['gram.participio'], tags), false);
+  assert.equal(matchesGrammarFilters([child], ['gram.part.perfecto.pasivo'], tags), false);
 });
