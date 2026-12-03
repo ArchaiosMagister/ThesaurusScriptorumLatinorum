@@ -69,3 +69,19 @@ test('imperativos, deponentes y formas no personales no contaminan los ocho bloq
     assert.equal(plannerFiniteFamily(id), null);
   }
 });
+
+test('el ablativo de datación es una construcción asignable, no una forma participial', async () => {
+  const { contextualTags } = await import('../scripts/bank-context.js');
+  const { plannerTagTree } = await import('../scripts/bank-curriculum.js');
+  const parent = { id: 'gram.ablativo.absoluto', label: 'Ablativo absoluto', kind: 'catalogue', parentId: 'gram.oracion' };
+  const id = parent.id + '.datacion';
+  const tag = contextualTags.find(t => t.id === id);
+  assert.deepEqual(tag, { id, label: 'Ablativo de datación', kind: 'catalogue', parentId: parent.id });
+  assert.equal(bankTagAssignable(id), true);
+  assert.equal(bankTagVisible(id), true);
+  const tree = plannerTagTree([parent, tag]);
+  const constructions = tree.find(x => x.label === 'Participios').children.find(x => x.label === 'Construcciones');
+  assert.deepEqual(constructions.tags.map(t => t.id), [parent.id, id]);
+  // Both may be retained when a passage has a participial absolute AND a dating formula.
+  assert.deepEqual(compactGrammarTags([parent.id, id]), [parent.id, id]);
+});
