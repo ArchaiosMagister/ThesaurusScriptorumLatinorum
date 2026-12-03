@@ -1,9 +1,17 @@
-name: Publicar Thesaurus en GitHub Pages
+name: Publicar Scrinium en GitHub Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      asset-id:
+        description: ID del archivo público probado en GitHub Releases
+        required: true
+      archive-sha256:
+        description: SHA-256 del archivo público probado con WebKit
+        required: true
+      tested-revision:
+        description: Commit probado en la PR 64
+        required: true
 
 permissions:
   contents: read
@@ -13,15 +21,67 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate:
-    # Nunca se publican artefactos de una PR: se valida de nuevo el commit de main.
+  package:
     if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/validation.yml
-    with:
-      prepare-pages: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verificar y recuperar la compilación probada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET_ID: ${{ inputs.asset-id }}
+          SHA256: ${{ inputs.archive-sha256 }}
+          REVISION: ${{ inputs.tested-revision }}
+        run: |
+          set -euo pipefail
+          [[ "$ASSET_ID" =~ ^[0-9]+$ && "$SHA256" =~ ^[[:xdigit:]]{64}$ && "$REVISION" =~ ^[[:xdigit:]]{40}$ ]]
+          git diff --exit-code "$REVISION^{tree}" HEAD^{tree}
+          archive="$RUNNER_TEMP/scrinium-r29-pages.tar.gz"
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$archive"
+          printf '%s  %s\n' "$SHA256" "$archive" | sha256sum --check
+          mkdir pages
+          python3 - "$archive" <<'PY'
+          import sys
+          import tarfile
+
+          with tarfile.open(sys.argv[1]) as archive:
+              members = archive.getmembers()
+              if any(not (entry.isfile() or entry.isdir()) for entry in members):
+                  raise SystemExit("Tipo de entrada no permitido")
+              archive.extractall("pages", members=members, filter="data")
+          PY
+          test -f pages/index.html
+          test -f pages/sw.js
+      - name: Comprobar el alcance del banco distribuido
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFile, readdir } from 'node:fs/promises';
+          import { r29ProjectionHashes, sha256 } from './scripts/ratified-data.js';
+
+          const ui = 'pages/modulos/cuaderno-integrado/ui';
+          const digest = r29ProjectionHashes['public-pau'];
+          const name = 'ratified-release-' + digest + '.json';
+          assert.deepEqual((await readdir(ui)).filter(file => /^ratified-release-.*\.json$/.test(file)), [name]);
+          const bytes = await readFile(ui + '/' + name);
+          assert.equal(await sha256(bytes), digest);
+          const bank = JSON.parse(bytes);
+          assert.equal(bank.productionCertified, false);
+          assert.equal(bank.r29Projection.scope, 'public-pau');
+          assert.equal(bank.exchange.annotations.length, 814);
+          assert.ok(bank.exchange.annotations.every(row => row.PAU));
+          JS
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
   deploy:
-    needs: validate
-    if: github.ref == 'refs/heads/main' && needs.validate.result == 'success'
+    needs: package
+    if: github.ref == 'refs/heads/main' && needs.package.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       pages: write

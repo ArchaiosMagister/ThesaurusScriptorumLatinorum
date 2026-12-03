@@ -1,3 +1,4 @@
+import { packageRatifiedRelease, packageCertifiedRelease, packageR29Release, packagePublicR29Projection } from './ratified-release.mjs';
 import { publishBuild } from './publish-build.mjs';
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -12,8 +13,23 @@ import { buildRootWorker } from './root-pwa.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pins = JSON.parse(await readFile(join(root, 'upstream.json'), 'utf8'));
-const output = join(root, 'dist');
-const staging = join(root, 'dist-build');
+const ratifiedTest = process.env.THESAURUS_RATIFIED_TEST === '1';
+const legacySource = process.env.THESAURUS_V1_BANK;
+const certifiedSource = process.env.SCRINIUM_CERTIFIED_BANK;
+const certifiedSeal = process.env.SCRINIUM_CERTIFIED_SEAL;
+if (Boolean(certifiedSource) !== Boolean(certifiedSeal) ||
+    [ratifiedTest, Boolean(legacySource), Boolean(certifiedSource)].filter(Boolean).length > 1)
+  throw Error('Selecciona un solo modo de compilación y proporciona el sello de la entrega certificada.');
+const r29Source = process.env.SCRINIUM_R29_BANK;
+const r29Scope = process.env.SCRINIUM_R29_SCOPE;
+if (Boolean(r29Source) !== Boolean(r29Scope) || (r29Source && (legacySource || certifiedSource || ratifiedTest)))
+  throw Error('R29 exige un alcance explícito y un modo de compilación independiente.');
+const publicProjection=process.env.SCRINIUM_PUBLIC_R29_BANK;
+if (publicProjection && (legacySource || certifiedSource || r29Source || ratifiedTest))
+  throw Error('Selecciona exclusivamente la proyección pública R29.');
+const releaseSource = legacySource || certifiedSource || r29Source || publicProjection;
+const output = join(root, releaseSource ? 'dist-candidate' : ratifiedTest ? 'dist-ratified' : 'dist');
+const staging = join(root, releaseSource ? 'dist-build-candidate' : ratifiedTest ? 'dist-build-ratified' : 'dist-build');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 function run(tool, args, cwd) {
@@ -32,6 +48,14 @@ run(npm, ['run', 'build'], cuaderno);
 
 await rm(staging, { recursive: true, force: true });
 await cp(join(root, 'app'), staging, { recursive: true });
+const candidateRevision = process.env.THESAURUS_CANDIDATE_REVISION;
+if (candidateRevision) {
+  if (!releaseSource || !/^R[1-9][0-9]*$/.test(candidateRevision)) throw Error('Revisión privada inválida.');
+  const index = join(staging, 'index.html');
+  await writeFile(index, requiredPatch(await readFile(index, 'utf8'),
+    '<title>Scrinium</title>',
+    '<title>Scrinium · ' + candidateRevision + '</title>', 'Identificación de candidata'));
+}
 // Earlier local builds installed cache-first workers under modulos/cuaderno/.
 const notebook = join(staging, 'modulos', 'cuaderno-integrado');
 const exam = join(staging, 'modulos', 'examinator');
@@ -82,10 +106,14 @@ await cp(join(root, 'scripts', 'text-usage.js'), join(shared, 'text-usage.js'));
 await cp(join(root, 'scripts', 'personal-academic.js'), join(shared, 'personal-academic.js'));
 await cp(join(root, 'scripts', 'latin-library.js'), join(shared, 'latin-library.js'));
 await prepareLibrary(notebook, exam, shared);
-await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision);
+await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest, Boolean(releaseSource));
+if (publicProjection) await packagePublicR29Projection(publicProjection, join(notebook, 'ui'));
+else if (r29Source) await packageR29Release(r29Source, r29Scope, join(notebook, 'ui'));
+else if (certifiedSource) await packageCertifiedRelease(certifiedSource, certifiedSeal, join(notebook, 'ui'));
+else if (legacySource) await packageRatifiedRelease(legacySource, join(notebook, 'ui'));
 await adaptModule(exam, 'examinator', [''], academicRevision);
 await buildRootWorker(staging);
 
 // Preserve the last working build if the final filesystem operation fails.
 await publishBuild(staging, output);
-console.log('Compilación integrada disponible en dist/.');
+console.log('Compilación integrada disponible en ' + output);

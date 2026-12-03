@@ -16,6 +16,7 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
   const picker=bank.getByRole('button',{name:'Importar PDF · Selectividad',exact:true});
   async function upload(){
+    await bank.getByRole('button',{name:'Importación y administración'}).click();
     const chooser=page.waitForEvent('filechooser');
     await picker.click();
     await (await chooser).setFiles([
@@ -29,6 +30,7 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
   async function save(modal){
     await modal.getByRole('button',{name:'Guardar fichas seleccionadas'}).click();
     await expect(modal).toBeHidden();
+    await bank.getByRole('button',{name:'Banco general',exact:true}).click();
   }
   const modal=await upload();
   const automatic=modal.locator('section.atl-pau-pair').filter({hasText:'automatico.pdf'});
@@ -113,6 +115,7 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
 test('lote rechaza un HTML renombrado y avisa de copias idénticas',async({page})=>{
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
+  await frame.getByRole('button',{name:'Importación y administración'}).click();
   const chooser=page.waitForEvent('filechooser');
   await frame.getByRole('button',{name:'Importar PDF · Selectividad',exact:true}).click();
   await (await chooser).setFiles([
@@ -152,6 +155,7 @@ test('el importador nacional lee el primer PDF después de preparar la PWA sin r
     offline=true;
     await page.reload();
     const frame=page.frameLocator('#panel-cuaderno iframe');
+    await frame.getByRole('button',{name:'Importación y administración'}).click();
     const chooser=page.waitForEvent('filechooser');
     await frame.getByRole('button',{name:'Importar PDF · Selectividad',exact:true}).click();
     await (await chooser).setFiles({name:'sin-red.pdf',mimeType:'application/pdf',buffer:explicit});
@@ -164,6 +168,7 @@ test('el importador nacional lee el primer PDF después de preparar la PWA sin r
 test('un PDF histórico abre la revisión manual y ofrece propuestas a petición',async({page})=>{
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame=page.frameLocator('#panel-cuaderno iframe');
+  await frame.getByRole('button',{name:'Importación y administración'}).click();
   const chooser=page.waitForEvent('filechooser');
   await frame.getByRole('button',{name:'Importar PDF · Selectividad',exact:true}).click();
   await (await chooser).setFiles({name:'historico.pdf',mimeType:'application/pdf',buffer:examPdf([

@@ -147,8 +147,8 @@ function renderHome() {`);
     });
 }
 `;
-  source = "import { bankTagAssignable, bankTagVisible, isGrammarGrouping, isRetiredTag, compactGrammarTags, infinitiveId, isInfinitiveTag, matchesInfinitive, matchesSelectividad, selectividadLabel, selectividadSession, compareSelectividadYear } from './atl-bank-curriculum.js';\n" + source;
-  source = "import { selectividadEditor, showBankPlanner } from './atl-bank-planner.js';\n" + source;
+  source = "import { bankTagAssignable, bankTagVisible, isGrammarGrouping, isRetiredTag, compactGrammarTags, infinitiveId, isInfinitiveTag, matchesInfinitive, matchesSelectividad, selectividadLabel, selectividadMetadata, selectividadSession, unknownSelectividad, compareSelectividadYear } from './atl-bank-curriculum.js';\n" + source;
+  source = "import { selectividadEditor } from './atl-bank-pau-editor.js';\nimport { showBankPlanner } from './atl-bank-planner.js';\n" + source;
   source = "import { assessBankDifficulty, difficultyEvidence, difficultyText } from './atl-bank-difficulty.js';\n" + source;
   source = "import { appendDuplicateCards, bankGrammarChip, createBankFilters, createInfinitiveAssignment, openBankReader } from './atl-bank-catalog.js';\n" + source;
   source = "import { contextualBankAnalysis, rulesVersion } from './atl-bank-context.js';\n" + source;
@@ -157,9 +157,9 @@ function renderHome() {`);
   source = "import { findTextUses, loadUsageIndex, recordedSourceIds, usageList } from '../../shared/text-usage.js';\n" + source;
   source = "import { notebookTexts } from '../core/editor-operations.js';\n" + source;
   replace('    return new Set(corpus.notebooks.flatMap(book => book.textIds));',
-    '    return new Set([...corpus.notebooks.flatMap(book => book.textIds), ...corpus.texts.filter(text => text.selectividad).map(text => text.id)]);');
+    '    return new Set([...corpus.notebooks.flatMap(book => book.textIds), ...corpus.texts.filter(text => selectividadMetadata(text)).map(text => text.id)]);');
   replace('            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))',
-    "            if (saved.corpus.texts.some(text => text.selectividad && unique.includes(text.id))) throw Error('No se puede eliminar una ficha de Selectividad.');\n            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))");
+    "            if (saved.corpus.texts.some(text => selectividadMetadata(text) && unique.includes(text.id))) throw Error('No se puede eliminar una ficha de Selectividad.');\n            if (saved.corpus.notebooks.some(book => book.textIds.some(id => unique.includes(id))))");
   source = "import { readPauProgress, writePauProgress, updatePauProgress, pauProgressKey } from '../../../pau-progress.js';\n" + source;
   source += "\nwindow.atlNotebookFlush = () => composer.flush();\n";
   replace('        void startCuadernoPwa();', '');
@@ -257,11 +257,28 @@ window.atlOpenRelated = async (id, placementId, kind) => {
   replace('    const bank = el(\'section\', \'cuaderno-home-bank\');', `    return home;
 }
 
-const bankState = { query: '', author: 'all', sort: 'author-asc', difficulty: '', work: '', reference: '', origin: '', course: '', usage: '', exam: false, excludeExam: false, examYear: '', examCommunity: '', examProgress: '', mode: 'all', tags: [], includePending: false };
+const bankSections = { general: 'Banco general', exams: 'Selectividad', admin: 'Importación y administración' };
+const defaultBankState = { query: '', author: 'all', sort: 'author-asc', difficulty: '', work: '', reference: '', origin: '', course: '', usage: '', exam: false, excludeExam: false, examYear: '', examCommunity: '', examProgress: '', examSession: '', examModel: '', mode: 'all', tags: [], includePending: false };
+const bankStates = {
+    general: { ...defaultBankState, visible: new Map() },
+    exams: { ...defaultBankState, dedicated: true, sort: 'exam-year-desc', visible: new Map() },
+    admin: { ...defaultBankState, visible: new Map() }
+};
+let bankSection = 'general';
+const bankScroll = new Map();
+function captureBankScroll() {
+    return { page: window.scrollY, editor: document.getElementById('editor').scrollTop };
+}
+function restoreBankScroll(position) {
+    if (!position) return;
+    document.getElementById('editor').scrollTop = position.editor;
+    window.scrollTo(0, position.page);
+}
 let refreshBankProposals = () => {};
 let bankAutomaticTags = () => [];
 let refreshBankUses = () => {};
 const bankAnalysisQueue = new Map();
+const recentBankAnalysis = new Map();
 let bankAnalysisRunning = false;
 let bankTextIndexSource;
 let bankTextIndex;
@@ -352,7 +369,32 @@ window.addEventListener('storage', event => {
     } catch (error) { M.toast('No se pudo leer el estado docente PAU: ' + error.message, 6500); }
 });
 function renderBank() {
-    const bank = el('section', 'cuaderno-home-bank');`);
+    const section = bankSection;
+    const bankState = bankStates[section];
+    const dedicated = section === 'exams';
+    const administration = section === 'admin';
+    const examTexts = corpus.texts.filter(text => selectividadMetadata(text) && !isPauModel(text));
+    const scopedTexts = dedicated ? examTexts : corpus.texts;
+    const defaultSort = dedicated ? 'exam-year-desc' : 'author-asc';
+    const bank = el('section', 'cuaderno-home-bank');
+    bank.dataset.bankSection = section;
+    const nav = el('nav', 'atl-bank-section-nav');
+    nav.setAttribute('aria-label', 'Apartados del banco');
+    for (const [id, label] of Object.entries(bankSections)) {
+        const link = button(label, () => {
+            if (id === bankSection) return;
+            bankScroll.set(bankSection, captureBankScroll());
+            bankSection = id;
+            bankView.replaceChildren(renderBank());
+            bankView.querySelector('[aria-current="page"]').focus({ preventScroll: true });
+            restoreBankScroll(bankScroll.get(id) ?? { page: 0, editor: 0 });
+        }, 'hbtn');
+        if (id === section) link.setAttribute('aria-current', 'page');
+        nav.append(link);
+    }
+    bank.append(nav);`);
+  replace("corpus.texts.length +\n        (corpus.texts.length === 1 ? ' texto distinto' : ' textos distintos')",
+    "scopedTexts.length + (scopedTexts.length === 1 ? ' texto distinto' : ' textos distintos')");
   replace('    home.append(bank);\n    return home;\n}', `    return bank;
 }
 
@@ -367,6 +409,7 @@ function syncBankView() {
         bankView = el('div', 'card cuaderno-home atl-bank');
         bankView.append(renderBank());
         editor.append(bankView);
+        restoreBankScroll(bankScroll.get(bankSection));
     }
     for (const section of editor.children) {
         section.hidden = (section === bankView) !== showBank;
@@ -403,7 +446,8 @@ window.addEventListener('atl-view', () => {
         scheduleBankAnalysis(corpus.texts.filter(text => latinById.get(text.id) !== text.latin &&
             !isPristineNationalSeed(text, nationalSeedSignatures)));
     }`);
-  replace('    left.replaceChildren();', `    left.replaceChildren();
+  replace('    left.replaceChildren();', `    if (bankView?.isConnected && !bankView.hidden) bankScroll.set(bankSection, captureBankScroll());
+    left.replaceChildren();
     left.dataset.atlReady = 'true';
     bankView = undefined;
     queueMicrotask(syncBankView);`);
@@ -470,7 +514,8 @@ window.addEventListener('atl-view', () => {
     };
     inputs.get('latin').addEventListener('input', updateEstimate);
     updateEstimate();
-    const exam = selectividadEditor(source.selectividad, {national:source.id.startsWith('pau.national.')});
+    const exam = selectividadEditor(source.selectividad, { national: source.id.startsWith('pau.national.'),
+        imported: Boolean(source.pauCv || source.teacherDocx?.pauCv || source.teacherDocx?.nationalPau) });
     const sessionInfo = selectividadSession(source);
     if (sessionInfo && !source.id.startsWith('pau.national.')) exam.container.append(el('p', 'small muted', 'Convocatoria: ' + sessionInfo.label));
     form.append(courseField, difficultyField, exam.container);
@@ -486,8 +531,10 @@ window.addEventListener('atl-view', () => {
             const primary = historical.corpus.texts.some(text => text.id === source.id);
             const loaded = primary ? historical : await workspace.loadCorpus();
             const current = loaded.corpus.texts.find(t => t.id === source.id);
-            if (current?.selectividad) throw Error('La ficha de Selectividad es de solo lectura.');
+            if (current && selectividadMetadata(current)) throw Error('La ficha de Selectividad es de solo lectura.');
             const vocabulary = glossary.read();`);
+  replace('            if (current.updatedAt !== source.updatedAt)', `            if (current.updatedAt !== source.updatedAt ||
+                JSON.stringify(current.selectividad) !== JSON.stringify(source.selectividad))`);
   replace('            if (same) {', `            if (same && data.difficulty === (current.difficulty ?? null) && JSON.stringify(data.selectividad) === JSON.stringify(current.selectividad ?? null) &&
                 JSON.stringify(data.courseIds) === JSON.stringify(current.courseIds ?? [])) {`);
   replace('const saveCopy = linked || (changedLatin && Boolean(current.teacherDocx));',
@@ -521,7 +568,7 @@ window.addEventListener('atl-view', () => {
     "            M.toast((saveCopy ? 'Versión nueva guardada; el original está protegido.' :\n                'Ficha del banco actualizada.') + reviewNotice);");
   replace("                'Ficha del banco actualizada.') + reviewNotice);\n        }",
     "                'Ficha del banco actualizada.') + reviewNotice);\n            });\n        }");
-  replace('function openBankTextEditor(source) {', 'function openBankTextEditor(source, onClose, navigation) {\n    if (source.selectividad) { M.toast("La ficha de Selectividad es de solo lectura."); return; }');
+  replace('function openBankTextEditor(source) {', 'function openBankTextEditor(source, onClose, navigation) {\n    if (selectividadMetadata(source)) { M.toast("La ficha de Selectividad es de solo lectura."); return; }');
   replace("    form.append(save);\n    form.addEventListener('submit', event => { event.preventDefault(); save.click(); });\n    const modal = M.modal('Editar texto del banco', form, [{ label: 'Cancelar' }], { width: 'min(760px, 96vw)', noFocus: true });",
     `    const remove = button('Eliminar del banco', async () => {
         if (save.disabled) return;
@@ -633,7 +680,7 @@ window.addEventListener('atl-view', () => {
     for (const key of ['author', 'work', 'reference']) inputs.get(key).addEventListener('input', updateCitation);
     updateCitation();
     const classification = el('div', 'atl-edit-classification');
-    if (source.selectividad) classification.append(el('span', 'atl-edit-class-chip', selectividadLabel(source)));
+    if (selectividadMetadata(source)) classification.append(el('span', 'atl-edit-class-chip', selectividadLabel(source)));
     for (const course of source.courseIds ?? []) classification.append(el('span', 'atl-edit-class-chip', course === '1bach' ? '1.º Bachillerato' : '2.º Bachillerato'));
     identity.append(titleField, citation, classification);
     const passage = el('section', 'atl-edit-passage');
@@ -792,7 +839,7 @@ window.addEventListener('atl-view', () => {
             edit(text) {
                 const state = { type: filter.value, query: search.value, limit: visible };
                 close();
-                if (text.selectividad) {
+                if (selectividadMetadata(text)) {
                     const readOnly = () => { throw Error('La ficha de Selectividad es de solo lectura.'); };
                     openBankReader({ texts: [text], selected: text, catalogue: allGrammarTags(corpus),
                         modal: (...args) => M.modal(...args), edit: readOnly, tag: readOnly, remove: readOnly,
@@ -821,7 +868,7 @@ window.addEventListener('atl-view', () => {
     "(m.kind === 'citation' ? 'misma referencia con contenido distinto' : m.kind === 'identical' ? 'texto idéntico' : 'coincidencia parcial')");
   replace('en el banco general de Inicio.', 'en la pestaña Banco de textos.');
   replace("    bankToolbar.append(bankField('Buscar', search, 'cuaderno-bank-search'), bankField('Autor', authorSelect, ''), bankField('Ordenar por', sortSelect, ''), bankField('Ver', viewSelect, ''));", `    const catalogue = allGrammarTags(corpus);
-    const filters = createBankFilters(corpus.texts, catalogue, bankState, populate);
+    const filters = createBankFilters(scopedTexts, catalogue, bankState, populate);
     refreshBankUses = () => { if (bank.isConnected && bankState.usage) populate(); };
     const analysisIndex = new Map();
     const pendingIndex = new Map();
@@ -862,15 +909,29 @@ window.addEventListener('atl-view', () => {
     for (let level = 1; level <= 5; level++) difficultySelect.append(new Option(difficultyText(level), String(level)));
     difficultySelect.value = bankState.difficulty;
     difficultySelect.addEventListener('change', populate);
-    sortSelect.append(new Option('Dificultad: menor primero', 'difficulty-asc'),
+    if (dedicated) sortSelect.replaceChildren(new Option('Año: más reciente primero', 'exam-year-desc'),
+        new Option('Año: más antiguo primero', 'exam-year-asc'), new Option('Comunidad: A–Z', 'exam-community'),
+        new Option('Autor: A–Z', 'author-asc'), new Option('Autor: Z–A', 'author-desc'));
+    else sortSelect.append(new Option('Dificultad: menor primero', 'difficulty-asc'),
         new Option('Dificultad: mayor primero', 'difficulty-desc'),
         new Option('Selectividad: año ascendente', 'exam-year-asc'),
         new Option('Selectividad: año descendente', 'exam-year-desc'));
     const pendingFor = id => bankState.includePending ? pendingIndex.get(id) ?? [] : [];
-    const setAnalysis = (id, result) => {
-        analysisIndex.set(id, result);
-        pendingIndex.set(id, result.pending);
+    const setAnalysis = (text, result) => {
+        analysisIndex.set(text.id, result);
+        pendingIndex.set(text.id, result.pending);
+        recentBankAnalysis.set(text.id, { text, result });
     };
+    // Keep grammar-filtered results visible during a metadata-only save or
+    // section change, while the current persisted decisions are read again.
+    if (!administration) for (const text of corpus.texts) {
+        const cached = recentBankAnalysis.get(text.id);
+        if (cached && cached.text.latin === text.latin &&
+            JSON.stringify(cached.text.tagIds) === JSON.stringify(text.tagIds) &&
+            JSON.stringify(cached.text.grammaticalSpans) === JSON.stringify(text.grammaticalSpans)) {
+            setAnalysis(text, cached.result);
+        }
+    }
     // Do not replace interactive cards between pointerdown and click. A
     // background Collatinus result must not consume a teacher's tap/click.
     let refreshTimer;
@@ -930,7 +991,7 @@ window.addEventListener('atl-view', () => {
         });
     }
     const plannerButton = button('Crear cuaderno por trimestres', openPlanner, 'hbtn');
-    bankActions.append(plannerButton);
+    if (!administration) bankActions.append(plannerButton);
     let analysisRequest = 0;
     const loadAnalysis = async () => {
         const request = ++analysisRequest;
@@ -941,7 +1002,8 @@ window.addEventListener('atl-view', () => {
         // stale automatic tags visible from the previous refresh.
         analysisIndex.clear();
         pendingIndex.clear();
-        for (const [id, result] of saved) setAnalysis(id, result);
+        recentBankAnalysis.clear();
+        for (const text of texts) if (saved.has(text.id)) setAnalysis(text, saved.get(text.id));
         if (activePointers.size) refreshResults(); else populate();
         scheduleBankAnalysis(corpus.texts.filter(text => !saved.get(text.id)?.current && !isPristineNationalSeed(text, nationalSeedSignatures)), (text, review) => {
             if (!bank.isConnected) return;
@@ -949,30 +1011,39 @@ window.addEventListener('atl-view', () => {
             if (!live || live.latin !== text.latin) return;
             const next = visibleBankAnalysis(live, review, catalogue, isRejectedProposal);
             const previous = analysisIndex.get(text.id);
-            setAnalysis(text.id, next);
+            setAnalysis(live, next);
             if (JSON.stringify(previous) !== JSON.stringify(next) && (previous || next.automatic.length || next.pending.length))
                 refreshResults();
         });
     };
     refreshBankProposals = () => void loadAnalysis().catch(error => console.warn('Etiquetas del Banco', error));
-    setTimeout(refreshBankProposals, 0);
+    if (!administration) setTimeout(refreshBankProposals, 0);
     search.value = bankState.query;
-    if (Array.from(authorSelect.options).some(option => option.value === bankState.author)) authorSelect.value = bankState.author;
+    if (![...authorSelect.options].some(option => option.value === bankState.author))
+        authorSelect.append(new Option(bankState.author === '__missing_author__' ? 'Sin autor indicado' : bankState.author, bankState.author));
+    authorSelect.value = bankState.author;
     sortSelect.value = bankState.sort;
     bankToolbar.append(bankField('Buscar', search, 'cuaderno-bank-search'), bankField('Autor', authorSelect, ''),
         bankField('Obra', filters.work, ''), bankField('Referencia', filters.reference, ''), bankField('Procedencia', filters.origin, ''),
         bankField('Uso', filters.usage, ''), bankField('Ordenar por', sortSelect, ''), bankField('Ver', viewSelect, ''));`);
+  replace('new Set(corpus.texts.map(t => t.source.author', 'new Set(scopedTexts.map(t => t.source.author');
+  replace('if (corpus.texts.some(t => !t.source.author', 'if (scopedTexts.some(t => !t.source.author');
   replace('    const catalogue = allGrammarTags(corpus);\n    // Los filtros', '    // Los filtros');
   replace('    bank.append(bankToolbar);', '    bank.append(bankToolbar, filters.panel);');
   replace("        viewSelect.value = 'all';\n        populate();", "        difficultySelect.value = '';\n        filters.reset();\n        populate();");
   replace("return !needle || foldLatin([t.title, t.latin, t.source.author ?? '', t.source.work ?? '', t.source.reference ?? ''].join(' ')).includes(needle);", "return !needle || searchText(t).includes(needle);");
   replace('    function currentResults() {', `    function currentResults() {
-        const { work, reference, origin, course, usage, mode, tags, exam, excludeExam, examYear, examCommunity, examProgress, infTime, infVoice } = filters.read();
+        const { work, reference, origin, course, usage, mode, tags, exam, excludeExam, examYear, examCommunity, examProgress, examSession, examModel, infTime, infVoice } = filters.read();
         const referenceNeedle = foldLatin(reference);`);
   replace("            const author = t.source.author?.trim() ?? '';", `            const author = t.source.author?.trim() ?? '';
             if (difficultySelect.value && String(difficultyFor(t).level) !== difficultySelect.value) return false;
-            if (isPauModel(t) || !matchesSelectividad(t, examYear, examCommunity, exam, excludeExam)) return false;
-            if (examProgress && (!t.selectividad || pauIsDone(t) !== (examProgress === 'done'))) return false;
+            if (isPauModel(t) || !matchesSelectividad(t, examYear, examCommunity, dedicated || exam, excludeExam)) return false;
+            if (examSession || examModel) {
+                const metadata = selectividadMetadata(t);
+                if (examSession && (metadata?.session ?? unknownSelectividad) !== examSession) return false;
+                if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;
+            }
+            if (examProgress && (!selectividadMetadata(t) || pauIsDone(t) !== (examProgress === 'done'))) return false;
             if (work && t.source.work?.trim() !== work) return false;
             if (course === 'unassigned' ? (t.courseIds ?? []).length > 0 :
                 course && !(t.courseIds ?? []).includes(course)) return false;
@@ -987,7 +1058,12 @@ window.addEventListener('atl-view', () => {
             }`);
   replace("            if (sortSelect.value === 'work-asc')\n                return workOrder || authorOrder || titleOrder || compare(a.id, b.id);",
     "            if (sortSelect.value === 'work-asc')\n                return workOrder || authorOrder || compareFilled(a.source.reference ?? '', b.source.reference ?? '') || titleOrder || compare(a.id, b.id);");
-  replace('            return authorOrder || workOrder || titleOrder || compare(a.id, b.id);', `            if (sortSelect.value.startsWith('exam-year-')) {
+  replace('            return authorOrder || workOrder || titleOrder || compare(a.id, b.id);', `            if (sortSelect.value === 'exam-community') {
+                const order = compareFilled(selectividadMetadata(a)?.community ?? '', selectividadMetadata(b)?.community ?? '') ||
+                    compareSelectividadYear(a, b, true);
+                if (order) return order;
+            }
+            if (sortSelect.value.startsWith('exam-year-')) {
                 const order = compareSelectividadYear(a, b, sortSelect.value === 'exam-year-desc');
                 if (order) return order;
             }
@@ -1002,7 +1078,7 @@ window.addEventListener('atl-view', () => {
             return authorOrder || workOrder || referenceOrder || titleOrder || compare(a.id, b.id);`);
   replace("        const isFiltered = Boolean(search.value.trim()) || authorSelect.value !== 'all';", `        const criteria = filters.read();
         Object.assign(bankState, criteria, { query: search.value, author: authorSelect.value, sort: sortSelect.value, difficulty: difficultySelect.value });
-        const isFiltered = Boolean(search.value.trim() || difficultySelect.value || criteria.work || criteria.reference.trim() || criteria.origin || criteria.usage || criteria.course || criteria.exam || criteria.excludeExam || criteria.examYear || criteria.examCommunity || criteria.examProgress ||
+        const isFiltered = Boolean(search.value.trim() || difficultySelect.value || criteria.work || criteria.reference.trim() || criteria.origin || criteria.usage || criteria.course || criteria.exam || criteria.excludeExam || criteria.examYear || criteria.examCommunity || criteria.examProgress || criteria.examSession || criteria.examModel ||
             criteria.tags.length || criteria.includePending) || authorSelect.value !== 'all';
         if (criteria.usage && !usesReady) {
             bankResultCount.textContent = usesUnavailable ? 'No se pudo consultar el historial de usos.' : 'Consultando los usos registrados…';
@@ -1015,7 +1091,7 @@ window.addEventListener('atl-view', () => {
     '        const criteria = filters.read();');
   replace('        selectedButton.disabled = false;', '        selectedButton.disabled = false;\n        const matching = currentResults();');
   replace("        resetBankFilters.disabled = !isFiltered && sortSelect.value === 'author-asc' && viewSelect.value === 'all';",
-    "        resetBankFilters.disabled = !isFiltered && sortSelect.value === 'author-asc' && criteria.mode === 'all';");
+    "        resetBankFilters.disabled = !isFiltered && sortSelect.value === defaultSort && criteria.mode === 'all';");
   const rowStart = '            const row = el(\'details\', \'cuaderno-home-text\');';
   replace(rowStart, "            const row = el('article', 'cuaderno-home-text');");
   replace("            const rowSummary = el('summary', 'cuaderno-home-text-heading');",
@@ -1031,35 +1107,46 @@ window.addEventListener('atl-view', () => {
                 (assessment.manual ? ' · Docente' : ' · Estimada'));
             difficulty.title = difficulty.getAttribute('aria-label');
             const cardMeta = el('span', 'atl-card-meta');
-            if (Number.isInteger(text.selectividad?.year)) {
-                const year = el('span', 'atl-card-pau-year', String(text.selectividad.year));
-                year.setAttribute('aria-label', 'Año de Selectividad: ' + text.selectividad.year);
+            const exam = selectividadMetadata(text);
+            if (exam?.year !== undefined) {
+                const year = el('span', 'atl-card-pau-year', String(exam.year));
+                year.setAttribute('aria-label', 'Año de Selectividad: ' + exam.year);
                 cardMeta.append(year);
             }
             cardMeta.append(difficulty);
             read.append(cardMeta);
-            read.title = text.selectividad ? 'Consultar ficha de Selectividad' : 'Editar ficha';
+            read.title = selectividadMetadata(text) ? 'Consultar ficha de Selectividad' : 'Editar ficha';
             read.dataset.sourceId = text.id;
-            const restoreFocus = () => {
-                const current = [...document.querySelectorAll('.atl-bank-card')].find(item => item.dataset.sourceId === text.id);
-                current?.focus({ preventScroll: true });
+            const navigation = { results: () => bankState.results().filter(item =>
+                dedicated || Boolean(selectividadMetadata(item)) === Boolean(exam)) };
+            const openFromList = action => {
+                const position = captureBankScroll();
+                const restoreFocus = (id = text.id) => {
+                    if (bankSection !== section || !bankView?.isConnected || bankView.hidden) return;
+                    const current = [...bankView.querySelectorAll('.atl-bank-card')].find(item => item.dataset.sourceId === id);
+                    (current ?? bankView.querySelector('.atl-bank-section-nav [aria-current]'))?.focus({ preventScroll: true });
+                    restoreBankScroll(position);
+                };
+                action(restoreFocus);
             };
-            const navigation = { results: () => currentResults().filter(item => Boolean(item.selectividad) === Boolean(text.selectividad)) };
-            read.addEventListener('click', () => text.selectividad ? openReader() : openBankTextEditor(text, restoreFocus, navigation));
-            const openReader = () => openBankReader({
+            read.addEventListener('click', () => selectividadMetadata(text) ? openReader() : openFromList(restoreFocus => openBankTextEditor(text, restoreFocus, navigation)));
+            const openReader = () => openFromList(restoreFocus => openBankReader({
                 texts: navigation.results(), selected: text, catalogue, modal: (...args) => M.modal(...args),
-                edit: item => openBankTextEditor(item, restoreFocus, navigation), tag: item => tagBankText(item, restoreFocus, navigation), remove: removeBankText, usage: showTextUses,
+                edit: item => openBankTextEditor(item, () => restoreFocus(item.id), navigation),
+                tag: item => tagBankText(item, restoreFocus, navigation), remove: removeBankText, usage: showTextUses,
                 pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 isProtected: item => protectedIds.has(item.id),
                 useExam: item => useBankText(item, 'examinator'), useNotebook: item => useBankText(item, 'cuadernos'),
                 relatedTexts: item => pauGroups.membersById.get(item.id)?.filter(copy => copy.id !== item.id) ?? [],
                 onClose: restoreFocus,
                 onError: error => M.toast(String(error), 7000)
-            });
+            }));
             rowSummary.append(read);`);
-  replace("            const titleGroup = el('span', 'cuaderno-home-text-heading-info');", `            if (text.selectividad) sourceParts.push(selectividadLabel(text));
-            const source = sourceParts.join(' · ');
+  replace("            const titleGroup = el('span', 'cuaderno-home-text-heading-info');", `            const source = sourceParts.join(' · ');
             const titleGroup = el('span', 'cuaderno-home-text-heading-info');`);
+  replace("            const excerpt = text.latin", `            const label = selectividadLabel(text);
+            if (label) titleGroup.append(el('span', 'atl-card-exam', label));
+            const excerpt = text.latin`);
   replace("            const source = [text.source.author, text.source.work, text.source.reference]\n                .filter(Boolean).join(' · ');",
     "            const sourceParts = [text.source.author, text.source.work, text.source.reference].filter(Boolean);");
   const inlineStart = "            row.append(el('p', 'cuaderno-home-latin', text.latin));";
@@ -1104,11 +1191,14 @@ window.addEventListener('atl-view', () => {
   const listingStart = source.indexOf('        const addLazyRows =');
   const listingEnd = source.indexOf("    search.addEventListener('input', populate);", listingStart);
   if (listingStart < 0 || listingEnd < 0) throw Error('Revisar el listado del Banco.');
-  source = source.slice(0, listingStart) + `        const chosen = [];
-        const exams = [];
-        for (const text of matching) (text.selectividad ? exams : chosen).push(text);
-        appendBankSection('Textos elegidos', chosen);
-        appendBankSection('Selectividad', exams);
+  source = source.slice(0, listingStart) + `        if (!matching.length) {
+            listing.append(el('p', 'small muted', 'No hay textos con esos filtros.'));
+        } else if (dedicated) {
+            appendBankSection('Textos de Selectividad', matching);
+        } else {
+            appendBankSection('Textos elegidos', matching.filter(text => !selectividadMetadata(text)));
+            appendBankSection('Selectividad', matching.filter(text => selectividadMetadata(text)));
+        }
     }
     function appendBankSection(title, texts) {
         if (!texts.length) return;
@@ -1130,8 +1220,13 @@ window.addEventListener('atl-view', () => {
     }
 ` + source.slice(listingEnd);
   replace("    const listing = el('div', 'cuaderno-home-bank-list');",
-    "    const listing = el('div', 'atl-bank-list');\n    const pageSize = 36;\n    const visibleBySection = new Map();");
+    "    const listing = el('div', 'atl-bank-list');\n    const pageSize = 36;\n    const visibleBySection = bankState.visible;");
   replace("    const sourceTags = new Map(corpus.texts.map(text => [text.id, text.tagIds]));\n    const idsFor = (id) => sourceTags.get(id) ?? [];\n", '');
+  replace("        sortSelect.value = 'author-asc';", "        sortSelect.value = defaultSort;");
+  replace("    populate();\n    bank.append(listing);", `    bankState.results = currentResults;
+    if (!administration) populate();
+    listing.hidden = administration;
+    bank.append(listing);`);
   replace("    search.addEventListener('input', populate);", `    let searchFrame;
     search.addEventListener('input', () => {
         bankState.query = search.value;
@@ -1148,8 +1243,8 @@ window.addEventListener('atl-view', () => {
   source = source.slice(0, viewStart) + source.slice(viewEnd);
   replace(`        bankResultCount.textContent = 'Mostrando ' + matching.length + ' de ' + corpus.texts.length +
             (corpus.texts.length === 1 ? ' texto' : ' textos') + ' · ' + (viewSelect.value === 'tags' ? 'clasificados por etiquetas' :
-            viewSelect.value === 'list' ? 'lista ordenada' : 'lista y etiquetas');`, `        bankResultCount.textContent = 'Mostrando ' + matching.length + ' de ' + corpus.texts.length +
-            (corpus.texts.length === 1 ? ' texto' : ' textos');`);
+            viewSelect.value === 'list' ? 'lista ordenada' : 'lista y etiquetas');`, `        bankResultCount.textContent = 'Mostrando ' + matching.length + ' de ' + scopedTexts.length +
+            (scopedTexts.length === 1 ? ' texto' : ' textos');`);
   replace("    passage.append(el('summary', '', 'Texto latino'), el('p', '', text.latin));",
     "    const fullPassage = el('p', '', text.latin);\n    passage.append(el('summary', '', 'Texto latino'), fullPassage);");
   replace('    function renderProposals() {\n        result.replaceChildren();', `    function renderProposals({ preserveOpen = false } = {}) {

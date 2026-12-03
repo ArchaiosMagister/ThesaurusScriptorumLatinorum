@@ -59,6 +59,7 @@ test('arrancan los tres módulos reales y se conserva el editor al cambiar de pe
   const notebookFrame = page.locator('#panel-cuaderno iframe');
   const notebook = notebookFrame.contentFrame();
   const bank = notebook.getByRole('region', { name: 'Banco de textos propios' });
+  await bank.getByRole('button', { name: 'Importación y administración' }).click();
   await expect(bank.getByRole('button', { name: 'Importar Word al banco' })).toBeVisible();
   await expect(bank.getByRole('button', { name: 'Auditar textos repetidos' })).toBeVisible();
   await expect(notebook.getByRole('heading', { name: 'Mis cuadernos' })).toBeHidden();
@@ -88,9 +89,11 @@ test('el banco conserva la búsqueda al cambiar de pestaña y permite guardar te
   await page.goto(path);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
   const bank = notebook.getByRole('region', { name: 'Banco de textos propios' });
+  await bank.getByRole('button', { name: 'Importación y administración' }).click();
   const wordPicker = page.waitForEvent('filechooser');
   await bank.getByRole('button', { name: 'Importar Word al banco' }).click();
   expect(await (await wordPicker).element().getAttribute('accept')).toContain('.docx');
+  await bank.getByRole('button', { name: 'Banco general', exact: true }).click();
   await bank.getByRole('button', { name: 'Pegar en el banco' }).click();
   const modal = notebook.locator('.modal').last();
   await modal.getByRole('textbox', { name: 'Título' }).fill('Comienzo de la guerra de las Galias');
@@ -178,7 +181,7 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
 
 async function seedBank(page) {
   const frame = page.frameLocator('#panel-cuaderno iframe');
-  await frame.getByRole('button', { name: 'Importar Word al banco' }).waitFor();
+  await frame.getByRole('button', { name: 'Banco general', exact: true }).waitFor();
   await frame.locator('html').evaluate(async () => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     const { WorkspaceRepository } = await import('../storage/workspace-repository.js');
@@ -651,7 +654,7 @@ test('Examinator importa una copia del texto y mantiene el acceso a Perseus', as
 test('el control de actualización de la cabecera comprueba la PWA unificada', async ({ page }) => {
   await page.goto(path);
   const frame = page.frameLocator('#panel-cuaderno iframe');
-  await frame.getByRole('button', { name: 'Importar Word al banco' }).waitFor();
+  await frame.getByRole('button', { name: 'Banco general', exact: true }).waitFor();
   const update = page.getByRole('button', { name: 'Actualizar', exact: true });
   await expect(update).toBeVisible();
   await update.click();
@@ -811,6 +814,7 @@ test('un Word importado desde Cuadernos se guarda en el banco con sus marcas', a
   await expect(frame.locator('.edition-print-root')).toContainText('tractum est');
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await expect(frame.getByText('1 texto distinto', { exact: true })).toBeVisible();
+  await frame.getByRole('button', { name: 'Importación y administración' }).click();
   const duplicate = page.waitForEvent('filechooser');
   await frame.getByRole('button', { name: 'Importar Word al banco' }).click();
   await (await duplicate).setFiles({ name: 'eutropio.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer });
@@ -933,7 +937,7 @@ test('Examinator recupera un archivo de formato anterior sin exigir vínculo al 
 test('las listas académicas personales se usan en Cuadernos con procedencia local', async ({ page }) => {
   await page.goto(path);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
-  await notebook.getByRole('button', { name: 'Importar Word al banco' }).waitFor();
+  await notebook.getByRole('button', { name: 'Banco general', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Listas académicas', exact: true }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
   await exam.getByRole('button', { name: 'Prefijos', exact: true }).click();
@@ -1116,7 +1120,7 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
     offline = true;
     await page.reload();
     const notebook = page.frameLocator('#panel-cuaderno iframe');
-    await expect(notebook.getByRole('button', { name: 'Importar Word al banco' })).toBeVisible();
+    await expect(notebook.getByRole('button', { name: 'Banco general', exact: true })).toBeVisible();
     await notebook.getByRole('button', { name: 'Pegar en el banco' }).click();
     const paste = notebook.locator('.modal').last();
     await paste.getByRole('textbox', { name: 'Título' }).fill('Análisis sin red');
@@ -1417,7 +1421,7 @@ test('una ficha editorial recuperada admite notas y vocabulario reutilizables', 
 test('Examinator usa el banco fonético multietiqueta de Cuadernos', async ({ page }) => {
   await page.goto(path);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
-  await notebook.getByRole('button', { name: 'Importar Word al banco' }).waitFor();
+  await notebook.getByRole('button', { name: 'Banco general', exact: true }).waitFor();
   const banks = await notebook.locator('html').evaluate(async () => {
     const { createOfflineTeacherBankV1 } = await import('../core/academic-teacher-bank.js');
     const { bank } = createOfflineTeacherBankV1();
@@ -1467,7 +1471,7 @@ test('el selector común de tema está visible en Examinator y sincroniza las tr
   await expect(exam.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   const notebook = page.frameLocator('#panel-cuaderno iframe');
-  await expect(notebook.getByRole('button', { name: 'Importar Word al banco' })).toBeVisible();
+  await expect(notebook.getByRole('button', { name: 'Banco general', exact: true })).toBeVisible();
   await expect(notebook.locator('html')).toHaveAttribute('data-cuaderno-theme', 'dark');
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
   await theme.selectOption('oled');
@@ -1507,6 +1511,7 @@ test('la auditoría agrupa fichas por coincidencia y permite eliminar desde el e
   await expect(exams.locator('.atl-bank-card')).toContainText('Copia B');
   await bank.getByRole('button', { name: 'Excluir Selectividad', exact: true }).click();
   await expect(exams).toHaveCount(0);
+  await bank.getByRole('button', { name: 'Importación y administración' }).click();
   await bank.getByRole('button', { name: 'Auditar textos repetidos' }).click();
   const audit = frame.locator('.cuaderno-duplicate-audit');
   await expect(audit.getByText(/7 textos revisados/)).toBeVisible();

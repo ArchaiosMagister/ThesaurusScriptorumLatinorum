@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectPauCorpus, projectPauEditor, restorePauRows} from '../app/pau-corpus-policy.js';
+import {projectPauCorpus, projectPauEditor, restorePauRows, restorePauJournal} from '../app/pau-corpus-policy.js';
 import {reconcilePauCorpus} from '../scripts/pau-canonical.js';
 
 const factory = {id:'pau.cv.2026.junio.a',latin:'Roma est.',tagIds:['gram.nom'],selectividad:{year:2026}};
@@ -58,4 +58,24 @@ test('la recuperación canónica no importa etiquetas locales ajenas a las fuent
  const old={...corpus,texts:[factory,imported],tags:[tag,parent]};
  const result=get(restorePauRows(stores(old),stores(corpus),{validate,retainImported:true,preserveHistory:reconcilePauCorpus}));
  assert.deepEqual(result.tags,[tag,parent]);
+});
+
+test('R29 excluye las copias PAU del diario de Dropbox y restaura el diario local exacto',()=>{
+ const personal={id:'doc.personal',latin:'Texto personal',tagIds:[]};
+ const expanded={...factory,id:'pau.national.ampliacion.fixture',latin:'Testis nouus'};
+ const local={...stores({...corpus,texts:[factory,expanded,personal]}),meta:[['migration-ratified-v1',{key:'migration-ratified-v1',value:{
+  active:true,provenanceSchema:2,releaseSha256:'a'.repeat(64),additions:[factory,personal,expanded],tags:[],classified:[],conflicts:[],retained:0,seedIds:[factory.id,expanded.id,personal.id]
+ }}]]};
+ const original=structuredClone(local);
+ const projected=projectPauEditor({workspace:local}).workspace;
+ assert.deepEqual(projected.meta[0][1].value.additions,[personal]);
+ assert.ok(!JSON.stringify(projected).includes(expanded.latin));
+ assert.ok(!JSON.stringify(projected).includes(factory.latin));
+ assert.deepEqual(projectPauEditor({workspace:projected}).workspace,projected);
+ assert.deepEqual(restorePauJournal(projected,local).meta,original.meta);
+ assert.deepEqual(local,original);
+ assert.throws(()=>restorePauJournal(projected,{meta:[]}),/Incorpora primero/);
+ const other=structuredClone(local);
+ other.meta[0][1].value.releaseSha256='b'.repeat(64);
+ assert.throws(()=>restorePauJournal(projected,other),/Incorpora primero/);
 });

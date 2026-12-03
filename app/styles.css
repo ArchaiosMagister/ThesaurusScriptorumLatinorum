@@ -8,8 +8,8 @@
   --panel: #fbfaf6;
   --ink: #26292b;
   --rule: #d8d3c7;
-  --accent: #1d5466;
-  --banner: #1d5466;
+  --accent: #315c49;
+  --banner: #234536;
 }
 * { box-sizing: border-box; }
 body {
@@ -37,7 +37,7 @@ h1 {
   background: var(--banner);
   color: white;
   text-align: center;
-  font: 400 clamp(1.25rem, 3vw, 1.65rem)/1.1 var(--atl-display-font);
+  font: 400 clamp(1.25rem, 3vw, 1.65rem)/1.1 'Palatino Linotype', Palatino, 'Book Antiqua', var(--atl-display-font);
   font-variant: small-caps;
   letter-spacing: .03em;
 }
@@ -71,7 +71,7 @@ nav button, .app-actions button {
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-#tab-banco { --section-color: #1d5466; }
+#tab-banco { --section-color: #315c49; }
 #tab-cuadernos { --section-color: #45604e; }
 #tab-examinator { --section-color: #405579; }
 nav button {
@@ -155,8 +155,8 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
     --panel: #1c2225;
     --ink: #edf2f4;
     --rule: #3a484e;
-    --accent: #96d7eb;
-    --banner: #173843;
+    --accent: #b1dbc1;
+    --banner: #193c2e;
 }
 :root[data-theme="oled"] {
   --paper: #000;
@@ -326,3 +326,9 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
   font: inherit;
 }
 #backup-dialog select:focus-visible { outline: var(--atl-focus); outline-offset: 2px; }
+
+
+@media (max-width: 600px) {
+  body[data-quarterly-open="true"] { grid-template-rows: minmax(0, 1fr); }
+  body[data-quarterly-open="true"] > header { display: none; }
+}

@@ -11,6 +11,11 @@ export function setupBackup(prepare, status, pauseAutosave) {
   let exactBaseline, dropboxData, dropboxPreview;
   let regularPreview;
   let regularDisabled;
+  let restoring = false;
+  // Keep the editor behind the modal inaccessible until the write finishes.
+  for (const event of ['cancel', 'submit']) dialog.addEventListener(event, e => {
+    if (restoring) e.preventDefault();
+  });
   const exact = document.getElementById('backup-exact');
   const exactLabel = document.getElementById('backup-exact-label');
   const history = document.getElementById('backup-history');
@@ -54,6 +59,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
     scope.hidden = scopeLabel.hidden = kind.value === 'full';
   }
   async function describeExport(renderItems = false) {
+    if (restoring) return;
     const ticket = ++revision;
     download.disabled = true;
     exportState = null;
@@ -63,7 +69,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
     try {
       const { describeBackup } = await import('./backup-store.js');
       const description = await describeBackup();
-      if (ticket !== revision) return;
+      if (ticket !== revision || restoring) return;
       const selector = selection === 'selected' && ['notebooks', 'templates'].includes(type);
       exportItems.hidden = !selector;
       if (renderItems) {
@@ -109,6 +115,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
   }
 
   function openExport(ids = null) {
+    if (restoring) return;
     bankSelection = ids;
     kind.value = ids ? 'bank' : 'full';
     updateScopes(ids ? 'selected' : 'all');
@@ -120,14 +127,15 @@ export function setupBackup(prepare, status, pauseAutosave) {
   kind.addEventListener('change', () => { updateScopes(); void describeExport(true); });
   scope.addEventListener('change', () => { bankSelection = null; void describeExport(true); });
   download.addEventListener('click', async () => {
-    if (!exportState) return;
+    if (restoring || !exportState) return;
     const { type, selection, ids } = exportState;
     const ticket = revision;
     download.disabled = true;
     try {
       await prepare();
       const { captureBackup, capturePartial, maxBackupSize } = await import('./backup-store.js');
-      const data = type === 'full' ? await captureBackup() : await capturePartial(type, selection, ids);
+      let trackingFailed = false;
+      const data = type === 'full' ? await captureBackup({onTrackingFailure: () => { trackingFailed = true; }}) : await capturePartial(type, selection, ids);
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
       if (blob.size > maxBackupSize) throw new Error('La copia supera el tamaño máximo de 128 MiB.');
       const url = URL.createObjectURL(blob);
@@ -138,21 +146,23 @@ export function setupBackup(prepare, status, pauseAutosave) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      summary(type === 'full' ? 'Copia integral preparada.' : 'Archivo preparado.');
+      summary(trackingFailed ? 'Copia integral preparada. No se pudo guardar el historial auxiliar; las próximas comparaciones pueden requerir confirmación manual.'
+        : type === 'full' ? 'Copia integral preparada.' : 'Archivo preparado.');
     } catch (error) {
       summary(error.message);
     } finally {
-      if (ticket === revision) download.disabled = false;
+      if (ticket === revision && !restoring) download.disabled = false;
     }
   });
 
   async function comparePartial({ selected, removeCustom } = {}, render = true) {
+    if (restoring) return;
     apply.disabled = true;
     const ticket = ++importRevision;
     const { planPartial } = await import('./backup-store.js');
     const options = { selected: selected ?? null, removeCustom: Boolean(removeCustom) };
     const result = await planPartial(partial, options);
-    if (ticket !== importRevision) return;
+    if (ticket !== importRevision || restoring) return;
     partialPlan = result;
     partialOptions = options;
     apply.textContent = labels[result.type];
@@ -212,9 +222,10 @@ export function setupBackup(prepare, status, pauseAutosave) {
           const button = element('button', label);
           button.type = 'button';
           button.addEventListener('click', async () => {
-            if (select.disabled) return;
+            if (restoring || select.disabled) return;
             try {
               const { copy } = await readRecoveryCopy(id);
+              if (restoring || select.disabled) return;
               if (label === 'Revisar copia') await inspectFile(new Blob([JSON.stringify(copy)]));
               else downloadHistory(copy);
             } catch (error) { summary(error.message); }
@@ -228,6 +239,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
   });
 
   exact.addEventListener('change', () => {
+    if (restoring || !exactBaseline) return;
     apply.disabled = exact.checked ? false : regularDisabled;
     apply.textContent = exact.checked ? 'Sustituir espacio local' : 'Recuperar copia';
     summary(exact.checked
@@ -242,6 +254,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
   });
 
   async function inspectFile(file) {
+    if (restoring || select.disabled) return;
     exact.checked = false;
     exactLabel.hidden = true;
     exactBaseline = dropboxData = dropboxPreview = undefined;
@@ -314,73 +327,71 @@ export function setupBackup(prepare, status, pauseAutosave) {
   }
 
   apply.addEventListener('click', async () => {
+    if (restoring || apply.disabled) return;
+    // Freeze the exact operation and payload confirmed by the teacher before
+    // awaiting the workspace lock, autosave or any other asynchronous work.
+    let confirmation, restore, success;
     if (dropboxData && dropboxPreview) {
-      if (apply.disabled || !window.confirm('¿Recuperar en este dispositivo los datos de la copia de Dropbox?')) return;
-      apply.disabled = select.disabled = download.disabled = true;
-      try {
-        await withWorkspaceLock(async () => {
-          await prepare();
-          pauseAutosave(true);
-          const { restoreDropboxBackup } = await import('./backup-store.js');
-          await restoreDropboxBackup(dropboxData, dropboxPreview.baseline);
-          sessionStorage.setItem('atl-v1:restore-result', 'Copia de Dropbox recuperada en este dispositivo.');
-          location.reload();
-        });
-      } catch (error) {
-        pauseAutosave(false);
-        summary(error.message);
-        select.disabled = download.disabled = false;
-      }
-      return;
-    }
-    if (partial && partialPlan) {
-      if (apply.disabled || !window.confirm('¿' + labels[partial.type] + '?')) return;
-      apply.disabled = select.disabled = download.disabled = true;
-      try {
-        await withWorkspaceLock(async () => {
-          await prepare();
-          pauseAutosave(true);
-          const { restorePartial } = await import('./backup-store.js');
-          await restorePartial(partial, partialPlan, partialOptions);
-          sessionStorage.setItem('atl-v1:restore-result', 'Importación parcial aplicada y verificada.');
-          location.reload();
-        });
-      } catch (error) {
-        pauseAutosave(false);
-        summary(error.message);
-        select.disabled = download.disabled = false;
-      }
-      return;
-    }
-    if (apply.disabled || !plan || !payload || !window.confirm(exact.checked
-      ? '¿Sustituir el espacio local por esta copia integral? Se guardará primero una copia de recuperación.'
-      : plan.comparison === 'newer'
-      ? '¿Actualizar este dispositivo con la copia más nueva? También se aplicarán las eliminaciones.'
-      : '¿Recuperar los datos de la copia? La aplicación se recargará después de verificarlos.')) return;
-    apply.disabled = true;
-    select.disabled = true;
-    download.disabled = true;
+      const data = dropboxData, { baseline } = dropboxPreview;
+      confirmation = '¿Recuperar en este dispositivo los datos de la copia de Dropbox?';
+      restore = api => api.restoreDropboxBackup(data, baseline);
+      success = 'Copia de Dropbox recuperada en este dispositivo.';
+    } else if (partial && partialPlan) {
+      const envelope = partial, expected = partialPlan, options = partialOptions;
+      confirmation = '¿' + labels[envelope.type] + '?';
+      restore = api => api.restorePartial(envelope, expected, options);
+      success = 'Importación parcial aplicada y verificada.';
+    } else if (plan && payload) {
+      const target = payload, expected = plan, baseline = exactBaseline;
+      const replace = exact.checked && Boolean(baseline);
+      confirmation = replace
+        ? '¿Sustituir el espacio local por esta copia integral? Se guardará primero una copia de recuperación.'
+        : expected.comparison === 'newer'
+          ? '¿Actualizar este dispositivo con la copia más nueva? También se aplicarán las eliminaciones.'
+          : '¿Recuperar los datos de la copia? La aplicación se recargará después de verificarlos.';
+      restore = api => replace ? api.restoreExact(target, baseline) : api.restoreBackup(target, expected);
+      success = 'Copia recuperada y verificada.';
+    } else return;
+    if (!window.confirm(confirmation)) return;
+    restoring = true;
+    ++revision;
+    ++importRevision;
+    apply.disabled = select.disabled = download.disabled = exact.disabled = true;
+    const controls = [...new Set([...importItems.querySelectorAll('input'), kind, scope,
+      ...dialog.querySelectorAll('.backup-footer button, #app-dropbox')])].map(control => [control, control.disabled]);
+    for (const [control] of controls) control.disabled = true;
     try {
       await withWorkspaceLock(async () => {
         await prepare();
         pauseAutosave(true);
-        const { restoreBackup, restoreExact } = await import('./backup-store.js');
-        if (exact.checked) await restoreExact(payload, exactBaseline);
-        else await restoreBackup(payload, plan);
-        sessionStorage.setItem('atl-v1:restore-result', 'Copia recuperada y verificada.');
+        await restore(await import('./backup-store.js'));
+        // The write is already committed. A sessionStorage failure must not
+        // misreport a successful restore or leave editors with stale data.
+        try { sessionStorage.setItem('atl-v1:restore-result', success); } catch { /* optional notification */ }
         location.reload();
       });
     } catch (error) {
       pauseAutosave(false);
+      restoring = false;
       summary(error.message);
-      select.disabled = false;
-      download.disabled = false;
+      select.disabled = exact.disabled = false;
+      for (const [control, disabled] of controls) control.disabled = disabled;
+      // Require a fresh preview before repeating a failed operation.
+      exact.checked = false;
+      exactBaseline = undefined;
+      exactLabel.hidden = true;
+      payload = plan = partial = partialPlan = dropboxData = dropboxPreview = null;
+      apply.disabled = true;
+      regularDisabled = true;
+      void describeExport(true);
     }
   });
 
-  const result = sessionStorage.getItem('atl-v1:restore-result');
-  if (result) {
-    sessionStorage.removeItem('atl-v1:restore-result');
-    status(result);
-  }
+  try {
+    const result = sessionStorage.getItem('atl-v1:restore-result');
+    if (result) {
+      sessionStorage.removeItem('atl-v1:restore-result');
+      status(result);
+    }
+  } catch { /* Optional notification, not required for backup access. */ }
 }

@@ -1,7 +1,8 @@
 import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
-import { projectPauEditor, restorePauRows } from './pau-corpus-policy.js';
+import { projectPauEditor, restorePauRows, restorePauJournal } from './pau-corpus-policy.js';
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
+import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
 import { saveRecoveryCopy } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision } from './dropbox-plan.js';
@@ -30,13 +31,65 @@ const schemas = {
   'atl-v1:exam-archive': { exams: 'id' }
 };
 const workspaceName = 'atl-v1:cuaderno-textos-latinos-workspace';
+async function verifyQuarterlyRows(workspace) {
+  const editions = [ ...(workspace?.editions ?? []).map(([, row]) => row.edition),
+    ...(workspace?.history ?? []).flatMap(([, row]) => [row.event.before, row.event.after]) ];
+  if (!editions.some(edition => {
+    try {
+      const program = JSON.parse(edition?.curriculumProgram ?? 'null');
+      return program && (Object.hasOwn(program, 'sequenceVersion') || Object.hasOwn(program, 'acceptance'));
+    }
+    catch { return false; }
+  })) return;
+  const { assertPortableQuarterlyEditions } = await import('./modulos/cuaderno-integrado/ui/quarterly-portability.js');
+  await assertPortableQuarterlyEditions(editions);
+}
+
 const corpusName = 'atl-v1:cuaderno-textos-latinos';
 const examKeys = new Set(['asig', 'current', 'config', 'espacioPreguntas', 'espacioVocabularioPuntos',
   'fuente', 'hueco', 'interlineado', 'interlineadoPuntos', 'qty', 'tamano', 'theme', 'trimestre', 'vocabulario']);
 const scopedLocal = /^(?:atl-v1:examinator\.fs:\/datos\/listas\/(?:preverbios|evolucion|prefijos|latinismos)\.json|atl-v1:cuaderno-(?:ui-theme-v1|examinator-ultimo-v1|examinator\.vocabulario\.v1|banco-review-v1:.+|collatinus-revision-v1:.+))$/u;
+const ratifiedJournalKey = 'migration-ratified-v1';
+const isQuarterlyKey = key => /^atl-v1:programacion:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/u.test(key);
+const validRatifiedId = id => typeof id === 'string' && /^[\w.:-]{1,250}$/u.test(id);
+function validateRatifiedJournal(row) {
+  const j = row?.value;
+  const validList = (rows, getId) => Array.isArray(rows) && rows.length <= maxQuarterlyTexts &&
+    rows.every(row => validRatifiedId(getId(row))) && new Set(rows.map(getId)).size === rows.length;
+  if (row?.key !== ratifiedJournalKey || typeof j?.active !== 'boolean' || !/^[a-f0-9]{64}$/u.test(j.releaseSha256) ||
+      (j.active && (!Number.isInteger(j.retained) || j.retained < 0 || j.retained > maxQuarterlyTexts ||
+      ![undefined, 1, 2].includes(j.provenanceSchema) ||
+      (j.provenanceSchema === 2 && (!validList(j.seedIds, x => x) || (j.fromLegacy !== undefined && typeof j.fromLegacy !== 'boolean'))) || !validList(j.conflicts, x => x) ||
+      !validList(j.additions, x => x?.id) || !j.additions.every(x => typeof x.latin === 'string' && Array.isArray(x.tagIds)) ||
+      !validList(j.tags, x => x?.id) || !j.tags.every(x => typeof x.label === 'string') ||
+      (j.classified !== undefined && (!validList(j.classified, x => x?.[0]) ||
+        !j.classified.every(x => Array.isArray(x) && x.length === 2 && ['personal', 'selectividad', 'supplement', 'library'].includes(x[1]))))))) {
+    throw Error('Registro de migración ratificada inválido.');
+  }
+}
+function validateQuarterlyPreference(value) {
+  const record = JSON.parse(value), p = record?.program;
+  // The editor additionally validates concept IDs and curricular constraints against the frozen catalogue.
+  const title = x => typeof x === 'string' && x.trim() && x.length <= 140;
+  const count = x => Number.isInteger(x) && x >= 0 && x <= maxQuarterlyTexts;
+  const goal = g => validRatifiedId(g?.id) && count(g.quota);
+  if (new TextEncoder().encode(value).length > 256 * 1024 || !validRevision(record?.revision) || p?.version !== 1 || !title(p.title) ||
+      !p.roles || Object.keys(p.roles).length !== 87 || Object.entries(p.roles).some(([id, role]) =>
+        !validRatifiedId(id) || !['fondo', 'progresivo', 'excluido', 'interno'].includes(role)) ||
+      !['personal', 'supplement', 'library'].every(k => typeof p.origins?.[k] === 'boolean') ||
+      (p.origins.selectividad !== undefined && typeof p.origins.selectividad !== 'boolean') || typeof p.rescue !== 'boolean' || (p.scope !== undefined && ![0,1,2,3].includes(p.scope)) ||
+      !Array.isArray(p.terms) || p.terms.length !== 3 || p.terms.some(t => !title(t?.title) ||
+        !(t.count === null || count(t.count)) || !count(t.reinforcement) || !Array.isArray(t.blocks) || t.blocks.length > 40 ||
+        t.blocks.some(b => !title(b?.title) || (b.count != null && !count(b.count)) || !Array.isArray(b.goals) || !b.goals.every(goal) ||
+          (b.joint && (!count(b.joint.quota) || !['any', 'all'].includes(b.joint.mode)))) ||
+        (t.reviews !== undefined && (!Array.isArray(t.reviews) || !t.reviews.every(goal))))) {
+    throw Error('Programación trimestral inválida en la copia.');
+  }
+  validateQuarterlyReadingPreferences(p);
+}
 function safeLocal(key) {
   const prefix = 'atl-v1:examinator.';
-  return key === pauProgressKey || isTemplateKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
+  return key === pauProgressKey || isTemplateKey(key) || isQuarterlyKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
 }
 
 const request = req => new Promise((resolve, reject) => {
@@ -70,10 +123,9 @@ async function database(name) {
   return db;
 }
 
-async function readDatabase(name) {
+async function readDatabase(name, stores = Object.keys(schemas[name])) {
   const db = await database(name);
   try {
-    const stores = Object.keys(schemas[name]);
     const tx = pauTransaction(db, stores, 'readonly');
     const done = transactionDone(tx);
     const results = stores.map(async store => {
@@ -133,8 +185,9 @@ function validateData(data) {
   if (workspace) {
     const meta = Object.fromEntries(workspace.meta ?? []);
     const row = workspace.corpus?.[0]?.[1];
-    if (Object.keys(meta).some(key => !['workspace-revision', 'migration-legacy-v1'].includes(key)) ||
+    if (Object.keys(meta).some(key => !['workspace-revision', 'migration-legacy-v1', ratifiedJournalKey].includes(key)) ||
         (workspace.corpus?.length ?? 0) > 1 || (row && row.key !== 'current')) throw new Error('Metadatos editoriales inválidos.');
+    if (meta[ratifiedJournalKey]) validateRatifiedJournal(meta[ratifiedJournalKey]);
     validateWorkspaceSnapshot({
       workspaceRevision: meta['workspace-revision']?.value ?? 0,
       migration: meta['migration-legacy-v1']?.value ?? null,
@@ -153,6 +206,7 @@ function validateData(data) {
     if (!safeLocal(key) || typeof val !== 'string') throw new Error('Preferencia ajena a esta copia.');
     if (isTemplateKey(key)) validateTemplate(JSON.parse(val));
     if (key === pauProgressKey) validatePauProgress(JSON.parse(val));
+    if (isQuarterlyKey(key)) validateQuarterlyPreference(val);
     if (key === 'atl-v1:examinator.current') desktopExam(JSON.parse(val));
   }
   return data;
@@ -161,14 +215,28 @@ function validateData(data) {
 const ancestryKey = 'atl-v1:backup-ancestry';
 const metadata = new WeakMap();
 const hashPattern = /^[a-f0-9]{64}$/u;
+let ancestryUsable = true;
 function ancestry() {
+  if (!ancestryUsable) return [];
   try {
     const values = JSON.parse(localStorage.getItem(ancestryKey));
     return Array.isArray(values) ? values.filter(value => hashPattern.test(value)).slice(-128) : [];
   } catch { return []; }
 }
 function remember(hashes) {
-  localStorage.setItem(ancestryKey, JSON.stringify([...new Set(hashes)].slice(-128)));
+  try {
+    localStorage.setItem(ancestryKey, JSON.stringify([...new Set(hashes)].slice(-128)));
+    ancestryUsable = true;
+    return true;
+  } catch (error) {
+    // Ancestry is an optional ordering hint, not teacher data or the signed
+    // backup. Never let a quota error prevent rescue or roll back verified data.
+    // Discard stale hints (especially after restoring an older branch).
+    ancestryUsable = false;
+    try { localStorage.removeItem(ancestryKey); } catch { /* storage unavailable */ }
+    console.warn('No se pudo guardar el historial auxiliar de copias:', error.message);
+    return false;
+  }
 }
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -184,21 +252,21 @@ async function readLocal() {
   return validateData({ databases, preferences });
 }
 
-export async function captureBackup({ track = true } = {}) {
+export async function captureBackup({ track = true, onTrackingFailure } = {}) {
   const payload = await readLocal();
   const exportedAt = new Date().toISOString();
   const ancestors = ancestry();
   const contentHash = await fingerprint(payload);
   const signed = { exportedAt, ancestors, contentHash, payload };
   const backup = { format, version: 2, ...signed, sha256: await sha256(signed) };
-  if (track) remember([...ancestors, contentHash]);
+  if (track && !remember([...ancestors, contentHash])) onTrackingFailure?.();
   return backup;
 }
 
 export async function protectLocal(reason) {
   const copy = await captureBackup({ track: false });
   const verified = await saveRecoveryCopy(copy, reason);
-  await readBackupFile(JSON.stringify(verified));
+  await readBackupFile(JSON.stringify(verified), { verifyCurriculum: false });
   return copy.contentHash;
 }
 
@@ -230,7 +298,7 @@ function workspaceRows(snapshot) {
   };
 }
 
-export async function readBackupFile(contents) {
+export async function readBackupFile(contents, { verifyCurriculum = true } = {}) {
   const data = JSON.parse(contents);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('El JSON no contiene una copia de Scrinium.');
   if (data.format === format) {
@@ -245,6 +313,7 @@ export async function readBackupFile(contents) {
       throw new Error('La versión o la huella SHA-256 de la copia es incorrecta.');
     }
     validateData(payload);
+    if (verifyCurriculum) await verifyQuarterlyRows(payload.databases[workspaceName]);
     if (data.version === 2 && Object.entries(schemas).some(([name, stores]) =>
       Object.keys(stores).some(store => !Object.hasOwn(payload.databases[name] ?? {}, store)))) {
       throw new Error('La copia integral está incompleta.');
@@ -262,7 +331,9 @@ export async function readBackupFile(contents) {
   } else {
     throw new Error('Formato desconocido. Para archivos .examen o copias de un solo cuaderno, usa Abrir o Importar en su sección.');
   }
-  return validateData(payload);
+  validateData(payload);
+  if (verifyCurriculum) await verifyQuarterlyRows(payload.databases[workspaceName]);
+  return payload;
 }
 
 // A backup is authenticated before this transformation. Its documentary data
@@ -572,7 +643,9 @@ export async function readDropboxBackup(contents) {
   if (envelope?.format !== 'thesaurus-dropbox-v1') return null;
   if (envelope.hash !== await fingerprint(envelope.data ?? null))
     throw Error('La huella SHA-256 de la copia de Dropbox es incorrecta.');
-  return validateSyncData(envelope.data);
+  const data = validateSyncData(envelope.data);
+  await verifyQuarterlyRows(data.editor[workspaceName]);
+  return data;
 }
 
 export async function previewDropboxRestore(data) {
@@ -600,6 +673,14 @@ export const syncFingerprint = fingerprint;
 
 export function syncTargetRows(data, before) {
   data = validateSyncData(data);
+  // An older remote snapshot without the migration journal would cause the
+  // candidate to reinstall deleted seed texts on the next launch. Do not
+  // discard this journal implicitly through Dropbox (including a forced pull).
+  const localJournal = before[workspaceName]?.meta?.find(([key]) => key === ratifiedJournalKey)?.[1]?.value;
+  const remoteJournal = data.editor[workspaceName]?.meta?.find(([key]) => key === ratifiedJournalKey)?.[1]?.value;
+  if (localJournal && (!remoteJournal || remoteJournal.releaseSha256 !== localJournal.releaseSha256)) {
+    throw Error('La copia de Dropbox no conserva el registro de migración del banco ratificado local. No se ha sustituido el espacio.');
+  }
   const exams = new Map(before[archiveName].exams);
   const combined = new Map(data.usages.map(([id, row]) => {
     const local = exams.get(id);
@@ -613,7 +694,8 @@ export function syncTargetRows(data, before) {
     if (!combined.has(id) && !local.usageOnly)
       combined.set(id, [id, { ...local, syncSuppressed: true }]);
   }
-  const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, restorePauRows(data.editor[name], before[name], {validate: validateCorpus, equal})]));
+  const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, restorePauJournal(
+    restorePauRows(data.editor[name], before[name], {validate: validateCorpus, equal}),before[name])]));
   return { ...editor, bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], pauProgress: data.pauProgress ?? [], [archiveName]: {
     exams: [...combined.values()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   } };
@@ -621,6 +703,7 @@ export function syncTargetRows(data, before) {
 
 export async function applySyncData(data, before) {
   const after = syncTargetRows(data, before);
+  await verifyQuarterlyRows(after[workspaceName]);
   const committed = [];
   const savedPreferences = [];
   try {
@@ -725,7 +808,9 @@ export async function capturePartial(type, scope = 'all', ids = null) {
       for (const text of dependencies.texts) neededTexts.set(text.id, text);
       for (const tag of dependencies.tags) neededTags.add(tag.id);
     }
-    const meta = source.meta.map(([key, row]) => {
+    // A partial notebook backup must not export the full-bank migration journal.
+    // It is only meaningful for integral backups and contains unrelated texts.
+    const meta = source.meta.filter(([key]) => key !== ratifiedJournalKey).map(([key, row]) => {
       if (key !== 'migration-legacy-v1') return [key, row];
       const notebookIdMap = Object.fromEntries(Object.entries(row.value.notebookIdMap).filter(([, id]) => take(id)));
       return [key, { ...row, value: { ...row.value, notebookIdMap, notebookCount: Object.keys(notebookIdMap).length } }];
@@ -757,6 +842,7 @@ export async function readPartial(contents) {
         Object.keys(schemas[workspaceName]).some(key => !Array.isArray(payload.workspace[key])))
       throw Error('La copia de cuadernos está incompleta.');
     validateData({ databases: { [workspaceName]: payload.workspace }, preferences: {} });
+    await verifyQuarterlyRows(payload.workspace);
   }
   if (type === 'bank' || type === 'tag-exchange') {
     const corpus = validateCorpus(payload.corpus);
@@ -842,7 +928,10 @@ export async function planPartial(envelope, { removeCustom = false, selected = n
   const preferences = {};
   let changes = 0, conflicts = [], items = [];
   const replace = (name, after, stores = Object.keys(after)) => {
-    const pick = database => Object.fromEntries(stores.map(store => [store, database[store]]));
+    // IndexedDB reads records in key order, not insertion order. Preserve
+    // the order of content inside a record; normalize only storage keys.
+    const pick = database => Object.fromEntries(stores.map(store => [store,
+      [...database[store]].sort(([a], [b]) => indexedDB.cmp(a, b))]));
     banks[name] = { before: pick(data.databases[name]), after: pick(after) };
   };
   const preference = (key, value) => {
@@ -927,7 +1016,7 @@ export async function restorePartial(envelope, expected, options) {
       saved.push(key);
     }
     for (const [name, { after }] of Object.entries(next.banks)) {
-      if (await fingerprint(await readDatabase(name)) !== await fingerprint(after))
+      if (await fingerprint(await readDatabase(name, Object.keys(after))) !== await fingerprint(after))
         throw Error('La verificación posterior detectó diferencias en el banco.');
     }
     for (const [key, { after }] of Object.entries(next.preferences)) {
