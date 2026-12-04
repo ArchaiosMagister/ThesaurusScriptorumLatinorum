@@ -14,7 +14,7 @@ const signatures = Object.fromEntries(officialPassages.map(text => [text.id,nati
 
 test('cada comunidad tiene fichas con convocatoria, evidencia y dificultad reproducibles', () => {
   assert.deepEqual([...new Set(passages.map(text => text.selectividad.community))].sort(),
-    communities.filter(community => !['Comunidad Valenciana','Ceuta','Melilla'].includes(community)).sort());
+    communities.filter(community => !['Comunidad Valenciana','Ceuta','Melilla','UNED'].includes(community)).sort());
   assert.equal(new Set(passages.map(text => text.id)).size,passages.length);
   assert.equal(new Set(passages.map(nationalExamTextIdentity)).size,passages.length);
   for (const community of new Set(exams.map(exam => exam.community))) {

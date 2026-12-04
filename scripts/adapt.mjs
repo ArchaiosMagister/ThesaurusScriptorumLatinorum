@@ -257,7 +257,7 @@ export function lexicalValuesForDocument(option) {
       for (const name of ['ratified-data.js', 'ratified-plan.js', 'ratified-plan-worker.js', 'ratified-bank.js', 'r29-documentary.js', 'quarterly-program.js', 'quarterly-selection.js'])
         await cp(new URL('./' + name, import.meta.url), join(ui, name));
       if (!ratifiedRelease) await cp(new URL('./ratified-planner-ui.js', import.meta.url), join(ui, 'ratified-planner-ui.js'));
-      if (ratifiedRelease) for (const name of ['ratified-install.js', 'quarterly-wizard.js', 'quarterly-edition.js', 'quarterly-portability.js'])
+      if (ratifiedRelease) for (const name of ['ratified-install.js', 'quarterly-wizard.js', 'quarterly-edition.js', 'quarterly-portability.js', 'r30-common-options.js'])
         await cp(new URL('./' + name, import.meta.url), join(ui, name));
       for (const name of ['build/highs.mjs', 'build/highs.wasm', 'LICENSE'])
         await cp(new URL('../node_modules/highs/' + name, import.meta.url), join(ui, name === 'LICENSE' ? 'highs-LICENSE' : name.split('/').at(-1)));
@@ -345,6 +345,7 @@ export function lexicalValuesForDocument(option) {
     if (ratifiedRelease) {
       integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness, isExactAuditedWitness, auditedReadingSpans } from './ratified-bank.js';\n" +
         "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit, stageHistoricalAudit, supportsHistoricalAudit } from './ratified-install.js';\n" +
+        "import { prepareCommonOptions } from './r30-common-options.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
       integrated = requiredPatches(integrated, [
         ['const { edition, fingerprint, dependencies } = backup;',
@@ -363,16 +364,23 @@ export function lexicalValuesForDocument(option) {
       ], 'Verificación de copias trimestrales');
       integrated = requiredPatch(integrated, 'async function loadCombinedCorpus() {', `let ratifiedRelease;
 let ratifiedJournal;
+let projectCommonOptions;
+function groupRatifiedPau(texts) {
+    const groups = groupPauDuplicates(texts, pauCvIdentity);
+    return ratifiedJournal?.active && projectCommonOptions ? projectCommonOptions(texts, groups) : groups;
+}
 async function activateRatified(reactivate = false, staged) {
     let nextRelease;
     try { nextRelease = staged ?? await loadRatifiedRelease(); }
     catch (error) { throw Error('Carga y validación del banco: ' + error.message, { cause: error }); }
+    const project = nextRelease.commonOptions ? await prepareCommonOptions(nextRelease.seed.texts, nextRelease.commonOptions) : undefined;
     let historical;
     try { ({ corpus: historical } = await repo.load()); }
     catch (error) { throw Error('Lectura del banco local: ' + error.message, { cause: error }); }
     try { ratifiedJournal = await installRatifiedSeed(workspace, historical, nextRelease.seed, reactivate, { release: nextRelease, protect: async reason => (await import('../../../backup-store.js')).protectLocal(reason) }); }
     catch (error) { throw Error('Incorporación al almacenamiento local: ' + error.message, { cause: error }); }
     ratifiedRelease = nextRelease;
+    projectCommonOptions = project;
 }
 async function loadCombinedCorpus() {`, 'Carga local de la V1');
       // The older workspace-only format does not carry the V1 migration journal or saved programs.
@@ -395,6 +403,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
             literaryForm: ratifiedRelease.data.r29Scope ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
             ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
     })) };`, 'Metadatos aditivos de la V1');
+      integrated = requiredPatch(integrated, 'groupPauDuplicates(corpus.texts, pauCvIdentity)',
+        'groupRatifiedPau(corpus.texts)', 'Proyección del banco activo');
+      integrated = requiredReplaceAll(integrated, 'groupPauDuplicates(latest.texts, pauCvIdentity)',
+        'groupRatifiedPau(latest.texts)', 'Proyección en selección y progreso PAU');
       integrated = requiredPatch(integrated, "    const difficultySelect = el('select');", `    const literaryFormSelect = el('select');
     literaryFormSelect.setAttribute('aria-label', 'Forma literaria');
     literaryFormSelect.append(new Option('Todas las formas', ''), new Option('Prosa', 'prose'),
