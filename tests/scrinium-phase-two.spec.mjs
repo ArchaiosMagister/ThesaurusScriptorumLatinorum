@@ -229,6 +229,12 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
   await form.getByLabel('Evaluación').selectOption('2');
   await notebook.getByRole('button', { name: 'Guardar datos' }).click();
   await expect(book).toContainText('Segunda');
+  const currentUses = await notebook.locator('html').evaluate(async (_, latin) => {
+    const { loadUsageIndex } = await import('../../shared/text-usage.js');
+    return (await loadUsageIndex()).filter(entry => entry.latin === latin && entry.document.title === 'Cuaderno de otoño')
+      .map(entry => entry.document.status);
+  }, other);
+  expect(currentUses).toEqual(['draft']);
 
   await openActions(book, 'atl-notebook-actions');
   page.once('dialog', dialog => dialog.accept());

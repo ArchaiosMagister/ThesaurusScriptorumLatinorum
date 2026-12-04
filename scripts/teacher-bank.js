@@ -213,11 +213,16 @@ export function showTeacherHistory({ text, matches, modal, open, updated, report
   note.rows = 3;
   note.maxLength = 20000;
   note.value = profile.note;
+  let originalNote = profile.note;
   const noteLabel = node('label', 'Anotación privada');
   noteLabel.append(note);
   panel.append(noteLabel, button('Guardar anotación', () => {
     try {
-      putTeacherRecord(teacherKey('profile', text.id), { ...profileFor(text), title: text.title, note: note.value });
+      const current = profileFor(text);
+      if (current.note !== originalNote && current.note !== note.value)
+        throw Error('La anotación cambió en otra pestaña. Abre de nuevo el historial para revisar los cambios.');
+      putTeacherRecord(teacherKey('profile', text.id), { ...current, title: text.title, note: note.value });
+      originalNote = note.value;
       updated();
       report('Anotación guardada.');
     } catch (error) { report(error.message); }

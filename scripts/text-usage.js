@@ -48,11 +48,13 @@ export async function loadUsageIndex() {
   const records = localTeacherRecords().sort((a, b) =>
     (b[1].recordedAt ?? '').localeCompare(a[1].recordedAt ?? ''));
   const notebookSnapshots = new Set();
+  const capturedNotebooks = new Set();
   const liveNotebooks = new Set(editions.map(({ edition }) => edition.id));
   for (const [key, record] of records) {
     const kind = key.split(':')[2];
     if (kind !== 'exam' && kind !== 'notebook' && kind !== 'reservation') continue;
     if (kind === 'notebook') {
+      capturedNotebooks.add(record.documentId);
       const signature = JSON.stringify([record.documentId, record.year, record.level, record.evaluation, record.passages]);
       if (notebookSnapshots.has(signature)) continue;
       notebookSnapshots.add(signature);
@@ -64,7 +66,6 @@ export async function loadUsageIndex() {
     for (const item of kind === 'reservation' ? [{ latin, sourceId, sourceVersion }] : passages)
       push(document, item.latin, item.sourceId, item.position, null, item.sourceVersion);
   }
-  const capturedNotebooks = new Set(entries.filter(entry => entry.document.type === 'cuaderno').map(entry => entry.document.id));
   const captured = new Set(entries.filter(entry => entry.document.type === 'cuaderno').map(entry =>
     JSON.stringify([entry.document.id, entry.sourceId, entry.latin])));
   function push(document, latin, sourceId, position, placementId, sourceVersion) {
