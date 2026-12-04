@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { buildRootWorker } from '../scripts/root-pwa.mjs';
 
 const shell = ['index.html', 'manifest.webmanifest', 'navigation.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
-  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'dropbox-sync.js', 'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js'];
+  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'dropbox-sync.js', 'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js'];
 
 function memoryCaches(network) {
   const databases = new Map();

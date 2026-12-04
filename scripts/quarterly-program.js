@@ -101,6 +101,17 @@ export function checkQuarterlyProgram(program, catalogue, complete = true) {
   return program;
 }
 
+export function excludeQuarterlyReservations(data, reserved) {
+  const unavailable = new Set(data.unavailable);
+  const reservedIds = new Set();
+  for (const [id, text] of data.texts) {
+    if (unavailable.has(id) || !reserved(text)) continue;
+    reservedIds.add(id);
+    unavailable.add(id);
+  }
+  return { ...data, unavailable, reservedIds };
+}
+
 export function compileQuarterlyProgram(data, program) {
   checkQuarterlyProgram(program, data.concepts);
   validateQuarterlyReadingPreferences(program, quarterlyAuthors(data));

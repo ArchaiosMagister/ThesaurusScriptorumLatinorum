@@ -16,7 +16,7 @@ test('la portada de cuadernos muestra tarjetas y conserva los datos académicos'
   await openActions(card, 'atl-notebook-actions');
   await card.getByRole('button', { name: 'Renombrar y editar datos' }).click();
   const modal = frame.locator('.modal').last();
-  await modal.getByRole('textbox', { name: 'Curso', exact: true }).fill('2.º de Bachillerato');
+  await modal.getByLabel('Curso', { exact: true }).fill('2.º de Bachillerato');
   await modal.getByRole('textbox', { name: 'Curso académico', exact: true }).fill('2026-2027');
   await modal.getByRole('button', { name: 'Guardar datos' }).click();
   await expect(card.getByText('2.º de Bachillerato', { exact: true })).toBeVisible();

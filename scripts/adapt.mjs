@@ -1,3 +1,4 @@
+import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
 import { isPauModel } from '../app/pau-corpus-policy.js';
 import { editorialEditor, editorialRender, editorialMotor, editorialVocabulary } from './exam-editorial-improvements.mjs';
 import { integrateQuarterlyEntry } from './quarterly-entry.mjs';
@@ -244,6 +245,7 @@ export function lexicalValuesForDocument(option) {
     const bankReview = await readFile(new URL('./bank-review.js', import.meta.url), 'utf8');
     const bankVocabulary = await readFile(new URL('./bank-vocabulary.js', import.meta.url), 'utf8');
     await writeFile(join(directory, 'ui', 'atl-bank-catalog.js'), catalogue);
+    await cp(new URL('./teacher-bank.js', import.meta.url), join(directory, 'ui', 'atl-teacher-bank.js'));
     await cp(new URL('./bank-difficulty.js', import.meta.url), join(directory, 'ui', 'atl-bank-difficulty.js'));
     for (const name of ['bank-difficulty.js', 'quarterly-readings.js'])
       await cp(new URL('./' + name, import.meta.url), join(directory, 'ui', name));
@@ -341,7 +343,7 @@ export function lexicalValuesForDocument(option) {
       ["button('Gestionar cuadernos', openNotebooks", "button('Todos los cuadernos', openNotebooks"]
     ], 'Entradas de Cuadernos');
     if (ratifiedRelease) {
-      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness, isExactAuditedWitness } from './ratified-bank.js';\n" +
+      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness, isExactAuditedWitness, auditedReadingSpans } from './ratified-bank.js';\n" +
         "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit, stageHistoricalAudit, supportsHistoricalAudit } from './ratified-install.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
       integrated = requiredPatches(integrated, [
@@ -553,6 +555,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     }
     if (ratifiedRelease) integrated = integrateQuarterlyEntry(integrated);
     else integrated = placePublicQuarterlyEntry(integrated);
+    integrated = integrateTeacherBank(integrateTeacherNotebooks(integrated), ratifiedRelease);
     await writeFile(join(directory, 'ui', 'atl-repertorios.js'), requiredPatch(integrated,
       'if (current.teacherDocx && (!changedLatin || contextual.edited)) {',
       'if (current.teacherDocx && (!changedLatin || contextual.edited || current.teacherDocx.nationalPau)) {',
@@ -566,7 +569,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const readingCardFile = join(directory, 'ui', 'latin-reading-card.js');
     const readingCard = integrateNotebookContextCard(integrateLatinReadingCard(await readFile(readingCardFile, 'utf8')));
     await writeFile(readingCardFile, readingCard);
-    const editionWithCards = integrateReadingCardPreview(integrateCurriculumComposer(edition));
+    const editionWithCards = integrateReadingCardPreview(integrateCurriculumComposer(
+      "import { reservationMatcher } from '../../shared/text-usage.js';\n" +
+      requiredPatch(edition, "            if (!text)\n                throw new Error('El texto ya no existe en la biblioteca.');",
+        "            if (!text)\n                throw new Error('El texto ya no existe en la biblioteca.');\n" +
+        "            if (reservationMatcher()(text)) throw Error('Este texto está reservado para examen.');", 'Reserva en la incorporación al cuaderno')));
     const finalComposer = requiredPatches(integrateContextNotebookPreview(integrateNotebookAcademicMenu(integrateContextNotebook(editionWithCards))), [
       ['import { displayedAcademicSlotValue }', 'import { displayedAcademicSlotValue, lexicalValuesForDocument }'],
       ['option.slots.forEach((slot, index) => {', 'lexicalValuesForDocument(option).forEach((value, index) => {'],
@@ -821,8 +828,13 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace('const last = k === 3;', 'const last = k === (S.atlNationalPau ? E.q4(S).length - 1 : 3);')
       .replace("{ t: '5.', b: true }", "{ t: S.atlNationalPau ? (E.questionList(S).length + 1) + '.' : '5.', b: true }"));
     await writeFile(renderFile, editorialRender(await readFile(renderFile, 'utf8')));
+    const examIndex = join(directory, 'index.html');
+    await writeFile(examIndex, requiredPatch(await readFile(examIndex, 'utf8'),
+      '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Historial académico…</button>\n  <span class="sep"></span>',
+      'Registro académico de Examinator'));
     const nativeStart = await readFile(join(directory, 'js', 'start.js'), 'utf8');
-    const start = nativeStart.replace("    const data = JSON.stringify(Object.assign({ examinator: 1 }, M.S));", `    const current = M.S;
+    const start = requiredPatch(nativeStart, '      const loaded = restoreExam(saved);',
+      '      const loaded = restoreExam(saved);\n      if (M.atlReviewImportedExam && !await M.atlReviewImportedExam(loaded, previous)) return;', 'Revisión de exámenes importados').replace("    const data = JSON.stringify(Object.assign({ examinator: 1 }, M.S));", `    const current = M.S;
     if (M.atlRecordExam && typeof current.atlArchiveId !== 'string') current.atlArchiveId = crypto.randomUUID();
     const data = JSON.stringify(Object.assign({ examinator: 1 }, current));`)
       .replace("    if (p) M.toast('Guardado: '", `    if (M.atlRecordExam && (p || window.api.web)) {

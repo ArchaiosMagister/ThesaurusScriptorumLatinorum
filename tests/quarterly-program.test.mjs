@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import highs from 'highs';
 import { absent, present, uncertain, validateRatifiedPackage } from '../scripts/ratified-data.js';
 import { bankProvenance, planLocalSeed, prepareLocalSeed, rollbackLocalSeed, bindLocalRatifiedTexts, assertQuarterlySourceCurrent } from '../scripts/ratified-bank.js';
-import { checkQuarterlyProgram, compileQuarterlyProgram, defaultQuarterlyProgram,
+import { checkQuarterlyProgram, compileQuarterlyProgram, defaultQuarterlyProgram, excludeQuarterlyReservations,
   loadQuarterlyPrograms, quarterlyPositions } from '../scripts/quarterly-program.js';
 import { quarterlyAvailability, quarterlySelectionConflict, solveQuarterly, quarterlySolverInput, quarterlyRescueReasons, summarizeQuarterly, validatedQuarterlyReply } from '../scripts/quarterly-selection.js';
 
@@ -410,4 +410,25 @@ test('los filtros de autores por evaluación rigen también los movimientos, el 
   assert.throws(() => compileQuarterlyProgram(data, { ...program, difficultyProgression: 'sí' }), /dificultad/);
   program.terms[0].authors.ids = [];
   assert.throws(() => compileQuarterlyProgram(data, program), /al menos un autor/);
+});
+
+test('las reservas reducen la cobertura sin relajar los vetos y el motor declara el déficit', async () => {
+  const { solve } = await solver;
+  const data = sample();
+  const program = defaultQuarterlyProgram(data);
+  program.rescue = false;
+  program.terms[0].count = 2;
+  program.terms[0].blocks[0].goals[0].quota = 1;
+  const unreserved = compileQuarterlyProgram(data, program);
+  const scope = excludeQuarterlyReservations(data, text => ['one', 'two', 'doubt', 'three'].includes(text.id));
+  const compiled = compileQuarterlyProgram(scope, program);
+  assert.deepEqual(quarterlyPositions(unreserved, 'one'), [[1, 1], [1, 2]]);
+  assert.deepEqual(quarterlyPositions(compiled, 'one'), []);
+  assert.deepEqual(quarterlyPositions(compiled, 'imperative'), []);
+  assert.deepEqual(quarterlyPositions(compiled, 'excluded'), []);
+  assert.equal(quarterlyAvailability(compiled, false).goals.a.own, 0);
+  const result = await solveQuarterly(compiled, solve, false);
+  assert.equal(result.plan.missingTexts, 2);
+  assert.equal(result.plan.complete, false);
+  assert.equal(data.unavailable, undefined);
 });

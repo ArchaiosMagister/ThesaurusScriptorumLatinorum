@@ -237,6 +237,7 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
       bankReviews: await Promise.all((data.bankReviews ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)])),
       templates: await Promise.all((data.templates ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)])),
       pauProgress: await Promise.all((data.pauProgress ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)])),
+      teacher: await Promise.all((data.teacher ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)])),
       usages: await Promise.all(data.usages.map(async ([id, row]) => [id, await syncFingerprint(row)]))
     });
   }
@@ -280,7 +281,7 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
     if (!remote || pending.hash !== remote.hash)
       throw new Error('Dropbox cambió mientras había una sincronización pendiente. Conserva una copia local y revisa ambas versiones.');
     const current = await fingerprints(local.rows);
-    for (const collection of ['bankReviews', 'templates', 'pauProgress']) {
+    for (const collection of ['bankReviews', 'templates', 'pauProgress', 'teacher']) {
       if (pending.before && pending.after && !Object.hasOwn(pending.before, collection) &&
           !Object.hasOwn(pending.after, collection)) {
         const empty = await syncFingerprint([]);
@@ -338,7 +339,7 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
         editor = action === 'download' ? remote.data.editor : local.data.editor;
       }
       const hashes = new Map();
-      for (const collection of ['usages', 'bankReviews', 'templates', 'pauProgress']) {
+      for (const collection of ['usages', 'bankReviews', 'templates', 'pauProgress', 'teacher']) {
         await Promise.all([...(local.data[collection] ?? []), ...(remote.data[collection] ?? [])].map(async ([, row]) =>
           hashes.set(row, await syncFingerprint(row))));
       }
@@ -354,7 +355,13 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
       const bankReviews = merge('bankReviews', 'La revisión gramatical de una ficha cambió en ambos dispositivos.');
       const templates = merge('templates', 'Una plantilla cambió en ambos dispositivos.');
       const pauProgress = merge('pauProgress', 'El estado Hecho de un texto PAU cambió en ambos dispositivos.');
+      // An older device can omit a collection it does not understand. An
+      // explicit empty collection is the only remote signal of a final deletion.
+      const teacher = Object.hasOwn(remote.data, 'teacher')
+        ? merge('teacher', 'Un registro docente cambió o se eliminó en ambos dispositivos.')
+        : local.data.teacher;
       data = {
+        teacher,
         ...(templates.length && { templates }),
         ...(pauProgress.length && { pauProgress }),
         ...(bankReviews.length && { bankReviews }),

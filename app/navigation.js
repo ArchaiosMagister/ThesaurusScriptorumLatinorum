@@ -165,13 +165,13 @@ for (const tab of tabs) {
   });
 }
 
-window.atlUseBankText = async (destination, text) => {
+window.atlUseBankText = async (destination, text, options) => {
   if (!['examinator', 'cuadernos'].includes(destination) || !text?.id)
     throw Error('Destino o texto inválido.');
   const runtime = await openRuntime(destination, child => child.atlUseBankText &&
     (destination === 'examinator' ? child.M?.S : child.document.getElementById('editor')?.dataset.atlReady));
   try {
-    return await runtime.atlUseBankText(structuredClone(text));
+    return await runtime.atlUseBankText(structuredClone(text), options && structuredClone(options));
   } catch (error) {
     setStatus(error.message);
     throw error;

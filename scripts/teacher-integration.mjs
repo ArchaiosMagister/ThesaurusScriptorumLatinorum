@@ -1,0 +1,255 @@
+import { requiredPatch } from './required-patch.mjs';
+
+export function integrateTeacherNotebooks(source) {
+  const patch = (before, after) => { source = requiredPatch(source, before, after, 'Datos docentes de cuadernos'); };
+  source = `import { academicYear, evaluations, levels, notebookStatuses, notebookScope, notebookPassages, putTeacherRecord, teacherKey, validYear, yearKey } from '../../../teacher-records.js';
+import { choiceField } from '../../shared/teacher-forms.js';
+import { reservationMatcher } from '../../shared/text-usage.js';
+` + source;
+  patch("    const year = field('Curso académico', edition.academicYear ?? '', 'Ej. 2026-2027', 20);", `    const year = field('Curso académico', edition.academicYear ?? '', 'Ej. ' + academicYear(), 20);
+    const levelList = el('datalist');
+    levelList.id = 'atl-notebook-levels';
+    levelList.append(...levels.map(([, label]) => new Option(label, label)));
+    course.setAttribute('list', levelList.id);
+    const evaluation = choiceField('Evaluación', evaluations, edition.academicEvaluation ?? '');
+    const state = choiceField('Estado', notebookStatuses, edition.academicStatus ?? '');
+    content.append(levelList, evaluation.label, state.label);`);
+  patch("                await workspace.commitEdition(edition.id, record.revision,\n                    { command: 'ui.edit-notebook-metadata', targetId: edition.id, timestamp },", `                const enteredYear = year.value.trim();
+                if (enteredYear !== (edition.academicYear ?? '') && enteredYear && !validYear(yearKey(enteredYear)))
+                    throw Error('Indica el curso académico con el formato AAAA-AAAA.');
+                const key = teacherKey('notebook');
+                let captured = false;
+                try {
+                await workspace.commitEdition(edition.id, record.revision,
+                    { command: 'ui.edit-notebook-metadata', targetId: edition.id, timestamp },`);
+  patch("                        return { ...previous, updatedAt: timestamp, title: title.value.trim() || previous.title, notebookCourse: course.value.trim(), academicYear: year.value.trim() };\n                    });", `                        const next = { ...previous, updatedAt: timestamp, title: title.value.trim() || previous.title,
+                            notebookCourse: course.value.trim(), academicYear: enteredYear };
+                        if (evaluation.input.value) next.academicEvaluation = evaluation.input.value;
+                        else delete next.academicEvaluation;
+                        if (state.input.value) next.academicStatus = state.input.value;
+                        else delete next.academicStatus;
+                        if (['delivered', 'archived'].includes(next.academicStatus) && next.academicStatus !== previous.academicStatus) {
+                            putTeacherRecord(key, { ...notebookScope(next), status: next.academicStatus, title: next.title,
+                                documentId: next.id, recordedAt: timestamp, passages: notebookPassages(next) });
+                            captured = true;
+                        }
+                        return next;
+                    });
+                } catch (issue) {
+                    if (captured) localStorage.removeItem(key);
+                    throw issue;
+                }`);
+  patch("        if (edition.notebookCourse || edition.academicYear) card.append(meta);", `        if (edition.academicEvaluation) meta.append(el('dt', '', 'Evaluación'),
+            el('dd', '', evaluations.find(([id]) => id === edition.academicEvaluation)?.[1]));
+        if (edition.academicStatus) meta.append(el('dt', '', 'Estado'),
+            el('dd', '', notebookStatuses.find(([id]) => id === edition.academicStatus)?.[1]));
+        if (edition.notebookCourse || edition.academicYear || edition.academicEvaluation || edition.academicStatus) card.append(meta);`);
+  patch("                if (!latest || isPauModel(latest)) throw Error('El texto ya no está disponible en el banco oficial.');", `                if (!latest || isPauModel(latest)) throw Error('El texto ya no está disponible en el banco oficial.');
+                if (reservationMatcher()(latest, pauGroups.membersById.get(latest.id)))
+                    throw Error('El texto está reservado para examen. Finaliza la reserva desde su ficha para añadirlo.');`);
+  patch("    const availableTexts = pauGroups.active.filter(t => !alreadyUsed(t) &&\n      !(t.courseIds ?? []).includes(excludedCourse));", `    const reserved = reservationMatcher();
+    const availableTexts = pauGroups.active.filter(t => !alreadyUsed(t) &&
+      !(t.courseIds ?? []).includes(excludedCourse) && !reserved(t, pauGroups.membersById.get(t.id)));`);
+  patch("    const excludedCount = pauGroups.active.length - alreadyCount - availableTexts.length;", `    const excludedCount = pauGroups.active.filter(t => !alreadyUsed(t) && (t.courseIds ?? []).includes(excludedCourse)).length;
+    const reservedCount = pauGroups.active.length - alreadyCount - excludedCount - availableTexts.length;
+    if (reservedCount) panel.append(el('p', 'small muted', reservedCount + ' textos reservados para examen.'));`);
+  patch('    const before = await repo.load();\n    const annotated = input.editorialUnderlines', `    if (reservationMatcher()(input)) throw Error('Este pasaje está reservado para examen.');
+    const before = await repo.load();
+    const annotated = input.editorialUnderlines`);
+  patch("                        const sourceId = await saveBankText({ title: data.title, latin: data.latin,",
+    "                        if (reservationMatcher()(data)) throw Error('Este pasaje está reservado para examen: ' + file);\n" +
+    "                        const sourceId = await saveBankText({ title: data.title, latin: data.latin,");
+  // The generic planner also rechecks reservations immediately before saving.
+  const generic = '                const saved = await bankAnalysisIndex(texts, catalogue, isRejectedProposal);';
+  if (source.includes(generic)) {
+    patch("                const texts = filtered && results ? results() : pauGroups.active.filter(text => !isPauModel(text));", `                const pool = filtered && results ? results() : pauGroups.active.filter(text => !isPauModel(text));
+                const reserved = reservationMatcher();
+                const texts = pool.filter(text => !reserved(text, pauGroups.membersById.get(text.id)));
+                const reservedCount = pool.length - texts.length;`);
+    patch('                return { texts, catalogue, automatic: new Map', '                return { texts, catalogue, reservedCount, automatic: new Map');
+    patch('                if (plan.some(({ text }) => JSON.stringify(text) !== JSON.stringify(current.get(text.id))))', `                const reserved = reservationMatcher();
+                if (plan.some(({ text }) => reserved(text, pauGroups.membersById.get(text.id))))
+                    throw Error('Hay textos reservados desde la previsualización. Actualiza la cobertura.');
+                if (plan.some(({ text }) => JSON.stringify(text) !== JSON.stringify(current.get(text.id))))`);
+  }
+  if (source.includes('initialData: bindLocalRatifiedTexts(')) {
+    patch('initialData: bindLocalRatifiedTexts(ratifiedRelease.data, corpus.texts),',
+      'initialData: bindLocalRatifiedTexts(ratifiedRelease.data, corpus.texts), reserved: reservationMatcher(),');
+    patch('                assertQuarterlySourceCurrent(ratifiedRelease.data, latest.texts, plan);',
+      `                assertQuarterlySourceCurrent(ratifiedRelease.data, latest.texts, plan);
+                const reserved = reservationMatcher();
+                if (plan.some(({ text }) => reserved(text, pauGroups.membersById.get(text.id))))
+                    throw Error('Hay textos reservados desde el cálculo. Cierra y vuelve a abrir el creador.');`);
+  }
+  return source;
+}
+
+export function integrateTeacherBank(source, ratifiedRelease) {
+  const patch = (before, after) => { source = requiredPatch(source, before, after, 'Funciones docentes del banco'); };
+  source = `import { isTeacherKey, searchCriteria } from '../../../teacher-records.js';
+import { compareLastUse, excludeForExam, profileFor, registerBankExam, restoreBankSession, saveBankSession,
+    savedSearches, showTeacherHistory, teacherFilters, teacherUsageIndex, toggleFavorite, wordCount } from './atl-teacher-bank.js';
+` + source;
+  patch('import { findTextUses, loadUsageIndex, recordedSourceIds, usageList }', 'import { findTextUses, loadUsageIndex }');
+  patch('let bankSection = \'general\';\nconst bankScroll = new Map();', `const bankSession = restoreBankSession();
+for (const [id, state] of Object.entries(bankStates)) {
+    const saved = bankSession.states?.[id];
+    if (saved) Object.assign(state, searchCriteria(saved), { view: saved.view, visible: new Map(saved.visible ?? []) });
+}
+let bankSection = Object.hasOwn(bankSections, bankSession.section) ? bankSession.section : 'general';
+const bankScroll = new Map(bankSession.positions ?? []);
+function rememberBank() { saveBankSession(bankStates, bankScroll, bankSection); }
+function rememberBankScroll() {
+    if (document.body.dataset.atlBank !== 'true' || !bankView?.isConnected || bankView.hidden) return;
+    bankScroll.set(bankSection, captureBankScroll());
+    rememberBank();
+}
+window.addEventListener('pagehide', rememberBankScroll);
+let scrollFrame;
+document.addEventListener('scroll', () => {
+    if (scrollFrame !== undefined) return;
+    scrollFrame = requestAnimationFrame(() => { scrollFrame = undefined; rememberBankScroll(); });
+}, true);`);
+  patch("            bankSection = id;\n            bankView.replaceChildren(renderBank());", "            bankSection = id;\n            rememberBank();\n            bankView.replaceChildren(renderBank());");
+  patch("    const showBank = view === 'banco';", `    const showBank = view === 'banco';
+    const returning = showBank && (document.body.dataset.atlBank !== 'true' || !bankView);
+    if (!showBank) rememberBankScroll();`);
+  patch("    if (showBank) {\n        const request = ++usageRequest;", `    if (showBank) {
+        const section = bankSection;
+        const position = returning && bankScroll.get(section);
+        if (position) restoreBankScroll(position);
+        const request = ++usageRequest;`);
+  const historyStart = source.indexOf('async function showTextUses(text) {');
+  const historyEnd = source.indexOf('let usesReady', historyStart);
+  if (historyStart === -1 || historyEnd === -1) throw Error('Historial del banco no localizado.');
+  source = source.slice(0, historyStart) + `async function showTextUses(text) {
+    try {
+        const matches = findTextUses(await loadUsageIndex(), text, undefined, pauGroups.membersById.get(text.id) ?? []);
+        showTeacherHistory({ text, matches, modal: (...args) => M.modal(...args),
+            open: (document, placement) => window.parent.atlOpenRelated(document, placement).catch(error => M.toast(error.message, 6500)),
+            updated: reopen => { refreshTeacherUses(); if (reopen) void showTextUses(text); },
+            report: message => M.toast(message, 6000) });
+    } catch (error) { M.toast(error.message, 6500); }
+}
+
+let usedSourceIds = new Set(), matchesFor = () => [];
+function bankUses(text) { return matchesFor(text, pauGroups.membersById.get(text.id)); }
+function refreshTeacherUses() {
+    if (document.getElementById('editor').dataset.atlReady && document.body.dataset.atlBank === 'true') syncBankView();
+}
+window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refreshTeacherUses(); });
+` + source.slice(historyEnd);
+  patch(`            usedSourceIds = recordedSourceIds(corpus.texts, entries);
+            for (const text of pauGroups.active) {
+                if (pauGroups.membersById.get(text.id)?.some(item => usedSourceIds.has(item.id))) usedSourceIds.add(text.id);
+            }`, `            const lookup = teacherUsageIndex(entries), cache = new Map();
+            matchesFor = (text, aliases) => {
+                if (!cache.has(text.id)) cache.set(text.id, lookup(text, aliases));
+                return cache.get(text.id);
+            };
+            usedSourceIds = new Set(pauGroups.active.filter(text => bankUses(text).length).map(text => text.id));`);
+  patch("            updateUseBadges(bankView);\n            refreshBankUses();",
+    "            updateUseBadges(bankView);\n            refreshBankUses(section === bankSection ? position : null);");
+  patch("    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };", `    let scrollAfterUsage;
+    refreshBankUses = position => {
+        if (!bank.isConnected || administration || !(bankState.usage || bankState.prepare || bankState.sort === 'last-use')) return;
+        if (position) scrollAfterUsage = position;
+        refreshResults();
+    };`);
+  patch("    }\n    function appendBankSection(title, texts) {", `        if (scrollAfterUsage) {
+            restoreBankScroll(scrollAfterUsage);
+            scrollAfterUsage = undefined;
+        }
+    }
+    function appendBankSection(title, texts) {`);
+  patch("    const bankState = bankStates[section];", "    const bankState = bankStates[section];\n    const teacher = teacherFilters({ ...searchCriteria(bankState) }, () => populate());");
+  patch("    const advancedTop = el('div', 'atl-advanced-top');",
+    "    characteristics.append(...teacher.main);\n    filters.panel.append(teacher.highlight);\n    provenance.append(teacher.exam);\n    const advancedTop = el('div', 'atl-advanced-top');");
+  patch("    moreFilters.append(filterHeader, advancedTop);", `    if (!administration) advancedTop.append(savedSearches({
+        section, state: () => ({ ...bankState, ...teacher.read(), ...filters.read(), query: search.value, sort: sortSelect.value }),
+        load: criteria => {
+            moreFilters.close();
+            Object.assign(bankState, searchCriteria(criteria));
+            bankState.visible.clear();
+            bankScroll.set(section, { page: 0, editor: 0 });
+            rememberBank();
+            const view = bankView;
+            view.replaceChildren(renderBank());
+            restoreBankScroll(bankScroll.get(section));
+            requestAnimationFrame(() => view.querySelector('input[type="search"]')?.focus({ preventScroll: true }));
+        },
+        report: message => M.toast(message)
+    }));
+    moreFilters.append(filterHeader, advancedTop);`);
+  patch("    sortSelect.value = bankState.sort;", "    sortSelect.append(new Option('Último uso · sin uso primero', 'last-use'));\n    sortSelect.value = bankState.sort;");
+  patch("        filters.reset();\n        populate();", "        filters.reset();\n        teacher.reset();\n        populate();");
+  patch('        const referenceNeedle = foldLatin(reference);', `        const referenceNeedle = foldLatin(reference);
+        const criteria = teacher.read();
+        const scope = { year: yearKey(criteria.prepareYear), level: criteria.prepareLevel };`);
+  patch("            if (usage && usedSourceIds.has(t.id) !== (usage === 'used')) return false;", `            if (criteria.minWords || criteria.maxWords) {
+                const count = wordCount(t.latin);
+                if (criteria.minWords && count < Number(criteria.minWords) || criteria.maxWords && count > Number(criteria.maxWords)) return false;
+            }
+            if (criteria.favorites && !profileFor(t).favorite) return false;
+            if (usage && usedSourceIds.has(t.id) !== (usage === 'used')) return false;
+            if (criteria.prepare && (!validYear(scope.year) || !scope.level || !usesReady || usesUnavailable ||
+                excludeForExam(bankUses(t), scope, criteria.excludeNotebooks, criteria.excludeExams))) return false;`);
+  patch("            if (sortSelect.value === 'exam-community') {", `            if (sortSelect.value === 'last-use') {
+                const order = compareLastUse(bankUses(a), bankUses(b));
+                if (order) return order;
+            }
+            if (sortSelect.value === 'exam-community') {`);
+  patch('        const criteria = filters.read();\n        Object.assign(bankState, criteria,',
+    '        const criteria = { ...filters.read(), ...teacher.read() };\n        Object.assign(bankState, criteria,');
+  patch('        bankState.query = search.value;\n        if (searchFrame',
+    '        bankState.query = search.value;\n        rememberBank();\n        if (searchFrame');
+  patch('        filterChips.replaceChildren();', '        rememberBank();\n        filterChips.replaceChildren();');
+  patch("        activeSelect(filters.usage, 'Uso');", `        activeSelect(filters.usage, 'Uso');
+        if (criteria.minWords) clearFacet('Mínimo: ' + criteria.minWords + ' palabras', teacher.controls.minWords.input, '');
+        if (criteria.maxWords) clearFacet('Máximo: ' + criteria.maxWords + ' palabras', teacher.controls.maxWords.input, '');
+        if (criteria.favorites) clearFacet('Favoritos', teacher.controls.favorites.input, '');
+        if (criteria.highlight) clearFacet('Resaltar construcciones', teacher.controls.highlight.input, '');
+        if (criteria.prepare) {
+            const chip = button('Preparar examen ×', () => {
+                teacher.controls.prepare.input.checked = false;
+                teacher.controls.prepare.input.dispatchEvent(new Event('change'));
+            }, 'grammar-chip atl-bank-tag-chip atl-facet-chip');
+            filterChips.append(chip);
+        }`);
+  patch("        if (criteria.usage && !usesReady) {", `        if (!teacher.controls.minWords.input.validity.valid || !teacher.controls.maxWords.input.validity.valid ||
+            (criteria.minWords && criteria.maxWords && Number(criteria.minWords) > Number(criteria.maxWords))) {
+            listing.replaceChildren();
+            bankResultCount.textContent = 'Indica un intervalo válido de palabras.';
+            selectedButton.disabled = true;
+            resetBankFilters.disabled = false;
+            return;
+        }
+        if (criteria.prepare && (!validYear(yearKey(criteria.prepareYear)) || !criteria.prepareLevel)) {
+            listing.replaceChildren();
+            bankResultCount.textContent = 'Indica el curso académico y el nivel en Filtros.';
+            selectedButton.disabled = true;
+            resetBankFilters.disabled = false;
+            return;
+        }
+        if ((criteria.usage || criteria.prepare || sortSelect.value === 'last-use') && (!usesReady || usesUnavailable)) {
+            listing.replaceChildren();`);
+  patch("        } else if (viewSelect.value === 'list') {",
+    "        } else if (viewSelect.value === 'list' || sortSelect.value === 'last-use') {");
+  patch("            more.panel.append(button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'));", `            const favorite = button(profileFor(text).favorite ? 'Quitar de favoritos' : 'Marcar como favorito', () => {
+                try { toggleFavorite(text); refreshResults(); } catch (error) { M.toast(error.message, 6500); }
+            }, 'tbtn sm');
+            more.panel.append(favorite, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
+                button('Registrar uso en examen', () => registerBankExam(text, (...args) => M.modal(...args), refreshTeacherUses), 'tbtn sm'));`);
+  patch('                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,', `                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
+                constructions: bankState.highlight ? { tags: bankState.tags, time: bankState.infTime, voice: bankState.infVoice } : null,
+                teacherNote: item => profileFor(item).note,
+                ${ratifiedRelease ? 'verifiedSpans: item => auditedReadingSpans(ratifiedRelease?.data, item),' : ''}`);
+  patch("    return window.parent.atlUseBankText(destination, text).catch",
+    `    const state = bankStates[bankSection];
+    const scope = state.prepare ? { year: yearKey(state.prepareYear), level: state.prepareLevel } : undefined;
+    const aliases = (pauGroups.membersById.get(text.id) ?? []).map(({ id, updatedAt }) => ({ id, updatedAt }));
+    return window.parent.atlUseBankText(destination, text, { scope, aliases }).catch`);
+  patch("            const words = text.latin.trim().split(/\\s+/u).filter(Boolean).length;", "            const words = wordCount(text.latin);");
+  patch("                    const clone = { ...saved.edition, id, legacyNotebookId: null,", "                    const clone = { ...saved.edition, id, legacyNotebookId: null, academicStatus: 'draft',");
+  return source;
+}

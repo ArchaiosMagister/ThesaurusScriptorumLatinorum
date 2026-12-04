@@ -2,7 +2,7 @@ import { difficultyText } from './bank-difficulty.js';
 import { quarterlyAuthors, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
 import { bankProvenance, ratifiedTag } from './ratified-bank.js';
 import { guideMarkdown, ratifiedGuide } from './ratified-plan.js';
-import { compileQuarterlyProgram, defaultQuarterlyProgram, loadQuarterlyPrograms,
+import { compileQuarterlyProgram, excludeQuarterlyReservations, defaultQuarterlyProgram, loadQuarterlyPrograms,
   maxBlocks, maxTexts, maxQuarterlyFileBytes, serializeQuarterlyProgram, permittedRoles, quarterlyGuide, quarterlyPositions, relativeSubjunctive } from './quarterly-program.js';
 import { quarterlyAvailability, quarterlySelectionConflict, manualQuarterlyConflict, summarizeQuarterly, quarterlyRescueReasons, recoverQuarterlyNotebook, quarterlySolverInput, validatedQuarterlyReply, introduces } from './quarterly-selection.js';
 import { selectividadLabel } from './atl-bank-curriculum.js';
@@ -117,7 +117,9 @@ function downloadGuide(data, selection) {
   download(markdown.slice(0, headingEnd + 1) + notice + markdown.slice(headingEnd + 1), 'text/markdown;charset=utf-8', 'guia-del-alumnado.md');
 }
 
-export function showQuarterlyWizard({ initialData, modal, create, returnFocus, savedNotebooks = [] }) {
+export function showQuarterlyWizard({ initialData, modal, create, returnFocus, savedNotebooks = [], reserved = () => false }) {
+  initialData = excludeQuarterlyReservations(initialData, reserved);
+  const reservedCount = initialData.reservedIds.size;
   const catalogue = initialData.concepts;
   const authors = quarterlyAuthors(initialData);
   const expandedAuthors = new Set();
@@ -132,7 +134,11 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   const feedback = element('p', '', 'quarterly-status');
   feedback.setAttribute('role', 'status');
   const footer = element('div', '', 'mf quarterly-actions quarterly-footer');
-  panel.append(navigation, feedback, screen);
+  panel.append(navigation);
+  if (reservedCount) panel.append(element('p',
+    reservedCount + ' textos reservados para examen quedan fuera del cálculo. Revisa las plazas y cuotas pendientes tras calcular.',
+    'quarterly-status'));
+  panel.append(feedback, screen);
   let step = 0, program = original(), stored, dirty = false, allowPoetry = false;
   let compiled, availability, selection = [], solved, worker, calculationTimer, status = '', busy = false, saving = false;
   let catalogueSearch = '', blockTerm = 0, candidateQuery = '', edit;

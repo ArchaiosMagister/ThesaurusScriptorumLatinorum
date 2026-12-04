@@ -4,7 +4,7 @@ function required(source, old, next) {
 }
 
 export function integratePeriodValidation(source) {
-  source = required(source, "['cover']);", "['cover', 'excludedCourse', 'notebookCourse', 'academicYear', 'allowPoetry', 'curriculumProgram']);");
+  source = required(source, "['cover']);", "['cover', 'excludedCourse', 'notebookCourse', 'academicYear', 'academicEvaluation', 'academicStatus', 'allowPoetry', 'curriculumProgram']);");
   const editionDateCheck = /if\s*\(\s*e\.updatedAt\s*<\s*e\.createdAt\s*\)/u;
   if (!editionDateCheck.test(source))
     throw Error('Revisar la validación de curso excluido del cuaderno.');
@@ -13,7 +13,7 @@ export function integratePeriodValidation(source) {
   source = required(source, "['grammaticalSpans', 'grammarReview', 'vocabularySelectionMode', 'vocabularyQuantityMode']);",
     "['grammaticalSpans', 'grammarReview', 'vocabularySelectionMode', 'vocabularyQuantityMode', 'period', 'pauCv', 'literaryForm', 'curriculumBlock']);");
   source = source.replace(editionDateCheck, match =>
-    "if(d.notebookCourse!==undefined)e.notebookCourse=str(d.notebookCourse,'edition.notebookCourse',100,true);\n  if(d.academicYear!==undefined)e.academicYear=str(d.academicYear,'edition.academicYear',20,true);\n  if(d.allowPoetry!==undefined)e.allowPoetry=flag(d.allowPoetry,'edition.allowPoetry');\n  if(d.curriculumProgram!==undefined)e.curriculumProgram=str(d.curriculumProgram,'edition.curriculumProgram',262144);\n  " + match);
+    "if(d.notebookCourse!==undefined)e.notebookCourse=str(d.notebookCourse,'edition.notebookCourse',100,true);\n  if(d.academicYear!==undefined)e.academicYear=str(d.academicYear,'edition.academicYear',20,true);\n  if(d.academicEvaluation!==undefined)e.academicEvaluation=choice(d.academicEvaluation,'edition.academicEvaluation',['1','2','3']);\n  if(d.academicStatus!==undefined)e.academicStatus=choice(d.academicStatus,'edition.academicStatus',['draft','delivered','archived']);\n  if(d.allowPoetry!==undefined)e.allowPoetry=flag(d.allowPoetry,'edition.allowPoetry');\n  if(d.curriculumProgram!==undefined)e.curriculumProgram=str(d.curriculumProgram,'edition.curriculumProgram',262144);\n  " + match);
   return required(source, "text: sourceText,\n        questions: array(d.questions", `text: sourceText,
         ...(d.period === undefined ? {} : { period: choice(d.period, path + '.period', ['trimestre-1', 'trimestre-2', 'trimestre-3', 'repaso', 'refuerzo-1', 'refuerzo-2', 'refuerzo-3']) }),
         ...(d.literaryForm === undefined ? {} : { literaryForm: choice(d.literaryForm, path + '.literaryForm', ['prose', 'poetry', 'unknown']) }),

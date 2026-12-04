@@ -1986,3 +1986,36 @@
   #editor .atl-bank [data-phase-one] .atl-search-toolbar { grid-template-columns: minmax(0, 1fr); }
   .atl-bank-display { justify-self: end; }
 }
+
+.atl-teacher-history > label,
+.atl-teacher-history textarea {
+  display: block;
+  width: 100%;
+}
+.atl-teacher-history li + li {
+  margin-block-start: .5rem;
+}
+.atl-private-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.atl-reader-latin mark {
+  background: #ffe6a4;
+  color: #24201b;
+}
+.atl-exam-preparation {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--rule);
+  padding-block-start: .25rem;
+}
+#editor .atl-bank .atl-exam-preparation .atl-bank-more-fields[hidden] {
+  display: none;
+}
+#editor .atl-bank .atl-filter-drawer label.atl-teacher-check {
+  display: flex;
+  gap: .45rem;
+  padding-inline: .45rem;
+}
+#editor .atl-bank .atl-exam-preparation .atl-bank-more-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}

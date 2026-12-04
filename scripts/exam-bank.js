@@ -12,7 +12,42 @@ import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-nat
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
 import { findTextUses, loadUsageIndex, recordExam, savedExam, usageList } from '../shared/text-usage.js';
 
+import { academicYear, examPassages, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
+import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
+
 const exam = window.M;
+const examRecords = id => id ? teacherRecordsOf('exam').filter(([, row]) => row.documentId === id)
+  .sort((a, b) => b[1].recordedAt.localeCompare(a[1].recordedAt)) : [];
+function examScope(current) {
+  const records = examRecords(current.atlArchiveId);
+  return (records.find(([, row]) => row.status === 'prepared') ?? records[0])?.[1];
+}
+
+function registerExam() {
+  const current = exam.S;
+  if (!current) return;
+  const passages = examPassages(current);
+  if (!passages.length) { exam.toast('Añade un texto al examen antes de registrar su uso.'); return; }
+  const documentId = current.atlArchiveId ?? crypto.randomUUID();
+  const preparation = examRecords(current.atlArchiveId).find(([, row]) => row.status === 'prepared');
+  const preparedKey = preparation?.[0] ?? teacherKey('exam');
+  const previous = preparation?.[1];
+  const options = lastExamOptions();
+  const defaults = { ...options, year: academicYear(), ...(previous && { year: previous.year, level: previous.level,
+    evaluation: previous.evaluation, type: previous.type }) };
+  const title = current.titulo || 'Examen sin título';
+  const record = { ...defaults, title, documentId, passages, date: '', recordedAt: new Date().toISOString() };
+  const info = document.createElement('p');
+  info.textContent = 'Puedes guardar la preparación o registrar cada realización de este examen.';
+  const edit = (key, status) => editUsage({ modal: exam.modal, key, record: { ...record, status },
+    onSaved: () => { current.atlArchiveId = documentId; exam.persistNow(); exam.toast('Registro docente guardado.'); } });
+  exam.modal('Historial académico', info, [
+    { label: 'Cancelar' },
+    { label: 'Guardar preparación', onclick: () => { queueMicrotask(() => edit(preparedKey, 'prepared')); } },
+    { label: 'Registrar realización', primary: true, onclick: () => { queueMicrotask(() => edit(teacherKey('exam'), 'held')); } }
+  ]);
+}
+document.getElementById('btnAcademicHistory')?.addEventListener('click', registerExam);
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExam;
 window.atlOpenRelated = async id => {
@@ -55,12 +90,13 @@ function sourceData(text) {
 }
 
 // The editor receives a detached copy, never a writable bank record.
-window.atlUseBankText = async text => {
+window.atlUseBankText = async (text, options) => {
   const current = exam.S;
   if (isPauModel(text)) throw Error('Los modelos orientativos no pertenecen al banco oficial.');
   if (!current) throw Error('Examinator aún no está preparado.');
+  if (!(await confirmUses([text], current, options))) return false;
   if (current.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return false;
-  if (exam.S !== current) throw Error('El examen activo cambió.');
+  if (exam.S !== current) return false;
   exam.setTextFromLibrary(sourceData(structuredClone(text)));
   return true;
 };
@@ -87,32 +123,96 @@ async function refreshFromBank() {
     ? '¿Copiar la referencia actual del banco?'
     : '¿Copiar el latín y la referencia del banco? El latín se volverá a analizar. Revisa el vocabulario y los subrayados después del cambio.';
   if (!window.confirm(question)) return;
+  if (data.text !== current.texto && !await confirmUses([text], current)) return;
+  if (exam.S !== current || current.atlBankSource !== link || current.texto !== original[0]) return;
   exam.refreshFromBank(data);
   exam.toast('Copia actualizada desde el banco.');
 }
 
-async function reviewUses(text, current, useText, stillOpen, closePicker = () => {}, aliases = []) {
-  let matches = [];
-  try { matches = findTextUses(await loadUsageIndex(), text, current.atlArchiveId, aliases); }
-  catch { exam.toast('No se pudo consultar el historial de usos.', 4500); }
-  if (!stillOpen() || exam.S !== current) return;
-  if (!matches.length) { useText(); return; }
-  let review;
-  const list = usageList(matches, (document, placement) => {
-    review.close();
-    closePicker();
-    window.parent.atlOpenRelated(document, placement).catch(error => exam.toast(error.message, 6500));
+async function confirmUses(texts, current, { excludeId = current?.atlArchiveId, aliases = [], canApply = () => true,
+  closePicker = () => {}, scope, reopening = false, beforeWarning = () => {} } = {}) {
+  const live = () => exam.S === current && canApply();
+  if (!texts.some(text => text.latin?.trim())) return live();
+  let matches;
+  try {
+    const index = await loadUsageIndex();
+    matches = texts.flatMap(text => findTextUses(index, text, excludeId, aliases))
+      .filter(match => match.document.type !== 'reserva' && (!reopening || match.document.id !== excludeId));
+  } catch {
+    if (!live()) return false;
+    beforeWarning();
+    return window.confirm('No se pudo consultar el historial académico. ¿Incorporar el texto de todos modos?') && live();
+  }
+  if (!live() || !matches.length) return live();
+  beforeWarning();
+  return new Promise(resolve => {
+    let accepted = false;
+    const list = usageList(matches, (document, placement) => {
+      review.close();
+      closePicker();
+      window.parent.atlOpenRelated(document, placement).catch(error => exam.toast(error.message, 6500));
+    }, { scope: scope ?? examScope(current) });
+    const review = exam.modal('Usos anteriores del pasaje', list, [
+      { label: 'Volver' }, { label: 'Usar de todos modos', primary: true, onclick: () => { accepted = true; } }
+    ], { onClose: () => resolve(accepted && live()) });
   });
-  review = exam.modal('Usos anteriores del pasaje', list, [
-    { label: 'Volver' }, { label: 'Usar de todos modos', primary: true, onclick: useText }
-  ]);
 }
+exam.atlReviewImportedExam = (loaded, current) => confirmUses(
+  examPassages(loaded).map(item => ({ latin: item.latin, id: item.sourceId })), current, { excludeId: loaded.atlArchiveId, reopening: true });
+exam.atlReviewLibraryUse = async (passage, apply) => {
+  if (await confirmUses([{ latin: passage.text }], exam.S, {
+    canApply: () => !document.getElementById('lib').classList.contains('hidden'),
+    closePicker: () => document.querySelector('#lib [data-act="close"]')?.click()
+  })) apply();
+};
 
-exam.atlReviewLibraryUse = (passage, useText) => reviewUses(
-  { latin: passage.text }, exam.S, useText,
-  () => !document.getElementById('lib').classList.contains('hidden'),
-  () => document.querySelector('#lib [data-act="close"]')?.click()
-);
+const latinField = 'textarea[data-k="texto"], textarea[data-lit="texto"]';
+const beforeEdit = new WeakMap();
+document.addEventListener('focusin', ({ target }) => {
+  if (target.matches(latinField)) beforeEdit.set(target, target.value);
+});
+function applyManual(field, value) {
+  field.value = value;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  beforeEdit.set(field, value);
+}
+function detachManualSource(field, current, original, value) {
+  if (field.dataset.k !== 'texto' || !current.atlBankSource) return;
+  if (findTextUses([{ latin: original, document: { type: 'examen', title: current.titulo } }], { latin: value }).length) return;
+  delete current.atlBankSource;
+  document.querySelector('[data-act="atlBankRefresh"]')?.classList.add('hidden');
+}
+async function reviewManual(field, value, original = field.value, alreadyEdited = false) {
+  const current = exam.S;
+  let expected = alreadyEdited ? value : original;
+  const canApply = () => field.isConnected && field.value === expected;
+  const beforeWarning = () => {
+    if (!alreadyEdited) return;
+    expected = original;
+    applyManual(field, original);
+  };
+  if (!await confirmUses([{ latin: value }], current, { canApply, beforeWarning })) return;
+  detachManualSource(field, current, original, value);
+  if (expected === value) beforeEdit.set(field, value);
+  else applyManual(field, value);
+}
+for (const type of ['paste', 'drop']) {
+  document.addEventListener(type, event => {
+    const field = event.target;
+    if (!field.matches(latinField)) return;
+    const content = (event.clipboardData ?? event.dataTransfer)?.getData('text/plain');
+    if (!content) return;
+    event.preventDefault();
+    const value = field.value.slice(0, field.selectionStart) + content + field.value.slice(field.selectionEnd);
+    void reviewManual(field, value).catch(error => exam.toast(error.message, 6500));
+  });
+}
+document.addEventListener('change', ({ target }) => {
+  if (!target.matches(latinField) || !beforeEdit.has(target)) return;
+  const original = beforeEdit.get(target), value = target.value;
+  if (value === original || !value.trim() || original.trim().includes(value.trim())) return;
+  void reviewManual(target, value, original, true).catch(error => exam.toast(error.message, 6500));
+});
 
 document.addEventListener('click', async event => {
   const trigger = event.target.closest('[data-act="atlBank"], [data-act="atlBankRefresh"]');
@@ -177,7 +277,8 @@ document.addEventListener('click', async event => {
           };
           row.disabled = true;
           try {
-            await reviewUses(text, current, useText, () => row.isConnected, picker.close, groups.membersById.get(text.id) ?? []);
+            if (await confirmUses([text], current, { canApply: () => row.isConnected,
+              closePicker: picker.close, aliases: groups.membersById.get(text.id) ?? [] })) useText();
           } catch (error) {
             exam.toast(error.message, 6500);
           } finally {

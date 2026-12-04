@@ -1,0 +1,105 @@
+export const levels = [
+  ['latin-4eso', 'Latín 4.º ESO'],
+  ['latin-i', 'Latín I'],
+  ['latin-ii', 'Latín II']
+];
+export const evaluations = [['1', 'Primera'], ['2', 'Segunda'], ['3', 'Tercera']];
+export const notebookStatuses = [['draft', 'En preparación'], ['delivered', 'Entregado'], ['archived', 'Archivado']];
+export const examStatuses = [['prepared', 'Preparado'], ['held', 'Realizado']];
+export const examTypes = [['partial', 'Parcial'], ['final', 'Final']];
+export const academicYear = (date = new Date()) => {
+  const start = date.getFullYear() - Number(date.getMonth() < 8);
+  return start + '-' + (start + 1);
+};
+export const yearKey = value => String(value ?? '').trim().replace(/\s*[-–/]\s*/u, '-');
+export function levelKey(value) {
+  const key = String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  const aliases = {
+    'latin-4eso': 'latin-4eso', 'latin 4.º eso': 'latin-4eso',
+    'latin-i': 'latin-i', 'latin i': 'latin-i', '1bach': 'latin-i', '1.º de bachillerato': 'latin-i',
+    'latin-ii': 'latin-ii', 'latin ii': 'latin-ii', '2bach': 'latin-ii', '2.º de bachillerato': 'latin-ii'
+  };
+  return Object.hasOwn(aliases, key) ? aliases[key] : '';
+}
+export const validYear = value => /^\d{4}-\d{4}$/u.test(value) && Number(value.slice(5)) === Number(value.slice(0, 4)) + 1;
+export const sameCohort = (left, right) => Boolean(left?.year && left?.level &&
+  yearKey(left.year) === yearKey(right?.year) && left.level === right?.level);
+
+const prefix = 'atl-v1:docente:';
+export const isTeacherKey = key => typeof key === 'string' &&
+  /^atl-v1:docente:(?:profile|reservation|exam|notebook|search):[^\s]{1,400}$/u.test(key);
+const bounded = (value, limit) => typeof value === 'string' && value.length <= limit;
+const has = (choices, value) => choices.some(([id]) => id === value);
+const date = value => bounded(value, 10) && /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
+  Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+const passage = row => bounded(row?.latin, 250000) && Boolean(row.latin.trim()) &&
+  (row.sourceId === undefined || bounded(row.sourceId, 400)) &&
+  (row.sourceVersion === undefined || bounded(row.sourceVersion, 100)) &&
+  (row.position === undefined || row.position === 'Literatura' || Number.isSafeInteger(row.position));
+const snapshot = row => Array.isArray(row.passages) && row.passages.length <= 2048 && row.passages.every(passage);
+export const searchFields = {
+  query: '', author: 'all', sort: 'author-asc', difficulty: '', work: '', reference: '', origin: '', course: '',
+  usage: '', exam: false, excludeExam: false, examYear: '', examCommunity: '', examProgress: '', examSession: '',
+  examModel: '', examOption: '', mode: 'all', tags: [], includePending: false, infTime: '', infVoice: '',
+  literaryForm: '', minWords: '', maxWords: '', favorites: false, highlight: false, prepare: false,
+  prepareYear: '', prepareLevel: '', excludeNotebooks: true, excludeExams: true
+};
+export const searchCriteria = state => Object.fromEntries(Object.keys(searchFields).map(key => {
+  const value = state[key] ?? searchFields[key];
+  return [key, typeof value === 'string' ? value.slice(0, 1000) : value];
+}));
+export function validateTeacherRow(key, row) {
+  if (!isTeacherKey(key) || !row || !bounded(row.title, 500)) throw Error('Registro docente inválido.');
+  const kind = key.split(':')[2];
+  const stamp = bounded(row.recordedAt, 30) && Number.isFinite(Date.parse(row.recordedAt));
+  const scope = (row.year === '' || validYear(row.year)) && (row.level === '' || has(levels, row.level)) &&
+    (row.evaluation === '' || has(evaluations, row.evaluation));
+  const valid = {
+    profile: () => typeof row.favorite === 'boolean' && bounded(row.note, 20000),
+    reservation: () => stamp && passage(row) && (row.endedAt === undefined ||
+      (bounded(row.endedAt, 30) && Number.isFinite(Date.parse(row.endedAt)))),
+    exam: () => stamp && scope && validYear(row.year) && has(levels, row.level) && has(evaluations, row.evaluation) &&
+      has(examStatuses, row.status) && has(examTypes, row.type) && (row.date === '' || date(row.date)) &&
+      bounded(row.documentId, 400) && snapshot(row) && row.passages.length > 0,
+    notebook: () => stamp && scope && has(notebookStatuses.slice(1), row.status) &&
+      bounded(row.documentId, 400) && snapshot(row),
+    search: () => row.title.trim() && ['general', 'exams', 'supplements'].includes(row.section) &&
+      row.criteria && Object.entries(row.criteria).every(([name, value]) => Object.hasOwn(searchFields, name) &&
+        (Array.isArray(searchFields[name]) ? Array.isArray(value) && value.length <= 1000 && value.every(id => bounded(id, 400))
+          : typeof searchFields[name] === 'string' ? bounded(value, 1000) : typeof value === 'boolean'))
+  }[kind]();
+  if (!valid) throw Error('Registro docente inválido: ' + row.title);
+  return row;
+}
+export function localTeacherRecords(storage = localStorage) {
+  return Object.keys(storage).filter(isTeacherKey).sort()
+    .map(key => [key, validateTeacherRow(key, JSON.parse(storage.getItem(key)))]);
+}
+export function teacherKey(kind, id = crypto.randomUUID()) {
+  return prefix + kind + ':' + encodeURIComponent(id);
+}
+export function putTeacherRecord(key, row) {
+  localStorage.setItem(key, JSON.stringify(validateTeacherRow(key, row)));
+}
+export function readTeacherRecord(key) {
+  const value = localStorage.getItem(key);
+  return value === null ? null : validateTeacherRow(key, JSON.parse(value));
+}
+export const teacherRecordsOf = kind => localTeacherRecords().filter(([key]) => key.startsWith(prefix + kind + ':'));
+export function notebookScope(edition) {
+  const year = yearKey(edition.academicYear);
+  return { year: validYear(year) ? year : '', level: levelKey(edition.notebookCourse), evaluation: edition.academicEvaluation ?? '' };
+}
+export function notebookPassages(edition) {
+  return edition.placements.flatMap((placement, index) => placement.text.latin.trim()
+    ? [{ latin: placement.text.latin, ...(placement.source.sourceId && { sourceId: placement.source.sourceId }), position: index + 1 }]
+    : []);
+}
+export function examPassages(exam) {
+  return [
+    ...(exam.texto?.trim() ? [{ latin: exam.texto,
+      ...(exam.atlBankSource?.id && { sourceId: exam.atlBankSource.id }),
+      ...(exam.atlBankSource?.updatedAt && { sourceVersion: exam.atlBankSource.updatedAt }) }] : []),
+    ...(exam.literatura?.texto?.trim() ? [{ latin: exam.literatura.texto, position: 'Literatura' }] : [])
+  ];
+}

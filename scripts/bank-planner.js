@@ -600,6 +600,7 @@ export function showBankPlanner({ read, match, create, modal, returnFocus }) {
       });
       const count = plan.groups.reduce((sum, group) => sum + group.entries.length, 0);
       status.textContent = count + ' de ' + total + ' textos previstos.' +
+        (result.reservedCount ? ' Se excluyeron ' + result.reservedCount + ' textos reservados para examen.' : '') +
         (result.pendingAnalyses ? ' Hay fichas pendientes de análisis.' : '') +
         (unavailable.length ? ' Etiquetas que ya no están en el catálogo: ' + unavailable.join(', ') + '.' : '');
       renderPreview(open);
