@@ -43,8 +43,9 @@ import { createEdition`],
             showLatinField(field, snapshot.latin, range);
             field.dispatchEvent(new Event('atl-latin-change'));
             if (changedLatin) {
+                clearTimeout(vocabularyAnalysisTimer);
+                ++vocabularyRequest;
                 refreshTextTags(selection());
-                scheduleNotebookVocabulary(p.id);
             }
             refreshVisibleVocabulary(p.id);
             return range;
