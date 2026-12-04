@@ -45,11 +45,20 @@ export async function loadUsageIndex() {
     examArchive('readonly', store => store.getAll())
   ]);
   const entries = [];
-  const records = localTeacherRecords();
+  const records = localTeacherRecords().sort((a, b) =>
+    (b[1].recordedAt ?? '').localeCompare(a[1].recordedAt ?? ''));
+  const notebookSnapshots = new Set();
+  const capturedNotebooks = new Set();
   const liveNotebooks = new Set(editions.map(({ edition }) => edition.id));
   for (const [key, record] of records) {
     const kind = key.split(':')[2];
     if (kind !== 'exam' && kind !== 'notebook' && kind !== 'reservation') continue;
+    if (kind === 'notebook') {
+      capturedNotebooks.add(record.documentId);
+      const signature = JSON.stringify([record.documentId, record.year, record.level, record.evaluation, record.passages]);
+      if (notebookSnapshots.has(signature)) continue;
+      notebookSnapshots.add(signature);
+    }
     const { passages, latin, sourceId, sourceVersion, ...metadata } = record;
     const document = { ...metadata, typeOfExam: record.type, key, id: record.documentId ?? key,
       usageOnly: kind !== 'notebook' || !liveNotebooks.has(record.documentId),
@@ -68,7 +77,8 @@ export async function loadUsageIndex() {
     for (const [index, placement] of edition.placements.entries()) {
       if (captured.has(JSON.stringify([edition.id, placement.source.sourceId || undefined, placement.text.latin]))) continue;
       push({ type: 'cuaderno', id: edition.id, title: edition.title, ...notebookScope(edition),
-        status: edition.academicStatus, recordedAt: edition.academicStatus ? edition.updatedAt : '' }, placement.text.latin,
+        status: capturedNotebooks.has(edition.id) ? 'draft' : edition.academicStatus,
+        recordedAt: capturedNotebooks.has(edition.id) ? '' : edition.updatedAt }, placement.text.latin,
         placement.source.sourceId, index + 1, placement.id);
     }
   }
@@ -93,7 +103,28 @@ export async function loadUsageIndex() {
   return entries;
 }
 
-export function findTextUses(entries, text, excludeExam, aliases = []) {
+// Banded word edit distance for short editorial changes. The secure detector
+// still owns orthographic equality and significant contiguous excerpts.
+export function possibleTextVariant(first, second) {
+  const a = first.split(' '), b = second.split(' ');
+  const length = Math.min(a.length, b.length);
+  const limit = Math.min(3, Math.floor(length / 6));
+  if (length < 10 || Math.abs(a.length - b.length) > limit) return false;
+  let previous = new Map(Array.from({ length: limit + 1 }, (_, index) => [index, index]));
+  for (let i = 1; i <= a.length; i++) {
+    const current = new Map();
+    for (let j = Math.max(0, i - limit); j <= Math.min(b.length, i + limit); j++) {
+      const cost = Math.min((previous.get(j) ?? Infinity) + 1, (current.get(j - 1) ?? Infinity) + 1,
+        (previous.get(j - 1) ?? Infinity) + Number(a[i - 1] !== b[j - 1]));
+      if (cost <= limit) current.set(j, cost);
+    }
+    if (!current.size) return false;
+    previous = current;
+  }
+  return (previous.get(b.length) ?? Infinity) <= limit;
+}
+
+export function findTextUses(entries, text, excludeExam, aliases = [], variants = true) {
   const sources = new Map([text, ...aliases].filter(item => item.id).map(item => [item.id,item]));
   const candidates = entries.filter(entry => !excludeExam || entry.document.type !== 'examen' ||
     entry.document.id !== excludeExam || entry.document.status === 'held');
@@ -104,21 +135,26 @@ export function findTextUses(entries, text, excludeExam, aliases = []) {
     source: { author: null, work: null, reference: null }
   })), input, undefined, candidates.length);
   const byIndex = new Map(hits.map(hit => [Number(hit.textId), hit]));
+  const query = variants ? normalizedLatinKey(text.latin) : '';
   return candidates.flatMap((entry, index) => {
     const hit = byIndex.get(index);
     const linkedSource = sources.get(entry.sourceId);
     const linked = Boolean(linkedSource);
-    if (!linked && !hit) return [];
+    const possible = !linked && !hit && variants && possibleTextVariant(query, normalizedLatinKey(entry.latin));
+    if (!linked && !hit && !possible) return [];
     const kind = hit?.kind === 'identical' ? 'Coincidencia exacta'
-      : hit?.kind === 'overlap' ? 'Coincidencia parcial' : 'Misma ficha · versión distinta';
+      : hit?.kind === 'overlap' ? 'Coincidencia parcial' : possible ? 'Posible variante textual' : 'Misma ficha · versión distinta';
     const differentRevision = linked && Boolean(entry.sourceVersion && linkedSource.updatedAt && entry.sourceVersion !== linkedSource.updatedAt);
-    return [{ ...entry, kind, linked, differentRevision }];
+    return [{ ...entry, kind, possible, linked, differentRevision }];
   }).sort((a, b) => Number(b.linked) - Number(a.linked) ||
+    Number(a.possible) - Number(b.possible) ||
     Number(b.kind === 'Coincidencia exacta') - Number(a.kind === 'Coincidencia exacta'));
 }
 
-// A significant overlap always contains a shared window of eight words.
-export function indexTextUses(entries) {
+// Eight-word windows are enough for secure partial matches. Three-word
+// windows also retain candidates within the bounded variant edit distance.
+export function indexTextUses(entries, { variants = true } = {}) {
+  const width = variants ? 3 : 8;
   const sources = new Map(), exact = new Map(), windows = new Map();
   function add(map, key, entry) {
     if (!key) return;
@@ -127,7 +163,7 @@ export function indexTextUses(entries) {
   }
   function shingles(key) {
     const words = key.split(' ');
-    return new Set(words.slice(7).map((_, index) => words.slice(index, index + 8).join(' ')));
+    return new Set(words.slice(width - 1).map((_, index) => words.slice(index, index + width).join(' ')));
   }
   for (const entry of entries) {
     const key = normalizedLatinKey(entry.latin);
@@ -142,7 +178,7 @@ export function indexTextUses(entries) {
       for (const entry of sources.get(item.id) ?? []) candidates.add(entry);
     for (const window of shingles(key))
       for (const entry of windows.get(window) ?? []) candidates.add(entry);
-    return findTextUses([...candidates], text, undefined, aliases);
+    return findTextUses([...candidates], text, undefined, aliases, variants);
   };
 }
 
@@ -150,7 +186,7 @@ export function reservationMatcher() {
   const entries = localTeacherRecords().flatMap(([key, row]) => key.startsWith('atl-v1:docente:reservation:') && !row.endedAt
     ? [{ latin: row.latin, sourceId: row.sourceId, document: { type: 'reserva', title: row.title, key } }] : []);
   if (!entries.length) return () => false;
-  const matches = indexTextUses(entries);
+  const matches = indexTextUses(entries, { variants: false });
   return (text, aliases) => matches(text, aliases).length > 0;
 }
 

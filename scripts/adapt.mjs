@@ -806,7 +806,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("const S = M.S, box = $('#editor .q4'); if (!box) return;",
         "const S = M.S, box = $('#editor .q4'); if (!box) return;\n    const editor = $('#editor'), scrollTop = editor.scrollTop;")
       .replace("    $$('select[data-q=prevn]', box).forEach", match => "    editor.scrollTop = scrollTop;\n" + match);
-    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), editorialEditor(integrateContextExam(editor)));
+    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), editorialEditor(integrateContextExam(
+      requiredPatch(editor, "    const saved = M.store.set('current', M.S);",
+        "    if (M.atlReusePending?.()) return false;\n    const saved = M.store.set('current', M.S);",
+        'Guardado automático pendiente de revisar'))));
     const renderFile = join(directory, 'js', 'render.js');
     const rendering = integrateExamContextRender((await readFile(renderFile, 'utf8')).replace(
       ' }))\n      .sort((a, b) => coll.compare(a.txt, b.txt));', ' }));'));
@@ -852,7 +855,17 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         M.persist();
       }
       M.toast('Examen abierto.');`);
-    await writeFile(join(directory, 'js', 'atl-exam-start.js'), integrateExamContextValidation(start));
+    let guardedStart = start;
+    for (const action of ['saveExam', 'exportDocx', 'exportPdf']) {
+      const declaration = '  async function ' + action + '() {';
+      guardedStart = requiredPatch(guardedStart, declaration,
+        declaration + '\n    if (M.atlRequireReviewed?.() === false) return;', 'Revisión previa a ' + action);
+    }
+    for (const entry of ['const p = await window.api.saveFile({ defaultName: baseName(exam)', 'const p = await window.api.makePdf(']) {
+      guardedStart = requiredPatch(guardedStart, entry,
+        'if (M.atlRequireReviewed?.() === false) return;\n      ' + entry, 'Revisión después de preparar la exportación');
+    }
+    await writeFile(join(directory, 'js', 'atl-exam-start.js'), integrateExamContextValidation(guardedStart));
     const lists = (await readFile(join(directory, 'js', 'lists.js'), 'utf8'))
       .replaceAll("if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '');
     await writeFile(join(directory, 'js', 'atl-exam-lists.js'), lists);

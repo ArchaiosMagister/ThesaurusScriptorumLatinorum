@@ -182,7 +182,7 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   await expect(usage).toHaveValue('used');
   await closeBankFilters(bank);
   await expect(count).toContainText('Mostrando 1 de 1');
-  await expect(bank.getByText('Usado en documentos', { exact: true })).toBeVisible();
+  await expect(bank.getByRole('button', { name: /cuaderno · Ver historial/ })).toHaveCount(0);
 });
 
 async function seedBank(page) {

@@ -46,7 +46,10 @@ async function readStored(page) {
   return {corpus:(await repo.loadCorpus()).corpus,journal:await repo.readRatifiedSeed(),snapshot:await repo.snapshot()};
  },modules);
 }
-async function admin(page){await bankOf(page).getByRole('button',{name:'Importación y administración'}).click();}
+async function admin(page){
+ const menu=bankOf(page).locator('details.atl-management');
+ if(await menu.getAttribute('open')===null)await menu.locator('summary[aria-label="Gestión del banco"]').click();
+}
 async function chooseFile(page,button,path) {
  const event=page.waitForEvent('filechooser');
  await bankOf(page).getByRole('button',{name:button,exact:true}).click();
@@ -89,9 +92,9 @@ if(scope==='public-pau')test('Importación privada R29: ampliación, rechazo de 
  const before=await readStored(page);await admin(page);
  const chooser=page.waitForEvent('filechooser');await bankOf(page).getByRole('button',{name:'Importar auditoría privada R29',exact:true}).click();
  await(await chooser).setFiles({name:'alterado.json',mimeType:'application/json',buffer:Buffer.from('{}')});
- await expect(bankOf(page).getByRole('button',{name:'Importar auditoría privada R29',exact:true})).toBeEnabled();
+ await expect(frameOf(page).getByText(/El archivo no coincide con una auditoría autorizada/)).toBeVisible();
  const afterInvalid=await readStored(page);expect(afterInvalid.corpus).toEqual(before.corpus);expect(afterInvalid.journal).toEqual(before.journal);
- await chooseFile(page,'Importar auditoría privada R29',bankFile);await waitBank(page,956);
+ await admin(page);await chooseFile(page,'Importar auditoría privada R29',bankFile);await waitBank(page,956);
  expect(await snapshot(page)).toMatchObject({scope:'local',certified:false,digest:privateHash,pau:814});
  const after=await readStored(page);expect(after.corpus.texts.slice(0,before.corpus.texts.length)).toEqual(before.corpus.texts);
  const recovery=await page.evaluate(async root=>(await (await import(root+'recovery-history.js')).listRecoveryCopies()).length,root);
@@ -124,7 +127,7 @@ test('Migración R16 real: edición propia, retirada, modelo histórico y cuader
  // authenticated historical archive is staged via the actual file picker.
  await page.goto(root);await admin(page);
  await chooseFile(page,'Importar auditoría histórica',join(dataDir,'auditoria-historica-R16.json'));
- await expect(bankOf(page).getByRole('button',{name:'Importar auditoría histórica',exact:true})).toBeEnabled();
+ await expect(frameOf(page).getByText(/Auditoría histórica disponible localmente/)).toBeVisible();
  await page.reload();await waitBank(page,955,expected);
  let result=await readStored(page);
  expect(result.corpus.texts.slice(0,saved.corpus.texts.length)).toEqual(saved.corpus.texts);

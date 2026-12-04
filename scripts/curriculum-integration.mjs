@@ -45,7 +45,8 @@ export function integrateCurriculumComposer(source) {
                 return { ...content, period, curriculumBlock, literaryForm: text.literaryForm, ...(displayTitle && { text: { ...content.text, title: displayTitle } }) };
             });
             const edition = createEdition({ id, legacyNotebookId: null, title: title.trim(), timestamp: at, placements });
-            const fresh = allowPoetry === undefined ? edition : validateEdition({ ...edition, allowPoetry: allowPoetry === true, ...(curriculumProgram && { curriculumProgram }) });`);
+            const fresh = validateEdition({ ...edition, academicStatus: 'draft',
+                ...(allowPoetry !== undefined && { allowPoetry: allowPoetry === true, ...(curriculumProgram && { curriculumProgram }) }) });`);
   // A successful transaction must never be reported as failed because opening
   // the editor subsequently throws: retrying would create a second notebook.
   creation = required(creation, "const at = now(), id = freshId('ed');",

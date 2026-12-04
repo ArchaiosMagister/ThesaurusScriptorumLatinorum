@@ -16,6 +16,22 @@ import { academicYear, examPassages, teacherKey, teacherRecordsOf } from '../../
 import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
+let reviewing = false;
+const unreviewed = new Map();
+const passageState = current => JSON.stringify(examPassages(current));
+function dirtyField() {
+  for (const [field, current] of unreviewed) {
+    if (!field.isConnected || current !== exam.S) unreviewed.delete(field);
+    else return field;
+  }
+}
+exam.atlReusePending = () => reviewing || Boolean(dirtyField());
+exam.atlRequireReviewed = () => {
+  if (!exam.atlReusePending()) return true;
+  if (!reviewing) checkManualChange(dirtyField());
+  exam.toast('Revisa los usos anteriores del pasaje antes de guardar, exportar o registrar el examen.', 6500);
+  return false;
+};
 const examRecords = id => id ? teacherRecordsOf('exam').filter(([, row]) => row.documentId === id)
   .sort((a, b) => b[1].recordedAt.localeCompare(a[1].recordedAt)) : [];
 function examScope(current) {
@@ -25,7 +41,7 @@ function examScope(current) {
 
 function registerExam() {
   const current = exam.S;
-  if (!current) return;
+  if (!current || !exam.atlRequireReviewed()) return;
   const passages = examPassages(current);
   if (!passages.length) { exam.toast('Añade un texto al examen antes de registrar su uso.'); return; }
   const documentId = current.atlArchiveId ?? crypto.randomUUID();
@@ -35,11 +51,17 @@ function registerExam() {
   const options = lastExamOptions();
   const defaults = { ...options, year: academicYear(), ...(previous && { year: previous.year, level: previous.level,
     evaluation: previous.evaluation, type: previous.type }) };
+  const version = passageState(current);
   const title = current.titulo || 'Examen sin título';
   const record = { ...defaults, title, documentId, passages, date: '', recordedAt: new Date().toISOString() };
   const info = document.createElement('p');
   info.textContent = 'Puedes guardar la preparación o registrar cada realización de este examen.';
-  const edit = (key, status) => editUsage({ modal: exam.modal, key, record: { ...record, status },
+  const edit = (key, status) => editUsage({ modal: exam.modal, key,
+    record: { ...record, status, date: status === 'prepared' ? previous?.date ?? '' : '' },
+    canSave: () => {
+      if (exam.S !== current || passageState(current) !== version || !exam.atlRequireReviewed())
+        throw Error('El examen cambió. Vuelve a abrir el registro académico.');
+    },
     onSaved: () => { current.atlArchiveId = documentId; exam.persistNow(); exam.toast('Registro docente guardado.'); } });
   exam.modal('Historial académico', info, [
     { label: 'Cancelar' },
@@ -51,9 +73,12 @@ document.getElementById('btnAcademicHistory')?.addEventListener('click', registe
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExam;
 window.atlOpenRelated = async id => {
+  if (!exam.atlRequireReviewed()) return;
+  const current = exam.S;
   const snapshot = await savedExam(id);
   if (!snapshot) throw new Error('Este examen ya no está en el historial local.');
-  if (exam.S?.texto && !window.confirm('¿Abrir el examen guardado? Sustituirá el examen que estás editando.')) return;
+  if (exam.S !== current || !exam.atlRequireReviewed()) return;
+  if (current?.texto && !window.confirm('¿Abrir el examen guardado? Sustituirá el examen que estás editando.')) return;
   exam.atlRestoreExam(snapshot);
 };
 
@@ -129,7 +154,17 @@ async function refreshFromBank() {
   exam.toast('Copia actualizada desde el banco.');
 }
 
-async function confirmUses(texts, current, { excludeId = current?.atlArchiveId, aliases = [], canApply = () => true,
+async function confirmUses(texts, current, options) {
+  if (reviewing) {
+    exam.toast('Termina la comprobación de reutilización en curso.', 6500);
+    return false;
+  }
+  reviewing = true;
+  try { return await inspectUses(texts, current, options); }
+  finally { reviewing = false; }
+}
+
+async function inspectUses(texts, current, { excludeId = current?.atlArchiveId, aliases = [], canApply = () => true,
   closePicker = () => {}, scope, reopening = false, beforeWarning = () => {} } = {}) {
   const live = () => exam.S === current && canApply();
   if (!texts.some(text => text.latin?.trim())) return live();
@@ -141,7 +176,8 @@ async function confirmUses(texts, current, { excludeId = current?.atlArchiveId, 
   } catch {
     if (!live()) return false;
     beforeWarning();
-    return window.confirm('No se pudo consultar el historial académico. ¿Incorporar el texto de todos modos?') && live();
+    exam.toast('No se pudo consultar el historial académico. Vuelve a intentar la incorporación.', 6500);
+    return false;
   }
   if (!live() || !matches.length) return live();
   beforeWarning();
@@ -169,12 +205,12 @@ exam.atlReviewLibraryUse = async (passage, apply) => {
 const latinField = 'textarea[data-k="texto"], textarea[data-lit="texto"]';
 const beforeEdit = new WeakMap();
 document.addEventListener('focusin', ({ target }) => {
-  if (target.matches(latinField)) beforeEdit.set(target, target.value);
+  if (target.matches(latinField) && !unreviewed.has(target)) beforeEdit.set(target, target.value);
 });
 function applyManual(field, value) {
   field.value = value;
-  field.dispatchEvent(new Event('input', { bubbles: true }));
   beforeEdit.set(field, value);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 function detachManualSource(field, current, original, value) {
   if (field.dataset.k !== 'texto' || !current.atlBankSource) return;
@@ -191,9 +227,13 @@ async function reviewManual(field, value, original = field.value, alreadyEdited 
     expected = original;
     applyManual(field, original);
   };
-  if (!await confirmUses([{ latin: value }], current, { canApply, beforeWarning })) return;
+  const accepted = await confirmUses([{ latin: value }], current, { canApply, beforeWarning });
+  if (!accepted) {
+    if (alreadyEdited && canApply() && exam.S === current) applyManual(field, original);
+    return;
+  }
   detachManualSource(field, current, original, value);
-  if (expected === value) beforeEdit.set(field, value);
+  if (expected === value) { beforeEdit.set(field, value); unreviewed.delete(field); }
   else applyManual(field, value);
 }
 for (const type of ['paste', 'drop']) {
@@ -207,12 +247,30 @@ for (const type of ['paste', 'drop']) {
     void reviewManual(field, value).catch(error => exam.toast(error.message, 6500));
   });
 }
-document.addEventListener('change', ({ target }) => {
+document.addEventListener('input', ({ target }) => {
   if (!target.matches(latinField) || !beforeEdit.has(target)) return;
-  const original = beforeEdit.get(target), value = target.value;
-  if (value === original || !value.trim() || original.trim().includes(value.trim())) return;
-  void reviewManual(target, value, original, true).catch(error => exam.toast(error.message, 6500));
+  const original = beforeEdit.get(target);
+  if (target.value !== original && target.value.trim()) unreviewed.set(target, exam.S);
+  else unreviewed.delete(target);
 });
+function checkManualChange(field) {
+  if (!field?.isConnected || !field.matches(latinField) || !beforeEdit.has(field) || reviewing) return;
+  const original = beforeEdit.get(field), value = field.value;
+  if (value === original || !value.trim()) return;
+  const current = exam.S;
+  void reviewManual(field, value, original, true)
+    .catch(error => {
+      if (field.isConnected && field.value === value && exam.S === current) applyManual(field, original);
+      exam.toast(error.message, 6500);
+    })
+    .finally(() => {
+      if (exam.S !== current) return;
+      if (!field.isConnected) unreviewed.delete(field);
+      if (unreviewed.get(field) === current) checkManualChange(field);
+      else exam.persist();
+    });
+}
+document.addEventListener('change', ({ target }) => checkManualChange(target));
 
 document.addEventListener('click', async event => {
   const trigger = event.target.closest('[data-act="atlBank"], [data-act="atlBankRefresh"]');

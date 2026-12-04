@@ -2,7 +2,7 @@ import { requiredPatch } from './required-patch.mjs';
 
 export function integrateTeacherNotebooks(source) {
   const patch = (before, after) => { source = requiredPatch(source, before, after, 'Datos docentes de cuadernos'); };
-  source = `import { academicYear, evaluations, levels, notebookStatuses, notebookScope, notebookPassages, putTeacherRecord, teacherKey, validYear, yearKey } from '../../../teacher-records.js';
+  source = `import { academicYear, evaluations, levels, notebookStatuses, planNotebookDelivery, putTeacherRecord, readTeacherRecord, teacherRecordsOf, validYear, yearKey } from '../../../teacher-records.js';
 import { choiceField } from '../../shared/teacher-forms.js';
 import { reservationMatcher } from '../../shared/text-usage.js';
 ` + source;
@@ -13,12 +13,18 @@ import { reservationMatcher } from '../../shared/text-usage.js';
     course.setAttribute('list', levelList.id);
     const evaluation = choiceField('Evaluación', evaluations, edition.academicEvaluation ?? '');
     const state = choiceField('Estado', notebookStatuses, edition.academicStatus ?? '');
-    content.append(levelList, evaluation.label, state.label);`);
+    const newDelivery = el('input');
+    newDelivery.type = 'checkbox';
+    const delivery = el('label');
+    delivery.append(newDelivery, el('span', '', 'Registrar nueva entrega con los pasajes actuales'));
+    const updateDelivery = () => { delivery.hidden = !['delivered', 'archived'].includes(state.input.value); };
+    state.input.addEventListener('change', updateDelivery);
+    updateDelivery();
+    content.append(levelList, evaluation.label, state.label, delivery);`);
   patch("                await workspace.commitEdition(edition.id, record.revision,\n                    { command: 'ui.edit-notebook-metadata', targetId: edition.id, timestamp },", `                const enteredYear = year.value.trim();
                 if (enteredYear !== (edition.academicYear ?? '') && enteredYear && !validYear(yearKey(enteredYear)))
                     throw Error('Indica el curso académico con el formato AAAA-AAAA.');
-                const key = teacherKey('notebook');
-                let captured = false;
+                let change, previousRecord;
                 try {
                 await workspace.commitEdition(edition.id, record.revision,
                     { command: 'ui.edit-notebook-metadata', targetId: edition.id, timestamp },`);
@@ -28,17 +34,24 @@ import { reservationMatcher } from '../../shared/text-usage.js';
                         else delete next.academicEvaluation;
                         if (state.input.value) next.academicStatus = state.input.value;
                         else delete next.academicStatus;
-                        if (['delivered', 'archived'].includes(next.academicStatus) && next.academicStatus !== previous.academicStatus) {
-                            putTeacherRecord(key, { ...notebookScope(next), status: next.academicStatus, title: next.title,
-                                documentId: next.id, recordedAt: timestamp, passages: notebookPassages(next) });
-                            captured = true;
+                        change = planNotebookDelivery(next, teacherRecordsOf('notebook'), newDelivery.checked, timestamp);
+                        if (change) {
+                            previousRecord = readTeacherRecord(change[0]);
+                            putTeacherRecord(...change);
                         }
                         return next;
                     });
                 } catch (issue) {
-                    if (captured) localStorage.removeItem(key);
+                    if (change && JSON.stringify(readTeacherRecord(change[0])) === JSON.stringify(change[1])) {
+                        if (previousRecord) putTeacherRecord(change[0], previousRecord);
+                        else localStorage.removeItem(change[0]);
+                    }
                     throw issue;
                 }`);
+  patch(`        meta.append(el('dt', '', 'Curso'), el('dd', '', edition.notebookCourse || 'Sin especificar'),
+            el('dt', '', 'Curso académico'), el('dd', '', edition.academicYear || 'Sin especificar'));`,
+    `        if (edition.notebookCourse) meta.append(el('dt', '', 'Curso'), el('dd', '', edition.notebookCourse));
+        if (edition.academicYear) meta.append(el('dt', '', 'Curso académico'), el('dd', '', edition.academicYear));`);
   patch("        if (edition.notebookCourse || edition.academicYear) card.append(meta);", `        if (edition.academicEvaluation) meta.append(el('dt', '', 'Evaluación'),
             el('dd', '', evaluations.find(([id]) => id === edition.academicEvaluation)?.[1]));
         if (edition.academicStatus) meta.append(el('dt', '', 'Estado'),
@@ -88,7 +101,8 @@ export function integrateTeacherBank(source, ratifiedRelease) {
   const patch = (before, after) => { source = requiredPatch(source, before, after, 'Funciones docentes del banco'); };
   source = `import { isTeacherKey, searchCriteria } from '../../../teacher-records.js';
 import { compareLastUse, excludeForExam, profileFor, registerBankExam, restoreBankSession, saveBankSession,
-    savedSearches, showTeacherHistory, teacherFilters, teacherUsageIndex, toggleFavorite, wordCount } from './atl-teacher-bank.js';
+    savedSearches, showTeacherHistory, teacherFilters, teacherUsageIndex, toggleFavorite, wordCount,
+    activeReservationIndex, changeReservation, usageIndicators } from './atl-teacher-bank.js';
 ` + source;
   patch('import { findTextUses, loadUsageIndex, recordedSourceIds, usageList }', 'import { findTextUses, loadUsageIndex }');
   patch('let bankSection = \'general\';\nconst bankScroll = new Map();', `const bankSession = restoreBankSession();
@@ -132,9 +146,15 @@ document.addEventListener('scroll', () => {
     } catch (error) { M.toast(error.message, 6500); }
 }
 
-let usedSourceIds = new Set(), matchesFor = () => [];
+let usedSourceIds = new Set(), matchesFor = () => [], activeReservations = activeReservationIndex();
+function bankReservations(text) { return activeReservations(text, pauGroups.membersById.get(text.id)); }
+function drawUsageBadge(badge, text) {
+    badge.replaceChildren(...usageIndicators(text, bankUses(text), bankReservations(text), () => showTextUses(text)));
+    badge.hidden = !badge.childElementCount;
+}
 function bankUses(text) { return matchesFor(text, pauGroups.membersById.get(text.id)); }
 function refreshTeacherUses() {
+    activeReservations = activeReservationIndex();
     if (document.getElementById('editor').dataset.atlReady && document.body.dataset.atlBank === 'true') syncBankView();
 }
 window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refreshTeacherUses(); });
@@ -143,16 +163,20 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
             for (const text of pauGroups.active) {
                 if (pauGroups.membersById.get(text.id)?.some(item => usedSourceIds.has(item.id))) usedSourceIds.add(text.id);
             }`, `            const lookup = teacherUsageIndex(entries), cache = new Map();
+            activeReservations = activeReservationIndex();
             matchesFor = (text, aliases) => {
                 if (!cache.has(text.id)) cache.set(text.id, lookup(text, aliases));
                 return cache.get(text.id);
             };
-            usedSourceIds = new Set(pauGroups.active.filter(text => bankUses(text).length).map(text => text.id));`);
+            usedSourceIds = new Set(pauGroups.active.filter(text => bankUses(text).some(match => !match.possible)).map(text => text.id));`);
+  patch("        badge.hidden = !usedSourceIds.has(badge.dataset.atlSourceUse);", `        const text = pauGroups.active.find(item => item.id === badge.dataset.atlSourceUse);
+        if (text) drawUsageBadge(badge, text);`);
+  patch("            usage.hidden = !usedSourceIds.has(text.id);", "            drawUsageBadge(usage, text);");
   patch("            updateUseBadges(bankView);\n            refreshBankUses();",
     "            updateUseBadges(bankView);\n            refreshBankUses(section === bankSection ? position : null);");
   patch("    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };", `    let scrollAfterUsage;
     refreshBankUses = position => {
-        if (!bank.isConnected || administration || !(bankState.usage || bankState.prepare || bankState.sort === 'last-use')) return;
+        if (!bank.isConnected || administration || !(bankState.usage || bankState.prepare || bankState.sort === 'last-use' || bankState.reservedOnly)) return;
         if (position) scrollAfterUsage = position;
         refreshResults();
     };`);
@@ -191,9 +215,10 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
                 if (criteria.minWords && count < Number(criteria.minWords) || criteria.maxWords && count > Number(criteria.maxWords)) return false;
             }
             if (criteria.favorites && !profileFor(t).favorite) return false;
+            if (criteria.reservedOnly && !bankReservations(t).length) return false;
             if (usage && usedSourceIds.has(t.id) !== (usage === 'used')) return false;
             if (criteria.prepare && (!validYear(scope.year) || !scope.level || !usesReady || usesUnavailable ||
-                excludeForExam(bankUses(t), scope, criteria.excludeNotebooks, criteria.excludeExams))) return false;`);
+                excludeForExam(bankUses(t), scope, criteria.excludeNotebooks, criteria.excludeExams, criteria.excludeUnknown))) return false;`);
   patch("            if (sortSelect.value === 'exam-community') {", `            if (sortSelect.value === 'last-use') {
                 const order = compareLastUse(bankUses(a), bankUses(b));
                 if (order) return order;
@@ -207,6 +232,7 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
   patch("        activeSelect(filters.usage, 'Uso');", `        activeSelect(filters.usage, 'Uso');
         if (criteria.minWords) clearFacet('Mínimo: ' + criteria.minWords + ' palabras', teacher.controls.minWords.input, '');
         if (criteria.maxWords) clearFacet('Máximo: ' + criteria.maxWords + ' palabras', teacher.controls.maxWords.input, '');
+        if (criteria.reservedOnly) clearFacet('Reservas activas', teacher.controls.reservedOnly.input, '');
         if (criteria.favorites) clearFacet('Favoritos', teacher.controls.favorites.input, '');
         if (criteria.highlight) clearFacet('Resaltar construcciones', teacher.controls.highlight.input, '');
         if (criteria.prepare) {
@@ -238,7 +264,12 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
   patch("            more.panel.append(button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'));", `            const favorite = button(profileFor(text).favorite ? 'Quitar de favoritos' : 'Marcar como favorito', () => {
                 try { toggleFavorite(text); refreshResults(); } catch (error) { M.toast(error.message, 6500); }
             }, 'tbtn sm');
-            more.panel.append(favorite, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
+            const reservations = bankReservations(text);
+            const reserve = button(reservations.length ? 'Finalizar reserva' : 'Reservar para examen', () => {
+                try { changeReservation(text, reservations); refreshTeacherUses(); refreshResults(); }
+                catch (error) { M.toast(error.message, 6500); }
+            }, 'tbtn sm');
+            more.panel.append(favorite, reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
                 button('Registrar uso en examen', () => registerBankExam(text, (...args) => M.modal(...args), refreshTeacherUses), 'tbtn sm'));`);
   patch('                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,', `                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 constructions: bankState.highlight ? { tags: bankState.tags, time: bankState.infTime, voice: bankState.infVoice } : null,
