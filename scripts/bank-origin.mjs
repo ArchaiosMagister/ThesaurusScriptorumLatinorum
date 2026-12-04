@@ -28,7 +28,7 @@ export function integrateOriginValidation(source) {
   source = replace(source, "preverbBases, warnings };", "preverbBases, warnings, ...(x.pauCv === undefined ? {} : { pauCv: nonBlank(x.pauCv, path + '.pauCv', 120) }), ...(x.nationalPau ? { nationalPau:true } : {}), ...(x.textTemplate ? { textTemplate:true } : {}) };");
   source = replace(source, "['notes', 'vocabulary', 'reviewed', 'teacherDocx']);",
     "['notes', 'vocabulary', 'reviewed', 'teacherDocx', 'origin', 'difficulty', 'selectividad', 'courseIds', 'pauCv']);");
-  return "import { communities } from '../ui/atl-bank-curriculum.js';\n" + replace(source, "        ...(data.teacherDocx === undefined ? {} : { teacherDocx: teacherDocx(",
+  return "import { communities, unedSelectividad } from '../ui/atl-bank-curriculum.js';\n" + replace(source, "        ...(data.teacherDocx === undefined ? {} : { teacherDocx: teacherDocx(",
     `        ...(data.origin === undefined ? {} : { origin: textOrigin(data.origin, path + '.origin') }),
         ...(data.difficulty === undefined ? {} : { difficulty: textDifficulty(data.difficulty, path + '.difficulty') }),
         ...(data.pauCv === undefined ? {} : { pauCv: nonBlank(data.pauCv, path + '.pauCv', 120) }),
@@ -59,7 +59,7 @@ function selectividad(value, path) {
     if (entry.hecho !== undefined && typeof entry.hecho !== 'boolean') invalid(path + '.hecho', 'estado de Selectividad inválido');
     if (entry.year !== undefined && (!Number.isInteger(entry.year) || entry.year < 1900 || entry.year > 2099))
         invalid(path + '.year', 'año de Selectividad inválido');
-    if (entry.community !== undefined && !communities.includes(entry.community))
+    if (entry.community !== undefined && entry.community !== unedSelectividad && !communities.includes(entry.community))
         invalid(path + '.community', 'comunidad de Selectividad inválida');
     if (entry.session !== undefined && !['Ordinaria','Extraordinaria'].includes(entry.session)) invalid(path+'.session','convocatoria inválida');
     if (entry.model !== undefined && !['Examen oficial','Modelo orientativo'].includes(entry.model)) invalid(path+'.model','tipo de examen inválido');
