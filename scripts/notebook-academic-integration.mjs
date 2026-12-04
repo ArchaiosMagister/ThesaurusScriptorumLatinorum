@@ -43,7 +43,8 @@ export function integrateBankContextAcademic(source) {
                 },`],
     ["    onAnalyzeVocabulary: (latin, quantity) => collatinusVocabulary(latin, quantity),",
       "    grammarCatalogue: () => allGrammarTags(corpus),\n    onAnalyzeVocabulary: collatinusVocabulary,"],
-    ["async function collatinusVocabulary(latin, quantity) {", "async function collatinusVocabulary(latin, quantity, selectedLid) {"],
+    ["async function collatinusVocabulary(latin, quantity) {\n    const tokens = await analyzeLatin(latin);",
+      "async function collatinusVocabulary(latin, quantity, selectedLid, readings) {\n    const tokens = readings ?? await analyzeLatin(latin);"],
     ["    const ids = [...new Set(tokens.filter(t => t.sel).map(t => t.sel.lid))];",
       "    const ids = [...new Set(tokens.filter(t => t.sel && (selectedLid === undefined || t.sel.lid === selectedLid)).map(t => t.sel.lid))];"]
   ], label);
@@ -112,20 +113,37 @@ function grammarReviewDecision(input, path, latin) {`]
 
 export function integrateNotebookAcademicMenu(source) {
   return patches(source, [
-    ['import { applyNotebookSnapshot', `import { academicActions, assignGrammar, consultNotebookSelection, findVocabulary,
-    grammaticalGroups, notebookVocabulary } from './atl-notebook-context-academic.js';
+    ['import { applyNotebookSnapshot', `import { academicActions, assignGrammar, consultNotebookSelection, correctNotebookReadings, findVocabulary,
+    fragmentAnchor, grammaticalGroups, notebookVocabulary } from './atl-notebook-context-academic.js';
 import { applyNotebookSnapshot`],
     ['            report: setMessage,\n            history:', `            report: setMessage,
             academic(range, point) {
                 const latin = field.value, current = placement();
-                if (!current || current.text.latin !== latin) return [];
+                if (!current || !isActive() || current.text.latin !== latin) return [];
                 const groups = grammaticalGroups(options.grammarCatalogue?.() ?? GRAMMAR_CATALOGUE);
                 return academicActions(field, latin, range, point, {
-                    current: () => placement()?.text.latin === latin,
+                    current: () => isActive() && placement()?.text.latin === latin,
                     report: setMessage,
-                    consult: options.onAnalyzeMorphology && (() => consultNotebookSelection(field, options.onAnalyzeMorphology, latin, range, point)),
-                    propose: options.onAnalyzeVocabulary && (() => notebookVocabulary(latin, range, options.onAnalyzeMorphology,
-                        options.onAnalyzeVocabulary, placement().vocabularyQuantityMode)),
+                    consult: options.onAnalyzeMorphology && (() => consultNotebookSelection(field,
+                        text => text === latin ? analyzeNotebookPlacement(current) : options.onAnalyzeMorphology(text),
+                        latin, range, point, async (token, reading) => {
+                            if (!field.isConnected || !isActive() || placement()?.text.latin !== latin ||
+                                token.s !== range.start || token.e !== range.end) return false;
+                            const before = read();
+                            const decisions = (before.grammarReview ?? []).filter(item =>
+                                item.kind !== 'reading' || item.reviewRequired ||
+                                item.startUtf16 !== range.start || item.endUtf16 !== range.end);
+                            decisions.push({ ...fragmentAnchor(latin, range), kind: 'reading', ...reading });
+                            const saved = await setGrammarReview(p.id, latin, decisions);
+                            if (saved && isActive()) {
+                                history.record(before, read());
+                                updateNotebookWords?.();
+                            }
+                            return saved;
+                        })),
+                    propose: options.onAnalyzeVocabulary && options.onAnalyzeMorphology && (() =>
+                        notebookVocabulary(latin, range, () => analyzeNotebookPlacement(placement()),
+                            options.onAnalyzeVocabulary, placement().vocabularyQuantityMode)),
                     saveVocabulary(proposal) {
                         const before = read(), fresh = placement();
                         const existing = findVocabulary(fresh.vocabulary, proposal);
@@ -139,6 +157,7 @@ import { applyNotebookSnapshot`],
                                 return next;
                             });
                             history.record(before, read());
+                            refreshVisibleVocabulary(p.id);
                             setMessage(existing.origin === 'manual' || existing.locked ?
                                 'Entrada docente existente conservada.' : 'Entrada revisada e incorporada al vocabulario.');
                             return;
@@ -150,6 +169,7 @@ import { applyNotebookSnapshot`],
                             provenance: null, reviewState: 'manual', origin: 'manual', locked: true
                         }, at));
                         history.record(before, read());
+                        refreshVisibleVocabulary(p.id);
                         setMessage('Entrada incorporada al vocabulario.');
                     },
                     grammar: { groups, apply(tagId) {
@@ -157,7 +177,8 @@ import { applyNotebookSnapshot`],
                         const grammaticalSpans = assignGrammar(before.grammaticalSpans ?? [], latin, range, tagId, groups, () => freshId('span'));
                         if (write({ ...before, grammaticalSpans }, range) === false) return false;
                         history.record(before, read());
-                        paint();
+                        refreshTextTags(placement());
+                        updateNotebookWords?.();
                         setMessage('Etiqueta asignada al fragmento.');
                     } },
                     exercises: async () => (await academics.contextExercises(current, range)).map(([label, run]) =>
@@ -197,15 +218,49 @@ import { applyNotebookSnapshot`],
 
 export function integrateNotebookExerciseControls(source) {
   return patches(source, [
-    ['import { AcademicQuestionEngineV1', `import { fragmentAnchor } from './atl-notebook-context-academic.js';
+    ['import { AcademicQuestionEngineV1', `import { correctNotebookReadings, fragmentAnchor } from './atl-notebook-context-academic.js';
 import { vocabularyIdentity } from '../core/vocabulary-preferences.js';
 import { AcademicQuestionEngineV1`],
+    [`    async function classifyMarkedMorphology(placementId) {
+        if (!options.onAnalyzeMorphology) return;
+        await withSaved(async state => {
+            const placement = state.edition.placements.find(p => p.id === placementId);`, `    async function classifyMarkedMorphology(placementId, applyInEditor) {
+        if (!options.onAnalyzeMorphology) return;
+        async function classify(state) {
+            const placement = state.edition.placements.find(p => p.id === placementId);`],
+    [`            if (!changed) return;
+            const timestamp = new Date().toISOString();
+            const saved = await repository.commitEdition(state.edition.id, state.revision,
+                { command: 'ui.classify-morphology-marks'`, `            if (!changed) return;
+            if (applyInEditor) {
+                applyInEditor(placement, question, words);
+                return;
+            }
+            const timestamp = new Date().toISOString();
+            const saved = await repository.commitEdition(state.edition.id, state.revision,
+                { command: 'ui.classify-morphology-marks'`],
+    [`            bind.saved(saved);
+        });
+    }
+    async function fillMorphology(`, `            bind.saved(saved);
+        }
+        if (applyInEditor) await classify(current());
+        else await withSaved(classify);
+    }
+    async function fillMorphology(`],
+    ["        bind.saved(next);\n        bind.status('Aplicado directamente'",
+      "        bind.saved(next, kind === 'slot' ? target : null);\n        bind.status('Aplicado directamente'"],
+    ["const tokens = await options.onAnalyzeMorphology(latin).catch(() => []);",
+      "const tokens = correctNotebookReadings(p, await options.onAnalyzeMorphology(latin).catch(() => []));"],
+    ["const tokens = await options.onAnalyzeMorphology(latin);",
+      "const tokens = correctNotebookReadings(placement, await options.onAnalyzeMorphology(latin));"],
     ['    function markSelectedWord(target, replaceId) {', `    async function contextExercises(placement, range) {
         const latin = placement.text.latin, selected = latin.slice(range.start, range.end);
         const exact = safeToken(latin, range.start, range.end);
         const q = placement.questions.find(item => item.kind === 'choice' && item.enabled);
         const morph = placement.questions.find(item => item.kind === 'morphology' && item.enabled);
-        const analyzed = exact && options.onAnalyzeMorphology ? await options.onAnalyzeMorphology(latin).catch(() => []) : [];
+        const analyzed = exact && options.onAnalyzeMorphology
+            ? correctNotebookReadings(placement, await options.onAnalyzeMorphology(latin).catch(() => [])) : [];
         const token = analyzed.find(item => item.s === range.start && item.e === range.end && item.w === selected);
         const out = [];
         const stale = p => !p || p.text.latin !== latin;
