@@ -24,6 +24,7 @@ import { bindLatinContext, createContextHistory, dismissLatinContext, showLatinF
     ["        input.value = String(lastValid);", "        input.value = String(currentValue?.() ?? lastValid);"],
     ["    let vocabularyAnalysisTimer;", `    let vocabularyAnalysisTimer;
     let updateNotebookWords;
+    const wordAnalysis = {};
     let navigationRequest = 0, vocabularyRequest = 0;
     async function analyzeNotebookPlacement(placement) {
         const tokens = await options.onAnalyzeMorphology(placement.text.latin);
@@ -135,7 +136,7 @@ import { bindLatinContext, createContextHistory, dismissLatinContext, showLatinF
         if (!options.onAnalyzeMorphology) return null;
         const editionId = draft.id;
         const activePlacement = () => draft?.id === editionId && selection()?.id === p.id ? selection() : null;
-        const words = renderNotebookWords(node, textArea, activePlacement, options.onAnalyzeMorphology);
+        const words = renderNotebookWords(node, textArea, activePlacement, options.onAnalyzeMorphology, wordAnalysis);
         updateNotebookWords = words.update;
         return words.section;
     }
@@ -296,6 +297,28 @@ import { bindLatinContext, createContextHistory, dismissLatinContext, showLatinF
             extraLatinSpacingPt(f.fontSizePt, f.lineSpacingPt), 0, maximumExtraSpacing(f), 'any', setLatinSpacing, true, currentLatinSpacing);
         latinSpacing.classList.add('edition-latin-spacing');
         spacing.append(latinSpacing, numberField('Separación entre preguntas (pt)'`],
+    ["    function changeEdition(id) {", `    function canEnrichOnSelection() { return true; }
+    function changeEdition(id) {`],
+    [`            const activePlacement = selection();
+            if (autoApply && activePlacement) await academics.classifyMarkedMorphology(activePlacement.id);
+            await completeVocabularyForSelection();
+            paint();
+        })();
+    }
+    function navigate(command) {`, `            if (canEnrichOnSelection()) {
+                const activePlacement = selection();
+                if (autoApply && activePlacement) await academics.classifyMarkedMorphology(activePlacement.id);
+                await completeVocabularyForSelection();
+            }
+            paint();
+        })();
+    }
+    function navigate(command) {`],
+    [`        if (autoApply) await academics.classifyMarkedMorphology(placementId);
+        await completeVocabularyForSelection();`, `        if (canEnrichOnSelection()) {
+            if (autoApply) await academics.classifyMarkedMorphology(placementId);
+            await completeVocabularyForSelection();
+        }`],
     [`    function navigate(command) {
         return (async () => {
             if (!draft || !session || !await flush())
@@ -327,6 +350,7 @@ import { bindLatinContext, createContextHistory, dismissLatinContext, showLatinF
             const control = nav?.querySelector('[data-navigate="' + focused + '"]:not(:disabled)');
             (control ?? nav?.querySelector('select'))?.focus({ preventScroll: true });
         }
+        if (!canEnrichOnSelection()) return;
         if (autoApply && placement) {
             const isCurrent = () => draft?.id === editionId && request === navigationRequest &&
                 selection()?.id === placement.id;

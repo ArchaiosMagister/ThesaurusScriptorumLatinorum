@@ -2,13 +2,15 @@ import { latinWords, overlaps, readRange } from '../../shared/latin-context-edit
 import { dismissLatinContext, openLatinWordMenu } from '../../shared/latin-context-menu.js';
 import { vocabularyIdentity } from '../core/vocabulary-preferences.js';
 
-export function renderNotebookWords(node, field, placement, analyze) {
+export function renderNotebookWords(node, field, placement, analyze, lastAnalysis) {
   const section = node('section', 'edition-words-card card');
   const box = node('div', 'edition-words');
   box.lang = 'la';
   const status = node('p', 'small muted edition-words-status');
   status.setAttribute('role', 'status');
-  section.append(node('h3', '', 'Palabras del texto'), box, status);
+  const heading = node('div', 'edition-words-heading');
+  heading.append(node('h3', '', 'Palabras del texto'), status);
+  section.append(heading, box);
   let latin, buttons = [], tokens, timer;
   let revision = 0;
 
@@ -18,7 +20,7 @@ export function renderNotebookWords(node, field, placement, analyze) {
     if (latin !== field.value) {
       dismissLatinContext(field);
       latin = field.value;
-      tokens = undefined;
+      tokens = lastAnalysis.latin === latin ? lastAnalysis.tokens : undefined;
       buttons = [];
       const contents = document.createDocumentFragment();
       let previous = 0;
@@ -35,17 +37,20 @@ export function renderNotebookWords(node, field, placement, analyze) {
       }
       contents.append(latin.slice(previous));
       box.replaceChildren(contents);
-      status.textContent = buttons.length ? 'Analizando con Collatinus…' : 'Escribe un texto latino para consultar sus palabras.';
+      status.textContent = !buttons.length ? 'Escribe un texto latino para consultar sus palabras.' :
+        tokens ? '' : 'Analizando con Collatinus…';
       clearTimeout(timer);
       const request = ++revision, text = latin;
       const isCurrent = () => section.isConnected && revision === request &&
         field.value === text && placement()?.text.latin === text;
-      if (buttons.length) timer = setTimeout(async () => {
+      if (buttons.length && !tokens) timer = setTimeout(async () => {
         if (!isCurrent()) return;
         try {
           const result = await analyze(text);
           if (!isCurrent()) return;
           tokens = new Map(result.map(token => [token.s, token]));
+          lastAnalysis.latin = text;
+          lastAnalysis.tokens = tokens;
           status.textContent = '';
           update();
         } catch {

@@ -1661,9 +1661,20 @@ test('Cuadernos regenera términos de léxico conservando los demás', async ({ 
   const otherTerms = notebook.locator('.edition-option-rows input');
   const readTerms = () => otherTerms.evaluateAll(rows => rows.map(input => input.value));
   const untouched = await readTerms();
+  const editor = notebook.locator('#editor');
+  await expect(editor.locator('.edition-words-status')).toBeHidden();
+  await editor.evaluate(container => {
+    container.dataset.wordAnalysisRestarted = 'false';
+    new MutationObserver(() => {
+      if (container.querySelector('.edition-words-status')?.textContent?.startsWith('Analizando')) {
+        container.dataset.wordAnalysisRestarted = 'true';
+      }
+    }).observe(container, { childList: true, subtree: true });
+  });
   for (let round = 0; round < 6; round++) {
     await bases.getByRole('button', { name: 'Generar Modificación preverbial' }).click();
     await expect.poll(() => generated.innerText()).not.toBe(previous);
+    await expect(editor).toHaveAttribute('data-word-analysis-restarted', 'false');
     previous = await generated.innerText();
     expect(previous).toMatch(/\(3\).*\(2\)/s);
     expect(await readTerms()).toEqual(untouched);
