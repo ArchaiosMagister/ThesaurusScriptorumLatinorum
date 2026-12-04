@@ -754,7 +754,7 @@ test('Cuadernos incorpora varios pasajes y actualiza solo la copia elegida', asy
   ).toEqual(['doc.uno']);
   await page.reload();
   const card = frame.locator('.cuaderno-home-card').filter({ hasText: 'Lecturas compartidas' });
-  await card.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await card.getByRole('button', { name: 'Abrir cuaderno «Lecturas compartidas»', exact: true }).click();
   expect((await notebookSnapshot(frame, 'Lecturas compartidas')).edition.placements[0]).toEqual(before.edition.placements[0]);
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await expect(frame.getByText('Mostrando 4 de 4 textos', { exact: true })).toBeVisible();

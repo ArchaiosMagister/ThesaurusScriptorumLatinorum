@@ -1915,7 +1915,7 @@
     overflow: hidden;
     white-space: normal;
     color: var(--ink);
-    font: 1.07rem/1.48 Palatino, 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    font: italic 1.07rem/1.48 Palatino, 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
   }
   .atl-card-citation, .atl-card-provenance, .atl-card-word-count { overflow-wrap: anywhere; }
   .atl-card-word-count, .atl-card-provenance { font-size: .79rem; color: var(--muted); }
