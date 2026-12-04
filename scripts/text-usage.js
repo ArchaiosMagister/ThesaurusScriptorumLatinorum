@@ -1,4 +1,4 @@
-import { localTeacherRecords, notebookScope, sameCohort, levels, evaluations, examStatuses, examTypes, notebookStatuses } from '../../teacher-records.js';
+import { localTeacherRecords, examPassages, notebookScope, sameCohort, levels, evaluations, examStatuses, examTypes, notebookStatuses } from '../../teacher-records.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
 import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-repository.js';
 import { findPossibleDuplicates, normalizedLatinKey } from '../cuaderno-integrado/core/text-duplicates.js';
@@ -47,11 +47,9 @@ export async function loadUsageIndex() {
   const entries = [];
   const records = localTeacherRecords();
   const liveNotebooks = new Set(editions.map(({ edition }) => edition.id));
-  const explicitExams = new Set();
   for (const [key, record] of records) {
     const kind = key.split(':')[2];
     if (kind !== 'exam' && kind !== 'notebook' && kind !== 'reservation') continue;
-    if (kind === 'exam') explicitExams.add(record.documentId);
     const { passages, latin, sourceId, sourceVersion, ...metadata } = record;
     const document = { ...metadata, typeOfExam: record.type, key, id: record.documentId ?? key,
       usageOnly: kind !== 'notebook' || !liveNotebooks.has(record.documentId),
@@ -81,14 +79,15 @@ export async function loadUsageIndex() {
       push({ type: 'histórico', id: book.id, title: book.title }, text?.latin, text?.id, index + 1, null, text?.updatedAt);
     }
   }
-  for (const { id, title, snapshot: saved, usage, usageOnly, syncSuppressed } of exams) {
-    if (syncSuppressed || explicitExams.has(id)) continue;
-    const snapshot = usage ?? saved;
+  const examPassageKey = (id, position, latin) => JSON.stringify([id, position, normalizedLatinKey(latin)]);
+  const recordedExams = new Set(entries.filter(entry => entry.document.type === 'examen')
+    .map(entry => examPassageKey(entry.document.id, entry.position, entry.latin)));
+  for (const { id, title, snapshot, usage, usageOnly, syncSuppressed } of exams) {
+    if (syncSuppressed) continue;
     const document = { type: 'examen', id, title, usageOnly };
-    push(document, snapshot.texto, snapshot.atlBankSource?.id, null, null,
-      snapshot.atlBankSource?.updatedAt);
-    if (snapshot.literatura?.texto) {
-      push(document, snapshot.literatura.texto, null, 'Literatura', null);
+    for (const item of examPassages(usage ?? snapshot)) {
+      if (!recordedExams.has(examPassageKey(id, item.position, item.latin)))
+        push(document, item.latin, item.sourceId, item.position, null, item.sourceVersion);
     }
   }
   return entries;

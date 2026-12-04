@@ -12,15 +12,16 @@ import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-nat
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
 import { findTextUses, loadUsageIndex, recordExam, savedExam, usageList } from '../shared/text-usage.js';
 
-import { academicYear, examPassages, readTeacherRecord, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
+import { academicYear, examPassages, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
-const examScope = current => current.atlArchiveId
-  ? readTeacherRecord(teacherKey('exam', 'prepared-' + current.atlArchiveId)) ??
-    teacherRecordsOf('exam').map(([, row]) => row).filter(row => row.documentId === current.atlArchiveId)
-      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0]
-  : null;
+const examRecords = id => id ? teacherRecordsOf('exam').filter(([, row]) => row.documentId === id)
+  .sort((a, b) => b[1].recordedAt.localeCompare(a[1].recordedAt)) : [];
+function examScope(current) {
+  const records = examRecords(current.atlArchiveId);
+  return (records.find(([, row]) => row.status === 'prepared') ?? records[0])?.[1];
+}
 
 function registerExam() {
   const current = exam.S;
@@ -28,8 +29,9 @@ function registerExam() {
   const passages = examPassages(current);
   if (!passages.length) { exam.toast('Añade un texto al examen antes de registrar su uso.'); return; }
   const documentId = current.atlArchiveId ?? crypto.randomUUID();
-  const preparedKey = teacherKey('exam', 'prepared-' + documentId);
-  const previous = readTeacherRecord(preparedKey);
+  const preparation = examRecords(current.atlArchiveId).find(([, row]) => row.status === 'prepared');
+  const preparedKey = preparation?.[0] ?? teacherKey('exam');
+  const previous = preparation?.[1];
   const options = lastExamOptions();
   const defaults = { ...options, year: academicYear(), ...(previous && { year: previous.year, level: previous.level,
     evaluation: previous.evaluation, type: previous.type }) };
