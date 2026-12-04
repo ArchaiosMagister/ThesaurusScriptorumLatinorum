@@ -10,11 +10,12 @@ on:
         description: SHA-256 del archivo público probado con WebKit
         required: true
       tested-revision:
-        description: Commit probado en la PR 64
+        description: Commit con validación integrada satisfactoria
         required: true
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: github-pages
@@ -40,6 +41,9 @@ jobs:
           set -euo pipefail
           [[ "$ASSET_ID" =~ ^[0-9]+$ && "$SHA256" =~ ^[[:xdigit:]]{64}$ && "$REVISION" =~ ^[[:xdigit:]]{40}$ ]]
           git diff --exit-code "$REVISION^{tree}" HEAD^{tree}
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs" \
+            -f head_sha="$REVISION" -f event=pull_request -f per_page=1 \
+            --jq '.workflow_runs[0].conclusion // "pending"' | grep -Fxq success
           archive="$RUNNER_TEMP/scrinium-r29-pages.tar.gz"
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$archive"
           printf '%s  %s\n' "$SHA256" "$archive" | sha256sum --check

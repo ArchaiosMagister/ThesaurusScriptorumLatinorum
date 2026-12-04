@@ -1,4 +1,4 @@
-import { closeBankFilters, openBankAdd, openBankFilters, openBankManagement } from './scrinium-ui.mjs';
+import { orderBank, closeBankFilters, openBankAdd, openBankFilters, openBankManagement } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 import { isolateAnalysis } from './isolated-analysis.mjs';
 
@@ -38,8 +38,7 @@ async function openBank(page, fixtures) {
 }
 
 async function openSelectividad(bank) {
-  await openBankManagement(bank);
-  await bank.locator('.atl-management').getByRole('button', { name: 'Selectividad', exact: true }).click();
+  await bank.getByRole('group', { name: 'Corpus' }).getByRole('button', { name: 'Selectividad', exact: true }).click();
 }
 const cards = bank => bank.locator('.atl-bank-card');
 
@@ -57,8 +56,10 @@ test('Selectividad combina facetas, muestra el censo completo y separa la admini
   const general = bank.getByRole('searchbox', { name: /Buscar en banco/ });
   await general.fill('Autor sin examen');
   await expect(cards(bank)).toHaveCount(1);
+  await general.clear();
   await openSelectividad(bank);
-  await expect(bank.getByRole('searchbox', { name: 'Buscar en Selectividad' })).toBeVisible();
+  const sort = bank.getByRole('combobox', { name: 'Ordenar textos del banco', includeHidden: true });
+  await orderBank(bank, sort, 'exam-year-desc');
   await expect(cards(bank)).toHaveCount(4);
   await expect(cards(bank).filter({ hasText: 'Modelo de práctica' })).toHaveCount(0);
   await expect(cards(bank).first()).toContainText('Ordinaria reciente');
@@ -76,10 +77,9 @@ test('Selectividad combina facetas, muestra el censo completo y separa la admini
   await expect(community).toHaveValue('Aragón');
   await closeBankFilters(bank);
   await expect(cards(bank)).toHaveCount(2);
-  const sort = bank.getByRole('combobox', { name: 'Ordenar textos del banco' });
-  await sort.selectOption('exam-year-asc');
+  await orderBank(bank, sort, 'exam-year-asc');
   await expect(cards(bank).first()).toContainText('Extraordinaria anterior');
-  await sort.selectOption('author-desc');
+  await orderBank(bank, sort, 'author-desc');
   await expect(cards(bank).first()).toContainText('Ordinaria reciente');
   const year = bank.getByRole('combobox', { name: 'Filtrar por año de Selectividad' });
   const call = bank.getByRole('combobox', { name: 'Filtrar por convocatoria de Selectividad' });
@@ -93,7 +93,7 @@ test('Selectividad combina facetas, muestra el censo completo y separa la admini
   await bank.getByRole('searchbox', { name: 'Buscar etiquetas gramaticales' }).fill('ablativo absoluto');
   await bank.getByRole('checkbox', { name: 'Ablativo absoluto', exact: true }).check();
   await closeBankFilters(bank);
-  const search = bank.getByRole('searchbox', { name: 'Buscar en Selectividad' });
+  const search = general;
   await search.fill('aquam portat');
   await expect(cards(bank)).toHaveCount(1);
   await expect(cards(bank).first()).toContainText('2026 · Ordinaria · Examen oficial · Aragón');
@@ -102,7 +102,9 @@ test('Selectividad combina facetas, muestra el censo completo y separa la admini
   await openBankFilters(bank, 'pau', 'bibliography');
   await bank.getByRole('button', { name: 'Limpiar filtros' }).click();
   await closeBankFilters(bank);
-  await sort.selectOption('exam-community');
+  await search.clear();
+  await openSelectividad(bank);
+  await orderBank(bank, sort, 'exam-community');
   await expect(cards(bank).first()).toContainText('Aragón');
   await expect(model.locator('option[value="Modelo orientativo"]')).toHaveCount(0);
   await openBankFilters(bank, 'pau', 'bibliography');
@@ -126,9 +128,7 @@ test('Selectividad combina facetas, muestra el censo completo y separa la admini
   await bank.getByRole('button', { name: 'Importar o exportar copias JSON' }).click();
   await expect(page.locator('#backup-dialog')).toBeVisible();
   await page.locator('#backup-dialog').getByRole('button', { name: 'Cerrar', exact: true }).click();
-  await openBankManagement(bank);
-  await bank.getByRole('button', { name: 'Banco general', exact: true }).click();
-  await expect(general).toHaveValue('Autor sin examen');
+  await bank.getByRole('button', { name: 'Todos', exact: true }).click();
   await openSelectividad(bank);
   await expect(model).toHaveValue('Examen oficial');
   await expect(sort).toHaveValue('exam-community');

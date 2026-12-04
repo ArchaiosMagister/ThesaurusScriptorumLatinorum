@@ -24,7 +24,7 @@ export function integrateContextNotebookPreview(source) {
 export function integrateContextNotebookWord(source) {
   return patches(source, [
     ["import { splitInlineItalics, splitLatinOmissions }", "import { markedLatinRuns } from '../core/atl-marked-latin.js';\nimport { splitInlineItalics }"],
-    [/\/\*\* Corchetes y omisiones en redonda también en Word\. \*\/[\s\S]+?(?=    \/\/ Espacio posterior del pasaje)/u, `function latin(p, f) {
+    [/\/\*\* Corchetes y omisiones en redonda también en Word\. \*\/[\s\S]+?(?=    \/\/ El interlineado proporcional)/u, `function latin(p, f) {
     const body = markedLatinRuns(p.text.latin, p.text.markup).map(part => run(part.text,
         { italic: !part.roman, underline: part.underline, bold: part.bold })).join('');
 `]

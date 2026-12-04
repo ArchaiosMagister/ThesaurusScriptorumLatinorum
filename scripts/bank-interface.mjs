@@ -68,7 +68,7 @@ export function modernizeBank(source) {
     management.summary.setAttribute('aria-label', 'Gestión del banco');
     const maintenance = management.panel;
     for (const link of [...nav.children]) {
-        if (link.textContent !== 'Importación y administración' && !link.hasAttribute('aria-current'))
+        if (!['Importación y administración', 'Selectividad'].includes(link.textContent) && !link.hasAttribute('aria-current'))
             maintenance.append(link);
     }
     nav.remove();
@@ -102,7 +102,9 @@ export function modernizeBank(source) {
         bankState.view = viewSelect.value;
         populate();
     });
-    bankToolbar.append(bankField('Ordenar por', sortSelect, ''), bankField('Vista', viewSelect, ''));
+    const display = actionDisclosure('Visualización', 'atl-bank-display');
+    display.panel.append(bankField('Ordenar por', sortSelect, ''), bankField('Vista', viewSelect, ''));
+    bankToolbar.append(display.menu);
     const moreFilters = el('dialog', 'atl-bank-more atl-filter-drawer');
     moreFilters.id = 'atl-bank-more-filters';
     moreFilters.setAttribute('aria-labelledby', 'atl-filter-title');
@@ -167,12 +169,13 @@ export function modernizeBank(source) {
         advancedSection('Características del texto', 'characteristics', characteristics, Boolean(bankState.course || bankState.difficulty)),
         advancedSection('Procedencia y uso', 'origin', provenance, Boolean(bankState.origin || bankState.usage)));
     moreFilters.append(filterHeader, advancedTop);
-    if (dedicated) {
+    {
         const archive = el('details', 'atl-exam-archive');
         archive.append(el('summary', '', 'Archivo por comunidades'));
         const list = el('div', 'atl-exam-community-list');
         for (const option of [...filters.examCommunity.options].slice(1)) {
             list.append(button(option.label, () => {
+                filters.setExamMode('only');
                 filters.examCommunity.value = option.value;
                 filters.examCommunity.dispatchEvent(new Event('change'));
                 filters.examCommunity.focus({ preventScroll: true });
@@ -332,7 +335,12 @@ export function modernizeBank(source) {
                     chips.append(chip);
                 }`);
   replace('            row.append(chips);', '            footer.prepend(chips);\n            row.append(footer);');
-  replace('        if (criteria.usage && !usesReady) {', `        filters.refresh();
+  replace('    function currentResults() {', '    function currentResults({ ignoreGrammar = false } = {}) {');
+  replace('            if (tags.length) {', '            if (!ignoreGrammar && tags.length) {');
+  replace('        if (criteria.usage && !usesReady) {', `        filters.refresh(
+            criteria.usage && !usesReady ? [] : currentResults({ ignoreGrammar: true }),
+            text => [...bankTagIds(text), ...automaticFor(text.id), ...pendingFor(text.id)]
+        );
         filterChips.replaceChildren();
         const corpusMode = criteria.exam ? 'only' : criteria.excludeExam ? 'exclude' : 'all';
         for (const [mode, option] of corpusButtons) option.setAttribute('aria-pressed', String(mode === corpusMode));

@@ -42,3 +42,9 @@ export async function selectBankFilter(bank, group, control, value) {
   await control.selectOption(value);
   await closeBankFilters(bank);
 }
+
+export async function orderBank(bank, control, value) {
+  await openActions(bank, 'atl-bank-display');
+  await control.selectOption(value);
+  await bank.locator('.atl-bank-display summary').press('Escape');
+}

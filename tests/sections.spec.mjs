@@ -1,4 +1,4 @@
-import { closeBankFilters, editBankCard, openActions, openBankAdd, openBankFilters, openBankManagement, openNotebookAdd, selectBankFilter, tagBankCard } from './scrinium-ui.mjs';
+import { orderBank, closeBankFilters, editBankCard, openActions, openBankAdd, openBankFilters, openBankManagement, openNotebookAdd, selectBankFilter, tagBankCard } from './scrinium-ui.mjs';
 import {isolateAnalysis} from './isolated-analysis.mjs';
 import { expect, test, isolateBank } from './isolated-bank.mjs';
 
@@ -297,8 +297,8 @@ test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se
   await expect(cards).toHaveCount(1);
   await expect(card).toBeVisible();
   await selectBankFilter(bank, 'characteristics', difficulty, '');
-  const order = bank.getByRole('combobox', { name: 'Ordenar textos del banco' });
-  await order.selectOption('difficulty-desc');
+  const order = bank.getByRole('combobox', { name: 'Ordenar textos del banco', includeHidden: true });
+  await orderBank(bank, order, 'difficulty-desc');
   await expect(cards.first()).toHaveText(/Cuatro/);
   await page.reload();
   await expect(card.locator('.atl-card-difficulty')).toHaveText('5/5');
@@ -364,7 +364,7 @@ test('agrupa los infinitivos y aplica tiempo y voz sobre la misma forma', async 
   await bank.getByRole('combobox', { name: 'Voz del infinitivo' }).selectOption('pasivo');
   const results = bank.locator('.atl-bank-card');
   await expect(results).toHaveCount(1);
-  await expect(results.first()).toHaveText(/^Dos/);
+  await expect(results.first()).toHaveAccessibleName('Abrir ficha de «Dos»');
   await expect(results.first().locator('.atl-card-difficulty')).toHaveAttribute('data-level', /^[1-5]$/);
 });
 
@@ -708,7 +708,7 @@ test('Cuadernos incorpora varios pasajes y actualiza solo la copia elegida', asy
   expect(before.edition.placements[1].grammaticalTagIds).toContain('gram.ablativo.absoluto');
 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
-  await frame.getByRole('button', { name: 'Abrir ficha de «Dos»' }).click();
+  await editBankCard(frame.getByRole('button', { name: 'Abrir ficha de «Dos»' }));
 
   const dialog = frame.locator('.modal').last();
   await dialog.getByRole('textbox', { name: 'Texto latino' }).fill('Secunda lux iterum orta est.');
@@ -754,7 +754,7 @@ test('Cuadernos incorpora varios pasajes y actualiza solo la copia elegida', asy
   ).toEqual(['doc.uno']);
   await page.reload();
   const card = frame.locator('.cuaderno-home-card').filter({ hasText: 'Lecturas compartidas' });
-  await card.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await card.getByRole('button', { name: 'Abrir cuaderno «Lecturas compartidas»', exact: true }).click();
   expect((await notebookSnapshot(frame, 'Lecturas compartidas')).edition.placements[0]).toEqual(before.edition.placements[0]);
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await expect(frame.getByText('Mostrando 4 de 4 textos', { exact: true })).toBeVisible();
@@ -849,7 +849,7 @@ test('un Word importado desde Cuadernos se guarda en el banco con sus marcas', a
   await page.reload();
   const card = frame.locator('.atl-bank-card').first();
   await expect(card).toBeVisible();
-  await card.click();
+  await editBankCard(card);
 
   const editor = frame.locator('.modal').last();
   const revisedLatin = 'Finito bello, Romani legatos in Aegyptum miserunt.';
@@ -2004,10 +2004,13 @@ test('el banco permite crear, reutilizar y filtrar etiquetas propias desde las t
   await page.reload();
   await expect(chip).toHaveCount(2);
   await bank.getByRole('button', { name: /^Filtros \(/ }).click();
-  const shortcut = bank.getByRole('button', { name: 'Ver textos con «Repaso de invierno»' });
-  await expect(shortcut).toContainText('· 2');
-  await shortcut.click();
-  await expect(shortcut).toHaveAttribute('aria-pressed', 'true');
+  await openBankFilters(bank, 'grammar');
+  await bank.getByRole('searchbox', { name: 'Buscar etiquetas gramaticales' }).fill('Repaso de invierno');
+  const label = bank.getByRole('checkbox', { name: 'Repaso de invierno', exact: true });
+  await expect(label).toHaveAccessibleDescription('2 textos disponibles');
+  await label.check();
+  await closeBankFilters(bank);
+  await expect(bank.getByRole('button', { name: 'Quitar filtro «Repaso de invierno»' })).toBeVisible();
   await expect(bank.getByRole('status').last()).toContainText('Mostrando 2 de');
 });
 
@@ -2527,7 +2530,7 @@ test('etiquetas por curso: filtrar el Banco y excluir un curso en un cuaderno pe
   expect(notebook.edition.placements.map(p => p.source.sourceId)).toEqual(['doc.dos']);
   await page.reload();
   const row = frame.locator('.cuaderno-home-card').filter({ hasText: 'Cuaderno de segundo' });
-  await row.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await row.getByRole('button', { name: 'Abrir cuaderno «Cuaderno de segundo»', exact: true }).click();
   await expect.poll(async () => (await notebookSnapshot(frame, 'Cuaderno de segundo')).edition.excludedCourse).toBe('1bach');
   await frame.locator('.edition-menu-nav').getByRole('button', { name: 'Organizar cuaderno', exact: true }).click();
   await expect(frame.getByRole('combobox', { name: 'Curso excluido del cuaderno' })).toHaveValue('1bach');

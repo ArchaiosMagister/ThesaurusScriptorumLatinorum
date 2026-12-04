@@ -618,11 +618,11 @@
       },
       {
         "path": "src/export/notebook-documents.test.ts",
-        "sha256": "71766c143e79566f801604a6bb73ba3ddb05e7843ea782d9602e5465c395b936"
+        "sha256": "f5e177bc7ff3e5d64ec9a7154662c00ab4d81284a74158cfcf8139fbb3d307cc"
       },
       {
         "path": "src/export/notebook-documents.ts",
-        "sha256": "f784df46396054516515e70f162fb37d7dcdd6a569a06a90c4c1124d0dee3958"
+        "sha256": "deb6f6eb6b94d732f01f27f696ac201db472a8b6f97a693af965176048798c37"
       },
       {
         "path": "src/export/zip-store.ts",
