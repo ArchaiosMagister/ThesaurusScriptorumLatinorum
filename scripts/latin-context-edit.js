@@ -1,10 +1,12 @@
-const words = /\p{L}[\p{L}\p{M}]*/gu;
+export function latinWords(text) {
+  return String(text ?? '').matchAll(/\p{L}[\p{L}\p{M}]*/gu);
+}
 const omission = /\[\s*(?:…|\.{3})\s*\]/gu;
 const ligatures = { ae: 'æ', Ae: 'Æ', AE: 'Æ', oe: 'œ', Oe: 'Œ', OE: 'Œ' };
 const expanded = { æ: 'ae', Æ: 'AE', œ: 'oe', Œ: 'OE' };
 
 export function wordAt(text, offset) {
-  for (const match of text.matchAll(words)) {
+  for (const match of latinWords(text)) {
     const start = match.index, end = start + match[0].length;
     if (offset >= start && offset <= end) return { start, end };
     if (start > offset) break;
@@ -129,7 +131,7 @@ export function completeLatinSelection(text, { start, end }) {
 
 export function fullWords(text, { start, end }) {
   const fragment = text.slice(start, end);
-  const found = [...fragment.matchAll(words)];
+  const found = [...latinWords(fragment)];
   if (!found.length || found[0].index !== 0 || found.at(-1).index + found.at(-1)[0].length !== fragment.length ||
       /[\p{L}\p{M}]$/u.test(text.slice(0, start)) || /^[\p{L}\p{M}]/u.test(text.slice(end))) return false;
   return found.slice(1).every((m, i) => /^\s+$/u.test(fragment.slice(found[i].index + found[i][0].length, m.index)));

@@ -34,12 +34,32 @@ export function assignGrammar(spans, latin, range, tagId, groups, newId) {
   return spans.map(item => item === current ? { ...item, tagIds: [...item.tagIds, tagId] } : item);
 }
 
+export function correctNotebookReadings(placement, tokens) {
+  const latin = placement.text.latin;
+  const readings = new Map((placement.grammarReview ?? [])
+    .filter(item => item.kind === 'reading' && !item.reviewRequired)
+    .map(item => [item.startUtf16, item]));
+  return tokens.map(token => {
+    const reading = readings.get(token.s);
+    if (!reading || reading.endUtf16 !== token.e || reading.exact !== token.w ||
+        latin.slice(token.s, token.e) !== token.w) return token;
+    const candidate = token.cands?.find(item => item.lid === reading.lid && item.morphos.includes(reading.morpho));
+    if (!candidate) return token;
+    const { lid, morpho } = reading;
+    const sameLemma = lid === token.sel?.lid;
+    return { ...token, sel: { lid, morpho }, lemma: candidate.lemma, proper: candidate.proper,
+      lplain: sameLemma ? token.lplain : candidate.lemma, manualReading: true,
+      cat: sameLemma && morpho === token.sel.morpho ? token.cat : candidate.cats?.[0],
+      sum: sameLemma && token.sum, aux: sameLemma && token.aux };
+  });
+}
+
 export async function notebookVocabulary(latin, range, analyze, vocabulary, quantity = 'modelo') {
   const surface = latin.slice(range.start, range.end);
   const tokens = await analyze(latin);
   const token = tokens.find(item => item.s === range.start && item.e === range.end && item.w === surface);
   const key = vocabularyIdentity(token?.lplain || token?.lemma || surface);
-  const entries = token?.sel ? await vocabulary(latin, quantity, token.sel.lid) : [];
+  const entries = token?.sel ? await vocabulary(latin, quantity, token.sel.lid, tokens) : [];
   return entries.find(entry => vocabularyIdentity(entry.lemma) === key)
     ?? { lemma: token?.lplain || token?.lemma || surface, headword: token?.lemma || surface,
       meaning: token?.cands?.find(item => item.lid === token?.sel?.lid)?.trad };

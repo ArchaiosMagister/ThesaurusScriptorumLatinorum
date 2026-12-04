@@ -16,6 +16,7 @@ import { modernizeBank, placePublicQuarterlyEntry } from './bank-interface.mjs';
 import { sharedExamEditorStyle, alignNotebookEditorMarkup } from './exam-editor-style.mjs';
 import { integrateExamMorphology } from './exam-morphology-integration.mjs';
 import { integrateLatinReadingCard, integrateReadingCardPreview } from './reading-card-integration.mjs';
+import { integrateNotebookEditorWorkspace, alignNotebookWorkspaceHeader } from './notebook-editor-workspace.mjs';
 import { organizeNotebookEditor, completeNotebookVocabulary } from './notebook-editor.mjs';
 import { varyPreverbControls, varyPreverbSelection } from './preverb-regeneration.mjs';
 import { groupLibraryAuthors, integrateNotebookLibrary, libraryStyles } from './library-integration.mjs';
@@ -87,7 +88,7 @@ function projectPauBankView(source) {
 }
 function composeNotebookSource(source) {
   return [integrateNotebook, integrateNotebookWorkflow, integrateNotebookLibrary,
-    completeNotebookVocabulary, modernizeBank, simplifyNotebookHeader, stableNotebookOverview, projectPauBankView]
+    completeNotebookVocabulary, modernizeBank, simplifyNotebookHeader, stableNotebookOverview, alignNotebookWorkspaceHeader, projectPauBankView]
     .reduce((code, transform) => transform(code), source);
 }
 
@@ -211,7 +212,7 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
     await cp(new URL('./notebook-marked-latin.js', import.meta.url), join(directory, 'core', 'atl-marked-latin.js'));
     const factory = join(directory, 'core', 'edition-factory.js');
     await writeFile(factory, integrateContextFactory(await readFile(factory, 'utf8')));
-    for (const file of ['bank-editorial-context.js', 'notebook-context.js', 'notebook-context-academic.js']) {
+    for (const file of ['bank-editorial-context.js', 'notebook-context.js', 'notebook-context-academic.js', 'notebook-words.js']) {
       await cp(new URL('./' + file, import.meta.url), join(directory, 'ui', 'atl-' + file));
     }
     const morphSelection = join(directory, 'core', 'morph-selection-collatinus.js');
@@ -574,7 +575,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       requiredPatch(edition, "            if (!text)\n                throw new Error('El texto ya no existe en la biblioteca.');",
         "            if (!text)\n                throw new Error('El texto ya no existe en la biblioteca.');\n" +
         "            if (reservationMatcher()(text)) throw Error('Este texto está reservado para examen.');", 'Reserva en la incorporación al cuaderno')));
-    const finalComposer = requiredPatches(integrateContextNotebookPreview(integrateNotebookAcademicMenu(integrateContextNotebook(editionWithCards))), [
+    const finalComposer = requiredPatches(integrateNotebookEditorWorkspace(
+      integrateContextNotebookPreview(integrateNotebookAcademicMenu(integrateContextNotebook(editionWithCards)))), [
       ['import { displayedAcademicSlotValue }', 'import { displayedAcademicSlotValue, lexicalValuesForDocument }'],
       ['option.slots.forEach((slot, index) => {', 'lexicalValuesForDocument(option).forEach((value, index) => {'],
       ['displayedAcademicSlotValue(option.kind, slot)', 'value']
@@ -636,9 +638,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("navigator.serviceWorker.register('./service-worker.js')", 'navigator.serviceWorker.ready'));
     notebookRevision = createHash('sha256').update(integrated).update(notebookStyles).update(commonUI)
       .update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
-      .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(edition)
+      .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(finalComposer)
+      .update(await readFile(new URL('./notebook-words.js', import.meta.url)))
+      .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
       .update(academicRevision).update(usage).update(personalAcademic).update(academicControls).update(teacherSource)
-       .update(readingCard).update(editionWithCards).update(pauSeedData).update(pauSeedScript)
+      .update(readingCard).update(pauSeedData).update(pauSeedScript)
       .digest('hex').slice(0, 12);
   } else {
     // Conservar el generador PDF en caché, pero no ejecutarlo hasta su uso en iOS.
@@ -1027,7 +1031,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     if (page === notebookPage) {
       additions.push('./atl-index.html', './atl-cuadernos.html', './atl-repertorios.html', '../ui/atl-repertorios.js', '../ui/atl-edition.js',
         '../ui/atl-pwa.js', '../ui/atl-bank-catalog.js', '../ui/atl-bank-review.js', '../ui/atl-bank-difficulty.js', '../ui/atl-bank-curriculum.js', '../ui/atl-bank-pau-editor.js', ...(!ratifiedRelease ? ['../ui/atl-bank-planner.js'] : []),
-        '../ui/atl-bank-editorial-context.js', '../ui/atl-notebook-context.js', '../ui/atl-notebook-context-academic.js', '../../shared/latin-context-edit.js', '../../shared/latin-context-menu.js', '../../shared/latin-context-academic.js',
+        '../ui/atl-bank-editorial-context.js', '../ui/atl-notebook-context.js', '../ui/atl-notebook-context-academic.js', '../ui/atl-notebook-words.js', '../../shared/latin-context-edit.js', '../../shared/latin-context-menu.js', '../../shared/latin-context-academic.js',
         '../core/atl-marked-latin.js', '../ui/atl-bank-vocabulary.js', '../ui/atl-pau-cv-seed.js', '../ui/atl-pau-cv-seed.json', '../ui/pau-national-seed.js', '../ui/atl-pau-national-seed.json',
         '../ui/atl-pau-national-signatures.js', '../ui/pau-national-storage.js', '../ui/pau-canonical.js', '../../shared/text-usage.js');
     }

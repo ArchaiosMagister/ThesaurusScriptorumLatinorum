@@ -32,14 +32,21 @@ import { createEdition`],
         if (!contextHistories.has(key)) contextHistories.set(key, createContextHistory());
         const history = contextHistories.get(key);
         const placement = () => draft?.id === editionId && draft.placements.find(item => item.id === p.id);
+        const isActive = () => draft?.id === editionId && selection()?.id === p.id;
         const read = () => placement() && notebookSnapshot(placement());
         function write(snapshot, range) {
-            if (!placement()) throw new Error('La aparición ya no está abierta.');
+            if (!isActive()) throw new Error('La aparición ya no está abierta.');
             const before = draft;
             apply((edition, at) => applyNotebookSnapshot(edition, p.id, snapshot, at));
             if (before === draft) return false;
-            clearTimeout(vocabularyAnalysisTimer);
+            const changedLatin = field.value !== snapshot.latin;
             showLatinField(field, snapshot.latin, range);
+            field.dispatchEvent(new Event('atl-latin-change'));
+            if (changedLatin) {
+                refreshTextTags(selection());
+                scheduleNotebookVocabulary(p.id);
+            }
+            refreshVisibleVocabulary(p.id);
             return range;
         }
         field.addEventListener('input', history.reset);

@@ -99,12 +99,12 @@ function removeTouch() {
 
 function close(restore = false) {
   if (!openMenu) return;
-  const { field, element, range } = openMenu;
+  const { field, element, range, anchor } = openMenu;
   openMenu = null;
   element.remove();
   if (restore && field.isConnected) {
-    field.focus({ preventScroll: true });
-    if (field instanceof HTMLTextAreaElement && range) field.setSelectionRange(range.start, range.end);
+    anchor.focus({ preventScroll: true });
+    if (anchor === field && field instanceof HTMLTextAreaElement && range) field.setSelectionRange(range.start, range.end);
   }
 }
 
@@ -125,7 +125,7 @@ function run(field, config, range, text, task) {
   } catch (error) { announce(config, error); }
 }
 
-function display(field, config, range, x, y, fromTouch, fromKeyboard = false) {
+function display(field, config, range, x, y, fromTouch, fromKeyboard = false, anchor = field) {
   close();
   removeTouch();
   const text = config.text();
@@ -151,12 +151,16 @@ function display(field, config, range, x, y, fromTouch, fromKeyboard = false) {
     editorial.push(['Sustituir fragmento…', () => {}, true]);
     groups.push(['Edición textual', editorial]);
   }
-  if (range && config.academic) groups.push(['Herramientas académicas', config.academic(range, { x, y })]);
+  if (range && config.academic) groups.push(['Herramientas académicas', config.academic(range, { x, y, anchor })]);
   const history = editable && config.history?.();
   if (history) groups.push(['Historial', [
     ...(history.undo ? [['Deshacer', history.undo]] : []),
     ...(history.redo ? [['Rehacer', history.redo]] : [])
   ]]);
+  if (anchor !== field) {
+    const academic = groups.findIndex(([title]) => title === 'Herramientas académicas');
+    if (academic >= 0) groups.unshift(...groups.splice(academic, 1));
+  }
   if (!groups.some(([, items]) => items.length)) return false;
 
   const menu = node('div', '', 'atl-latin-context');
@@ -215,7 +219,7 @@ function display(field, config, range, x, y, fromTouch, fromKeyboard = false) {
   }
   (field.closest('dialog[open]') ?? document.body).append(menu);
   position(menu, x, y);
-  openMenu = { field, element: menu, range, fromTouch, x, y };
+  openMenu = { field, element: menu, range, fromTouch, x, y, anchor };
   if (fromKeyboard) menu.querySelector('button').focus({ preventScroll: true });
   return true;
 }
@@ -322,6 +326,17 @@ export function bindLatinContext(field, config) {
   editors.set(field, config);
 }
 
+export function openLatinWordMenu(field, range, anchor) {
+  const config = editors.get(field);
+  if (!config) return false;
+  const box = anchor.getBoundingClientRect();
+  return display(field, config, range, box.left, box.bottom, false, true, anchor);
+}
+
+export function dismissLatinContext(field) {
+  if (openMenu?.field === field) close();
+}
+
 export function showLatinField(field, value, range) {
   if (!field.isConnected) return;
   const scroll = field.scrollTop;
@@ -360,7 +375,7 @@ export function createContextHistory(equivalent = (left, right) => JSON.stringif
   };
 }
 
-export function openContextPanel(field, range, { x, y }, title) {
+export function openContextPanel(field, range, { x, y, anchor = field }, title) {
   close();
   const element = node('section', '', 'atl-latin-context atl-latin-context-panel');
   element.setAttribute('role', 'dialog');
@@ -370,7 +385,7 @@ export function openContextPanel(field, range, { x, y }, title) {
   cancel.onclick = () => close(true);
   element.append(body, cancel);
   (field.closest('dialog[open]') ?? document.body).append(element);
-  openMenu = { field, element, range, x, y };
+  openMenu = { field, element, range, x, y, anchor };
   const layout = () => position(element, x, y);
   layout();
   cancel.focus({ preventScroll: true });

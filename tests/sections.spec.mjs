@@ -1779,18 +1779,19 @@ test('Cuadernos reúne preguntas y vocabulario en la misma columna', async ({ pa
   await paste.getByRole('button', { name: 'Añadir al cuaderno' }).click();
   await expect(paste).toBeHidden();
   const left = notebook.locator('.edition-settings');
-  await expect(left.locator('.edition-question-panel > .edition-question-top h3')).toHaveText([
-    '1. Traducción', '2. Sintaxis', '3. Morfología', '4. Elección'
+  await expect(left.locator('.edition-question-panel > .edition-question-top :is(h3, h4)')).toHaveText([
+    'Traducción', 'Sintaxis', 'Análisis morfológico', 'Preguntas y ejercicios'
   ]);
-  await expect(left.locator('.edition-question-top h3, .edition-vocab-entries > h3')).toHaveText([
-    '1. Traducción', '2. Sintaxis', '3. Morfología', 'Vocabulario', '4. Elección'
-  ]);
+  await expect(left.locator('.edition-menu-questions > .card h3').filter({
+    hasText: /^(Texto|Palabras del texto|Traducción y sintaxis|Análisis morfológico|Vocabulario|Preguntas y ejercicios)$/
+  })).toHaveText(['Texto', 'Palabras del texto', 'Traducción y sintaxis', 'Análisis morfológico',
+    'Vocabulario', 'Preguntas y ejercicios']);
   await expect(left.locator('.edition-question-index, .edition-question-fold, .edition-option-advanced')).toHaveCount(0);
   await expect(left.getByRole('button', { name: 'Generar pregunta 4', exact: true })).toBeVisible();
   const toolbar = notebook.locator('.atl-edition-toolbar');
   await expect.poll(() => toolbar.evaluate(el => {
     // paint() reemplaza el elemento completo: el nodo puede estar desligado durante evaluate().
-    const container = el.parentElement;
+    const container = el.closest('.edition-workbar')?.parentElement;
     const layout = container?.querySelector(':scope > .edition-layout');
     return Boolean(container && layout && !el.closest('.edition-layout') &&
       el.getBoundingClientRect().top < layout.getBoundingClientRect().top);
@@ -1810,7 +1811,8 @@ test('Cuadernos reúne preguntas y vocabulario en la misma columna', async ({ pa
   await expect(toolbar.getByRole('button', { name: 'Texto', exact: true })).toHaveCount(0);
   await toolbar.getByRole('button', { name: 'Editar texto', exact: true }).click();
   await expect(left.locator('.edition-menu-text')).toContainText('Texto latino');
-  await expect(left.getByRole('button', { name: 'Editar etiquetas', exact: true })).toHaveCount(1);
+  await left.locator('.edition-tags-summary > summary').click();
+  await expect(left.getByRole('button', { name: 'Editar etiquetas', exact: true })).toBeVisible();
   await expect(left.getByRole('heading', { name: 'Vocabulario', exact: true })).toBeAttached();
   await expect(left.locator('.edition-question-panel')).toHaveCount(4);
 });

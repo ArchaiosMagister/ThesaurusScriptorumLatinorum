@@ -5,31 +5,81 @@ export function integrateNotebookContextCard(source) {
     ['export function attachLatinReadingCards(root, analyze, underline = null) {',
       `import { selectedTokens } from '../../shared/latin-context-academic.js';
 let contextReader;
-export function consultNotebookSelection(field, analyze, latin, range, point) {
+let contextField;
+export function dismissNotebookConsultation(field) {
+    if (contextField !== field) return;
+    contextReader?.();
+    contextReader = contextField = undefined;
+}
+export function consultNotebookSelection(field, analyze, latin, range, point, saveReading) {
     contextReader?.();
     const reader = attachLatinReadingCards(field, analyze, null, false);
     contextReader = reader;
+    contextField = field;
     reader.consult({ paragraph: field, ...range, latin, word: latin.slice(range.start, range.end),
-        rect: new DOMRect(point.x, point.y, 0, 0), manual: true });
+        rect: new DOMRect(point.x, point.y, 0, 0), restoreFocus: point.anchor, manual: true, saveReading });
 }
 export function attachLatinReadingCards(root, analyze, underline = null, interactive = true) {`],
     ["        const latin = hit.paragraph.textContent ?? '';", "        const latin = hit.latin ?? hit.paragraph.textContent ?? '';"],
     ["    function fill(card, token, rect) {\n        card.querySelector('.edition-lexical-card-body')?.remove();",
-      `    function fill(card, token, rect, append = false) {
+      `    function fill(card, token, rect, append = false, saveReading) {
         if (!append) card.querySelector('.edition-lexical-card-body')?.remove();`],
     ["        const body = el('div', 'edition-lexical-card-body');", `        const body = el('div', 'edition-lexical-card-body');
         if (append && token) body.append(el('strong', 'edition-lexical-card-form', token.w));`],
+    ["'Más probable según el contexto · '", "token.manualReading ? 'Lectura elegida · ' : 'Más probable según el contexto · '"],
+    ["        card.append(body);", `        if (saveReading && token) {
+            const alternatives = token.cands.flatMap(candidate => candidate.morphos.map(morpho => ({
+                label: candidate.lemma + ' · ' + (morpho || candidate.im || 'sin descripción'),
+                lid: candidate.lid, morpho
+            })));
+            if (alternatives.length > 1) {
+                const label = el('label', 'edition-lexical-choice', 'Lectura de esta palabra');
+                const choices = el('select', 'field-control');
+                choices.append(new Option('Seleccionar lectura', ''));
+                for (const [index, reading] of alternatives.entries()) {
+                    const option = new Option(reading.label, String(index));
+                    option.selected = reading.lid === token.sel?.lid && reading.morpho === token.sel?.morpho;
+                    choices.append(option);
+                }
+                const feedback = el('p', 'small muted');
+                feedback.setAttribute('role', 'status');
+                const save = el('button', 'tbtn', 'Guardar lectura');
+                save.type = 'button';
+                save.onclick = async () => {
+                    if (!choices.value) return;
+                    const { lid, morpho } = alternatives[Number(choices.value)];
+                    save.disabled = true;
+                    try {
+                        feedback.textContent = await saveReading(token, { lid, morpho })
+                            ? 'Lectura guardada.' : 'No se pudo guardar la lectura.';
+                    } catch (error) { feedback.textContent = error.message; }
+                    finally { save.disabled = false; }
+                };
+                label.append(choices);
+                body.prepend(label, save, feedback);
+            }
+        }
+        card.append(body);`],
+    ["        document.body.append(card);", `        document.body.append(card);
+        if (hit.restoreFocus && hit.restoreFocus !== hit.paragraph) {
+            const exit = card.querySelector('.edition-lexical-close');
+            const restore = () => hit.restoreFocus.focus({ preventScroll: true });
+            exit.focus({ preventScroll: true });
+            exit.addEventListener('click', restore);
+            card.addEventListener('keydown', event => { if (event.key === 'Escape') restore(); });
+        }`],
     ["            const token = result.find(t => t.s === hit.start && t.e === hit.end && t.w === hit.word) ?? null;\n            fill(card, token, hit.rect);",
       `            if (hit.manual) {
                 const current = hit.paragraph.value ?? hit.paragraph.textContent;
                 if (!hit.paragraph.isConnected || current !== latin) { close(); return; }
                 let tokens = selectedTokens(result, latin, hit);
+                const exact = tokens.length === 1 && tokens[0].s === hit.start && tokens[0].e === hit.end;
                 if (!tokens.length && hit.word.trim() !== latin.trim()) tokens = await analyze(hit.word);
                 if (req !== latest || !card.isConnected || !hit.paragraph.isConnected ||
                     (hit.paragraph.value ?? hit.paragraph.textContent) !== latin) return;
                 card.querySelector('.edition-lexical-card-body')?.remove();
                 if (tokens.length > 1) tokens.forEach(token => fill(card, token, hit.rect, true));
-                else fill(card, tokens[0] ?? null, hit.rect);
+                else fill(card, tokens[0] ?? null, hit.rect, false, exact ? hit.saveReading : undefined);
             } else {
                 const token = result.find(t => t.s === hit.start && t.e === hit.end && t.w === hit.word) ?? null;
                 fill(card, token, hit.rect);
