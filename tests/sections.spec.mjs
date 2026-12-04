@@ -2183,7 +2183,13 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
   expect(newWord.surface).toBe('Zorvalix');
   expect(updatedMorph.filter(word => word.id !== newWord.id)).toEqual(priorMorph.filter(word => word.id !== removedId));
   const configTab = notebook.locator('.edition-mobile-switch').getByRole('button', { name: 'Configurar' });
-  if (await configTab.isVisible()) await configTab.click();
+  if (await configTab.isVisible()) {
+    await configTab.scrollIntoViewIfNeeded();
+    const header = await notebook.locator('header.atl-notebook-header').boundingBox();
+    const config = await configTab.boundingBox();
+    expect(config.y).toBeGreaterThanOrEqual(header.y + header.height);
+    await configTab.click();
+  }
   await expect(notebook.locator('.edition-academic-morph-row').filter({ hasText: 'Zorvalix' })).toBeVisible();
 });
 
