@@ -48,6 +48,10 @@ import { reservationMatcher } from '../../shared/text-usage.js';
                     }
                     throw issue;
                 }`);
+  patch(`        meta.append(el('dt', '', 'Curso'), el('dd', '', edition.notebookCourse || 'Sin especificar'),
+            el('dt', '', 'Curso académico'), el('dd', '', edition.academicYear || 'Sin especificar'));`,
+    `        if (edition.notebookCourse) meta.append(el('dt', '', 'Curso'), el('dd', '', edition.notebookCourse));
+        if (edition.academicYear) meta.append(el('dt', '', 'Curso académico'), el('dd', '', edition.academicYear));`);
   patch("        if (edition.notebookCourse || edition.academicYear) card.append(meta);", `        if (edition.academicEvaluation) meta.append(el('dt', '', 'Evaluación'),
             el('dd', '', evaluations.find(([id]) => id === edition.academicEvaluation)?.[1]));
         if (edition.academicStatus) meta.append(el('dt', '', 'Estado'),

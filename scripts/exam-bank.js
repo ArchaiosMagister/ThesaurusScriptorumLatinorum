@@ -73,11 +73,13 @@ document.getElementById('btnAcademicHistory')?.addEventListener('click', registe
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExam;
 window.atlOpenRelated = async id => {
+  if (!exam.atlRequireReviewed()) return;
+  const current = exam.S;
   const snapshot = await savedExam(id);
   if (!snapshot) throw new Error('Este examen ya no está en el historial local.');
-  if (exam.S?.texto && !window.confirm('¿Abrir el examen guardado? Sustituirá el examen que estás editando.')) return;
-  const current = exam.S;
-  if (await exam.atlReviewImportedExam(snapshot, current) && exam.S === current) exam.atlRestoreExam(snapshot);
+  if (exam.S !== current || !exam.atlRequireReviewed()) return;
+  if (current?.texto && !window.confirm('¿Abrir el examen guardado? Sustituirá el examen que estás editando.')) return;
+  exam.atlRestoreExam(snapshot);
 };
 
 async function loadBank() {
