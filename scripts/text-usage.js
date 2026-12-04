@@ -172,11 +172,6 @@ export function usageDetails(doc) {
     doc.date].filter(Boolean).join(' · ');
 }
 
-export function recordedSourceIds(texts, entries) {
-  const matches = indexTextUses(entries.filter(entry => entry.document.type !== 'reserva'));
-  return new Set(texts.filter(text => matches(text).length).map(text => text.id));
-}
-
 export function usageList(matches, onOpen, { scope, manage } = {}) {
   const body = document.createElement('div');
   if (!matches.length) {

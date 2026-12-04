@@ -12,13 +12,14 @@ import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-nat
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
 import { findTextUses, loadUsageIndex, recordExam, savedExam, usageList } from '../shared/text-usage.js';
 
-import { examPassages, readTeacherRecord, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
+import { academicYear, examPassages, readTeacherRecord, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
 const examScope = current => current.atlArchiveId
   ? readTeacherRecord(teacherKey('exam', 'prepared-' + current.atlArchiveId)) ??
-    teacherRecordsOf('exam').find(([, row]) => row.documentId === current.atlArchiveId)?.[1]
+    teacherRecordsOf('exam').map(([, row]) => row).filter(row => row.documentId === current.atlArchiveId)
+      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0]
   : null;
 
 function registerExam() {
@@ -30,7 +31,7 @@ function registerExam() {
   const preparedKey = teacherKey('exam', 'prepared-' + documentId);
   const previous = readTeacherRecord(preparedKey);
   const options = lastExamOptions();
-  const defaults = { ...options, ...(previous && { year: previous.year, level: previous.level,
+  const defaults = { ...options, year: academicYear(), ...(previous && { year: previous.year, level: previous.level,
     evaluation: previous.evaluation, type: previous.type }) };
   const title = current.titulo || 'Examen sin título';
   const record = { ...defaults, title, documentId, passages, date: '', recordedAt: new Date().toISOString() };
@@ -87,11 +88,11 @@ function sourceData(text) {
 }
 
 // The editor receives a detached copy, never a writable bank record.
-window.atlUseBankText = async (text, scope) => {
+window.atlUseBankText = async (text, options) => {
   const current = exam.S;
   if (isPauModel(text)) throw Error('Los modelos orientativos no pertenecen al banco oficial.');
   if (!current) throw Error('Examinator aún no está preparado.');
-  if (!(await confirmUses([text], current, { scope }))) return false;
+  if (!(await confirmUses([text], current, options))) return false;
   if (current.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return false;
   if (exam.S !== current) return false;
   exam.setTextFromLibrary(sourceData(structuredClone(text)));
@@ -127,7 +128,7 @@ async function refreshFromBank() {
 }
 
 async function confirmUses(texts, current, { excludeId = current?.atlArchiveId, aliases = [], canApply = () => true,
-  closePicker = () => {}, scope, reopening = false } = {}) {
+  closePicker = () => {}, scope, reopening = false, beforeWarning = () => {} } = {}) {
   const live = () => exam.S === current && canApply();
   if (!texts.some(text => text.latin?.trim())) return live();
   let matches;
@@ -136,9 +137,12 @@ async function confirmUses(texts, current, { excludeId = current?.atlArchiveId, 
     matches = texts.flatMap(text => findTextUses(index, text, excludeId, aliases))
       .filter(match => match.document.type !== 'reserva' && (!reopening || match.document.id !== excludeId));
   } catch {
-    return live() && window.confirm('No se pudo consultar el historial académico. ¿Incorporar el texto de todos modos?');
+    if (!live()) return false;
+    beforeWarning();
+    return window.confirm('No se pudo consultar el historial académico. ¿Incorporar el texto de todos modos?') && live();
   }
   if (!live() || !matches.length) return live();
+  beforeWarning();
   return new Promise(resolve => {
     let accepted = false;
     const list = usageList(matches, (document, placement) => {
@@ -170,17 +174,25 @@ function applyManual(field, value) {
   field.dispatchEvent(new Event('input', { bubbles: true }));
   beforeEdit.set(field, value);
 }
-async function reviewManual(field, value) {
-  const current = exam.S, original = field.value;
-  const canApply = () => field.isConnected && field.value === original;
-  if (await confirmUses([{ latin: value }], current, { canApply })) {
-    if (field.dataset.k === 'texto' && current.atlBankSource &&
-        !findTextUses([{ latin: original, document: { type: 'examen', title: current.titulo } }], { latin: value }).length) {
-      delete current.atlBankSource;
-      document.querySelector('[data-act="atlBankRefresh"]')?.classList.add('hidden');
-    }
-    applyManual(field, value);
-  }
+function detachManualSource(field, current, original, value) {
+  if (field.dataset.k !== 'texto' || !current.atlBankSource) return;
+  if (findTextUses([{ latin: original, document: { type: 'examen', title: current.titulo } }], { latin: value }).length) return;
+  delete current.atlBankSource;
+  document.querySelector('[data-act="atlBankRefresh"]')?.classList.add('hidden');
+}
+async function reviewManual(field, value, original = field.value, alreadyEdited = false) {
+  const current = exam.S;
+  let expected = alreadyEdited ? value : original;
+  const canApply = () => field.isConnected && field.value === expected;
+  const beforeWarning = () => {
+    if (!alreadyEdited) return;
+    expected = original;
+    applyManual(field, original);
+  };
+  if (!await confirmUses([{ latin: value }], current, { canApply, beforeWarning })) return;
+  detachManualSource(field, current, original, value);
+  if (expected === value) beforeEdit.set(field, value);
+  else applyManual(field, value);
 }
 for (const type of ['paste', 'drop']) {
   document.addEventListener(type, event => {
@@ -197,8 +209,7 @@ document.addEventListener('change', ({ target }) => {
   if (!target.matches(latinField) || !beforeEdit.has(target)) return;
   const original = beforeEdit.get(target), value = target.value;
   if (value === original || !value.trim() || original.trim().includes(value.trim())) return;
-  applyManual(target, original);
-  void reviewManual(target, value).catch(error => exam.toast(error.message, 6500));
+  void reviewManual(target, value, original, true).catch(error => exam.toast(error.message, 6500));
 });
 
 document.addEventListener('click', async event => {

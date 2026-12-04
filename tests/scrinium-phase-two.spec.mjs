@@ -62,10 +62,10 @@ async function cardAction(bank, title, selector, label) {
 
 async function capture(page, testInfo, name) {
   if (!process.env.SCRINIUM_CAPTURE) return;
-  await page.screenshot({ path: process.env.SCRINIUM_CAPTURE + '/' + name + '-' + testInfo.project.name + '.png' });
+  await page.screenshot({ path: process.env.SCRINIUM_CAPTURE + '/' + name + '-' + testInfo.project.name + '.png', scale: 'css' });
 }
 
-test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha PAU', async ({ page }, testInfo) => {
+test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha PAU', async ({ page, context }, testInfo) => {
   const { notebook, bank } = await seed(page);
   const readSource = () => notebook.locator('html').evaluate(async (_, id) => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
@@ -77,7 +77,10 @@ test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha 
   await notebook.locator('.atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
   const history = notebook.locator('.atl-teacher-history');
   await history.getByRole('textbox', { name: 'Anotación privada' }).fill('Revisar el ablativo con el grupo.');
+  await context.setOffline(true);
   await history.getByRole('button', { name: 'Guardar anotación' }).click();
+  await expect(notebook.getByText('Anotación guardada.', { exact: true })).toBeVisible();
+  await context.setOffline(false);
   await notebook.locator('.modal:has(.atl-teacher-history) .xbtn').click();
 
   await bank.getByRole('searchbox').fill('Historiae');
@@ -102,6 +105,7 @@ test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha 
   await card(bank, 'Pasaje PAU').click();
   await expect(notebook.locator('.atl-reader-latin mark')).toHaveText('Urbe capta');
   await expect(notebook.locator('.atl-private-note')).toContainText('Revisar el ablativo');
+  await notebook.locator('.atl-reader-latin mark').evaluate(mark => mark.scrollIntoView({ block: 'center' }));
   await capture(page, testInfo, 'lectura');
   await notebook.locator('.modal:has(.atl-bank-reader) .xbtn').click();
 
@@ -151,6 +155,17 @@ test('exámenes preparados y realizados permiten avisar por coincidencia exacta 
   await expect(exam.getByText(/Coincidencia exacta · examen «Pasaje PAU».*Preparado/)).toBeVisible();
   await exam.getByRole('button', { name: 'Usar de todos modos' }).click();
   await expect(exam.locator('[data-k="texto"]')).toHaveValue(latin, { timeout: 15000 });
+
+  const textBox = exam.locator('[data-k="texto"]');
+  await textBox.evaluate((field, value) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', value);
+    field.setSelectionRange(0, field.value.length);
+    field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  }, partial);
+  await expect(exam.getByText(/Coincidencia parcial · examen «Pasaje PAU».*Realizado/)).toBeVisible();
+  await exam.getByRole('button', { name: 'Volver', exact: true }).click();
+  await expect(textBox).toHaveValue(latin);
 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await cardAction(bank, 'Pasaje PAU', 'atl-card-more', 'Ver usos anteriores');
@@ -220,10 +235,38 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
   await expect(card(bank, 'Pasaje paralelo')).toHaveCount(0);
   await openBankFilters(bank, 'origin');
   await drawer.getByRole('checkbox', { name: 'Excluir textos de cuadernos' }).uncheck();
+  await drawer.getByRole('checkbox', { name: 'Excluir textos de exámenes' }).scrollIntoViewIfNeeded();
   await capture(page, testInfo, 'filtros');
   await closeBankFilters(bank);
   await cardAction(bank, 'Pasaje paralelo', 'atl-card-use', 'Usar como examen');
-  await expect(exam.getByText(/Coincidencia parcial · cuaderno «Cuaderno de otoño».*Entregado.*Mismo curso académico y nivel/)).toBeVisible();
+  await expect(exam.getByRole('listitem').filter({ hasText: /Coincidencia parcial · cuaderno «Cuaderno de otoño».*Entregado.*Mismo curso académico y nivel/ }))
+    .toBeVisible({ timeout: 15000 });
+});
+
+test('el banco recupera el desplazamiento aunque el orden dependa del historial', async ({ context, page }) => {
+  await context.addInitScript(() => { history.scrollRestoration = 'manual'; });
+  const { notebook, bank } = await seed(page);
+  await notebook.locator('html').evaluate(async () => {
+    const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
+    const { upsertText } = await import('../core/editor-operations.js');
+    const repo = new IndexedDbCorpusRepository();
+    let { corpus, revision } = await repo.load();
+    for (let i = 0; i < 36; i++) {
+      corpus = upsertText(corpus, { title: 'Fila ' + i, latin: 'Puella legit ' + i + '.',
+        author: 'Auctor', work: 'Historiae', reference: 'Fila ' + i },
+      'fixture.scroll.' + i, '2026-10-01T10:00:00.000Z');
+    }
+    await repo.save(corpus, revision);
+  });
+  await page.reload();
+  await orderBank(bank, bank.getByRole('combobox', { name: 'Ordenar textos del banco', includeHidden: true }), 'last-use');
+  await bank.locator('.atl-bank-card').nth(30).scrollIntoViewIfNeeded();
+  const scroll = () => notebook.locator('html').evaluate(() => window.scrollY + document.getElementById('editor').scrollTop);
+  const position = await scroll();
+  expect(position).toBeGreaterThan(100);
+  await page.reload();
+  await expect(bank.locator('.atl-bank-card').nth(30)).toBeVisible();
+  await expect.poll(scroll).toBeCloseTo(position, -1);
 });
 
 async function connectTestDropbox(context, files, revision) {
@@ -268,10 +311,15 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     t.putTeacherRecord(t.teacherKey('profile', id), { title: 'Pasaje PAU', favorite: true, note: 'Privada' });
     t.putTeacherRecord(t.teacherKey('reservation', 'device-1'), { title: 'Pasaje PAU', latin, sourceId: id,
       recordedAt: '2026-12-01T10:00:00.000Z' });
+    const usage = { year: '2026-2027', level: 'latin-ii', evaluation: '1', recordedAt: '2026-12-01T10:00:00.000Z',
+      passages: [{ latin, sourceId: id }] };
+    t.putTeacherRecord(t.teacherKey('exam', 'exam-1'), { ...usage, title: 'Examen de otoño', documentId: 'exam-1',
+      status: 'held', type: 'partial', date: '2026-11-19' });
+    t.putTeacherRecord(t.teacherKey('notebook', 'notebook-1'), { ...usage, title: 'Cuaderno entregado',
+      documentId: 'notebook-1', status: 'delivered' });
     return t.localTeacherRecords();
   }, { id, latin });
   const sync = target => target.locator('#app-dropbox-sync').evaluate(button => button.click());
-  const read = target => target.evaluate(async () => (await import('./teacher-records.js')).localTeacherRecords());
   await sync(page);
   await expect.poll(() => {
     const data = files.get('/thesaurus-sync-v1.json');
@@ -285,9 +333,13 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     const second = await device2.newPage();
     await second.goto(new URL(path, page.url()).href);
     await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
-    await sync(second);
-    await expect.poll(() => read(second), { timeout: 15000 }).toEqual(claims);
-    await expect(second.getByText('Sincronización con Dropbox completada.', { exact: true })).toBeVisible();
+    await Promise.all([
+      second.waitForEvent('framenavigated', frame => frame === second.mainFrame()),
+      sync(second)
+    ]);
+    await expect(second.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+    await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
+    expect(await second.evaluate(async () => (await import('./teacher-records.js')).localTeacherRecords())).toEqual(claims);
 
     const copied = await second.evaluate(async () => {
       const backup = await import('./backup-store.js');

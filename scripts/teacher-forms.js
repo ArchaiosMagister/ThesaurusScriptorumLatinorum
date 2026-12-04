@@ -30,6 +30,8 @@ export function lastExamOptions() {
 export function editUsage({ modal, key, record, onSaved, exam = true, remove = false }) {
   const form = document.createElement('div');
   form.className = 'atl-notebook-metadata-form atl-teacher-usage-form';
+  const title = inputField('Título del registro', record.title);
+  title.input.maxLength = 500;
   const year = inputField('Curso académico', record.year ?? academicYear());
   year.input.maxLength = 20;
   const level = choiceField('Nivel educativo', levels, record.level);
@@ -39,7 +41,7 @@ export function editUsage({ modal, key, record, onSaved, exam = true, remove = f
   const date = inputField('Fecha del examen (opcional)', record.date, 'date');
   const error = document.createElement('p');
   error.setAttribute('role', 'alert');
-  form.append(year.label, level.label, evaluation.label, status.label);
+  form.append(title.label, year.label, level.label, evaluation.label, status.label);
   if (exam) form.append(type.label, date.label);
   form.append(error);
   const actions = [{ label: 'Cancelar' }];
@@ -52,7 +54,8 @@ export function editUsage({ modal, key, record, onSaved, exam = true, remove = f
   actions.push({ label: 'Guardar registro', primary: true, onclick: () => {
     const scope = { year: yearKey(year.input.value), level: level.input.value, evaluation: evaluation.input.value };
     try {
-      putTeacherRecord(key, { ...record, ...scope, status: status.input.value,
+      if (!title.input.value.trim()) throw Error('Indica un título para el registro.');
+      putTeacherRecord(key, { ...record, ...scope, title: title.input.value.trim(), status: status.input.value,
         ...(exam && { type: type.input.value, date: date.input.value }) });
       if (exam) {
         try { localStorage.setItem(lastExamKey, JSON.stringify({ ...scope, type: type.input.value })); }

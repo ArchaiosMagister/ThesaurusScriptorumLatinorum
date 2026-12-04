@@ -33,8 +33,8 @@ function checkField(text, checked) {
   input.type = 'checkbox';
   input.checked = checked;
   const label = node('label');
-  label.className = 'atl-tag-option';
-  label.append(input, ' ', text);
+  label.className = 'atl-tag-option atl-teacher-check';
+  label.append(input, node('span', text));
   return { label, input };
 }
 
@@ -54,13 +54,16 @@ export function teacherFilters(state, update) {
   const scope = node('div');
   scope.className = 'atl-bank-more-fields';
   scope.append(prepareYear.label, prepareLevel.label, excludeNotebooks.label, excludeExams.label);
+  const preparation = node('div');
+  preparation.className = 'atl-exam-preparation';
+  preparation.append(prepare.label, scope);
   function refresh() { scope.hidden = !prepare.input.checked; }
   for (const { input } of Object.values(controls)) input.addEventListener('change', () => { refresh(); update(); });
   refresh();
   return {
     main: [minWords.label, maxWords.label, favorites.label],
     highlight: highlight.label,
-    exam: [prepare.label, scope],
+    exam: preparation,
     controls,
     read: () => Object.fromEntries(Object.entries(controls).map(([key, { input }]) =>
       [key, input.type === 'checkbox' ? input.checked : input.value])),
@@ -138,8 +141,13 @@ export function excludeForExam(matches, scope, notebooks, exams) {
     (document.type === 'cuaderno' && notebooks || document.type === 'examen' && exams));
 }
 export function compareLastUse(first, second) {
-  const date = uses => uses.map(({ document }) => document.date || document.recordedAt || '').sort().at(-1) ?? '';
-  return Number(Boolean(first.length)) - Number(Boolean(second.length)) || date(second).localeCompare(date(first));
+  const last = uses => uses.reduce((latest, { document }) => {
+    if (document.status === 'draft' || document.status === 'prepared') return latest;
+    const date = document.date || document.recordedAt || '';
+    return latest === null || date > latest ? date : latest;
+  }, null);
+  const a = last(first), b = last(second);
+  return Number(a !== null) - Number(b !== null) || (b ?? '').localeCompare(a ?? '');
 }
 
 export function showTeacherHistory({ text, matches, modal, open, updated, report }) {
@@ -198,7 +206,7 @@ export function showTeacherHistory({ text, matches, modal, open, updated, report
 
 export function registerBankExam(text, modal, saved) {
   const key = teacherKey('exam');
-  editUsage({ modal, key, onSaved: saved, record: { ...lastExamOptions(), title: text.title,
+  editUsage({ modal, key, onSaved: saved, record: { ...lastExamOptions(), year: academicYear(), title: text.title,
     documentId: crypto.randomUUID(), recordedAt: new Date().toISOString(), status: 'held',
     passages: [{ latin: text.latin, sourceId: text.id, sourceVersion: text.updatedAt }] } });
 }

@@ -1908,6 +1908,9 @@ test('ambos editores permiten elegir una aparición de una palabra repetida para
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
   await exam.locator('[data-k="texto"]').fill(latin);
+  await exam.locator('[data-k="titulo"]').focus();
+  await expect(exam.getByText(/Coincidencia exacta · cuaderno «Subrayados elegidos»/)).toBeVisible();
+  await exam.getByRole('button', { name: 'Usar de todos modos' }).click();
   await expect(exam.locator('.subr .srow')).toHaveCount(4);
   const compareStyle = (frame, selector) => frame.locator(selector).first().evaluate(field => {
     const style = getComputedStyle(field);

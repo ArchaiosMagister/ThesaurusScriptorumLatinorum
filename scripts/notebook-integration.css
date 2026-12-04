@@ -2003,3 +2003,19 @@
   background: #ffe6a4;
   color: #24201b;
 }
+.atl-exam-preparation {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--rule);
+  padding-block-start: .25rem;
+}
+#editor .atl-bank .atl-exam-preparation .atl-bank-more-fields[hidden] {
+  display: none;
+}
+#editor .atl-bank .atl-filter-drawer label.atl-teacher-check {
+  display: flex;
+  gap: .45rem;
+  padding-inline: .45rem;
+}
+#editor .atl-bank .atl-exam-preparation .atl-bank-more-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}

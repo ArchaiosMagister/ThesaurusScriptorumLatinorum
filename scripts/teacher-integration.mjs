@@ -115,7 +115,8 @@ document.addEventListener('scroll', () => {
     const returning = showBank && (document.body.dataset.atlBank !== 'true' || !bankView);
     if (!showBank) rememberBankScroll();`);
   patch("    if (showBank) {\n        const request = ++usageRequest;", `    if (showBank) {
-        const position = returning && bankScroll.get(bankSection);
+        const section = bankSection;
+        const position = returning && bankScroll.get(section);
         if (position) restoreBankScroll(position);
         const request = ++usageRequest;`);
   const historyStart = source.indexOf('async function showTextUses(text) {');
@@ -147,11 +148,23 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
                 return cache.get(text.id);
             };
             usedSourceIds = new Set(pauGroups.active.filter(text => bankUses(text).length).map(text => text.id));`);
-  patch("    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };",
-    "    refreshBankUses = () => { if (bank.isConnected && !administration && (bankState.usage || bankState.prepare || bankState.sort === 'last-use')) refreshResults(); };");
+  patch("            updateUseBadges(bankView);\n            refreshBankUses();",
+    "            updateUseBadges(bankView);\n            refreshBankUses(section === bankSection ? position : null);");
+  patch("    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };", `    let scrollAfterUsage;
+    refreshBankUses = position => {
+        if (!bank.isConnected || administration || !(bankState.usage || bankState.prepare || bankState.sort === 'last-use')) return;
+        if (position) scrollAfterUsage = position;
+        refreshResults();
+    };`);
+  patch("    }\n    function appendBankSection(title, texts) {", `        if (scrollAfterUsage) {
+            restoreBankScroll(scrollAfterUsage);
+            scrollAfterUsage = undefined;
+        }
+    }
+    function appendBankSection(title, texts) {`);
   patch("    const bankState = bankStates[section];", "    const bankState = bankStates[section];\n    const teacher = teacherFilters({ ...searchCriteria(bankState) }, () => populate());");
   patch("    const advancedTop = el('div', 'atl-advanced-top');",
-    "    characteristics.append(...teacher.main);\n    filters.panel.append(teacher.highlight);\n    provenance.append(...teacher.exam);\n    const advancedTop = el('div', 'atl-advanced-top');");
+    "    characteristics.append(...teacher.main);\n    filters.panel.append(teacher.highlight);\n    provenance.append(teacher.exam);\n    const advancedTop = el('div', 'atl-advanced-top');");
   patch("    moreFilters.append(filterHeader, advancedTop);", `    if (!administration) advancedTop.append(savedSearches({
         section, state: () => ({ ...bankState, ...teacher.read(), ...filters.read(), query: search.value, sort: sortSelect.value }),
         load: criteria => {
@@ -188,6 +201,8 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
             if (sortSelect.value === 'exam-community') {`);
   patch('        const criteria = filters.read();\n        Object.assign(bankState, criteria,',
     '        const criteria = { ...filters.read(), ...teacher.read() };\n        Object.assign(bankState, criteria,');
+  patch('        bankState.query = search.value;\n        if (searchFrame',
+    '        bankState.query = search.value;\n        rememberBank();\n        if (searchFrame');
   patch('        filterChips.replaceChildren();', '        rememberBank();\n        filterChips.replaceChildren();');
   patch("        activeSelect(filters.usage, 'Uso');", `        activeSelect(filters.usage, 'Uso');
         if (criteria.minWords) clearFacet('Mínimo: ' + criteria.minWords + ' palabras', teacher.controls.minWords.input, '');
@@ -232,7 +247,8 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
   patch("    return window.parent.atlUseBankText(destination, text).catch",
     `    const state = bankStates[bankSection];
     const scope = state.prepare ? { year: yearKey(state.prepareYear), level: state.prepareLevel } : undefined;
-    return window.parent.atlUseBankText(destination, text, scope).catch`);
+    const aliases = (pauGroups.membersById.get(text.id) ?? []).map(({ id, updatedAt }) => ({ id, updatedAt }));
+    return window.parent.atlUseBankText(destination, text, { scope, aliases }).catch`);
   patch("            const words = text.latin.trim().split(/\\s+/u).filter(Boolean).length;", "            const words = wordCount(text.latin);");
   patch("                    const clone = { ...saved.edition, id, legacyNotebookId: null,", "                    const clone = { ...saved.edition, id, legacyNotebookId: null, academicStatus: 'draft',");
   return source;

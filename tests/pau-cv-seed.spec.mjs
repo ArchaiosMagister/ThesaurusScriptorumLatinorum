@@ -35,6 +35,9 @@ test('el banco inicial PAU CV se instala una vez, persiste y protege las fichas'
  await expect(modal.getByRole('button',{name:'Quitar del banco',exact:true})).toBeHidden();
  await modal.getByRole('button',{name:'Volver al listado',exact:true}).click();
  await page.reload();
+ await expect(bank.getByRole('searchbox',{name:/Buscar/}).first()).toHaveValue('CATÓN RECIBE EL GOBIERNO');
+ await expect(card).toHaveCount(1);
+ await bank.getByRole('searchbox',{name:/Buscar/}).first().fill('');
  await expect(bank.getByText('Mostrando 88 de 88 textos',{exact:true})).toBeVisible();
 });
 

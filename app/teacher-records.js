@@ -14,11 +14,12 @@ export const academicYear = (date = new Date()) => {
 export const yearKey = value => String(value ?? '').trim().replace(/\s*[-–/]\s*/u, '-');
 export function levelKey(value) {
   const key = String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-  return ({
+  const aliases = {
     'latin-4eso': 'latin-4eso', 'latin 4.º eso': 'latin-4eso',
     'latin-i': 'latin-i', 'latin i': 'latin-i', '1bach': 'latin-i', '1.º de bachillerato': 'latin-i',
     'latin-ii': 'latin-ii', 'latin ii': 'latin-ii', '2bach': 'latin-ii', '2.º de bachillerato': 'latin-ii'
-  })[key] ?? '';
+  };
+  return Object.hasOwn(aliases, key) ? aliases[key] : '';
 }
 export const validYear = value => /^\d{4}-\d{4}$/u.test(value) && Number(value.slice(5)) === Number(value.slice(0, 4)) + 1;
 export const sameCohort = (left, right) => Boolean(left?.year && left?.level &&
