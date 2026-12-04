@@ -259,7 +259,7 @@ export async function captureBackup({ track = true, onTrackingFailure } = {}) {
   const exportedAt = new Date().toISOString();
   const ancestors = ancestry();
   const contentHash = await fingerprint(payload);
-  const signed = { exportedAt, ancestors, contentHash, payload };
+  const signed = { exportedAt, ancestors, contentHash, payload, teacherRecords: true };
   const backup = { format, version: 2, ...signed, sha256: await sha256(signed) };
   if (track && !remember([...ancestors, contentHash])) onTrackingFailure?.();
   return backup;
@@ -304,13 +304,13 @@ export async function readBackupFile(contents, { verifyCurriculum = true } = {})
   const data = JSON.parse(contents);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('El JSON no contiene una copia de Scrinium.');
   if (data.format === format) {
-    const { exportedAt, ancestors, contentHash, payload } = data;
+    const { exportedAt, ancestors, contentHash, payload, teacherRecords } = data;
     const validTime = typeof exportedAt === 'string' && Number.isFinite(Date.parse(exportedAt));
     const validAncestors = Array.isArray(ancestors) && ancestors.length <= 128 &&
       ancestors.every(hash => typeof hash === 'string' && hashPattern.test(hash));
-    const signed = data.version === 2 && validAncestors ? { exportedAt, ancestors, contentHash, payload }
+    const signed = data.version === 2 && validAncestors ? { exportedAt, ancestors, contentHash, payload, ...(teacherRecords === true && { teacherRecords }) }
       : data.version === 1 ? { exportedAt, payload } : null;
-    if (!validTime || !signed || data.sha256 !== await sha256(signed) ||
+    if (!validTime || !signed || (teacherRecords !== undefined && teacherRecords !== true) || data.sha256 !== await sha256(signed) ||
         (data.version === 2 && contentHash !== await fingerprint(payload))) {
       throw new Error('La versión o la huella SHA-256 de la copia es incorrecta.');
     }
@@ -320,7 +320,7 @@ export async function readBackupFile(contents, { verifyCurriculum = true } = {})
       Object.keys(stores).some(store => !Object.hasOwn(payload.databases[name] ?? {}, store)))) {
       throw new Error('La copia integral está incompleta.');
     }
-    metadata.set(payload, { complete: data.version === 2, exportedAt, ancestors: data.version === 2 ? ancestors : [], contentHash: await fingerprint(payload) });
+    metadata.set(payload, { complete: data.version === 2, teacherRecords, exportedAt, ancestors: data.version === 2 ? ancestors : [], contentHash: await fingerprint(payload) });
     return payload;
   }
   const payload = { databases: {}, preferences: {} };
@@ -343,6 +343,12 @@ export async function readBackupFile(contents, { verifyCurriculum = true } = {})
 // editions and the progress register remain part of the backup.
 function protectedRestoreData(payload, local) {
   const result = structuredClone(payload);
+  // Earlier backups did not declare whether the teacher collection was complete.
+  if (!metadata.get(payload)?.teacherRecords) {
+    for (const [key, value] of Object.entries(local.preferences)) {
+      if (isTeacherKey(key) && !Object.hasOwn(result.preferences, key)) result.preferences[key] = value;
+    }
+  }
   const editor = Object.fromEntries([corpusName, workspaceName]
     .filter(name => Object.hasOwn(result.databases, name))
     .map(name => [name, result.databases[name]]));
@@ -737,6 +743,8 @@ export async function applySyncData(data, before) {
     for (const key of new Set([...beforeTeacher.keys(), ...afterTeacher.keys()])) {
       if (equal(beforeTeacher.get(key), afterTeacher.get(key))) continue;
       const original = localStorage.getItem(key);
+      if (!equal(original === null ? undefined : JSON.parse(original), beforeTeacher.get(key)))
+        throw Error('Un registro docente cambió durante la sincronización.');
       const value = afterTeacher.has(key) ? JSON.stringify(afterTeacher.get(key)) : null;
       if (value === null) localStorage.removeItem(key);
       else localStorage.setItem(key, value);

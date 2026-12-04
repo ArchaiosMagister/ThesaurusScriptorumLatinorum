@@ -42,7 +42,8 @@ export const searchFields = {
   usage: '', exam: false, excludeExam: false, examYear: '', examCommunity: '', examProgress: '', examSession: '',
   examModel: '', examOption: '', mode: 'all', tags: [], includePending: false, infTime: '', infVoice: '',
   literaryForm: '', minWords: '', maxWords: '', favorites: false, highlight: false, prepare: false,
-  prepareYear: '', prepareLevel: '', excludeNotebooks: true, excludeExams: true
+  prepareYear: '', prepareLevel: '', excludeNotebooks: true, excludeExams: true,
+  excludeUnknown: true, reservedOnly: false
 };
 export const searchCriteria = state => Object.fromEntries(Object.keys(searchFields).map(key => {
   const value = state[key] ?? searchFields[key];
@@ -72,20 +73,33 @@ export function validateTeacherRow(key, row) {
   return row;
 }
 export function localTeacherRecords(storage = localStorage) {
-  return Object.keys(storage).filter(isTeacherKey).sort()
-    .map(key => [key, validateTeacherRow(key, JSON.parse(storage.getItem(key)))]);
+  return Object.keys(storage).filter(isTeacherKey).sort().flatMap(key => {
+    const value = storage.getItem(key);
+    return value === null ? [] : [[key, validateTeacherRow(key, JSON.parse(value))]];
+  });
 }
 export function teacherKey(kind, id = crypto.randomUUID()) {
   return prefix + kind + ':' + encodeURIComponent(id);
 }
+export function assertTeacherRecord(key, expected) {
+  if (JSON.stringify(readTeacherRecord(key)) !== JSON.stringify(expected))
+    throw Error('El registro cambió en otra pestaña. Vuelve a abrirlo antes de guardar.');
+}
 export function putTeacherRecord(key, row) {
-  localStorage.setItem(key, JSON.stringify(validateTeacherRow(key, row)));
+  const value = JSON.stringify(validateTeacherRow(key, row));
+  try { localStorage.setItem(key, value); }
+  catch (error) {
+    if (error.name !== 'QuotaExceededError') throw error;
+    throw new Error('No hay espacio para guardar el registro docente. Los registros anteriores se conservan.', { cause: error });
+  }
 }
 export function readTeacherRecord(key) {
   const value = localStorage.getItem(key);
   return value === null ? null : validateTeacherRow(key, JSON.parse(value));
 }
-export const teacherRecordsOf = kind => localTeacherRecords().filter(([key]) => key.startsWith(prefix + kind + ':'));
+export const teacherRecordsOf = kind => Object.keys(localStorage)
+  .filter(key => key.startsWith(prefix + kind + ':') && isTeacherKey(key)).sort()
+  .flatMap(key => { const row = readTeacherRecord(key); return row ? [[key, row]] : []; });
 export function notebookScope(edition) {
   const year = yearKey(edition.academicYear);
   return { year: validYear(year) ? year : '', level: levelKey(edition.notebookCourse), evaluation: edition.academicEvaluation ?? '' };
@@ -102,4 +116,23 @@ export function examPassages(exam) {
       ...(exam.atlBankSource?.updatedAt && { sourceVersion: exam.atlBankSource.updatedAt }) }] : []),
     ...(exam.literatura?.texto?.trim() ? [{ latin: exam.literatura.texto, position: 'Literatura' }] : [])
   ];
+}
+
+// Keep the passages of a delivery immutable when correcting its metadata.
+export function planNotebookDelivery(next, records, newDelivery, timestamp) {
+  if (!['delivered', 'archived'].includes(next.academicStatus)) return null;
+  const previous = records.filter(([, row]) => row.documentId === next.id)
+    .sort((a, b) => b[1].recordedAt.localeCompare(a[1].recordedAt) || a[0].localeCompare(b[0]))[0];
+  const metadata = { ...notebookScope(next), status: next.academicStatus, title: next.title };
+  const passages = notebookPassages(next);
+  const differentDelivery = previous && (JSON.stringify(passages) !== JSON.stringify(previous[1].passages) ||
+    ['year', 'level', 'evaluation'].some(field => metadata[field] !== previous[1][field]));
+  if (!previous || newDelivery && differentDelivery) {
+    return [teacherKey('notebook'), {
+      ...metadata, documentId: next.id, recordedAt: timestamp, passages
+    }];
+  }
+  const [key, record] = previous;
+  const corrected = { ...record, ...metadata };
+  return JSON.stringify(corrected) === JSON.stringify(record) ? null : [key, corrected];
 }

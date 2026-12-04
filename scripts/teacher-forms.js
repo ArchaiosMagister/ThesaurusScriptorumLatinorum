@@ -1,5 +1,5 @@
 import { academicYear, evaluations, examStatuses, examTypes, levels, notebookStatuses,
-  putTeacherRecord, yearKey } from '../../teacher-records.js';
+  assertTeacherRecord, putTeacherRecord, readTeacherRecord, yearKey } from '../../teacher-records.js';
 
 export function choiceField(label, choices, current = '', empty = 'Sin especificar') {
   const select = document.createElement('select');
@@ -27,7 +27,8 @@ export function lastExamOptions() {
   catch { return {}; }
 }
 
-export function editUsage({ modal, key, record, onSaved, exam = true, remove = false }) {
+export function editUsage({ modal, key, record, onSaved, canSave, exam = true, remove = false }) {
+  const original = remove ? record : readTeacherRecord(key);
   const form = document.createElement('div');
   form.className = 'atl-notebook-metadata-form atl-teacher-usage-form';
   const title = inputField('Título del registro', record.title);
@@ -42,18 +43,26 @@ export function editUsage({ modal, key, record, onSaved, exam = true, remove = f
   const error = document.createElement('p');
   error.setAttribute('role', 'alert');
   form.append(title.label, year.label, level.label, evaluation.label, status.label);
-  if (exam) form.append(type.label, date.label);
+  if (exam) {
+    status.input.disabled = true;
+    form.append(type.label, date.label);
+  }
   form.append(error);
   const actions = [{ label: 'Cancelar' }];
   if (remove) actions.push({ label: 'Eliminar registro', onclick: () => {
     if (!window.confirm('¿Eliminar este registro del historial académico?')) return false;
-    localStorage.removeItem(key);
-    onSaved?.();
-    return true;
+    try {
+      assertTeacherRecord(key, original);
+      localStorage.removeItem(key);
+      onSaved?.();
+      return true;
+    } catch (issue) { error.textContent = issue.message; return false; }
   } });
   actions.push({ label: 'Guardar registro', primary: true, onclick: () => {
     const scope = { year: yearKey(year.input.value), level: level.input.value, evaluation: evaluation.input.value };
     try {
+      canSave?.();
+      assertTeacherRecord(key, original);
       if (!title.input.value.trim()) throw Error('Indica un título para el registro.');
       putTeacherRecord(key, { ...record, ...scope, title: title.input.value.trim(), status: status.input.value,
         ...(exam && { type: type.input.value, date: date.input.value }) });
@@ -64,7 +73,7 @@ export function editUsage({ modal, key, record, onSaved, exam = true, remove = f
       onSaved?.();
       return true;
     } catch (issue) {
-      error.textContent = 'Comprueba el curso académico, el nivel, la evaluación y la fecha. ' + issue.message;
+      error.textContent = issue.message;
       return false;
     }
   } });

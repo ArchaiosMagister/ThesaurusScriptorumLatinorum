@@ -43,6 +43,7 @@ export function teacherFilters(state, update) {
   const maxWords = inputField('Máximo de palabras', state.maxWords, 'number');
   for (const { input } of [minWords, maxWords]) { input.min = '0'; input.step = '1'; }
   const favorites = checkField('Solo favoritos', state.favorites);
+  const reservedOnly = checkField('Solo reservas activas', state.reservedOnly);
   const highlight = checkField('Resaltar construcciones verificadas en la lectura', state.highlight);
   const prepare = checkField('Preparar examen', state.prepare);
   const prepareYear = inputField('Curso académico', state.prepareYear || academicYear());
@@ -50,10 +51,12 @@ export function teacherFilters(state, update) {
   const prepareLevel = choiceField('Nivel educativo', levels, state.prepareLevel || lastExamOptions().level, 'Selecciona un nivel');
   const excludeNotebooks = checkField('Excluir textos de cuadernos', state.excludeNotebooks);
   const excludeExams = checkField('Excluir textos de exámenes', state.excludeExams);
-  const controls = { minWords, maxWords, favorites, highlight, prepare, prepareYear, prepareLevel, excludeNotebooks, excludeExams };
+  const excludeUnknown = checkField('Excluir también usos con datos académicos desconocidos', state.excludeUnknown);
+  const controls = { minWords, maxWords, favorites, reservedOnly, highlight, prepare, prepareYear, prepareLevel,
+    excludeNotebooks, excludeExams, excludeUnknown };
   const scope = node('div');
   scope.className = 'atl-bank-more-fields';
-  scope.append(prepareYear.label, prepareLevel.label, excludeNotebooks.label, excludeExams.label);
+  scope.append(prepareYear.label, prepareLevel.label, excludeNotebooks.label, excludeExams.label, excludeUnknown.label);
   const preparation = node('div');
   preparation.className = 'atl-exam-preparation';
   preparation.append(prepare.label, scope);
@@ -61,7 +64,7 @@ export function teacherFilters(state, update) {
   for (const { input } of Object.values(controls)) input.addEventListener('change', () => { refresh(); update(); });
   refresh();
   return {
-    main: [minWords.label, maxWords.label, favorites.label],
+    main: [minWords.label, maxWords.label, favorites.label, reservedOnly.label],
     highlight: highlight.label,
     exam: preparation,
     controls,
@@ -136,13 +139,65 @@ export function toggleFavorite(text) {
 export function wordCount(latin) {
   return latin.match(/[\p{L}\p{M}\p{N}]+/gu)?.length ?? 0;
 }
-export function excludeForExam(matches, scope, notebooks, exams) {
-  return matches.some(({ document }) => sameCohort(scope, document) &&
-    (document.type === 'cuaderno' && notebooks || document.type === 'examen' && exams));
+export function effectiveUsage({ document, possible }) {
+  return !possible && (document.type === 'histórico' || document.type === 'cuaderno' && document.status !== 'draft' ||
+    document.type === 'examen' && document.status !== 'prepared');
 }
+
+export function excludeForExam(matches, scope, notebooks, exams, excludeUnknown = true) {
+  return matches.some(({ document }) => {
+    const eligible = document.type === 'examen' ? exams && document.status !== 'prepared'
+      : notebooks && (document.type === 'histórico' || document.type === 'cuaderno' && document.status !== 'draft');
+    if (!eligible) return false;
+    if (sameCohort(scope, document)) return true;
+    return excludeUnknown && (!document.year || !document.level) &&
+      (!document.year || document.year === scope.year) && (!document.level || document.level === scope.level);
+  });
+}
+
+export function activeReservationIndex() {
+  const entries = teacherRecordsOf('reservation').filter(([, row]) => !row.endedAt)
+    .map(([key, row]) => ({ ...row, document: { key, title: row.title, type: 'reserva' } }));
+  return indexTextUses(entries, { variants: false });
+}
+
+export function changeReservation(text, reservations) {
+  if (!reservations.length) {
+    putTeacherRecord(teacherKey('reservation'), { title: text.title, latin: text.latin, sourceId: text.id,
+      sourceVersion: text.updatedAt, recordedAt: new Date().toISOString() });
+    return;
+  }
+  if (reservations.length > 1) throw Error('Hay varias reservas coincidentes. Finalízalas individualmente desde el historial.');
+  const key = reservations[0].document.key;
+  const row = readTeacherRecord(key);
+  if (row && !row.endedAt) putTeacherRecord(key, { ...row, endedAt: new Date().toISOString() });
+}
+
+export function usageIndicators(text, matches, reservations, open) {
+  const documents = new Set(), realizations = new Set();
+  for (const { document: doc, possible } of matches) {
+    if (possible) continue;
+    if (doc.type === 'histórico' || doc.type === 'cuaderno' && ['delivered', 'archived'].includes(doc.status)) {
+      documents.add(JSON.stringify([doc.type, doc.id]));
+    } else if (doc.type === 'examen' && doc.status === 'held') realizations.add(doc.key ?? doc.id);
+  }
+  const favorite = profileFor(text).favorite;
+  return [
+    favorite && ['★', 'Favorito'],
+    reservations.length > 0 && ['⚑', 'Reserva activa'],
+    documents.size > 0 && [documents.size + ' C', documents.size + (documents.size === 1 ? ' cuaderno' : ' cuadernos')],
+    realizations.size > 0 && [realizations.size + ' E', realizations.size === 1 ? '1 examen realizado' : realizations.size + ' exámenes realizados']
+  ].filter(Boolean).map(([compact, label]) => {
+    const indicator = button(compact, open);
+    indicator.className = 'tbtn sm atl-usage-indicator';
+    indicator.title = label;
+    indicator.setAttribute('aria-label', label + ' · Ver historial');
+    return indicator;
+  });
+}
+
 export function compareLastUse(first, second) {
-  const last = uses => uses.reduce((latest, { document }) => {
-    if (document.status === 'draft' || document.status === 'prepared') return latest;
+  const last = uses => uses.filter(effectiveUsage).reduce((latest, { document }) => {
     const date = document.date || document.recordedAt || '';
     return latest === null || date > latest ? date : latest;
   }, null);
@@ -194,8 +249,7 @@ export function showTeacherHistory({ text, matches, modal, open, updated, report
   if (!matches.some(({ document }) => document.type === 'reserva' && !document.endedAt)) {
     panel.append(button('Reservar para examen', () => {
       try {
-        putTeacherRecord(teacherKey('reservation'), { title: text.title, latin: text.latin, sourceId: text.id,
-          sourceVersion: text.updatedAt, recordedAt: new Date().toISOString() });
+        changeReservation(text, activeReservationIndex()(text));
         reader.close();
         updated(true);
       } catch (error) { report(error.message); }

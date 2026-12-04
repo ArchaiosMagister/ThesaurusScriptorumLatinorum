@@ -218,6 +218,18 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
   await notebook.getByRole('button', { name: 'Guardar datos' }).click();
   await expect(book).toContainText('Entregado');
   await capture(page, testInfo, 'cuadernos');
+
+  // Change the live document before correcting the previous delivery.
+  await page.getByRole('tab', { name: 'Banco de textos' }).click();
+  await cardAction(bank, 'Lectura breve', 'atl-card-use', 'Usar para cuaderno');
+  await notebook.getByRole('dialog', { name: 'Usar para cuaderno' }).getByRole('button', { name: 'Añadir', exact: true }).click();
+  await notebook.locator('#btnOpen').click();
+  await openActions(book, 'atl-notebook-actions');
+  await book.getByRole('button', { name: 'Renombrar y editar datos' }).click();
+  await form.getByLabel('Evaluación').selectOption('2');
+  await notebook.getByRole('button', { name: 'Guardar datos' }).click();
+  await expect(book).toContainText('Segunda');
+
   await openActions(book, 'atl-notebook-actions');
   page.once('dialog', dialog => dialog.accept());
   await book.getByRole('button', { name: 'Eliminar', exact: true }).click();
@@ -239,7 +251,7 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
   await capture(page, testInfo, 'filtros');
   await closeBankFilters(bank);
   await cardAction(bank, 'Pasaje paralelo', 'atl-card-use', 'Usar como examen');
-  await expect(exam.getByRole('listitem').filter({ hasText: /Coincidencia parcial · cuaderno «Cuaderno de otoño».*Entregado.*Mismo curso académico y nivel/ }))
+  await expect(exam.getByRole('listitem').filter({ hasText: /Coincidencia parcial · cuaderno «Cuaderno de otoño».*Entregado.*Segunda evaluación.*Mismo curso académico y nivel/ }))
     .toBeVisible({ timeout: 15000 });
 });
 
@@ -351,5 +363,171 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
       return teacher.localTeacherRecords();
     });
     expect(copied).toEqual(claims);
+
+    const profileKey = claims.find(([key]) => key.includes(':profile:'))[0];
+    const annotate = (target, key, note) => target.evaluate(async ({ key, note }) => {
+      const t = await import('./teacher-records.js');
+      t.putTeacherRecord(key, { ...t.readTeacherRecord(key), note });
+    }, { key, note });
+    await annotate(page, profileKey, 'Modificación local');
+    await annotate(second, profileKey, 'Modificación remota');
+    await sync(second);
+    await expect.poll(() => JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
+      .find(([key]) => key === profileKey)[1].note).toBe('Modificación remota');
+    await sync(page);
+    await expect(page.locator('#dropbox-conflict')).toBeVisible();
+    await expect(page.locator('#dropbox-conflict-detail')).toContainText('Un registro docente');
+    await page.locator('#dropbox-keep-remote').click();
+    await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+    await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key)).note, profileKey)).toBe('Modificación remota');
+
+    await page.evaluate(key => localStorage.removeItem(key), profileKey);
+    await sync(page);
+    await expect.poll(() => JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
+      .some(([key]) => key === profileKey)).toBe(false);
+    await Promise.all([
+      second.waitForEvent('framenavigated', frame => frame === second.mainFrame()),
+      sync(second)
+    ]);
+    await expect(second.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+    expect(await second.evaluate(key => localStorage.getItem(key), profileKey)).toBeNull();
   } finally { await device2.close(); }
+});
+
+test('las posibles variantes conservan su categoría y los usos históricos sin curso se excluyen por defecto', async ({ page }) => {
+  const { notebook, bank } = await seed(page);
+  const hits = await notebook.locator('html').evaluate(async () => {
+    const { findTextUses, indexTextUses } = await import('../../shared/text-usage.js');
+    const original = 'Iam legati montes altos transierant subito deinde lucem primam procul viderunt omnes.';
+    const variant = 'Iam legati montes altos transierant vesperi deinde lucem primam procul viderunt omnes.';
+    const entry = { latin: original, document: { type: 'histórico', id: 'legacy', title: 'Histórico' } };
+    return [findTextUses([entry], { latin: variant }), indexTextUses([entry])({ latin: variant })]
+      .map(rows => rows.map(({ possible, kind }) => ({ possible, kind })));
+  });
+  expect(hits).toEqual([[{ possible: true, kind: 'Posible variante textual' }],
+    [{ possible: true, kind: 'Posible variante textual' }]]);
+  await notebook.locator('html').evaluate(async (_, id) => {
+    const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
+    const repo = new IndexedDbCorpusRepository();
+    const { corpus, revision } = await repo.load();
+    corpus.notebooks.push({ id: 'legacy.fixture', title: 'Cuaderno anterior', textIds: [id] });
+    await repo.save(corpus, revision);
+  }, id);
+  await page.reload();
+  await openBankFilters(bank, 'origin');
+  const drawer = bank.getByRole('dialog', { name: 'Filtros' });
+  await drawer.getByRole('checkbox', { name: 'Preparar examen' }).check();
+  await drawer.getByRole('combobox', { name: 'Nivel educativo' }).selectOption('latin-ii');
+  const unknown = drawer.getByRole('checkbox', { name: 'Excluir también usos con datos académicos desconocidos' });
+  await expect(unknown).toBeChecked();
+  await closeBankFilters(bank);
+  await expect(card(bank, 'Lectura breve')).toBeVisible();
+  await expect(card(bank, 'Pasaje PAU')).toHaveCount(0);
+  await openBankFilters(bank, 'origin');
+  await unknown.uncheck();
+  await closeBankFilters(bank);
+  await expect(card(bank, 'Pasaje PAU')).toBeVisible();
+});
+
+test('la revisión pendiente bloquea el archivo, Word, PDF y el registro académico', async ({ page }) => {
+  const { exam } = await seed(page);
+  await page.getByRole('tab', { name: 'Examinator' }).click();
+  await expect(exam.locator('[data-k="texto"]')).toBeVisible();
+  const status = await exam.locator('html').evaluate(async (_, latin) => {
+    const t = await import('../../teacher-records.js');
+    const row = { year: '2026-2027', level: 'latin-ii', evaluation: '1', recordedAt: '2026-12-01T10:00:00.000Z',
+      title: 'Examen anterior', documentId: 'earlier', status: 'held', type: 'final', date: '', passages: [{ latin }] };
+    t.putTeacherRecord(t.teacherKey('exam', 'earlier'), row);
+    let saves = 0, pdfs = 0, analyses = 0;
+    window.api.saveFile = async () => { saves++; };
+    window.api.makePdf = async () => { pdfs++; };
+    window.M.ensureAnalyzed = async () => { analyses++; };
+    const field = document.querySelector('[data-k="texto"]');
+    field.focus();
+    field.value = latin;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    for (const id of ['btnSave', 'btnPdf', 'btnDocx', 'btnAcademicHistory']) document.getElementById(id).click();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    return { saves, pdfs, analyses, pending: window.M.atlReusePending(), records: t.teacherRecordsOf('exam').length };
+  }, latin);
+  expect(status).toEqual({ saves: 0, pdfs: 0, analyses: 0, pending: true, records: 1 });
+  await expect(exam.getByText(/Coincidencia exacta · examen «Examen anterior»/)).toBeVisible();
+  await exam.getByRole('button', { name: 'Volver', exact: true }).click();
+  await expect(exam.locator('[data-k="texto"]')).toHaveValue('');
+});
+
+test('una corrección de entrega conserva la instantánea y una nueva entrega conserva ambas versiones', async ({ page }) => {
+  const { notebook, bank } = await seed(page);
+  const outcome = await notebook.locator('html').evaluate(async (_, { id, latin, partial, other }) => {
+    const t = await import('../../../teacher-records.js');
+    const at = '2026-12-01T10:00:00.000Z';
+    const make = ({ level = 'Latín II', year = '2026-2027', evaluation = '1', values = [latin, other] } = {}) => ({
+      id: 'fictional-book', title: 'Cuaderno de otoño', notebookCourse: level, academicYear: year,
+      academicEvaluation: evaluation, academicStatus: 'delivered',
+      placements: values.map(text => ({ source: { sourceId: id }, text: { latin: text } }))
+    });
+    t.putTeacherRecord(...t.planNotebookDelivery(make(), [], false, at));
+    const updated = make({ level: 'Latín I', year: '2025-2026', evaluation: '2', values: [partial] });
+    const correction = t.planNotebookDelivery(updated, t.teacherRecordsOf('notebook'), false, at);
+    t.putTeacherRecord(...correction);
+    const fresh = t.planNotebookDelivery(updated, t.teacherRecordsOf('notebook'), true, '2026-12-02T10:00:00.000Z');
+    t.putTeacherRecord(...fresh);
+    return { first: correction[1], latest: fresh[1], repeated: t.planNotebookDelivery(updated, t.teacherRecordsOf('notebook'), true, at) };
+  }, { id, latin, partial, other });
+  expect(outcome.first).toMatchObject({ year: '2025-2026', level: 'latin-i', evaluation: '2',
+    passages: [{ latin }, { latin: other }] });
+  expect(outcome.latest.passages).toMatchObject([{ latin: partial }]);
+  expect(outcome.repeated).toBeNull();
+  await page.reload();
+  const indicator = article(bank, 'Pasaje PAU').getByRole('button', { name: '1 cuaderno · Ver historial' });
+  await indicator.click();
+  const history = notebook.locator('.atl-teacher-history');
+  await expect(history).toContainText('2025-2026 · Latín I · Segunda evaluación');
+  await expect(history).toContainText('Coincidencia exacta');
+  await expect(history).toContainText('Coincidencia parcial');
+});
+
+test('la tarjeta permite reservar, filtrar y finalizar una reserva', async ({ page }) => {
+  const { bank } = await seed(page);
+  await cardAction(bank, 'Pasaje PAU', 'atl-card-more', 'Reservar para examen');
+  await expect(article(bank, 'Pasaje PAU').getByRole('button', { name: 'Reserva activa · Ver historial' })).toBeVisible();
+  await openBankFilters(bank, 'characteristics');
+  await bank.getByRole('checkbox', { name: 'Solo reservas activas' }).check();
+  await closeBankFilters(bank);
+  await expect(card(bank, 'Lectura breve')).toHaveCount(0);
+  await cardAction(bank, 'Pasaje PAU', 'atl-card-more', 'Finalizar reserva');
+  await expect(card(bank, 'Pasaje PAU')).toHaveCount(0);
+});
+
+test('una copia anterior no borra registros que aún no podía contener y una cuota agotada conserva el original', async ({ page }) => {
+  await seed(page);
+  const result = await page.evaluate(async () => {
+    const backup = await import('./backup-store.js');
+    const t = await import('./teacher-records.js');
+    const { format, exportedAt, ancestors, contentHash, payload } = await backup.captureBackup({ track: false });
+    const signed = { exportedAt, ancestors, contentHash, payload };
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(signed)));
+    const sha256 = Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join('');
+    const older = await backup.readBackupFile(JSON.stringify({ format, version: 2, ...signed, sha256 }));
+    const key = t.teacherKey('profile', 'persistent');
+    const initial = { title: 'Perfil', note: 'Anotación conservada', favorite: true };
+    t.putTeacherRecord(key, initial);
+    await backup.restoreExact(older, await backup.previewExactRestore(older));
+    const nativeWrite = Storage.prototype.setItem;
+    let message;
+    try {
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key) throw new DOMException('Cuota', 'QuotaExceededError');
+        return nativeWrite.call(this, name, value);
+      };
+      t.putTeacherRecord(key, { ...initial, note: 'Nueva anotación' });
+    } catch (error) { message = error.message; }
+    finally { Storage.prototype.setItem = nativeWrite; }
+    return { row: t.readTeacherRecord(key), message };
+  });
+  expect(result).toEqual({
+    row: { title: 'Perfil', note: 'Anotación conservada', favorite: true },
+    message: 'No hay espacio para guardar el registro docente. Los registros anteriores se conservan.'
+  });
 });
