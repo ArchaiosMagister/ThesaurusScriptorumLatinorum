@@ -59,3 +59,12 @@
     .modal:not(.atl-bank-editor-modal) :is(.hbtn,.tbtn), #lib :is(.hbtn,.tbtn) { min-height: var(--atl-control-height); }
   }
 }
+
+.atl-teacher-usage-form {
+  display: grid;
+  gap: .75rem;
+}
+.atl-teacher-usage-form label {
+  display: grid;
+  gap: .25rem;
+}

@@ -1,7 +1,7 @@
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { bankTagIds } from './atl-bank-review.js';
 import { bindLatinContext } from '../../shared/latin-context-menu.js';
-import { bankTagAssignable, bankTagVisible, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, selectividadLabel, selectividadMetadata, unknownSelectividad } from './atl-bank-curriculum.js';
+import { bankTagAssignable, bankTagVisible, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, matchesInfinitive, selectividadLabel, selectividadMetadata, unknownSelectividad } from './atl-bank-curriculum.js';
 import { communitySelect } from './atl-bank-pau-editor.js';
 import { GRAMMAR_GROUP_IDS, matchesGrammarTag } from '../core/grammar-tags.js';
 import { foldLatin } from '../core/library.js';
@@ -435,7 +435,7 @@ export function appendDuplicateCards(target, pairs, sources, { kindLabel, source
 }
 
 export function openBankReader(options) {
-  const { texts, selected, catalogue, modal, edit, tag, remove, usage, pendingTags, automaticFor = () => [], difficultyFor, isProtected, onClose, onError, consultLatin, useExam, useNotebook, relatedTexts } = options;
+  const { texts, selected, catalogue, modal, edit, tag, remove, usage, pendingTags, automaticFor = () => [], difficultyFor, isProtected, onClose, onError, consultLatin, useExam, useNotebook, relatedTexts, constructions, teacherNote, verifiedSpans } = options;
   let index = texts.findIndex(text => text.id === selected.id);
   if (index < 0) return;
   const content = element('div', { className: 'atl-bank-reader' });
@@ -473,6 +473,8 @@ export function openBankReader(options) {
   automaticSection.append(element('h4', { textContent: 'Etiquetas automáticas' }), automaticTags);
   const pending = element('p', { className: 'muted' });
   const notes = element('p', { className: 'muted' });
+  const privateNote = element('p', { className: 'atl-private-note' });
+  const evidenceStatus = element('p', { className: 'muted small' });
   const glossary = element('details', { className: 'atl-source-vocabulary' });
   const dictionary = element('dl');
   glossary.append(element('summary', { textContent: 'Vocabulario de la ficha' }), dictionary);
@@ -497,7 +499,7 @@ export function openBankReader(options) {
     openBankReader({...options, texts:copies, selected:copies[0], relatedTexts:undefined, useExam:undefined, useNotebook:undefined});
   })) : null;
   if (historyButton) actions.append(historyButton);
-  content.append(tools, title, reference, exam, sourceLink, difficulty, latin, courses, tagSection, automaticSection, pending, notes, glossary, actions);
+  content.append(tools, title, reference, exam, sourceLink, difficulty, latin, evidenceStatus, courses, tagSection, automaticSection, pending, notes, privateNote, glossary, actions);
   const reader = modal('Lectura del texto', content, [{ label: 'Volver al listado' }],
     { width: 'min(760px, 96vw)', onClose });
   if (consultLatin) {
@@ -530,11 +532,19 @@ export function openBankReader(options) {
         .map(mark => ({ ...mark, kind: 'morph-underline' })),
       ...(text.facsimileBold ?? []).map(mark => ({ ...mark, kind: 'facsimile-bold' }))
     ];
+    const evidence = constructions?.tags?.length ? [...(text.grammaticalSpans ?? []), ...(verifiedSpans?.(text) ?? [])].filter(span =>
+      !span.reviewRequired && text.latin.slice(span.startUtf16, span.endUtf16) === span.exact &&
+      constructions.tags.some(id => id === infinitiveId ? matchesInfinitive(span.tagIds, constructions.time, constructions.voice) :
+        span.tagIds.some(tag => matchesGrammarTag(tag, id, catalogue)))) : [];
+    marks.push(...evidence.map(span => ({ ...span, kind: 'verified-highlight' })));
+    evidenceStatus.hidden = !constructions?.tags?.length;
+    evidenceStatus.textContent = evidence.length ? 'Fragmentos verificados resaltados.' : 'La ficha carece de fragmentos verificados para estas construcciones.';
     latin.replaceChildren(...markedLatinRuns(text.latin, marks).map(run => {
-      if (!run.underline && !run.roman && !run.bold) return document.createTextNode(run.text);
-      const part = element(run.bold ? 'strong' : run.underline ? 'u' : 'span', { textContent: run.text });
+      if (!run.highlight && !run.underline && !run.roman && !run.bold) return document.createTextNode(run.text);
+      const part = element(run.highlight ? 'mark' : run.bold ? 'strong' : run.underline ? 'u' : 'span', { textContent: run.text });
       if (run.roman) part.classList.add('edition-roman');
-      if (run.bold && run.underline) part.style.textDecoration = 'underline';
+      if (run.underline && (run.bold || run.highlight)) part.style.textDecoration = 'underline';
+      if (run.highlight && run.bold) part.style.fontWeight = 'bold';
       return part;
     }));
     tags.replaceChildren();
@@ -561,6 +571,9 @@ export function openBankReader(options) {
     pending.hidden = !proposals.length;
     notes.textContent = text.notes ?? '';
     notes.hidden = !text.notes;
+    const annotation = teacherNote?.(text);
+    privateNote.hidden = !annotation;
+    privateNote.textContent = annotation ? 'Anotación privada · ' + annotation : '';
     const entries = sourceVocabulary(text);
     glossary.hidden = !entries.length;
     dictionary.replaceChildren(...entries.flatMap(entry => [

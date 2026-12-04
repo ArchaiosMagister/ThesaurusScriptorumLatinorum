@@ -1986,3 +1986,20 @@
   #editor .atl-bank [data-phase-one] .atl-search-toolbar { grid-template-columns: minmax(0, 1fr); }
   .atl-bank-display { justify-self: end; }
 }
+
+.atl-teacher-history > label,
+.atl-teacher-history textarea {
+  display: block;
+  width: 100%;
+}
+.atl-teacher-history li + li {
+  margin-block-start: .5rem;
+}
+.atl-private-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.atl-reader-latin mark {
+  background: #ffe6a4;
+  color: #24201b;
+}

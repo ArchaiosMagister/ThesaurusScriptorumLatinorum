@@ -220,7 +220,8 @@ export function recoverQuarterlyNotebook(initialData, book, compileProgram) {
     const title = item.text?.title ?? text?.title ?? id ?? 'Ficha sin identificador';
     const position = storedQuarterlyPosition(item);
     let reason;
-    if (!text || data.unavailable?.has(id)) reason = 'Ficha eliminada o con latín modificado en el banco actual.';
+    if (data.reservedIds?.has(id)) reason = 'Ficha reservada para examen.';
+    else if (!text || data.unavailable?.has(id)) reason = 'Ficha eliminada o con latín modificado en el banco actual.';
     else if (text.latin !== item.text?.latin) reason = 'El latín no coincide con el texto auditado.';
     else if (!position) reason = 'Ubicación curricular incompatible.';
     else {

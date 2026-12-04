@@ -1,3 +1,4 @@
+import { isTeacherKey, localTeacherRecords, validateTeacherRow } from './teacher-records.js';
 import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
 import { projectPauEditor, restorePauRows, restorePauJournal } from './pau-corpus-policy.js';
@@ -89,7 +90,7 @@ function validateQuarterlyPreference(value) {
 }
 function safeLocal(key) {
   const prefix = 'atl-v1:examinator.';
-  return key === pauProgressKey || isTemplateKey(key) || isQuarterlyKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
+  return isTeacherKey(key) || key === pauProgressKey || isTemplateKey(key) || isQuarterlyKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
 }
 
 const request = req => new Promise((resolve, reject) => {
@@ -204,6 +205,7 @@ function validateData(data) {
   }
   for (const [key, val] of Object.entries(data.preferences)) {
     if (!safeLocal(key) || typeof val !== 'string') throw new Error('Preferencia ajena a esta copia.');
+    if (isTeacherKey(key)) validateTeacherRow(key, JSON.parse(val));
     if (isTemplateKey(key)) validateTemplate(JSON.parse(val));
     if (key === pauProgressKey) validatePauProgress(JSON.parse(val));
     if (isQuarterlyKey(key)) validateQuarterlyPreference(val);
@@ -608,9 +610,10 @@ export async function readSyncData() {
   const rows = Object.fromEntries(await Promise.all(syncNames.map(async name => [name, await readDatabase(name)])));
   rows.bankReviews = localBankDecisions();
   rows.templates = localTemplates();
+  rows.teacher = localTeacherRecords();
   rows.pauProgress = readPauProgress(localStorage, syncPauTexts(rows));
   return { data: { ...scopedSync(rows), ...(rows.bankReviews.length && { bankReviews: rows.bankReviews }),
-    ...(rows.templates.length && { templates: rows.templates }) }, rows };
+    ...(rows.templates.length && { templates: rows.templates }), teacher: rows.teacher }, rows };
 }
 
 export function validateSyncData(data) {
@@ -634,7 +637,12 @@ export function validateSyncData(data) {
   if (!Array.isArray(templates) || new Set(templates.map(row => row?.[0])).size !== templates.length ||
       templates.some(row => !Array.isArray(row) || row.length !== 2 || !isTemplateKey(row[0])))
     throw Error('Las plantillas de Dropbox no son válidas.');
-  return { ...scopedSync(rows), ...(reviews.length && { bankReviews: reviews.map(([key, review]) => [key, bankDecisions(review)]) }),
+  const teacher = data.teacher ?? [];
+  if (!Array.isArray(teacher) || new Set(teacher.map(row => row?.[0])).size !== teacher.length ||
+      teacher.some(row => !Array.isArray(row) || row.length !== 2))
+    throw Error('El historial docente de Dropbox no es válido.');
+  for (const [key, record] of teacher) validateTeacherRow(key, record);
+  return { ...scopedSync(rows), ...(Object.hasOwn(data, 'teacher') && { teacher }), ...(reviews.length && { bankReviews: reviews.map(([key, review]) => [key, bankDecisions(review)]) }),
     ...(templates.length && { templates: templates.map(([key, value]) => [key, validateTemplate(value)]) }) };
 }
 
@@ -696,7 +704,7 @@ export function syncTargetRows(data, before) {
   }
   const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, restorePauJournal(
     restorePauRows(data.editor[name], before[name], {validate: validateCorpus, equal}),before[name])]));
-  return { ...editor, bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], pauProgress: data.pauProgress ?? [], [archiveName]: {
+  return { ...editor, teacher: data.teacher ?? before.teacher ?? [], bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], pauProgress: data.pauProgress ?? [], [archiveName]: {
     exams: [...combined.values()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   } };
 }
@@ -722,6 +730,18 @@ export async function applySyncData(data, before) {
     writePauProgress(localStorage, after.pauProgress);
     const newProgress = localStorage.getItem(pauProgressKey);
     if (previousProgress !== newProgress) savedPreferences.push([pauProgressKey, previousProgress, newProgress]);
+    if (!equal(localTeacherRecords(), before.teacher ?? []))
+      throw Error('Los datos docentes cambiaron durante la sincronización.');
+    const beforeTeacher = new Map(before.teacher ?? []);
+    const afterTeacher = new Map(after.teacher);
+    for (const key of new Set([...beforeTeacher.keys(), ...afterTeacher.keys()])) {
+      if (equal(beforeTeacher.get(key), afterTeacher.get(key))) continue;
+      const original = localStorage.getItem(key);
+      const value = afterTeacher.has(key) ? JSON.stringify(afterTeacher.get(key)) : null;
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+      savedPreferences.push([key, original, value]);
+    }
     const beforeTemplates = new Map(before.templates ?? []);
     const afterTemplates = new Map(after.templates);
     for (const key of new Set([...beforeTemplates.keys(), ...afterTemplates.keys()])) {

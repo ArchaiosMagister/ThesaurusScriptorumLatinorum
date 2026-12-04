@@ -1,5 +1,5 @@
 import { quarterlyAuthor } from './quarterly-readings.js';
-import { sha256 } from './ratified-data.js';
+import { present, sha256 } from './ratified-data.js';
 import { applyR29DocumentaryCorrection, assertR29DocumentaryCoverage } from './r29-documentary.js';
 
 export function bankProvenance(text, auditedPau = false) {
@@ -66,6 +66,22 @@ export function isExactAuditedWitness(data,text) {
   const canonical=data?.texts.get(text.id);
   return Boolean(canonical && canonical.latin===text.latin);
 }
+// Reader-only projection of the anchors the audit confirmed on this exact witness.
+export function auditedReadingSpans(data, text) {
+  if (!isExactAuditedWitness(data, text)) return [];
+  const annotation = data.annotations.get(text.id);
+  return Object.entries(annotation?.featureStates ?? {}).flatMap(([concept, feature]) => {
+    if (feature.state !== present) return [];
+    return (feature.evidence?.[feature.state] ?? []).flatMap(id => {
+      const row = data.records.get(id);
+      if (row?.anchor.id !== text.id || row.state !== feature.state || !row.features.includes(concept)) return [];
+      const { startUtf16, endUtf16, exact } = row.anchor;
+      if (text.latin.slice(startUtf16, endUtf16) !== exact) return [];
+      return [{ startUtf16, endUtf16, exact, tagIds: [ratifiedTag(concept)] }];
+    });
+  });
+}
+
 export function projectAuditedTags(text, canonical) {
   const exact=Boolean(canonical && canonical.latin===text.latin);
   const date = r29ConsularDates.get(text.id);
