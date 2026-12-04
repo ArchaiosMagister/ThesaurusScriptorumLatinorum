@@ -60,7 +60,7 @@ export function integrateNotebook(source) {
     error.setAttribute('role', 'alert');
     content.append(error);
     let saving = false;
-    const modal = M.modal('Datos de «' + edition.title + '»', content, [
+    M.modal('Datos de «' + edition.title + '»', content, [
         { label: 'Cancelar' },
         { label: 'Guardar datos', primary: true, onclick: async () => {
             if (saving) return false;
@@ -82,7 +82,8 @@ export function integrateNotebook(source) {
                 return false;
             } finally { saving = false; }
         }}
-    ]);
+    ], { noFocus: true });
+    content.querySelector('input')?.focus({ preventScroll: true });
 }
 function renderHome() {`);
 
