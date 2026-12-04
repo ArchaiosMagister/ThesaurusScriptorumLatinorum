@@ -75,7 +75,7 @@ test('DOCX produce un paquete OOXML legible, con fuentes y número de páginas',
   assert.match(xml,/w:w="11906" w:h="16838"/);
   assert.match(xml,/w:footer="709"/);
   assert.match(entries.get('word/styles.xml')!,/w:line="273" w:lineRule="exact"/);
-  assert.match(xml,/w:line="312" w:lineRule="exact"/);
+  assert.match(xml,/w:line="297" w:lineRule="auto"/);
   assert.match(xml,/w:after="60"/);
   assert.match(xml,/<w:tblW w:w="\d+" w:type="dxa"\/>/);
   assert.match(xml,/<w:tblGrid><w:gridCol w:w="\d+"\/><\/w:tblGrid>/);
@@ -84,6 +84,17 @@ test('DOCX produce un paquete OOXML legible, con fuentes y número de páginas',
   assert.match(entries.get('word/footer1.xml')!,/NUMPAGES/);
   assert.match(entries.get('word/footer1.xml')!,/PAGE/);
   assert.equal((xml.match(/w:pageBreakBefore/g)??[]).length,0);
+});
+test('Word separa el interlineado latino de los espacios del encabezado y del pasaje',()=>{
+  const base=fixture(), spaced=structuredClone(base);
+  spaced.format.lineSpacingPt+=10;
+  const xml=(edition:typeof base)=>files(createNotebookDocx(edition)).get('word/document.xml')!;
+  const paragraphs=(edition:typeof base)=>xml(edition).match(/<w:p>[\s\S]*?<\/w:p>/g)!;
+  const before=paragraphs(base),after=paragraphs(spaced);
+  assert.deepEqual(after.slice(0,2),before.slice(0,2));
+  assert.match(before[2]!,/w:after="60" w:line="297" w:lineRule="auto"/);
+  assert.match(after[2]!,/w:after="60" w:line="488" w:lineRule="auto"/);
+  assert.equal(after[2]!.replace('w:line="488"','w:line="297"'),before[2]);
 });
 test('Word imprime prefijos generados en minúscula y respeta los manuales',()=>{
   const edition=fixture(),placement=edition.placements[0]!;

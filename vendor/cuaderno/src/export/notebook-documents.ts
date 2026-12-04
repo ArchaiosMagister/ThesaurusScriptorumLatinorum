@@ -5,7 +5,7 @@
  */
 import {formattedVocabularyMeaning} from '../core/vocabulary-format.js';
 import {vocabularySortKey} from '../core/vocabulary-preferences.js';
-import {extraLatinSpacingPt} from '../core/latin-spacing.js';
+import {DEFAULT_EXTRA_LATIN_SPACING_PT,latinNaturalLineHeightPt} from '../core/latin-spacing.js';
 import type { NotebookEditionV1, TextPlacementV1, QuestionV1, PageFormatV1, NotebookCoverV1 } from '../core/edition-model.js';
 import { validateEdition, checkEditionReadiness } from '../core/edition-validation.js';
 import { questionDisplayText } from '../core/edition-operations.js';
@@ -22,7 +22,7 @@ function esc(value:string):string {
 const twips=(points:number)=>Math.round(points*20);
 const attrs=(x:Record<string,string|number>)=>Object.entries(x).map(([k,v])=>' '+k+'="'+esc(String(v))+'"').join('');
 function paraProps(options:{
-  align?:'center'|'left'|'both';before?:number;after?:number;linePt?:number;
+  align?:'center'|'left'|'both';before?:number;after?:number;linePt?:number;lineMultiple?:number;
   keepNext?:boolean;keepLines?:boolean;pageBreak?:boolean;left?:number;hanging?:number;
   topBorder?:boolean;bottomBorder?:boolean;
 }={}):string {
@@ -39,11 +39,12 @@ function paraProps(options:{
     }
     s+='</w:pBdr>';
   }
-  if(options.before!==undefined||options.after!==undefined||options.linePt!==undefined){
+  if(options.before!==undefined||options.after!==undefined||options.linePt!==undefined||options.lineMultiple!==undefined){
     const a:Record<string,string|number>={};
     if(options.before!==undefined)a['w:before']=twips(options.before);
     if(options.after!==undefined)a['w:after']=twips(options.after);
-    if(options.linePt!==undefined){a['w:line']=twips(options.linePt);a['w:lineRule']='exact';}
+    if(options.lineMultiple!==undefined){a['w:line']=Math.round(options.lineMultiple*240);a['w:lineRule']='auto';}
+    else if(options.linePt!==undefined){a['w:line']=twips(options.linePt);a['w:lineRule']='exact';}
     s+='<w:spacing'+attrs(a)+'/>';
   }
   if(options.left!==undefined||options.hanging!==undefined)
@@ -85,9 +86,10 @@ function latin(p:TextPlacementV1,f:PageFormatV1):string{
     cursor=mark.endUtf16;
   }
   body+=latinRun(source,cursor,source.length,true);
-  // Espacio posterior del pasaje igual al interlineado adicional (3 pt por defecto),
-  // sin la antigua separación artificial de 6 em.
-  return '<w:p>'+paraProps({align:'both',after:extraLatinSpacingPt(f.fontSizePt,f.lineSpacingPt),linePt:f.lineSpacingPt})+body+'</w:p>';
+  // El interlineado proporcional mantiene el arranque en la primera línea
+  // tipográfica y distribuye el espacio adicional entre líneas del pasaje.
+  const lineMultiple=f.lineSpacingPt/latinNaturalLineHeightPt(f.fontSizePt);
+  return '<w:p>'+paraProps({align:'both',after:DEFAULT_EXTRA_LATIN_SPACING_PT,lineMultiple})+body+'</w:p>';
 }
 function vocabulary(p:TextPlacementV1,f:PageFormatV1):string{
   const rows=p.vocabulary.filter(v=>v.included).sort((a,b)=>
