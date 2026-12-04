@@ -337,7 +337,11 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
       documentId: 'notebook-1', status: 'delivered' });
     return t.localTeacherRecords();
   }, { id, latin });
-  const sync = target => target.locator('#app-dropbox-sync').evaluate(button => button.click());
+  const sync = async target => {
+    const button = target.locator('#app-dropbox-sync');
+    await expect(button).toBeEnabled({ timeout: 15000 });
+    await button.evaluate(control => control.click());
+  };
   await sync(page);
   await expect.poll(() => {
     const data = files.get('/thesaurus-sync-v1.json');
@@ -352,7 +356,7 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await second.goto(new URL(path, page.url()).href);
     await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
     await Promise.all([
-      second.waitForEvent('framenavigated', frame => frame === second.mainFrame()),
+      second.waitForEvent('framenavigated', { predicate: frame => frame === second.mainFrame(), timeout: 15000 }),
       sync(second)
     ]);
     await expect(second.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
@@ -392,7 +396,7 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await expect.poll(() => JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
       .some(([key]) => key === profileKey)).toBe(false);
     await Promise.all([
-      second.waitForEvent('framenavigated', frame => frame === second.mainFrame()),
+      second.waitForEvent('framenavigated', { predicate: frame => frame === second.mainFrame(), timeout: 15000 }),
       sync(second)
     ]);
     await expect(second.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
