@@ -111,7 +111,33 @@ export function integrateNotebookWorkflow(source) {
 }
 
 export function integrateEditionSourceRefresh(source) {
-  return replaceOnce(source, '    function menuText(panel, p) {', `    async function refreshPlacementSource(placementId) {
+  source = "import { bibliographyOfText, recoverNotebookBibliography } from '../core/pau-bibliography.js';\n" + source;
+  return replaceOnce(source, '    function menuText(panel, p) {', `    async function restoreNotebookBibliography() {
+        try {
+            if (!await flush() || !draft || !options.findCorpusSources) return;
+            const edition = draft;
+            const texts = await options.findCorpusSources();
+            if (draft !== edition) throw new Error('El cuaderno cambió. Vuelve a intentarlo.');
+            const { placements, count } = recoverNotebookBibliography(edition, texts);
+            if (!count) {
+                setMessage('No hay bibliografía adicional verificable en las fichas del banco.');
+                return;
+            }
+            if (!window.confirm('¿Completar los campos bibliográficos vacíos de ' + count + ' texto(s)? No se cambiarán el latín, el título, las preguntas ni los datos bibliográficos ya escritos.')) return;
+            const updated = validateEdition({ ...edition, placements, updatedAt: now() });
+            draft = updated;
+            academics.clear();
+            vocabPreview = null;
+            exportReview = null;
+            const saved = await flush();
+            paint();
+            if (saved) setMessage('Bibliografía recuperada en ' + count + ' texto(s).');
+        } catch (error) {
+            setMessage('No se ha recuperado la bibliografía: ' + (error.message || String(error)), true);
+        }
+    }
+
+    async function refreshPlacementSource(placementId) {
         try {
             if (!await flush() || !draft || !options.findCorpusSource) return;
             const edition = draft;
@@ -119,8 +145,6 @@ export function integrateEditionSourceRefresh(source) {
             if (!placement || placement.id !== placementId || !placement.source.sourceId) return;
             const source = await options.findCorpusSource(placement.source.sourceId);
             if (!source) throw new Error('La ficha ya no está en el banco. El cuaderno conserva su copia.');
-            if (draft !== edition || selection()?.id !== placementId) throw new Error('El cuaderno cambió. Vuelve a intentarlo.');
-            const { bibliographyOfText } = await import('../core/pau-bibliography.js');
             if (draft !== edition || selection()?.id !== placementId) throw new Error('El cuaderno cambió. Vuelve a intentarlo.');
             const fields = Object.entries({ latin: source.latin, ...bibliographyOfText(source) })
                 .filter(([key, value]) => placement.text[key] !== value);

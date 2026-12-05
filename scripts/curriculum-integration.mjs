@@ -41,7 +41,7 @@ export function integrateCurriculumComposer(source) {
                 const place = placementFromCorpus({ ...text, tagIds: placementTags }, freshId('place'), at, () => freshId('item'));
                 const doc = text.teacherDocx;
                 const content = doc ? applyParsedTeacherDocx(place, { ...doc, title: text.title, latin: text.latin,
-                    author: text.source.author, work: text.source.work, reference: text.source.reference }, () => freshId('item')) : place;
+                    author: place.text.author, work: place.text.work, reference: place.text.reference }, () => freshId('item')) : place;
                 return { ...content, period, curriculumBlock, literaryForm: text.literaryForm, ...(displayTitle && { text: { ...content.text, title: displayTitle } }) };
             });
             const edition = createEdition({ id, legacyNotebookId: null, title: title.trim(), timestamp: at, placements });

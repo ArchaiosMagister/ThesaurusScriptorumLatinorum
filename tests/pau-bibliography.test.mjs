@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bibliographyOfText } from '../scripts/pau-bibliography.js';
+import { bibliographyOfText, recoverNotebookBibliography } from '../scripts/pau-bibliography.js';
 
 test('la atribución oficial del banco prevalece sobre la copia documental', () => {
   const text = {
@@ -43,4 +43,22 @@ test('no modifica la ficha original ni sus metadatos PAU', () => {
   assert.equal(result.work, 'Breviario');
   assert.equal(original.source.author, null);
   assert.equal(original.source.work, '  Breviario ');
+});
+
+test('restaura bibliografía de cuadernos existentes sin alterar sus ediciones ni su secuencia', () => {
+  const source = { id: 'pau.test', latin: 'Roma est.', source: { author: 'Eutropio', work: null, reference: 'I 1' },
+    teacherDocx: { work: 'Breviarium' } };
+  const placement = { id: 'p1', period: 'trimestre-1', curriculumBlock: 1, source: { kind: 'corpus', sourceId: source.id },
+    text: { title: 'Título docente · Selectividad', latin: source.latin, author: 'Autor editado', work: null, reference: null, markup: [] },
+    questions: [{ id: 'q1' }], vocabulary: [{ id: 'v1' }] };
+  const changedLatin = { ...placement, id: 'p2', text: { ...placement.text, latin: 'Roma magna est.' } };
+  const manual = { ...placement, id: 'p3', source: { kind: 'manual', sourceId: null } };
+  const edition = { curriculumProgram: 'programa', placements: [placement, changedLatin, manual] };
+  const result = recoverNotebookBibliography(edition, [source]);
+  assert.equal(result.count, 1);
+  assert.deepEqual(result.placements[0], { ...placement, text: { ...placement.text, work: 'Breviarium', reference: 'I 1' } });
+  assert.equal(result.placements[1], changedLatin);
+  assert.equal(result.placements[2], manual);
+  assert.equal(edition.placements[0].text.work, null);
+  assert.equal(recoverNotebookBibliography({ ...edition, placements: result.placements }, [source]).count, 0);
 });

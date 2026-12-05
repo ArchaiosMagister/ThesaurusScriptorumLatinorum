@@ -69,6 +69,10 @@ export function simplifyNotebookOrganization(source) {
   source = source.slice(0, start) + `        const e = draft, experimental = Boolean(options.onAnalyzeVocabulary);
         const principal = node('section', 'card atl-organize-main');
         principal.append(node('h3', '', 'Organizar cuaderno'));
+        if (options.findCorpusSources && e.placements.some(p => p.source.kind === 'corpus' &&
+            p.source.sourceId && [p.text.author, p.text.work, p.text.reference].some(value => !value?.trim()))) {
+            principal.append(action('Recuperar bibliografía del banco', restoreNotebookBibliography, 'tbtn'));
+        }
         principal.append(textField('Título del cuaderno', e.title, value => {
             apply((edition, at) => validateEdition({ ...edition, title: value, updatedAt: at }));
         }));
