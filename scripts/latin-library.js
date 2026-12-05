@@ -1,3 +1,4 @@
+import { resolveBibliography } from '../cuaderno-integrado/core/bibliographic-authority.js';
 import { convertTei } from './perseus-tei.js';
 import { parseExaminatorCatalogue, originalWorkUrl, convertPerseusXml } from '../cuaderno-integrado/core/examinator-library.js';
 import { DownloadedWorksRepository } from '../cuaderno-integrado/storage/downloaded-works.js';
@@ -57,9 +58,16 @@ async function catalog() {
   const local = new Set(cached);
   const old = new Set(oldKeys);
   return entries.map((entry, i) => ({
-    ...entry, i, builtin: Boolean(entry.file),
+    ...entry, ...displayWork(entry), i, builtin: Boolean(entry.file),
     have: Boolean(entry.file || local.has(entry.urn) || old.has(legacyKey(entry.urn)))
   }));
+}
+
+function displayWork(entry) {
+  const originalAuthor = entry.originalAuthor ?? entry.author;
+  const originalLatin = entry.originalLatin ?? entry.latin;
+  const bib = resolveBibliography({ author: originalAuthor, work: originalLatin });
+  return { ...entry, originalAuthor, originalLatin, author: bib.author.label, latin: bib.work ?? originalLatin, bibliographySearch: bib.search };
 }
 
 function emit(event, detail) {
@@ -70,8 +78,9 @@ async function download(chosen) {
   const { catalogue } = await loadMetadata();
   const errors = [];
   let done = 0;
-  for (const entry of chosen) {
+  for (let entry of chosen) {
     try {
+      entry = { ...entry, author: entry.originalAuthor ?? entry.author, latin: entry.originalLatin ?? entry.latin };
       const source = originalWorkUrl(catalogue, entry);
       const response = await fetch(source, { signal: AbortSignal.timeout(180_000) });
       if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -107,11 +116,11 @@ export const latinLibrary = {
     if (method === 'work') {
       const { entries } = await loadMetadata();
       const entry = entries.find(work => work.urn === args.urn);
-      if (entry?.file) return json(entry.file);
+      if (entry?.file) return displayWork(await json(entry.file));
       const downloaded = entry && await downloads.get(entry.urn);
-      if (downloaded) return downloaded;
+      if (downloaded) return displayWork(downloaded);
       const saved = entry && await legacy(store => store.get(legacyKey(entry.urn)));
-      if (saved) return JSON.parse(saved);
+      if (saved) return displayWork(JSON.parse(saved));
       throw new Error('Primero descarga esta obra desde la biblioteca.');
     }
     const entries = await catalog();

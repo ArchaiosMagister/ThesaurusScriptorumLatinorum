@@ -1,3 +1,4 @@
+import { authorityOfText, bibliographyLabel, bibliographySearch, exportBibliography } from '../cuaderno-integrado/core/bibliographic-authority.js';
 import * as latinContext from './js/atl-exam-context.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
 import { foldLatin } from '../cuaderno-integrado/core/library.js';
@@ -16,6 +17,7 @@ import { academicYear, examPassages, teacherKey, teacherRecordsOf } from '../../
 import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
+exam.atlExportBibliography = exportBibliography;
 let reviewing = false;
 const unreviewed = new Map();
 const passageState = current => JSON.stringify(examPassages(current));
@@ -103,9 +105,10 @@ async function loadBank() {
 }
 
 function sourceData(text) {
+  const bib = authorityOfText(text);
   return {
-    urn: '', text: text.latin, author: text.source?.author?.trim() || text.teacherDocx?.author?.trim() || '',
-    obra: text.source?.work?.trim() || text.teacherDocx?.work?.trim() || '', cita: text.source?.reference?.trim() || text.teacherDocx?.reference?.trim() || '',
+    urn: '', text: text.latin, author: bib.author.kind === 'uncredited' ? '' : bib.author.label,
+    obra: bib.work ?? '', cita: bib.reference ?? '',
     bank: { id: text.id, updatedAt: text.updatedAt, title: text.title,
       underlines: text.teacherDocx?.pauCv ? [] : text.editorialUnderlines ?? text.teacherDocx?.underlines ?? [],
       ...(text.teacherDocx?.pauCv ? { pau: text.teacherDocx } : {}),
@@ -294,12 +297,12 @@ document.addEventListener('click', async event => {
     panel.append(search, status, list);
     const picker = exam.modal('Banco de textos', panel, [{ label: 'Cerrar' }]);
     const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
-    const groups = groupPauDuplicates(corpus.texts, pauCvIdentity);
+    const groups = corpus.groups ?? groupPauDuplicates(corpus.texts, pauCvIdentity);
     const entries = groups.active.map(text => ({
       text,
       key: foldLatin((groups.membersById.get(text.id) ?? [text]).flatMap(item =>
-        [item.title, item.latin, item.source.author, item.source.work, item.source.reference, selectividadLabel(item)]).join(' '))
-    })).sort((a, b) => compare(a.text.source.author, b.text.source.author) || compare(a.text.title, b.text.title));
+        [item.title, item.latin, bibliographySearch(item), selectividadLabel(item)]).join(' '))
+    })).sort((a, b) => compare(authorityOfText(a.text).author.label, authorityOfText(b.text).author.label) || compare(a.text.title, b.text.title));
     let limit = 50;
 
     function showResults() {
@@ -314,7 +317,7 @@ document.addEventListener('click', async event => {
         const title = document.createElement('strong');
         title.textContent = text.title;
         const reference = document.createElement('span');
-        reference.textContent = [text.source.author, text.source.work, text.source.reference].filter(Boolean).join(' · ');
+        reference.textContent = bibliographyLabel(text);
         const excerpt = document.createElement('i');
         excerpt.textContent = text.latin.length > 160 ? text.latin.slice(0, 160) + '…' : text.latin;
         row.append(title);

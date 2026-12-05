@@ -27,7 +27,7 @@ export function quarterlySolverInput(data) {
     }])),
     placements: new Map([...data.placements].map(([id, rows]) => [id, rows.filter(row => row.status === 'admitido_en_modelo').map(({ slot, status }) => ({ slot, status }))])),
     pairs: data.pairs, targets: data.targets, background: data.background,
-    readingAuthors: data.readingAuthors,
+    readingAuthors: data.readingAuthors, legacyReadingAuthors: data.legacyReadingAuthors,
     readingDifficulty: data.configuration.difficultyProgression && new Map([...data.readingDifficulty].map(([id, { level }]) => [id, { level }])),
     configuration: { origins: data.configuration.origins, rescue: data.configuration.rescue, scope: data.configuration.scope,
       difficultyProgression: data.configuration.difficultyProgression },
@@ -43,6 +43,21 @@ export function quarterlyGuideSources(data, allowPoetry) {
     const position = quarterlyPositions(data, id)[0];
     return position ? [{ id, position }] : [];
   });
+}
+
+// Each eligible witness is counted once per term, including PAU in rescue mode.
+export function quarterlyAuthorAvailability(data, allowPoetry) {
+  const counts = data.termSettings.map(() => new Map());
+  for (const [id, text] of data.texts) {
+    if (!permitsLiteraryForm(text, allowPoetry) || !originAllowed(data, id, data.configuration.rescue)) continue;
+    const terms = new Set(quarterlyPositions(data, id).map(([term]) => term));
+    const author = data.readingAuthors.get(id);
+    for (const term of terms) {
+      const row = counts[term - 1];
+      row.set(author, (row.get(author) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
 
 export function quarterlyAvailability(data, allowPoetry) {

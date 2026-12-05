@@ -351,3 +351,23 @@ test('la importación puede conservar pasajes coincidentes con identificadores d
   const duplicateId = upsertText(emptyCorpus(), { ...draft, title: 'Ficha discrepante' }, 'doc.existente', date);
   assert.equal(simulate(duplicateId, { allowPassageMatches: true }).conflicts.length, 1);
 });
+
+test('incorporar una ficha conserva su referencia documental y exporta la bibliografía y procedencia PAU', async () => {
+  const { placementFromCorpus, createEdition } = await import('../dist/modulos/cuaderno-integrado/core/edition-factory.js');
+  const { createNotebookDocx } = await import('../dist/modulos/cuaderno-integrado/export/notebook-documents.js');
+  const timestamp = '2026-12-05T00:00:00.000Z';
+  let seq = 0;
+  const nextId = () => 'item.' + ++seq;
+  const text = { id: 'pau.fixture', title: 'Caso PAU', latin: 'Roma est.', tagIds: [],
+    source: { author: null, work: null, reference: null },
+    teacherDocx: { author: 'Caes.', work: 'Guerra de las Galias', reference: 'I, 1', underlines: [] },
+    selectividad: { year: 2026, community: 'Aragón', session: 'Ordinaria', model: 'Examen oficial' } };
+  const placement = placementFromCorpus(text, 'place.1', timestamp, nextId);
+  const edition = createEdition({ id: 'ed.1', legacyNotebookId: null, title: 'Caso PAU', timestamp, placements: [placement] });
+  assert.equal(edition.placements[0].text.author, 'Caes.');
+  assert.equal(edition.placements[0].text.work, 'Guerra de las Galias');
+  assert.match(edition.placements[0].pauSource, /2026.*Aragón/);
+  const word = new TextDecoder().decode(createNotebookDocx(edition));
+  for (const expected of [/César/, /De bello Gallico/, /I, 1/, /Selectividad.*Aragón/])
+    assert.match(word, expected);
+});

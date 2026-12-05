@@ -1,7 +1,7 @@
 import * as releaseConfig from './ratified-release-config.js';
 const { releaseSha256: bundledSha256 } = releaseConfig;
 import { WorkspaceRepository } from '../storage/workspace-repository.js';
-import { sha256, validateRatifiedPackage, r29ProjectionHashes } from './ratified-data.js';
+import { sha256, validateRatifiedPackage, r29ProjectionHashes, r30SealFormat } from './ratified-data.js';
 import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade, assertOfficialWitnesses, verifiedR29FactoryVariants } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
@@ -10,10 +10,11 @@ import { ratifiedJournalKey, r30JournalSchema, ratifiedJournalLimit, validateRat
 let load;
 const privateSha = r29ProjectionHashes.local;
 export const legacyAuditSha = '59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe';
-export const supportsHistoricalAudit = Boolean(releaseConfig.r29Scope);
+export const immutablePublicBank = releaseConfig.productionSeal?.format === r30SealFormat;
+export const supportsHistoricalAudit = Boolean(releaseConfig.r29Scope) || immutablePublicBank;
 const privateCacheName = 'scrinium-private-audit-r29:' + new URL('../../../',import.meta.url).href;
 const auditRequest = digest => new Request(new URL('./local-audit-'+digest+'.json',import.meta.url));
-export const supportsPrivateAudit = releaseConfig.r29Scope === 'public-pau';
+export const supportsPrivateAudit = releaseConfig.r29Scope === 'public-pau' || immutablePublicBank;
 
 async function decodeRelease(bytes, releaseSha256, scope, seal) {
   if (await sha256(bytes) !== releaseSha256) throw Error('La huella del banco ratificado no coincide.');
@@ -23,7 +24,9 @@ async function decodeRelease(bytes, releaseSha256, scope, seal) {
     throw Error('Alcance R29 incompatible.');
   const data = await validateRatifiedPackage(bundle, seal);
   const seed = validateCorpus(prepareLocalSeed(data, bundle.exchange));
-  return { data: {...data, auditReleaseSha256:releaseSha256,texts:new Map(seed.texts.map(t=>[t.id,t]))},seed,releaseSha256,scope };
+  const commonOptions = data.r30Scope ? bundle.commonOptions : undefined;
+  return { data: { ...data, auditReleaseSha256:releaseSha256, texts:new Map(seed.texts.map(t=>[t.id,t])) },
+    seed, releaseSha256, scope: data.r30Scope ?? scope, ...(commonOptions && { commonOptions, journalVersion: 30 }) };
 }
 // CacheStorage is local to this origin. The immutable audit archive is never
 // requested from the network and never included in the public build.
@@ -68,7 +71,7 @@ export async function loadRatifiedReleaseForSha(digest) {
   return readArchive(digest);
 }
 export async function loadRatifiedRelease() {
-  if (supportsPrivateAudit) {
+  if (supportsPrivateAudit && !immutablePublicBank) {
     const journal=await new WorkspaceRepository().readRatifiedSeed();
     if(journal?.releaseSha256===privateSha) return readArchive(privateSha);
   }
@@ -102,8 +105,8 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const upgrading = previous?.active && previous.releaseSha256 !== releaseSha256;
     if (!upgrading || !(releaseConfig.productionSeal || scope)) assertRatifiedJournalCompatibility(previous, releaseSha256);
     if (previous?.active && !upgrading && [1, 2, r30JournalSchema].includes(previous.provenanceSchema)) return previous;
-    if (supportsPrivateAudit && previous?.releaseSha256===privateSha && releaseSha256!==privateSha) throw Error('El banco privado está activo o reservado. Reimporta su auditoría antes de continuar.');
-    if (previous && !previous.active && !reactivate) return previous;
+    if (supportsPrivateAudit && !immutablePublicBank && previous?.releaseSha256===privateSha && releaseSha256!==privateSha) throw Error('El banco privado está activo o reservado. Reimporta su auditoría antes de continuar.');
+    if (previous && !previous.active && !reactivate && !immutablePublicBank) return previous;
     let knownSeedIds;
     const fromLegacy = previous?.fromLegacy === true || previous?.releaseSha256 === releaseConfig.legacyReleaseSha256 && Boolean(releaseConfig.legacyReleaseSha256);
     if (upgrading && scope) {
@@ -166,6 +169,7 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
 }
 
 export async function deactivateRatifiedSeed(workspace, historical) {
+  if (immutablePublicBank) throw Error('El banco PAU de R30 permanece activo.');
   const previous = await workspace.readRatifiedSeed();
   if (!previous?.active) return previous;
   const snapshot = await workspace.snapshot();

@@ -1,4 +1,4 @@
-import { quarterlyAuthor } from './quarterly-readings.js';
+import { quarterlyAuthor, legacyQuarterlyAuthor } from './quarterly-readings.js';
 import { present, sha256 } from './ratified-data.js';
 import { applyR29DocumentaryCorrection, assertR29DocumentaryCoverage } from './r29-documentary.js';
 
@@ -106,7 +106,8 @@ export function bindLocalRatifiedTexts(data, liveTexts) {
     return [id, current ?? canonical];
   }));
   const auditedAuthors = data.auditedAuthors ?? new Map([...data.texts].map(([id, text]) => [id, quarterlyAuthor(text)]));
-  return { ...data, texts, unavailable, auditedAuthors };
+  const legacyAuditedAuthors = data.legacyAuditedAuthors ?? new Map([...data.texts].map(([id, text]) => [id, legacyQuarterlyAuthor(text)]));
+  return { ...data, texts, unavailable, auditedAuthors, legacyAuditedAuthors };
 }
 
 // Compare only selected live rows using the same editorial normalization.

@@ -22,7 +22,7 @@ test('banco automático, introducciones, edición, exportaciones y recuperación
   const frame = page.frameLocator('#panel-cuaderno iframe');
   await frame.getByRole('button', { name: 'Crear cuaderno por trimestres', exact: true }).click();
   const panel = frame.locator('.quarterly-dialog');
-  await expect(panel.getByRole('heading', { name: 'Elige las lecturas del curso' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Configuración' })).toBeVisible();
   expect(await inner(page).evaluate(async modules => {
     const { WorkspaceRepository } = await import(modules + 'storage/workspace-repository.js');
     const repo = new WorkspaceRepository();
@@ -35,9 +35,10 @@ test('banco automático, introducciones, edición, exportaciones y recuperación
   await expect(panel.getByText('25 textos en la selección', { exact: true })).toBeVisible();
   const first = panel.locator('.quarterly-selected').first();
   await expect(first).toContainText('César deja a Atio');
-  await first.locator('summary').click();
+  await first.locator('summary').first().click();
   await expect(first.getByText(/^Introduce /)).toBeVisible();
-  await expect(panel.getByRole('heading', { name: 'Antes de crear' })).toHaveCount(0);
+  await expect(panel.getByRole('heading', { name: 'Antes de crear' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Crear cuaderno', exact: true })).toBeDisabled();
   await panel.getByRole('button', { name: 'Atrás', exact: true }).click();
   await panel.getByLabel('Textos PAU').selectOption('rescue');
   await panel.getByRole('button', { name: 'Siguiente' }).click();
@@ -46,12 +47,11 @@ test('banco automático, introducciones, edición, exportaciones y recuperación
   await secondTerm.locator('summary').first().click();
   await expect(secondTerm.getByText('Sin textos', { exact: true })).toHaveCount(2);
   const later = panel.getByRole('heading', { name: 'Ablativo absoluto', exact: true }).locator('..');
-  await later.locator('.quarterly-selected summary').first().click();
+  await later.getByText('Más acciones', { exact: true }).first().click();
   await later.getByRole('button', { name: 'Mover', exact: true }).first().click();
   await expect(panel.getByRole('heading', { name: 'Mover ficha' })).toBeVisible();
   expect(await panel.locator('.quarterly-text select option').evaluateAll(options => options.map(option => option.value))).not.toContainEqual(expect.stringMatching(/^1,[1-4]$/));
   await panel.getByRole('button', { name: 'Cancelar cambio' }).click();
-  await panel.getByRole('button', { name: 'Siguiente' }).click();
   const create = panel.getByRole('button', { name: 'Crear cuaderno', exact: true });
   await expect(create).toBeDisabled();
   const notices = panel.locator('.quarterly-review-note');
@@ -134,6 +134,7 @@ test('banco automático, introducciones, edición, exportaciones y recuperación
   await page.reload();
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await frame.getByRole('button', { name: 'Crear cuaderno por trimestres', exact: true }).click();
+  await panel.getByText('Configuración avanzada', { exact: true }).click();
   await panel.getByText('Recuperar un cuaderno guardado', { exact: true }).click();
   await panel.getByRole('button', { name: 'Recuperar programación y selección' }).click();
   await expect(panel.getByText('32 textos en la selección', { exact: true })).toBeVisible();
@@ -217,6 +218,8 @@ test('migración repetida y rollback conservan modificaciones locales y cuaderno
   page.once('dialog', dialog => dialog.accept());
   await openBankManagement(frame);
   await frame.getByRole('button', { name: 'Revertir incorporación del banco ratificado', exact: true }).click();
+  await expect.poll(async () => (await snapshot()).journal.active).toBe(false);
+  await openBankManagement(frame);
   await expect(frame.getByRole('button', { name: 'Incorporar banco ratificado', exact: true })).toBeVisible();
   const rolledBack = await snapshot();
   expect(rolledBack.corpus.corpus.texts).toEqual([personal.edited, personal.text, modified]);
@@ -233,10 +236,10 @@ test('programación editable, cantidades exactas, refuerzo y JSON entre pestaña
     return frame.locator('.quarterly-dialog');
   }
   const panel = await open(page);
-  await panel.getByLabel('Alcance').selectOption('1');
-  await panel.getByText('Bloques y cantidades', { exact: true }).click();
-  await panel.getByLabel('Total ordinario exacto de la evaluación').fill('2');
-  await panel.getByLabel('Refuerzo al cierre').fill('1');
+  await panel.getByLabel('Periodo').selectOption('1');
+  await panel.getByLabel('Cantidad de textos', { exact: true }).fill('2');
+  await panel.getByLabel('Refuerzo', { exact: true }).fill('1');
+  await panel.getByText('Configuración avanzada', { exact: true }).click();
   await panel.getByText('Gestionar programaciones', { exact: true }).click();
   await panel.getByLabel('Nombre de la programación').fill('Secuencia compartida');
   await panel.getByRole('button', { name: 'Guardar programación', exact: true }).click();
@@ -250,9 +253,10 @@ test('programación editable, cantidades exactas, refuerzo y JSON entre pestaña
   const other = await context.newPage();
   await other.goto(root);
   const otherPanel = await open(other);
+  await expect(otherPanel.getByLabel('Programación elegida')).toHaveValue(await panel.getByLabel('Programación elegida').inputValue());
+  await expect(otherPanel.getByLabel('Cantidad de textos', { exact: true })).toHaveValue('2');
+  await otherPanel.getByText('Configuración avanzada', { exact: true }).click();
   await otherPanel.getByText('Gestionar programaciones', { exact: true }).click();
-  await otherPanel.getByLabel('Programaciones guardadas').selectOption({ label: 'Secuencia compartida' });
-  await otherPanel.getByRole('button', { name: 'Recuperar programación', exact: true }).click();
   await otherPanel.getByLabel('Nombre de la programación').fill('Cambios de segunda pestaña');
   await panel.getByLabel('Nombre de la programación').fill('Versión guardada primero');
   await panel.getByRole('button', { name: 'Guardar programación', exact: true }).click();
@@ -269,11 +273,10 @@ test('programación editable, cantidades exactas, refuerzo y JSON entre pestaña
   await expect(panel.getByLabel('Nombre de la programación')).toHaveValue('Secuencia compartida');
   await panel.getByRole('button', { name: 'Siguiente' }).click();
   await expect(panel.getByText('3 textos en la selección', { exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Siguiente' }).click();
   await expect(panel.getByText('Evaluación 1 · 2 textos y 1 de refuerzo', { exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Atrás' }).click();
+  await expect(panel.getByLabel('Título del cuaderno')).toHaveValue(/Trimestre 1$/);
   const row = panel.locator('.quarterly-selected').first();
-  await row.locator('summary').click();
+  await row.getByText('Más acciones', { exact: true }).click();
   await row.getByRole('button', { name: 'Quitar', exact: true }).click();
   await expect(panel.getByText('2 textos en la selección', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Añadir ficha' }).click();
@@ -281,7 +284,6 @@ test('programación editable, cantidades exactas, refuerzo y JSON entre pestaña
   await candidate.locator('summary').click();
   await candidate.getByRole('button', { name: 'Aplicar a la selección' }).click();
   await expect(panel.getByText('3 textos en la selección', { exact: true })).toBeVisible();
-  await panel.locator('.quarterly-selected').first().locator('summary').click();
   await panel.locator('.quarterly-selected').first().getByRole('button', { name: 'Sustituir', exact: true }).click();
   const replacement = panel.locator('.quarterly-text').first();
   await replacement.locator('summary').click();
@@ -289,7 +291,7 @@ test('programación editable, cantidades exactas, refuerzo y JSON entre pestaña
   await expect(panel.getByRole('heading', { name: 'Sustituir ficha' })).toHaveCount(0);
 });
 
-test('temas, teclado, anchura de las tres pantallas y copia integral', async ({ page }, info) => {
+test('temas, teclado, anchura de las dos pantallas y copia integral', async ({ page }, info) => {
   await page.goto(root);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   for (const theme of ['light', 'dark', 'oled']) {
@@ -307,12 +309,11 @@ test('temas, teclado, anchura de las tres pantallas y copia integral', async ({ 
     await expect(finalClose).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(close).toBeFocused();
-    for (const name of ['Programación', 'Textos', 'Cuaderno']) {
-      if (name === 'Textos') {
+    for (const name of ['Configuración', 'Selección y creación']) {
+      if (name === 'Selección y creación') {
         await panel.getByRole('button', { name: 'Siguiente', exact: true }).click();
         await expect(panel.getByText('25 textos en la selección', { exact: true })).toBeVisible();
       }
-      if (name === 'Cuaderno') await panel.getByRole('button', { name: 'Siguiente' }).click();
       expect(await panel.evaluate(el => el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
       const current = panel.locator('.quarterly-steps [aria-current=step]');
       await expect(current).toHaveText(name);
@@ -372,18 +373,29 @@ test('R18 guarda la dificultad y permite incluir o excluir autores de cada evalu
   const entry = frame.getByRole('button', { name: 'Crear cuaderno por trimestres', exact: true });
   await entry.click();
   const wizard = frame.locator('.quarterly-dialog');
-  await wizard.getByLabel('Favorecer dificultad ascendente').check();
+  await wizard.getByLabel('Dificultad progresiva').check();
   const picker = wizard.locator('.quarterly-authors');
-  const configure = async (mode, labels) => {
-    if (!await picker.getByLabel('Filtro de autores').isVisible()) await picker.locator('summary').click();
-    await picker.getByLabel('Filtro de autores').selectOption(mode);
-    for (const label of labels) await picker.getByRole('checkbox', { name: label, exact: true }).check();
-  };
-  await configure('only', ['Eutropio', 'Julio César']);
-  await wizard.getByRole('button', { name: 'Evaluación 2', exact: true }).click();
-  await configure('exclude', ['Cicerón', 'Sin autor indicado']);
-  await wizard.getByRole('button', { name: 'Evaluación 1', exact: true }).click();
-  await expect(picker.locator('summary')).toContainText('Solo Eutropio, Julio César');
+  async function showTerm(index) {
+    const tab = picker.getByRole('button', { name: 'Evaluación ' + index, exact: true });
+    if (await tab.isVisible()) await tab.click();
+  }
+  async function configure(index, mode, labels) {
+    await showTerm(index);
+    await picker.getByLabel('Modo de autores · Evaluación ' + index).selectOption(mode);
+    for (const label of labels)
+      await picker.getByRole('checkbox', { name: label + ' · Evaluación ' + index, exact: true }).check();
+  }
+  await configure(1, 'only', ['Eutropio']);
+  await picker.getByLabel('Buscar autor').fill('Caesar');
+  await picker.getByRole('checkbox', { name: 'César · Evaluación 1', exact: true }).check();
+  await picker.getByLabel('Buscar autor').clear();
+  await picker.locator('th[data-author-term="0"]').getByLabel('Copiar selección a').selectOption({ label: 'Evaluación 2' });
+  await showTerm(2);
+  await expect(picker.getByRole('checkbox', { name: 'César · Evaluación 2', exact: true })).toBeChecked();
+  const controls = picker.locator('th[data-author-term="1"]');
+  await controls.getByRole('button', { name: 'Desmarcar resultados' }).click();
+  await configure(2, 'exclude', ['Cicerón', 'Sin autor indicado']);
+  await wizard.getByText('Configuración avanzada', { exact: true }).click();
   await wizard.getByText('Gestionar programaciones', { exact: true }).click();
   await wizard.getByLabel('Nombre de la programación').fill('Lecturas por dificultad');
   await wizard.getByRole('button', { name: 'Guardar programación', exact: true }).click();
@@ -394,16 +406,13 @@ test('R18 guarda la dificultad y permite incluir o excluir autores de cada evalu
   const { difficultyProgression, terms } = JSON.parse(await readFile(await (await event).path(), 'utf8'));
   expect(difficultyProgression).toBe(true);
   expect(terms.map(term => term.authors)).toEqual([
-    { mode: 'only', ids: ['eutropio', 'julio cesar'] }, { mode: 'exclude', ids: ['ciceron', 'sin-autor'] }, undefined]);
+    { catalogue: 1, mode: 'only', ids: ['eutropio', 'julio cesar'] }, { catalogue: 1, mode: 'exclude', ids: ['ciceron', 'sin-autor'] }, undefined]);
   await wizard.getByRole('button', { name: 'Siguiente' }).click();
   await expect(wizard.getByText(/textos en la selección/)).toBeVisible();
   const firstTerm = wizard.locator('.quarterly-text-term').filter({ hasText: /^Evaluación 1/ });
-  await expect(firstTerm.getByText('Solo autores: Eutropio, Julio César')).toBeVisible();
   await expect(firstTerm.locator('.quarterly-selected').first()).toContainText(/Dificultad \d\/5/);
   const secondTerm = wizard.locator('.quarterly-text-term').filter({ hasText: /^Evaluación 2/ });
   await secondTerm.locator('summary').first().click();
-  await expect(secondTerm.getByText('Autores excluidos: Cicerón, Sin autor indicado')).toBeVisible();
-  await wizard.getByRole('button', { name: 'Siguiente' }).click();
   await expect(wizard.getByText(/Dificultad · \d\/5 al empezar/)).toBeVisible();
   await wizard.getByLabel('Acepto guardar el cuaderno como propuesta parcial').check();
   await wizard.getByLabel('Título del cuaderno').fill('Comprobación de autores');

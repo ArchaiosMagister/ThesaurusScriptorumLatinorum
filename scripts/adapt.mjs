@@ -211,11 +211,13 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
     await writeFile(editionOperations, integrateNotebookQuestionAnchors(integrateContextGrammar(editionSource)).replace('function reanchorGrammarSpan(', 'export function reanchorGrammarSpan('));
     await cp(new URL('./notebook-marked-latin.js', import.meta.url), join(directory, 'core', 'atl-marked-latin.js'));
     const factory = join(directory, 'core', 'edition-factory.js');
-    await cp(new URL('./pau-bibliography.js', import.meta.url), join(directory, 'core', 'pau-bibliography.js'));
+    for (const name of ['pau-bibliography.js', 'bibliographic-authority.js', 'authority-catalogue.js'])
+      await cp(new URL('./' + name, import.meta.url), join(directory, 'core', name));
     await writeFile(factory, requiredPatch(
-      "import { bibliographyOfText } from './pau-bibliography.js';\n" + integrateContextFactory(await readFile(factory, 'utf8')),
+      "import { selectividadLabel } from '../ui/atl-bank-curriculum.js';\nimport { bibliographyOfText } from './pau-bibliography.js';\n" + integrateContextFactory(await readFile(factory, 'utf8')),
       'author: text.source.author,\n        work: text.source.work, reference: text.source.reference,',
-      '...bibliographyOfText(text),', 'Bibliografía de Cuadernos'));
+      '...bibliographyOfText(text),', 'Bibliografía de Cuadernos').replace(
+        '    return placement;', "    const pauSource = selectividadLabel(text);\n    return pauSource ? { ...placement, pauSource } : placement;"));
     for (const file of ['bank-editorial-context.js', 'notebook-context.js', 'notebook-context-academic.js', 'notebook-words.js']) {
       await cp(new URL('./' + file, import.meta.url), join(directory, 'ui', 'atl-' + file));
     }
@@ -256,6 +258,10 @@ export function lexicalValuesForDocument(option) {
       await cp(new URL('./' + name, import.meta.url), join(directory, 'ui', name));
     await cp(new URL('./bank-curriculum.js', import.meta.url), join(directory, 'ui', 'atl-bank-curriculum.js'));
     await cp(new URL('./bank-pau-editor.js', import.meta.url), join(directory, 'ui', 'atl-bank-pau-editor.js'));
+    const copyQuarterlyUi = async name => writeFile(join(directory, 'ui', name),
+      (await readFile(new URL('./' + name, import.meta.url), 'utf8'))
+        .replace("from './bibliographic-authority.js'", "from '../core/bibliographic-authority.js'"));
+    await copyQuarterlyUi('quarterly-readings.js');
     if (!ratifiedRelease) await cp(new URL('./bank-planner.js', import.meta.url), join(directory, 'ui', 'atl-bank-planner.js'));
     if (ratifiedTest || ratifiedRelease) {
       const ui = join(directory, 'ui');
@@ -351,7 +357,7 @@ export function lexicalValuesForDocument(option) {
     ], 'Entradas de Cuadernos');
     if (ratifiedRelease) {
       integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness, isExactAuditedWitness, auditedReadingSpans } from './ratified-bank.js';\n" +
-        "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit, stageHistoricalAudit, supportsHistoricalAudit } from './ratified-install.js';\n" +
+        "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit, stageHistoricalAudit, supportsHistoricalAudit, immutablePublicBank } from './ratified-install.js';\n" +
         "import { prepareCommonOptions } from './r30-common-options.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
       integrated = requiredPatches(integrated, [
@@ -386,7 +392,8 @@ async function activateRatified(reactivate = false, staged) {
     catch (error) { throw Error('Lectura del banco local: ' + error.message, { cause: error }); }
     try { ratifiedJournal = await installRatifiedSeed(workspace, historical, nextRelease.seed, reactivate, { release: nextRelease, protect: async reason => (await import('../../../backup-store.js')).protectLocal(reason) }); }
     catch (error) { throw Error('Incorporación al almacenamiento local: ' + error.message, { cause: error }); }
-    ratifiedRelease = nextRelease;
+    ratifiedRelease = nextRelease.commonOptions ? { ...nextRelease, data: { ...nextRelease.data,
+        unavailable: new Set(nextRelease.commonOptions.map(pair => pair.aliasId)) } } : nextRelease;
     projectCommonOptions = project;
 }
 async function loadCombinedCorpus() {`, 'Carga local de la V1');
@@ -403,11 +410,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     return { ...combined, texts: await Promise.all(combined.texts.map(async stored => {
         const canonical = ratifiedRelease.data.texts.get(stored.id);
         if (!canonical) return stored;
-        const text = ratifiedRelease.data.r29Scope ? await projectR29OfficialWitness(stored,canonical) : stored;
-        const audited = ratifiedRelease.data.r29Scope ? projectAuditedTags(text, canonical) : text;
+        const text = (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? await projectR29OfficialWitness(stored,canonical) : stored;
+        const audited = (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? projectAuditedTags(text, canonical) : text;
         if (canonical.latin !== text.latin) return { ...audited, bankProvenance: canonical.bankProvenance };
         return { ...audited, bankProvenance: canonical.bankProvenance,
-            literaryForm: ratifiedRelease.data.r29Scope ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
+            literaryForm: (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
             ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
     })) };`, 'Metadatos aditivos de la V1');
       integrated = requiredPatch(integrated, 'groupPauDuplicates(corpus.texts, pauCvIdentity)',
@@ -548,17 +555,17 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
                     const chosen = file.files[0];
                     await writeSource(async () => {
                         const staged = await stagePrivateAudit(chosen);
-                        await activateRatified(true, staged);
+                        if (!immutablePublicBank) await activateRatified(true, staged);
                         await reload();
                         render();
                     });
-                    M.toast('Banco privado R29 incorporado localmente.');
+                    M.toast(immutablePublicBank ? 'Auditoría privada R29 recuperada en este dispositivo.' : 'Banco privado R29 incorporado localmente.');
                 } catch (error) { M.toast(error.message + ' Tus datos se conservan.', 11000); }
                 finally { file.value = ''; importPrivate.disabled = false; }
             });
             maintenance.append(importPrivate, file);
         }
-        maintenance.append(button(active ? 'Revertir incorporación del banco ratificado' : 'Incorporar banco ratificado', () => {
+        if (!immutablePublicBank) maintenance.append(button(active ? 'Revertir incorporación del banco ratificado' : 'Incorporar banco ratificado', () => {
             if (active && !window.confirm('Se retirarán las fichas de la V1 que sigan intactas y sin uso en cuadernos. ¿Continuar?')) return;
             void writeSource(async () => {
                 if (active) {
@@ -572,15 +579,34 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         }, 'hbtn'));
     }` : ''}`, 'Programación ratificada');
     }
-    if (ratifiedRelease) integrated = integrateQuarterlyEntry(integrated);
+    if (ratifiedRelease) {
+      await copyQuarterlyUi('quarterly-wizard.js');
+      integrated = integrateQuarterlyEntry(integrated);
+    }
     else integrated = placePublicQuarterlyEntry(integrated);
     integrated = integrateTeacherBank(integrateTeacherNotebooks(integrated), ratifiedRelease);
+    integrated = "import { authorityOfText, bibliographySearch, bibliographyLabel } from '../core/bibliographic-authority.js';\n" + integrated
+      .replace(/const authorChoices = .*?\n    const sortSelect/su, `const authorChoices = [...new Set(scopedTexts.map(t => authorityOfText(t).author.label))].sort(bankCollator.compare);
+    authorSelect.append(new Option('Todos los autores', 'all'));
+    for (const author of authorChoices) authorSelect.append(new Option(author, author));
+    const sortSelect`)
+      .replace("const author = t.source.author?.trim() ?? '';", "const author = authorityOfText(t).author.label;")
+      .replace("if (chosenAuthor === '__missing_author__' && author)", "if (chosenAuthor === '__missing_author__' && authorityOfText(t).author.kind !== 'uncredited')")
+      .replace("const authorA = a.source.author?.trim() ?? '', authorB = b.source.author?.trim() ?? '';", "const authorA = authorityOfText(a).author.label, authorB = authorityOfText(b).author.label;")
+      .replace("const workA = a.source.work?.trim() ?? '', workB = b.source.work?.trim() ?? '';", "const workA = authorityOfText(a).work ?? '', workB = authorityOfText(b).work ?? '';")
+      .replace("t.source.work?.trim() !== work", "authorityOfText(t).work !== work")
+      .replaceAll("item.source.author ?? '', item.source.work ?? '', item.source.reference ?? ''", "bibliographySearch(item)")
+      .replaceAll("[text.source.author, text.source.work, text.source.reference].filter(Boolean)", "[bibliographyLabel(text)].filter(Boolean)")
+      .replaceAll("[t.source.author, t.source.work, t.source.reference].filter(Boolean).join(' · ')", "bibliographyLabel(t)");
     await writeFile(join(directory, 'ui', 'atl-repertorios.js'), requiredPatch(integrated,
       'if (current.teacherDocx && (!changedLatin || contextual.edited)) {',
       'if (current.teacherDocx && (!changedLatin || contextual.edited || current.teacherDocx.nationalPau)) {',
       'Edición de una ficha nacional'));
 
-    const edition = requiredPatches(composeEditionSource(await readFile(join(directory, 'ui', 'edition-app.js'), 'utf8')), [
+    const edition = "import { displayBibliography, exportBibliography } from '../core/bibliographic-authority.js';\n" + requiredPatches(composeEditionSource(await readFile(join(directory, 'ui', 'edition-app.js'), 'utf8')), [
+      ["    if (p.text.author)\n        source.append(document.createTextNode(p.text.author));", "    const biblio = exportBibliography(p.text);\n    if (biblio.author)\n        source.append(document.createTextNode(biblio.author));"],
+      ["    head.append(source);", "    if (p.pauSource) source.append(document.createTextNode(' · ' + p.pauSource));\n    head.append(source);"],
+      ["    if (p.text.work) {\n        source.append(document.createTextNode(p.text.author ? ', ' : ''));\n        source.append(node('em', '', p.text.work));", "    if (biblio.work) {\n        source.append(document.createTextNode(biblio.author ? ', ' : ''));\n        source.append(node('em', '', biblio.work));"],
       [/author:\s*text\.source\.author,\s*work:\s*text\.source\.work,\s*reference:\s*text\.source\.reference(?=\s*\})/u, '...bibliographyOfText(text)'],
       ["throw Error('No existe el cuaderno.');\n                return validateEdition({ ...old, updatedAt: at, placements: [...old.placements, place] });", "throw Error('No existe el cuaderno.');\n                return validateEdition({ ...old, updatedAt: at, placements: [...old.placements, doc.nationalPau ? prospective : place] });"],
       ['if (autoApply)\n                await academics.generateInitial(place.id);\n            if (!draft)', 'if (!doc.nationalPau && autoApply)\n                await academics.generateInitial(place.id);\n            if (!draft)'],
@@ -656,7 +682,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await writeFile(classic, (await readFile(classic, 'utf8'))
       .replace("navigator.serviceWorker.register('./service-worker.js')", 'navigator.serviceWorker.ready'));
     notebookRevision = createHash('sha256').update(integrated).update(notebookStyles).update(commonUI)
-      .update(await readFile(new URL('./pau-bibliography.js', import.meta.url))).update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
+      .update(await readFile(new URL('./authority-catalogue.js', import.meta.url))).update(await readFile(new URL('./bibliographic-authority.js', import.meta.url))).update(await readFile(new URL('./pau-bibliography.js', import.meta.url))).update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
       .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(finalComposer)
       .update(await readFile(new URL('./notebook-words.js', import.meta.url)))
       .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
@@ -703,7 +729,24 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     for (const file of ['exam-context.js', 'exam-context-academic.js'])
       await cp(new URL('./' + file, import.meta.url), join(directory, 'js', 'atl-' + file));
     const bankScript = await readFile(new URL('./exam-bank.js', import.meta.url), 'utf8');
-    await writeFile(join(directory, 'atl-exam-bank.js'), bankScript);
+    await writeFile(join(directory, 'atl-exam-bank.js'), ratifiedRelease ?
+      "import { loadRatifiedRelease, installRatifiedSeed, immutablePublicBank } from '../cuaderno-integrado/ui/ratified-install.js';\n" +
+      "import { prepareCommonOptions } from '../cuaderno-integrado/ui/r30-common-options.js';\n" +
+      "import { projectR29OfficialWitness, projectAuditedTags } from '../cuaderno-integrado/ui/ratified-bank.js';\n" +
+      bankScript.replace('  for (const install of', `  if (immutablePublicBank) {
+    const release = await loadRatifiedRelease();
+    const historical = (await repo.load()).corpus;
+    const project = await prepareCommonOptions(release.seed.texts, release.commonOptions);
+    await installRatifiedSeed(workspace, historical, release.seed, true, { release, protect: options.protect });
+    const combined = await loadCombinedCorpus();
+    const texts = await Promise.all(combined.texts.map(async stored => {
+      const canonical = release.data.texts.get(stored.id);
+      if (!canonical) return stored;
+      return projectAuditedTags(await projectR29OfficialWitness(stored, canonical), canonical);
+    }));
+    return { ...combined, texts, groups: project(texts, groupPauDuplicates(texts, pauCvIdentity)) };
+  }
+  for (const install of`) : bankScript);
     const mainFile = join(directory, 'js', 'exam.js');
     const original = await readFile(mainFile, 'utf8');
     const button = '<button class="tbtn libBtn" data-act="lib">Elegir un fragmento…</button>';
@@ -837,6 +880,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const rendering = integrateExamContextRender((await readFile(renderFile, 'utf8')).replace(
       ' }))\n      .sort((a, b) => coll.compare(a.txt, b.txt));', ' }));'));
     await writeFile(renderFile, rendering
+      .replace("    const refHtml = [S.refAutor ? esc(S.refAutor) : '', S.refObra ? `<i>${esc(S.refObra)}</i>` : '', S.refCita ? esc(S.refCita) : ''];",
+        "    const bib = window.M.atlExportBibliography?.({ author: S.refAutor, work: S.refObra, reference: S.refCita }) ?? { author: S.refAutor, work: S.refObra, reference: S.refCita };\n    const refHtml = [bib.author ? esc(bib.author) : '', bib.work ? `<i>${esc(bib.work)}</i>` : '', bib.reference ? esc(bib.reference) : ''];")
+      .replace("    if (S.refAutor) refRuns.push({ t: S.refAutor });", "    const bib = window.M.atlExportBibliography?.({ author: S.refAutor, work: S.refObra, reference: S.refCita }) ?? { author: S.refAutor, work: S.refObra, reference: S.refCita };\n    if (bib.author) refRuns.push({ t: bib.author });")
+      .replace('if (S.refObra) { if (refRuns.length)', 'if (bib.work) { if (refRuns.length)')
+      .replace("refRuns.push({ t: S.refObra", "refRuns.push({ t: bib.work")
       .replace("    if (p.length >= 2)", `    if (S.atlNationalPau) {
       p.forEach((base,i)=>{ if (i) qa.push({t:', '}); qa.push({t:base.txt,i:true}); });
       qa.push({t:'.'});
@@ -893,7 +941,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replaceAll("if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '');
     await writeFile(join(directory, 'js', 'atl-exam-lists.js'), lists);
     const library = (await readFile(join(directory, 'js', 'library.js'), 'utf8'))
-      .replace("    if (target === 'literatura') {\n      M.S.literatura = { texto: r.text, traduccion: '', autor: cur.author, obra: cur.latin, cita: r.cita, urn: cur.urn };", `    const passage = { urn: cur.urn, text: r.text, author: cur.author, obra: cur.latin, cita: r.cita };
+      .replace("    if (target === 'literatura') {\n      M.S.literatura = { texto: r.text, traduccion: '', autor: cur.author, obra: cur.latin, cita: r.cita, urn: cur.urn };", `    const passage = { urn: cur.urn, text: r.text, author: cur.originalAuthor ?? cur.author, obra: cur.originalLatin ?? cur.latin, cita: r.cita };
     const isLiterature = target === 'literatura';
     const apply = () => {
     if (isLiterature) {
@@ -1051,7 +1099,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       additions.push('./atl-index.html', './atl-cuadernos.html', './atl-repertorios.html', '../ui/atl-repertorios.js', '../ui/atl-edition.js',
         '../ui/atl-pwa.js', '../ui/atl-bank-catalog.js', '../ui/atl-bank-review.js', '../ui/atl-bank-difficulty.js', '../ui/atl-bank-curriculum.js', '../ui/atl-bank-pau-editor.js', ...(!ratifiedRelease ? ['../ui/atl-bank-planner.js'] : []),
         '../ui/atl-bank-editorial-context.js', '../ui/atl-notebook-context.js', '../ui/atl-notebook-context-academic.js', '../ui/atl-notebook-words.js', '../../shared/latin-context-edit.js', '../../shared/latin-context-menu.js', '../../shared/latin-context-academic.js',
-        '../core/atl-marked-latin.js', '../core/pau-bibliography.js', '../ui/atl-bank-vocabulary.js', '../ui/atl-pau-cv-seed.js', '../ui/atl-pau-cv-seed.json', '../ui/pau-national-seed.js', '../ui/atl-pau-national-seed.json',
+        '../core/atl-marked-latin.js', '../core/pau-bibliography.js', '../core/authority-catalogue.js', '../core/bibliographic-authority.js', '../ui/atl-bank-vocabulary.js', '../ui/atl-pau-cv-seed.js', '../ui/atl-pau-cv-seed.json', '../ui/pau-national-seed.js', '../ui/atl-pau-national-seed.json',
         '../ui/atl-pau-national-signatures.js', '../ui/pau-national-storage.js', '../ui/pau-canonical.js', '../../shared/text-usage.js');
     }
     await writeFile(workerPath, requiredPatch(worker, marker, marker + additions.map(path => JSON.stringify(path)).join(',') + ',', workerPath));

@@ -8,8 +8,8 @@ async function editionAudit(program, targetData) {
   const active=targetData ?? (await loadRatifiedRelease()).data;
   // R16–R18 snapshots predate an explicit release digest. In an R29 runtime
   // validate those against the retained R16 audit, never the new matrix.
-  const digest=program.sequenceVersion===29 ? program.auditReleaseSha256 : (active.r29Scope ? legacyAuditSha : active.auditReleaseSha256);
-  if(program.sequenceVersion===29 && !Object.values(r29ProjectionHashes).includes(digest)) throw Error('La versión de auditoría R29 del cuaderno no es reconocida.');
+  const digest=program.sequenceVersion===29 ? program.auditReleaseSha256 : ((active.r30Scope || active.r29Scope) ? legacyAuditSha : active.auditReleaseSha256);
+  if(program.sequenceVersion===29 && digest !== active.auditReleaseSha256 && !Object.values(r29ProjectionHashes).includes(digest)) throw Error('La versión de auditoría R29 del cuaderno no es reconocida.');
   if(!digest || digest===active.auditReleaseSha256) return active;
   return (await loadRatifiedReleaseForSha(digest)).data;
 }

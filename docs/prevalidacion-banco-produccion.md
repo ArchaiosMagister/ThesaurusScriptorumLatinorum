@@ -38,3 +38,9 @@ hay que verificar su proyección documental y ejecutar la aceptación con
 los datos reales. No distribuir modelos orientativos. No fusionar la PR
 para publicar hasta que se cumplan estas condiciones y se haya ensayado
 la migración desde las versiones existentes sin pérdida de datos.
+
+## Entrega pública R30
+
+R30 utiliza `thesaurus-ratified-production-r30-v1` y el sello `scrinium-production-seal-r30-v1`, con alcance `public-pau`. El sello incluye las huellas de la matriz R10, de la matriz entregada y del dictamen independiente en `r10MatrixSha256`, `matrixSha256` e `independentReviewSha256`. El banco conserva las parejas en `commonOptions` y los datos de migración en `legacyMigration`. El validador exige 1.219 fichas físicas, 1.194 visibles y los 25 alias históricos.
+
+Compila con `SCRINIUM_CERTIFIED_BANK` y `SCRINIUM_CERTIFIED_SEAL`. Extrae el archivo público definitivo en `dist-candidate` para ejecutar la aceptación WebKit con `THESAURUS_CANDIDATE=1 SCRINIUM_ACCEPTANCE_SCOPE=r30-public npx playwright test --config playwright.candidate.config.mjs`. Publica el mismo archivo en Releases y proporciona a Pages las huellas del archivo y del dictamen verificados.

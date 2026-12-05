@@ -4,6 +4,15 @@ export const r29ProjectionHashes = Object.freeze({
   local: 'e1ea4b91770d416377c7c3bd98e4a812ef35481e54941ccf9288d06f530a3275',
   'public-pau': '1957edaaf1ad18564b59d6063b7aed080030e057dbe4f7adef157b01ea408097'
 });
+export const r30SealFormat = 'scrinium-production-seal-r30-v1';
+export const r30PhysicalCount = 1219;
+export const r30VisibleCount = 1194;
+export const r10MatrixSha256 = 'ae31e1b799ea8de45b3fdbc766694c2683636df2030e24e8d96fef3762761fc1';
+const r30WitnessesSha256 = 'b2c59569189cd5d5b43e2fd43bbec552f584a34acc0bdf4baa0e289802198927';
+const r30LegacyIdsSha256 = 'be96cc94cce223fb7641602008f12141f849e23a96ff7a7482e47dfdb108095e';
+const r30CurriculumSha256 = '71cfefd716176b89ae3745fbbb5bdb735334763a1493cb0b28c166db696dc9e2';
+const r30PendingNavarraSha256 = 'd0aae3ed2146198a3637eeb917cfd09a205cd3e6946c948e748ee875a72ede92';
+const r30AliasesSha256 = '8b8515feaad692669bd069626a5fb6ba231b1ab79fc179bdd9883939caf1abdd';
 export const present = 'presencia_confirmada';
 export const absent = 'ausencia_confirmada';
 export const uncertain = 'indeterminado';
@@ -27,6 +36,12 @@ function index(items, key) {
 export async function sha256(bytes) {
   const data = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes;
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function orderedKeys(value) {
+  if (Array.isArray(value)) return value.map(orderedKeys);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.keys(value).sort().map(key => [key, orderedKeys(value[key])]));
 }
 
 function placementOrder(position) {
@@ -68,6 +83,7 @@ const precautionIds = new Set(['pau.national.ampliacion.732ead733c9995b4f12e-p02
 
 export async function validateRatifiedPackage(data, productionSeal) {
   const production = productionSeal !== undefined;
+  const r30 = productionSeal?.format === r30SealFormat;
   const r29 = data.expansion?.version === 'R29-ratificada-1' ? 'source' : data.r29Projection?.scope;
   requireValid(!r29 || Object.hasOwn(r29Counts, r29), 'Proyección R29 desconocida.');
   requireValid(!r29 || !production, 'R29 sigue sin certificación de producción.');
@@ -83,25 +99,42 @@ export async function validateRatifiedPackage(data, productionSeal) {
   }
   const expected = production ? productionSeal.counts : r29 ? r29Counts[r29] : legacyCounts;
   if (production) {
-    requireValid(productionSeal.format === 'scrinium-production-seal-v1' &&
+    requireValid((r30 || productionSeal.format === 'scrinium-production-seal-v1') &&
       ['local','public-pau'].includes(productionSeal.scope) &&
       /^[a-f0-9]{64}$/u.test(productionSeal.manifestSha256) &&
       data.manifestSha256 === productionSeal.manifestSha256 &&
-      data.format === 'thesaurus-ratified-production-v1' && data.productionCertified === true,
+      data.format === (r30 ? 'thesaurus-ratified-production-r30-v1' : 'thesaurus-ratified-production-v1') && data.productionCertified === true,
       'Falta una certificación de producción compatible.');
     requireValid(expected && ['texts','evidence','pau','prose','poetry','blockedD26','pairs'].every(key =>
       Number.isSafeInteger(expected[key]) && expected[key] >= 0) &&
-      expected.texts > 0 && expected.texts <= 968 && expected.pau <= expected.texts &&
+      expected.texts > 0 && expected.texts <= (r30 ? r30PhysicalCount : 968) && expected.pau <= expected.texts &&
       expected.prose + expected.poetry === expected.texts && expected.blockedD26 <= expected.texts &&
       [...allowedStates].every(key => Number.isSafeInteger(expected.states?.[key]) && expected.states[key] >= 0) &&
-      expected.states[uncertain] === 0 && expected.states[unaudited] === 0 &&
-      expected.states[present] + expected.states[absent] === expected.texts * 87 &&
+      (r30 || expected.states[uncertain] === 0) && expected.states[unaudited] === 0 &&
+      expected.states[present] + expected.states[absent] + expected.states[uncertain] === expected.texts * 87 &&
       (productionSeal.scope !== 'public-pau' || expected.pau === expected.texts),
       'El sello no acredita un censo completo sin indeterminaciones.');
     requireValid(Array.isArray(data.exchange?.bank?.payload?.corpus?.notebooks) &&
       data.exchange.bank.payload.corpus.notebooks.length === 0 &&
       !(data.exchange.bank.payload.corpus.textRevisions?.length),
       'Una entrega de fuentes no debe contener cuadernos ni revisiones privadas.');
+    if (r30) {
+      requireValid(productionSeal.scope === 'public-pau' && expected.texts === r30PhysicalCount &&
+        expected.pau === r30PhysicalCount && productionSeal.visible === r30VisibleCount &&
+        productionSeal.r10MatrixSha256 === r10MatrixSha256 &&
+        /^[a-f0-9]{64}$/u.test(productionSeal.independentReviewSha256) &&
+        productionSeal.matrixSha256 === await sha256(JSON.stringify(data.matrix)),
+        'El sello R30 no cubre la matriz revisada ni el censo público.');
+      const legacy = data.legacyMigration;
+      requireValid(legacy?.releaseSha256 === '59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe' &&
+        Array.isArray(legacy.seedIds) && await sha256(JSON.stringify([...legacy.seedIds].sort())) === r30LegacyIdsSha256,
+        'Censo histórico de migración R30 incompatible.');
+      const options = data.commonOptions;
+      requireValid(Array.isArray(options) && options.length === r30PhysicalCount - r30VisibleCount &&
+        await sha256(JSON.stringify(options.map(({ canonicalId, aliasId, latinSha256 }) => [canonicalId, aliasId, latinSha256])
+          .sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) === r30AliasesSha256,
+        'Inventario de alias históricos R30 incompatible.');
+    }
   } else {
     requireValid(data.format === 'thesaurus-ratified-test-v1' && data.productionCertified === false,
       'Se requiere una entrega ratificada de pruebas.');
@@ -133,6 +166,28 @@ export async function validateRatifiedPackage(data, productionSeal) {
   }
 
   const hashes = new Map(await Promise.all([...texts].map(async ([id, text]) => [id, await sha256(text.latin)])));
+  if (r30) {
+    const syllabus = catalogue.concepts.map(({ examples, ...definition }) => definition)
+      .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    requireValid(await sha256(JSON.stringify(orderedKeys([syllabus, catalogue.relationships,
+      [matrix.program.T1, matrix.program.T2, matrix.program.T3], catalogue.pendingPolicy]))) === r30CurriculumSha256,
+      'La entrega altera el programa o las definiciones ratificadas.');
+    const pending = [...texts.values()].filter(text => text.selectividad?.community === 'Navarra' &&
+      text.selectividad.model === 'pendiente de comprobación').map(text => text.id).sort();
+    requireValid(await sha256(JSON.stringify(pending)) === r30PendingNavarraSha256,
+      'No se conservan los metadatos pendientes de Navarra.');
+    const witnesses = [...hashes].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    requireValid(await sha256(JSON.stringify(witnesses)) === r30WitnessesSha256,
+      'La entrega no contiene los testimonios PAU exactos de R30.');
+    for (const [id, concept, state] of [
+      ['pau.r30.madrid.2017.extraordinaria.b', 'irr.sum', present],
+      ['R30-doc-07-p04-B', 'irr.sum', absent],
+      ['pau.national.r30.murcia-2013-ordinaria.a', 'aa', absent],
+      ['pau.national.ampliacion.15b9944d7939015ba2a6-p01-l019', 'aa', absent],
+      ['pau.national.ampliacion.638807319a35e731b7a1-p01-l037', 'aa', absent]
+    ]) requireValid(annotations.get(id)?.featureStates?.[concept]?.state === state,
+      'Falta una decisión docente ratificada en ' + id + ': ' + concept);
+  }
   function checkAnchor(anchor) {
     const { id, latinSha256, startUtf16: start, endUtf16: end, exact } = anchor;
     const text = texts.get(id);
@@ -174,6 +229,13 @@ export async function validateRatifiedPackage(data, productionSeal) {
         checkAnchor({ ...mark, id, latinSha256: annotation.latinSha256 });
     }
     if (production) {
+      if (r30) {
+        requireValid(String(annotation.profile.precautionaryBlockers ?? []) === (precautionIds.has(id) ? 'VETO_PREVENTIVO_FUTURO' : ''),
+          'Veto preventivo ratificado incompatible: ' + id);
+        requireValid(text.origin?.kind === 'own' && Object.keys(text.origin).length === 1 &&
+          !text.notes && !text.selectividad?.hecho && !text.pauArchiveSource,
+          'Información privada en la entrega R30: ' + id);
+      }
       requireValid(![text.selectividad?.model, text.teacherDocx?.selectividad?.model].includes('Modelo orientativo') &&
         (productionSeal.scope !== 'public-pau' || (annotation.PAU && text.selectividad &&
           (!text.bankProvenance || text.bankProvenance === 'selectividad'))),
@@ -197,7 +259,7 @@ export async function validateRatifiedPackage(data, productionSeal) {
     const confirmed = [];
     for (const [concept, value] of Object.entries(annotation.featureStates)) {
       requireValid(concepts.has(concept) && allowedStates.has(value.state), 'Estado inválido: ' + id + ' ' + concept);
-      requireValid(!production || [present, absent].includes(value.state), 'Estado no cerrado: ' + id + ' ' + concept);
+      requireValid(!production || (r30 ? value.state !== unaudited : [present, absent].includes(value.state)), 'Estado no cerrado: ' + id + ' ' + concept);
       totals[value.state]++;
       if (value.state === absent) requireValid(value.reviewRef, 'Ausencia sin revisión: ' + id + ' ' + concept);
       for (const [state, references] of Object.entries(value.evidence ?? {})) {
@@ -242,5 +304,5 @@ export async function validateRatifiedPackage(data, productionSeal) {
   }
   requireValid(pairs.size === expected.pairs, 'Inventario de pasajes coincidentes incompleto.');
   return { texts, annotations, concepts, program, targets, placements, pairs, warnings, records, hashes,
-    relationships: catalogue.relationships, tips: data.tips, totals, blockedD26, productionCertified: production, ...(r29 && {r29Scope:r29}) };
+    relationships: catalogue.relationships, tips: data.tips, totals, blockedD26, productionCertified: production, ...(r29 && {r29Scope:r29}), ...(r30 && {r30Scope:'public-pau'}) };
 }

@@ -11,13 +11,14 @@ export function integratePeriodValidation(source) {
   source = source.replace(editionDateCheck, match =>
     "if(d.excludedCourse!==undefined)e.excludedCourse=choice(d.excludedCourse,'edition.excludedCourse',['1bach','2bach']);\n  " + match);
   source = required(source, "['grammaticalSpans', 'grammarReview', 'vocabularySelectionMode', 'vocabularyQuantityMode']);",
-    "['grammaticalSpans', 'grammarReview', 'vocabularySelectionMode', 'vocabularyQuantityMode', 'period', 'pauCv', 'literaryForm', 'curriculumBlock']);");
+    "['grammaticalSpans', 'grammarReview', 'vocabularySelectionMode', 'vocabularyQuantityMode', 'period', 'pauCv', 'literaryForm', 'curriculumBlock', 'pauSource']);");
   source = source.replace(editionDateCheck, match =>
     "if(d.notebookCourse!==undefined)e.notebookCourse=str(d.notebookCourse,'edition.notebookCourse',100,true);\n  if(d.academicYear!==undefined)e.academicYear=str(d.academicYear,'edition.academicYear',20,true);\n  if(d.academicEvaluation!==undefined)e.academicEvaluation=choice(d.academicEvaluation,'edition.academicEvaluation',['1','2','3']);\n  if(d.academicStatus!==undefined)e.academicStatus=choice(d.academicStatus,'edition.academicStatus',['draft','delivered','archived']);\n  if(d.allowPoetry!==undefined)e.allowPoetry=flag(d.allowPoetry,'edition.allowPoetry');\n  if(d.curriculumProgram!==undefined)e.curriculumProgram=str(d.curriculumProgram,'edition.curriculumProgram',262144);\n  " + match);
   return required(source, "text: sourceText,\n        questions: array(d.questions", `text: sourceText,
         ...(d.period === undefined ? {} : { period: choice(d.period, path + '.period', ['trimestre-1', 'trimestre-2', 'trimestre-3', 'repaso', 'refuerzo-1', 'refuerzo-2', 'refuerzo-3']) }),
         ...(d.literaryForm === undefined ? {} : { literaryForm: choice(d.literaryForm, path + '.literaryForm', ['prose', 'poetry', 'unknown']) }),
         ...(d.curriculumBlock === undefined ? {} : { curriculumBlock: integer(d.curriculumBlock, path + '.curriculumBlock', 1, 40) }),
+        ...(d.pauSource === undefined ? {} : { pauSource: str(d.pauSource, path + '.pauSource', 1000) }),
         ...(d.pauCv === undefined ? {} : { pauCv: str(d.pauCv, path + '.pauCv', 120) }),
         questions: array(d.questions`);
 }
@@ -60,13 +61,16 @@ export function integrateCurriculumComposer(source) {
 export function integrateCurriculumExport(source) {
   source = required(source, 'function placementContent(p, index, f, hasCover = false) {',
     'function placementContent(p, index, f, hasCover = false, periodLabel = "") {');
+  source = required(source, '    const sourceParts = [', '    const bibliography = exportBibliography(p.text);\n    const sourceParts = [');
+  source = source.replaceAll('p.text.author', 'bibliography.author').replaceAll('p.text.work', 'bibliography.work');
+  source = required(source, "sourceParts + '</w:p>'", "sourceParts + (p.pauSource ? run(' · ' + p.pauSource) : '') + '</w:p>'");
   source = required(source, 'pageBreak: index > 0 || hasCover',
     'pageBreak: !periodLabel && (index > 0 || hasCover)');
   source = required(source, '    return heading + source + latin(p, f)', `    const section = periodLabel ? paragraph(periodLabel,
         paraProps({ align: 'center', after: 8, keepNext: true, pageBreak: index > 0 || hasCover }),
         { bold: true, sizePt: f.fontSizePt }) : '';
     return section + heading + source + latin(p, f)`);
-  return "import { quarterlyNotice } from '../core/quarterly-snapshot.js';\nimport { notebookPeriodLabel } from '../ui/atl-bank-curriculum.js';\n" + required(source,
+  return "import { exportBibliography } from '../core/bibliographic-authority.js';\nimport { quarterlyNotice } from '../core/quarterly-snapshot.js';\nimport { notebookPeriodLabel } from '../ui/atl-bank-curriculum.js';\n" + required(source,
     "edition.placements.map((p, i) => placementContent(p, i, f, Boolean(edition.cover))).join('');",
     `edition.placements.map((p, i) => {
             const label = p.period !== edition.placements[i - 1]?.period

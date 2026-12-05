@@ -111,7 +111,7 @@ if (publicProjection) await packagePublicR29Projection(publicProjection, join(no
 else if (r29Source) await packageR29Release(r29Source, r29Scope, join(notebook, 'ui'));
 else if (certifiedSource) await packageCertifiedRelease(certifiedSource, certifiedSeal, join(notebook, 'ui'));
 else if (legacySource) await packageRatifiedRelease(legacySource, join(notebook, 'ui'));
-await adaptModule(exam, 'examinator', [''], academicRevision);
+await adaptModule(exam, 'examinator', [''], academicRevision, false, Boolean(releaseSource));
 await buildRootWorker(staging);
 
 // Preserve the last working build if the final filesystem operation fails.
