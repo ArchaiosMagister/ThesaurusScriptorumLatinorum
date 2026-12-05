@@ -1,4 +1,4 @@
-import { packageRatifiedRelease, packageCertifiedRelease, packageR29Release, packagePublicR29Projection } from './ratified-release.mjs';
+import { packageCertifiedRelease } from './ratified-release.mjs';
 import { packageTeachingBank } from './teaching-bank.mjs';
 import { publishBuild } from './publish-build.mjs';
 import { execFileSync } from 'node:child_process';
@@ -15,20 +15,11 @@ import { buildRootWorker } from './root-pwa.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pins = JSON.parse(await readFile(join(root, 'upstream.json'), 'utf8'));
 const ratifiedTest = process.env.THESAURUS_RATIFIED_TEST === '1';
-const legacySource = process.env.THESAURUS_V1_BANK;
 const certifiedSource = process.env.SCRINIUM_CERTIFIED_BANK;
 const certifiedSeal = process.env.SCRINIUM_CERTIFIED_SEAL;
-if (Boolean(certifiedSource) !== Boolean(certifiedSeal) ||
-    [ratifiedTest, Boolean(legacySource), Boolean(certifiedSource)].filter(Boolean).length > 1)
-  throw Error('Selecciona un solo modo de compilación y proporciona el sello de la entrega certificada.');
-const r29Source = process.env.SCRINIUM_R29_BANK;
-const r29Scope = process.env.SCRINIUM_R29_SCOPE;
-if (Boolean(r29Source) !== Boolean(r29Scope) || (r29Source && (legacySource || certifiedSource || ratifiedTest)))
-  throw Error('R29 exige un alcance explícito y un modo de compilación independiente.');
-const publicProjection=process.env.SCRINIUM_PUBLIC_R29_BANK;
-if (publicProjection && (legacySource || certifiedSource || r29Source || ratifiedTest))
-  throw Error('Selecciona exclusivamente la proyección pública R29.');
-const releaseSource = legacySource || certifiedSource || r29Source || publicProjection;
+if (Boolean(certifiedSource) !== Boolean(certifiedSeal) || (ratifiedTest && certifiedSource))
+  throw Error('La compilación de pruebas requiere su propio banco y sello.');
+const releaseSource = certifiedSource;
 const teaching = !releaseSource && !ratifiedTest && process.env.SCRINIUM_LEGACY_TEST !== '1';
 const candidate = teaching && process.env.SCRINIUM_TEACHING_CANDIDATE === '1';
 const output = join(root, (releaseSource || candidate) ? 'dist-candidate' : ratifiedTest ? 'dist-ratified' : 'dist');
@@ -109,12 +100,9 @@ await cp(join(root, 'scripts', 'text-usage.js'), join(shared, 'text-usage.js'));
 await cp(join(root, 'scripts', 'personal-academic.js'), join(shared, 'personal-academic.js'));
 await cp(join(root, 'scripts', 'latin-library.js'), join(shared, 'latin-library.js'));
 await prepareLibrary(notebook, exam, shared);
-await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest, Boolean(releaseSource) || teaching);
+await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest, Boolean(releaseSource) || teaching, teaching);
 if (teaching) await packageTeachingBank(join(root, 'data/pau/bank.json'), join(notebook, 'ui'));
-else if (publicProjection) await packagePublicR29Projection(publicProjection, join(notebook, 'ui'));
-else if (r29Source) await packageR29Release(r29Source, r29Scope, join(notebook, 'ui'));
 else if (certifiedSource) await packageCertifiedRelease(certifiedSource, certifiedSeal, join(notebook, 'ui'));
-else if (legacySource) await packageRatifiedRelease(legacySource, join(notebook, 'ui'));
 await adaptModule(exam, 'examinator', [''], academicRevision, false, Boolean(releaseSource) || teaching);
 await buildRootWorker(staging);
 

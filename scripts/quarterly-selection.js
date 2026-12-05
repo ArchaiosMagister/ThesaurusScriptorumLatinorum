@@ -2,7 +2,7 @@ import { present } from './ratified-data.js';
 import { bankProvenance } from './ratified-bank.js';
 import { permitsLiteraryForm, selectionConflict } from './ratified-plan.js';
 import { creditedConcepts, positionOrder, quarterlyPositions, auditedSourceId, storedQuarterlyPosition } from './quarterly-program.js';
-import { quarterlyAuthorAllowed } from './quarterly-readings.js';
+import { quarterlyAuthorAllowed, uncreditedAuthor } from './quarterly-readings.js';
 
 function originAllowed(data, id, rescue) {
   const text = data.texts.get(id), annotation = data.annotations.get(id);
@@ -13,7 +13,27 @@ function originAllowed(data, id, rescue) {
 
 // The worker solves only placement/coverage, never reads the Latin, editorial
 // payload or evidentiary anchors. Keep those in the UI process.
-export function quarterlySolverInput(data) {
+export function quarterlySolverInput(data, used = () => false) {
+  const { preferUnused, balanceReadings, authorVariety } = data.configuration;
+  const readingCosts = new Map();
+  if (preferUnused || balanceReadings) {
+    const density = new Map();
+    if (balanceReadings) {
+      for (const [id, text] of data.texts) {
+        const words = text.latin?.match(/[\p{L}\p{M}\p{N}]+/gu)?.length ?? 0;
+        const concepts = data.annotations.get(id)?.candidateTagIds.length ?? 0;
+        if (words && concepts) density.set(id, words / concepts);
+      }
+    }
+    const ordered = [...density.values()].sort((a, b) => a - b);
+    const median = ordered[Math.floor(ordered.length / 2)];
+    for (const [id, text] of data.texts) {
+      if (!data.placements.get(id)?.some(row => row.status === 'admitido_en_modelo')) continue;
+      const ratio = density.get(id);
+      const balance = !balanceReadings ? 0 : ratio ? Math.min(8, Math.round(4 * Math.abs(Math.log2(ratio / median)))) : 8;
+      readingCosts.set(id, balance + (preferUnused && used(text) ? 16 : 0));
+    }
+  }
   // Eligibility is already resolved in placements. The objective only reads
   // confirmed presence for the current quota members and background concepts.
   const relevant = new Set([...data.background, ...data.targets.flatMap(goal => goal.members ?? [goal.id]), ...data.program.flatMap(block => block.ids)]);
@@ -26,11 +46,11 @@ export function quarterlySolverInput(data) {
         .map(([concept]) => [concept, { state: present }]))
     }])),
     placements: new Map([...data.placements].map(([id, rows]) => [id, rows.filter(row => row.status === 'admitido_en_modelo').map(({ slot, status }) => ({ slot, status }))])),
-    pairs: data.pairs, targets: data.targets, background: data.background,
+    readingCosts, pairs: data.pairs, targets: data.targets, background: data.background,
     readingAuthors: data.readingAuthors, legacyReadingAuthors: data.legacyReadingAuthors,
     readingDifficulty: data.configuration.difficultyProgression && new Map([...data.readingDifficulty].map(([id, { level }]) => [id, { level }])),
     configuration: { origins: data.configuration.origins, rescue: data.configuration.rescue, scope: data.configuration.scope,
-      difficultyProgression: data.configuration.difficultyProgression },
+      difficultyProgression: data.configuration.difficultyProgression, authorVariety },
     program: data.program.map(({position,ids,title,count}) => ({position,ids,title,count})),
     termSettings: data.termSettings.map(({ count, reinforcement, authors, blocks }) => ({ count, reinforcement, authors,
       blocks: blocks.map(block => ({count: block.count ?? null})) }))
@@ -250,7 +270,7 @@ export function recoverQuarterlyNotebook(initialData, book, compileProgram) {
 
 function scenario(data, solve, rescue, allowPoetry) {
   const entries = [];
-  const byText = new Map(), byGoal = new Map(data.targets.map(goal => [goal.id, []]));
+  const byText = new Map(), byAuthor = new Map(), byGoal = new Map(data.targets.map(goal => [goal.id, []]));
   const background = new Map(data.background.map(id => [id, []]));
   const reinforcementGoals = new Map(data.targets.map(goal => [goal.id, []]));
   const blockBuckets = new Map(activeBlocks(data).map(block => [String(block.position), {cap: block.count, required: block.ids.length > 0, variables: [], introductions: []}]));
@@ -270,6 +290,7 @@ function scenario(data, solve, rescue, allowPoetry) {
   for (const [id, annotation] of data.annotations) {
     if (!originAllowed(data, id, rescue) || !permitsLiteraryForm(data.texts.get(id), allowPoetry)) continue;
     const seen = new Set();
+    const author = data.configuration.authorVariety ? data.readingAuthors.get(id) : undefined;
     const positions = quarterlyPositions(data, id);
     // Within each group of interchangeable placements, keep the lowest cost.
     if (desiredDifficulty.size) positions.sort((a, b) => difficultyCost(id, a) - difficultyCost(id, b));
@@ -294,6 +315,10 @@ function scenario(data, solve, rescue, allowPoetry) {
       if (blockBucket) { blockBucket.variables.push(variable); if (intro) blockBucket.introductions.push(variable); }
       if (!byText.has(id)) byText.set(id, []);
       byText.get(id).push(variable);
+      if (author && author !== uncreditedAuthor) {
+        if (!byAuthor.has(author)) byAuthor.set(author, []);
+        byAuthor.get(author).push(variable);
+      }
       const coverage = position[2] ? reinforcementGoals : byGoal;
       for (const goal of credits) coverage.get(goal).push(variable);
       for (const [concept, variables] of background) {
@@ -335,12 +360,20 @@ function scenario(data, solve, rescue, allowPoetry) {
   }
   const cardWeight = auxiliary.length + 1;
   const pauWeight = cardWeight * (data.texts.size + 1);
-  const difficultyBudget = desiredDifficulty.size ? 16 * data.texts.size : 0;
-  const scale = difficultyBudget + 1;
-  const tail = entries.map(({ variable, pau, difficulty }) =>
-    ((cardWeight + (pau && !data.configuration.origins.selectividad ? pauWeight : 0)) * scale + difficulty) + ' ' + variable)
-    .concat(scale === 1 ? auxiliary : auxiliary.map(variable => scale + ' ' + variable));
-  let upper = (data.texts.size * (cardWeight + pauWeight) + auxiliary.length) * scale + difficultyBudget;
+  const variety = [];
+  for (const variables of byAuthor.values()) {
+    const absent = 'a' + variety.length;
+    binaries.push(absent);
+    variety.push('8 ' + absent);
+    constraints.push([...variables, absent].join(' + ') + ' >= 1');
+  }
+  const readingBudget = ((desiredDifficulty.size ? 16 : 0) + (data.readingCosts?.size ? 24 : 0)) * data.texts.size + 8 * variety.length;
+  const scale = readingBudget + 1;
+  const tail = entries.map(({ id, variable, pau, difficulty }) =>
+    ((cardWeight + (pau && !data.configuration.origins.selectividad ? pauWeight : 0)) * scale +
+      difficulty + (data.readingCosts?.get(id) ?? 0)) + ' ' + variable)
+    .concat(scale === 1 ? auxiliary : auxiliary.map(variable => scale + ' ' + variable), variety);
+  let upper = (data.texts.size * (cardWeight + pauWeight) + auxiliary.length) * scale + readingBudget;
   const weighted = [...tail];
   for (const group of costs.toReversed()) {
     const weight = upper + 1;

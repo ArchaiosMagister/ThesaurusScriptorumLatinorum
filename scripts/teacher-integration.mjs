@@ -87,11 +87,12 @@ import { reservationMatcher } from '../../shared/text-usage.js';
   }
   if (source.includes('initialData: bindLocalRatifiedTexts(')) {
     patch('initialData: bindLocalRatifiedTexts(ratifiedRelease.data, corpus.texts),',
-      'initialData: bindLocalRatifiedTexts(ratifiedRelease.data, corpus.texts), reserved: reservationMatcher(),');
+      'initialData: bindLocalRatifiedTexts(ratifiedRelease.data, corpus.texts), reserved: text => reserved(text, pauGroups.membersById.get(text.id)),\n            used: text => {\n                if (!usageLookup) throw Error(\'No se pudo consultar el historial. Vuelve a abrir el creador para usar esta preferencia.\');\n                return usageLookup(text, pauGroups.membersById.get(text.id)).some(isRecordedUse);\n            },');
     patch('                assertQuarterlySourceCurrent(ratifiedRelease.data, latest.texts, plan);',
       `                assertQuarterlySourceCurrent(ratifiedRelease.data, latest.texts, plan);
                 const reserved = reservationMatcher();
-                if (plan.some(({ text }) => reserved(text, pauGroups.membersById.get(text.id))))
+                if (JSON.parse(curriculumProgram).excludeReservations !== false &&
+                    plan.some(({ text }) => reserved(text, pauGroups.membersById.get(text.id))))
                     throw Error('Hay textos reservados desde el cálculo. Cierra y vuelve a abrir el creador.');`);
   }
   return source;
@@ -104,7 +105,7 @@ import { compareLastUse, excludeForExam, profileFor, registerBankExam, restoreBa
     savedSearches, showTeacherHistory, teacherFilters, teacherUsageIndex, toggleFavorite, wordCount,
     activeReservationIndex, changeReservation, usageIndicators } from './atl-teacher-bank.js';
 ` + source;
-  patch('import { findTextUses, loadUsageIndex, recordedSourceIds, usageList }', 'import { findTextUses, loadUsageIndex }');
+  patch('import { findTextUses, loadUsageIndex, recordedSourceIds, usageList }', 'import { findTextUses, isRecordedUse, loadUsageIndex }');
   patch('let bankSection = \'general\';\nconst bankScroll = new Map();', `const bankSession = restoreBankSession();
 for (const [id, state] of Object.entries(bankStates)) {
     const saved = bankSession.states?.[id];
@@ -142,8 +143,13 @@ document.addEventListener('scroll', () => {
         showTeacherHistory({ text, matches, modal: (...args) => M.modal(...args),
             open: (document, placement) => window.parent.atlOpenRelated(document, placement).catch(error => M.toast(error.message, 6500)),
             updated: reopen => { refreshTeacherUses(); if (reopen) void showTextUses(text); },
-            report: message => M.toast(message, 6000) });
+            report: message => M.toast(message, 6000), register: () => registerTextExam(text) });
     } catch (error) { M.toast(error.message, 6500); }
+}
+
+function registerTextExam(text) {
+    return registerBankExam(text, pauGroups.membersById.get(text.id), (...args) => M.modal(...args),
+        refreshTeacherUses, message => M.toast(message, 6000));
 }
 
 let usedSourceIds = new Set(), matchesFor = () => [], activeReservations = activeReservationIndex();
@@ -168,7 +174,7 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
                 if (!cache.has(text.id)) cache.set(text.id, lookup(text, aliases));
                 return cache.get(text.id);
             };
-            usedSourceIds = new Set(pauGroups.active.filter(text => bankUses(text).some(match => !match.possible)).map(text => text.id));`);
+            usedSourceIds = new Set(pauGroups.active.filter(text => bankUses(text).some(isRecordedUse)).map(text => text.id));`);
   patch("        badge.hidden = !usedSourceIds.has(badge.dataset.atlSourceUse);", `        const text = pauGroups.active.find(item => item.id === badge.dataset.atlSourceUse);
         if (text) drawUsageBadge(badge, text);`);
   patch("            usage.hidden = !usedSourceIds.has(text.id);", "            drawUsageBadge(usage, text);");
@@ -270,7 +276,7 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
                 catch (error) { M.toast(error.message, 6500); }
             }, 'tbtn sm');
             more.panel.append(favorite, reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
-                button('Registrar uso en examen', () => registerBankExam(text, (...args) => M.modal(...args), refreshTeacherUses), 'tbtn sm'));`);
+                button('Registrar uso en examen', () => registerTextExam(text), 'tbtn sm'));`);
   patch('                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,', `                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 constructions: bankState.highlight ? { tags: bankState.tags, time: bankState.infTime, voice: bankState.infVoice } : null,
                 teacherNote: item => profileFor(item).note,

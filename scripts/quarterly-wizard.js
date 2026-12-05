@@ -119,9 +119,13 @@ function downloadGuide(data, selection) {
   download(markdown.slice(0, headingEnd + 1) + notice + markdown.slice(headingEnd + 1), 'text/markdown;charset=utf-8', 'guia-del-alumnado.md');
 }
 
-export function showQuarterlyWizard({ initialData, modal, create, returnFocus, savedNotebooks = [], reserved = () => false }) {
-  initialData = excludeQuarterlyReservations(initialData, reserved);
-  const reservedCount = initialData.reservedIds.size;
+export function showQuarterlyWizard({ initialData, modal, create, returnFocus, savedNotebooks = [], reserved = () => false, used = () => false }) {
+  const withReservations = excludeQuarterlyReservations(initialData, reserved);
+  const reservedCount = withReservations.reservedIds.size;
+  function compileProgram(data, configuration) {
+    const pool = configuration.excludeReservations === false ? data : withReservations;
+    return compileQuarterlyProgram(pool, configuration);
+  }
   const catalogue = initialData.concepts;
   const authors = quarterlyAuthors(initialData);
   const legacyAuthors = quarterlyAuthors(initialData, true);
@@ -145,9 +149,6 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   feedback.setAttribute('role', 'status');
   const footer = element('div', '', 'mf quarterly-actions quarterly-footer');
   panel.append(navigation);
-  if (reservedCount) panel.append(element('p',
-    reservedCount + ' textos reservados para examen quedan fuera del cálculo. Revisa las plazas y cuotas pendientes tras calcular.',
-    'quarterly-status'));
   panel.append(feedback, screen);
   let step = 0, program = original(), stored, dirty = false, allowPoetry = false;
   let compiled, availability, selection = [], solved, worker, calculationTimer, status = '', busy = false, saving = false;
@@ -235,7 +236,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   }
   function compile() {
     if (!compiled) {
-      compiled = compileQuarterlyProgram(initialData, program);
+      compiled = compileProgram(initialData, program);
       availability = quarterlyAvailability(compiled, allowPoetry);
     }
     return compiled;
@@ -357,7 +358,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       recovery.append(field('Cuaderno guardado', picker), button('Recuperar programación y selección', () => attempt(() => {
         if (!confirmDiscard('Hay cambios sin guardar en la programación o selección. ¿Recuperar este cuaderno?')) return;
         const book = savedNotebooks.find(item => item.id === picker.value);
-        const recovered = recoverQuarterlyNotebook(initialData, book, compileQuarterlyProgram);
+        const recovered = recoverQuarterlyNotebook(initialData, book, compileProgram);
         const nextAvailability = quarterlyAvailability(recovered.data, recovered.allowPoetry);
         const nextReport = summarizeQuarterly(recovered.data, recovered.selection);
         importGeneration++;
@@ -414,9 +415,22 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       program.rescue = mode === 'rescue';
       changed();
     })));
+    const preferences = element('details', '', 'quarterly-card');
+    preferences.append(element('summary', 'Preferencias de selección'));
+    for (const [key, label] of [
+      ['authorVariety', 'Variar los autores'],
+      ['preferUnused', 'Preferir textos sin uso registrado'],
+      ['balanceReadings', 'Equilibrar extensión y riqueza gramatical'],
+      ['excludeReservations', 'Excluir textos reservados para examen' + (reservedCount ? ' (' + reservedCount + ')' : '')]
+    ]) {
+      preferences.append(field(label, checkbox(program[key] ?? key === 'excludeReservations', value => {
+        program[key] = value;
+        changed();
+      })));
+    }
     screen.append(top, authorPicker(), field('Dificultad progresiva', checkbox(program.difficultyProgression === true, value => {
       program.difficultyProgression = value; changed();
-    })));
+    })), preferences);
 
     const advanced = element('details','','quarterly-card quarterly-advanced');
     advanced.append(element('summary','Configuración avanzada'));
@@ -514,7 +528,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         try {
           const countProgram = { ...program, terms: program.terms.map(term =>
             term.authors?.mode === 'only' && !term.authors.ids.length ? { ...term, authors: undefined } : term) };
-          authorCounts = quarterlyAuthorAvailability(compileQuarterlyProgram(initialData, countProgram), allowPoetry);
+          authorCounts = quarterlyAuthorAvailability(compileProgram(initialData, countProgram), allowPoetry);
         } catch { authorCounts = []; }
       }
       for (const cell of list.querySelectorAll('[data-author-count]')) {
@@ -846,7 +860,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       worker.onmessage = ({ data: reply }) => finish(reply);
       worker.onmessageerror = () => finish({ error: 'No se pudo recibir el resultado del cálculo.' });
       calculationTimer = setTimeout(() => finish({ error: 'El cálculo ha excedido el tiempo de espera. Puedes volver a intentarlo.' }), 75000);
-      try { worker.postMessage({ id: 1, quarterly: true, input: quarterlySolverInput(data), allowPoetry }); } catch (error) {
+      try { worker.postMessage({ id: 1, quarterly: true, input: quarterlySolverInput(data, used), allowPoetry }); } catch (error) {
         finish({ error: 'No se pudo enviar la programación al cálculo: ' + error.message });
         return;
       }

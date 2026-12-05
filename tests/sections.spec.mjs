@@ -182,7 +182,11 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   await expect(usage).toHaveValue('used');
   await closeBankFilters(bank);
   await expect(count).toContainText('Mostrando 1 de 1');
-  await expect(bank.getByRole('button', { name: /cuaderno · Ver historial/ })).toHaveCount(0);
+  const historyBadge = bank.getByRole('button', { name: '1 cuaderno · Ver historial' });
+  await expect(historyBadge).toBeVisible();
+  await historyBadge.click();
+  await expect(notebook.locator('.atl-teacher-history')).toContainText('Lecturas de latín');
+  await expect(notebook.locator('.atl-teacher-history')).toContainText('En preparación');
 });
 
 async function seedBank(page) {

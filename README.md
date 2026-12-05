@@ -29,7 +29,9 @@ Los datos de Collatinus y los textos incluidos de César y Eutropio se leen de `
 
 Para mantener los motores, edita los ficheros de `vendor/cuaderno` o `vendor/examinator` y ejecuta `npm run vendor:seal` para actualizar sus huellas. Comprueba los cambios con `npm test`, `npm run build` y `npm run test:webkit`. El comando histórico `npm run vendor` reemplaza las instantáneas completas y eliminaría los cambios locales. Resérvalo para recuperar las fuentes históricas en una copia de trabajo aparte.
 
-## Alcance de la rama
+## Banco PAU y programación docente
+
+La fuente canónica del banco PAU es [data/pau/bank.json](data/pau/bank.json). La compilación utiliza ese archivo y los motores versionados. El banco consta de 1.194 textos visibles, 87 conceptos y ninguna valoración pendiente. Consulta [AGENTS.md](AGENTS.md) para mantener y publicar Scrinium.
 
 El Banco de textos combina la búsqueda con filtros por autor, obra y etiquetas gramaticales confirmadas. En **Etiquetas gramaticales**, **Incluir propuestas pendientes de Collatinus** amplía la búsqueda a los análisis de la versión actual del pasaje. Las propuestas se marcan como pendientes y se confirman o descartan en **Etiquetar**. El lector recorre los resultados filtrados y ordenados. Examinator puede copiar un pasaje del banco y conserva su acceso a Perseus. La cabecera general ofrece la actualización de la aplicación.
 
@@ -84,5 +86,3 @@ Antes de sustituir datos, Scrinium guarda y verifica la copia anterior en el lad
 **Copias de seguridad → Elegir copia para recuperar** admite copias integrales, parciales, formatos antiguos de Cuaderno y archivos de sincronización de Dropbox. La aplicación verifica la huella y muestra una vista previa antes de escribir. Una copia integral v2 verificada también permite sustituir el espacio local mediante confirmación explícita, incluso si es anterior. La aplicación guarda una copia de recuperación antes de importar.
 
 El [formato JSON de las copias parciales](docs/copias-parciales.md) incluye el flujo de ida y vuelta para revisar etiquetas gramaticales externamente.
-
-La [integración V1 revisada](docs/integracion-v1-revisada.md) documenta cómo preparar y probar localmente las 401 fichas.

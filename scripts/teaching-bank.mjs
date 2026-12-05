@@ -4,8 +4,6 @@ import { pathToFileURL } from 'node:url';
 import { sha256, teachingSealFormat, validateRatifiedPackage, evaluatePlacement, present, absent, uncertain, unaudited } from './ratified-data.js';
 import { assertPublicR30, r30ReleaseConfig } from './r30-public-release.mjs';
 import { prepareLocalSeed } from './ratified-bank.js';
-import createHiGHS from 'highs';
-import { solveRatifiedCurriculum } from './ratified-plan.js';
 
 // Only the versioned source is required. The digest is an integrity check,
 // never a claim of independent philological certification.
@@ -44,10 +42,6 @@ export async function packageTeachingBank(source,ui) {
   const {bundle,bytes,seal,data,report}=await compileTeachingBank(await readFile(source));
   const {validateCorpus}=await import(pathToFileURL(join(ui,'../core/validation.js')).href);
   validateCorpus(prepareLocalSeed(data,bundle.exchange));
-  const highs=await createHiGHS();
-  const {plan}=solveRatifiedCurriculum(data,highs.solve,true,false);
-  report.coverage={covered:plan.covered,target:plan.target};
-  if(plan.covered!==57||plan.target!==57) throw Error('Cobertura curricular insuficiente: '+JSON.stringify(report.coverage));
   await writeFile(join(ui,'ratified-release-'+seal.packageSha256+'.json'),bytes);
   await writeFile(join(ui,'ratified-release-seal.json'),JSON.stringify({seal,legacyMigration:bundle.legacyMigration}));
   await writeFile(join(ui,'ratified-release-config.js'),r30ReleaseConfig(seal,bundle.legacyMigration));

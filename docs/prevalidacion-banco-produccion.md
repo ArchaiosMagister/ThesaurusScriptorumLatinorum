@@ -1,5 +1,8 @@
 # Paso previo a la publicación de Scrinium
 
+> Referencia histórica. Desde la PR #76 el banco se compila desde `data/pau/bank.json` y Pages publica mediante `.github/workflows/teaching-bank.yml`.
+
+
 La CI ordinaria y la compilación privada R16 son contratos diferentes.
 No se debe alterar el hash ni los recuentos R16 para hacer pasar una ampliación.
 

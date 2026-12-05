@@ -23,7 +23,10 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --test tests/teaching-bank.test.mjs
+      - if: github.event_name == 'pull_request'
+        run: node --test tests/teaching-bank.test.mjs
+      - if: github.event_name != 'pull_request'
+        run: npm test
       - run: npm run build
         env:
           SCRINIUM_TEACHING_CANDIDATE: '1'

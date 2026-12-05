@@ -259,6 +259,19 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
   await cardAction(bank, 'Pasaje paralelo', 'atl-card-use', 'Usar como examen');
   await expect(exam.getByRole('listitem').filter({ hasText: /Coincidencia parcial · cuaderno «Cuaderno de otoño».*Entregado.*Segunda evaluación.*Mismo curso académico y nivel/ }))
     .toBeVisible({ timeout: 15000 });
+  await exam.getByRole('button', { name: 'Volver', exact: true }).click();
+  await page.getByRole('tab', { name: 'Banco de textos' }).click();
+  await card(bank, 'Pasaje paralelo').click();
+  await notebook.locator('.atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
+  await history.getByRole('button', { name: 'Registrar uso en examen' }).click();
+  const registration = notebook.locator('.atl-teacher-usage-form');
+  await expect(registration).toContainText('Coincidencia parcial · Cuaderno de otoño');
+  await registration.getByLabel('Curso académico').fill('2026-2027');
+  await registration.getByLabel('Nivel educativo').selectOption('latin-ii');
+  await registration.getByLabel('Evaluación').selectOption('2');
+  await registration.getByLabel('Tipo de examen').selectOption('final');
+  await notebook.getByRole('button', { name: 'Guardar registro' }).click();
+  await expect(notebook.getByText('Registro docente guardado.', { exact: true })).toBeVisible();
 });
 
 test('el banco recupera el desplazamiento aunque el orden dependa del historial', async ({ context, page }) => {

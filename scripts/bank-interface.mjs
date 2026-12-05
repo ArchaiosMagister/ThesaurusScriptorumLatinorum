@@ -1,3 +1,5 @@
+import { requiredPatch } from './required-patch.mjs';
+
 export function modernizeBank(source) {
   const replace = (before, after) => {
     if (source.split(before).length !== 2) throw Error('Revisar la interfaz del banco: ' + before);
@@ -617,4 +619,32 @@ export function placePublicQuarterlyEntry(source) {
   return source.replace('function renderHome() {', access + `function renderHome() {`)
     .replace("    actions.append(copies.menu);",
       "    actions.append(publicQuarterlyEntry(() => bankStates.general.results?.() ?? pauGroups.active), copies.menu);");
+}
+
+export function integrateGrammarStatistics(source) {
+  const start = "            const openReader = () => openFromList(restoreFocus => openBankReader({\n";
+  const end = "            }));\n";
+  const from = source.indexOf(start), to = source.indexOf(end, from);
+  if (from < 0 || to < 0) throw Error('No se localiza el lector para las estadísticas.');
+  const options = source.slice(from + start.length, to)
+    .replace('texts: navigation.results(), selected: text,', 'texts: navigation.results(), selected,');
+  source = source.slice(0, from) +
+    "            const openReader = () => openFromList(restoreFocus => openResultsReader(text, navigation, restoreFocus));\n" +
+    source.slice(to + end.length);
+  source = requiredPatch(source, '    function appendBankSection(title, texts) {', `    function openResultsReader(selected, navigation, restoreFocus) {
+        openBankReader({
+${options}        });
+    }
+    function appendBankSection(title, texts) {`, 'Lector de estadísticas');
+  source = requiredPatch(source, '    bankActions.append(addActions);', `    bankActions.append(addActions);
+    if (!administration && ratifiedRelease?.data.teachingBank) {
+        const statistics = button('Estadísticas gramaticales', () => showGrammarStatistics({
+            texts: pauGroups.active,
+            data: ratifiedRelease.data,
+            modal: (...args) => M.modal(...args),
+            open: texts => openResultsReader(texts[0], { results: () => texts }, () => statistics.focus({ preventScroll: true }))
+        }), 'hbtn');
+        bankActions.append(statistics);
+    }`, 'Acceso a estadísticas');
+  return "import { showGrammarStatistics } from './grammar-statistics.js';\n" + source;
 }

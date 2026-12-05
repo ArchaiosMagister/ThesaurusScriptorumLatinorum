@@ -27,7 +27,7 @@ export function lastExamOptions() {
   catch { return {}; }
 }
 
-export function editUsage({ modal, key, record, onSaved, canSave, exam = true, remove = false }) {
+export function editUsage({ modal, key, record, onSaved, canSave, exam = true, remove = false, warning }) {
   const original = remove ? record : readTeacherRecord(key);
   const form = document.createElement('div');
   form.className = 'atl-notebook-metadata-form atl-teacher-usage-form';
@@ -47,6 +47,7 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
     status.input.disabled = true;
     form.append(type.label, date.label);
   }
+  if (warning) form.append(warning);
   form.append(error);
   const actions = [{ label: 'Cancelar' }];
   if (remove) actions.push({ label: 'Eliminar registro', onclick: () => {

@@ -3,7 +3,9 @@ import { requiredPatch } from './required-patch.mjs';
 // Candidate only: expose the same wizard from the notebook catalogue and bank.
 export function integrateQuarterlyEntry(source) {
   const start = source.indexOf('    if (!administration && ratifiedJournal?.active) {\n        const ratifiedButton');
-  const end = source.indexOf('\n    {\n        const active = ratifiedJournal?.active;', start);
+  const anchor = '\n        bankActions.append(ratifiedButton);\n    }';
+  const after = source.indexOf(anchor, start);
+  const end = after < 0 ? -1 : after + anchor.length;
   if (start < 0 || end < 0) throw Error('No se localiza el acceso trimestral.');
   const old = source.slice(start, end);
   let shared = old.replace('    if (!administration && ratifiedJournal?.active) {\n        const ratifiedButton = button("Programación ratificada", () => showRatifiedPlanner({', `function quarterlyEntry(primary = false) {
@@ -26,6 +28,13 @@ export function integrateQuarterlyEntry(source) {
         } finally {
             ratifiedButton.disabled = false;
         }
+        let usageLookup;
+        try {
+            usageLookup = teacherUsageIndex(await loadUsageIndex());
+        } catch (error) {
+            M.toast('No se pudo consultar el historial docente: ' + error.message, 7000);
+        }
+        const reserved = reservationMatcher();
         showRatifiedPlanner({`);
   shared = requiredPatch(shared, 'returnFocus: () => ratifiedButton.focus({ preventScroll: true }),', `returnFocus: () => {
                 if (ratifiedButton.isConnected && !ratifiedButton.closest('[hidden]')) ratifiedButton.focus({ preventScroll: true });

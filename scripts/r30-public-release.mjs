@@ -1,7 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { r30SealFormat, r30EditorialFormat, r30VisibleCount, sha256 } from './ratified-data.js';
+import { r30VisibleCount } from './ratified-data.js';
 import { prepareLocalSeed } from './ratified-bank.js';
 import { prepareCommonOptions } from './r30-common-options.js';
 import { pauCvIdentity } from './pau-cv-seed.js';
@@ -57,50 +54,4 @@ export function r30ReleaseConfig(seal, legacyMigration) {
     'export const productionSeal = ' + JSON.stringify(seal) + ';\n' +
     'export const legacyReleaseSha256 = ' + JSON.stringify(legacyMigration.releaseSha256) + ';\n' +
     'export const legacySeedIds = ' + JSON.stringify(legacyMigration.seedIds) + ';\n';
-}
-
-// Verify the exact extracted Pages directory supplied by the release acceptance.
-async function verifyPages(root, reviewSha256) {
-  const ui = join(root, 'modulos', 'cuaderno-integrado', 'ui');
-  const envelope = JSON.parse(await readFile(join(ui, 'ratified-release-seal.json'), 'utf8'));
-  const { seal, legacyMigration } = envelope;
-  if (!/^[a-f0-9]{64}$/u.test(reviewSha256) || (seal?.editorialApprovalSha256 ?? seal?.independentReviewSha256) !== reviewSha256)
-    throw Error('La huella del dictamen independiente de Pages difiere de la del sello.');
-  if (![r30SealFormat, r30EditorialFormat].includes(seal.format) || await readFile(join(ui, 'ratified-release-config.js'), 'utf8') !== r30ReleaseConfig(seal, legacyMigration))
-    throw Error('Pages requiere la configuración exacta de la entrega pública R30.');
-  const bank = 'ratified-release-' + seal.packageSha256 + '.json';
-  if (!/^[a-f0-9]{64}$/u.test(seal.packageSha256) ||
-      (await readdir(ui)).filter(name => /^ratified-release-.*\.json$/u.test(name)).sort().join(',') !== [bank, 'ratified-release-seal.json'].sort().join(','))
-    throw Error('Se esperaba un solo banco público R30.');
-  const { verifyProductionBank } = await import('./verify-production-bank.mjs');
-  const result = await verifyProductionBank(await readFile(join(ui, bank)), seal);
-  // The root worker's content inventory covers the bytes on which offline boot depends.
-  const worker = await readFile(join(root, 'sw.js'), 'utf8');
-  const digests = JSON.parse(/^const digests = (.+);$/mu.exec(worker)?.[1] ?? '{}');
-  for (const name of [bank, 'ratified-release-config.js', 'ratified-release-seal.json']) {
-    const asset = './modulos/cuaderno-integrado/ui/' + name;
-    if (digests[asset] !== await sha256(await readFile(join(root, asset))))
-      throw Error('La caché de Pages omite un recurso R30 o su huella es incompatible: ' + name);
-  }
-  async function checkFiles(directory, prefix = './') {
-    for (const file of await readdir(directory, { withFileTypes: true })) {
-      const path = prefix + file.name;
-      if (file.isDirectory()) await checkFiles(join(directory, file.name), path + '/');
-      else if (!file.isFile() ||
-          (!Object.hasOwn(digests, path) && !/(?:^|\/)(?:sw|service-worker)\.js$/u.test(path)) ||
-          /(?:^|\/)(?:local-audit-|corpus-de-pruebas|private-|copia-integral)/iu.test(path))
-        throw Error('Archivo fuera del inventario público de Pages: ' + path);
-    }
-  }
-  await checkFiles(root);
-  return result;
-}
-
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  if (!process.argv[2] || !process.argv[3])
-    throw Error('Indica el directorio exacto de Pages y la huella del dictamen independiente.');
-  verifyPages(process.argv[2], process.argv[3]).then(result => console.log(JSON.stringify(result))).catch(error => {
-    console.error(error);
-    process.exitCode = 1;
-  });
 }

@@ -73,6 +73,18 @@ test('el creador trimestral abre con el banco incorporado',async({page})=>{
  const panel=frame.locator('.quarterly-dialog');
  await expect(panel.getByRole('heading',{name:'Configuración'})).toBeVisible({timeout:90000});
  expect((await state(frame)).count).toBe(expected);
+ if (teaching) {
+   await panel.getByLabel('Periodo', {exact:true}).selectOption('1');
+   await panel.getByText('Preferencias de selección', {exact:true}).click();
+   await expect(panel.getByLabel(/Excluir textos reservados para examen/)).toBeChecked();
+   await panel.getByLabel(/Excluir textos reservados para examen/).uncheck();
+   await panel.getByLabel('Variar los autores').check();
+   await panel.getByLabel('Preferir textos sin uso registrado').check();
+   await panel.getByLabel('Equilibrar extensión y riqueza gramatical').check();
+   await panel.getByLabel('Dificultad progresiva').check();
+   await panel.getByRole('button', {name:'Siguiente', exact:true}).click();
+   await expect(panel.locator('.quarterly-selected').first()).toBeVisible({timeout:45000});
+ }
 });
 test('migración real desde R16 conserva las fichas y cuadernos históricos',async({page,context})=>{
  test.skip(scope!=='local'||!process.env.SCRINIUM_ACCEPTANCE_R16_SEED,'Requiere la semilla privada R16 verificada');
@@ -208,4 +220,28 @@ test('actualizar R30 al banco docente conserva el espacio local sin importar aud
  expect(result.tags).toEqual(old.canonicalTags);
  expect(result.journal).toMatchObject({active:true,teachingBank:true,releaseSha256:result.releaseSha256,provenanceSchema:3});
  expect(oldAuditRequests).toEqual([]);
+});
+
+test('las estadísticas PAU abren los textos de un concepto y de una combinación', async ({page}) => {
+ test.skip(!teaching, 'Requiere el banco docente');
+ await page.goto(root);
+ const frame = frameOf(page);
+ const bank = frame.getByRole('region', {name:'Banco de textos propios'});
+ await bank.getByRole('button', {name:'Selectividad', exact:true}).click();
+ const statistics = bank.getByRole('button', {name:'Estadísticas gramaticales'});
+ await expect(statistics).toBeVisible({timeout:90000});
+ await statistics.click();
+ const panel = frame.locator('.atl-teacher-history');
+ const concepts = panel.locator('details').filter({hasText:'Textos PAU por concepto'});
+ await expect(concepts.locator('li')).toHaveCount(87);
+ await concepts.locator('summary').click();
+ await concepts.getByRole('button').first().click();
+ await expect(frame.locator('.atl-bank-reader')).toBeVisible();
+ await frame.getByRole('button', {name:'Volver al listado'}).click();
+ await statistics.click();
+ const pairs = panel.locator('details').filter({hasText:'Combinaciones de dos conceptos más frecuentes'});
+ await pairs.locator('summary').click();
+ await expect(pairs.getByRole('button')).toHaveCount(10);
+ await pairs.getByRole('button').first().click();
+ await expect(frame.locator('.atl-bank-reader')).toBeVisible();
 });
