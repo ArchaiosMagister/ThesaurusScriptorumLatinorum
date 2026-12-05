@@ -337,7 +337,7 @@ export function lexicalValuesForDocument(option) {
     let integrated = requiredPatches(requiredReplaceAll(
       integrateBankContextAcademic(integrateContextBank(composeNotebookSource(await readFile(file, 'utf8')))), './pwa-controls.js', './atl-pwa.js'), [
       ['./edition-app.js', './atl-edition.js'],
-      [/findCorpusSource: async id => \(await loadCombinedCorpus\(\)\)\.texts\.find\(text => text\.id === id\),/u,
+      [/findCorpusSource:\s*async\s+\(?id\)?\s*=>\s*\(await loadCombinedCorpus\(\)\)\.texts\.find\(\(?text\)?\s*=>\s*text\.id\s*===\s*id\),/u,
         "findCorpusSource: async id => (await loadCombinedCorpus()).texts.find(text => text.id === id),\n    findCorpusSources: async () => (await loadCombinedCorpus()).texts,"],
       ["function reviewWordImport(documents, failures, editionId) {", "function reviewWordImport(documents, failures, editionId, format = 'Word') {"],
       ["M.modal('Revisar importación Word', panel", "M.modal('Revisar importación ' + format, panel"],
@@ -569,7 +569,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       'Edición de una ficha nacional'));
 
     const edition = requiredPatches(composeEditionSource(await readFile(join(directory, 'ui', 'edition-app.js'), 'utf8')), [
-      [/author:\s*text\.source\.author,\s*work:\s*text\.source\.work,\s*reference:\s*text\.source\.reference(?=\s*})/u, '...bibliographyOfText(text)'],
+      [/author:\s*text\.source\.author,\s*work:\s*text\.source\.work,\s*reference:\s*text\.source\.reference(?=\s*\})/u, '...bibliographyOfText(text)'],
       ["throw Error('No existe el cuaderno.');\n                return validateEdition({ ...old, updatedAt: at, placements: [...old.placements, place] });", "throw Error('No existe el cuaderno.');\n                return validateEdition({ ...old, updatedAt: at, placements: [...old.placements, doc.nationalPau ? prospective : place] });"],
       ['if (autoApply)\n                await academics.generateInitial(place.id);\n            if (!draft)', 'if (!doc.nationalPau && autoApply)\n                await academics.generateInitial(place.id);\n            if (!draft)'],
       ["? applyParsedTeacherDocx(p, doc, () => freshId('item')) : p)", "? (doc.nationalPau ? p : applyParsedTeacherDocx(p, doc, () => freshId('item'))) : p)"],
