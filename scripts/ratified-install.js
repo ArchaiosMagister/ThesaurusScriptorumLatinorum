@@ -84,12 +84,19 @@ async function loadBundledRelease() {
     if (typeof releaseConfig.embeddedRelease === 'string') {
       bytes = new TextEncoder().encode(releaseConfig.embeddedRelease);
     } else {
-      try {
-        const response = await fetch(new URL('./ratified-release-' + releaseSha256 + '.json', import.meta.url));
-        if (!response.ok) throw Error('HTTP ' + response.status);
-        bytes = await response.arrayBuffer();
-      } catch (error) {
-        throw Error('Lectura del archivo del banco: ' + error.message, { cause: error });
+      const url = new URL('./ratified-release-' + releaseSha256 + '.json', import.meta.url);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) throw Error('HTTP ' + response.status);
+          bytes = await response.arrayBuffer();
+          break;
+        } catch (error) {
+          if (!(error instanceof TypeError) || attempt === 2)
+            throw Error('Lectura del archivo del banco: ' + error.message, { cause: error });
+          // WebKit can interrupt a large fetch when the first worker takes control.
+          await new Promise(resolve => setTimeout(resolve, 300));
+        }
       }
     }
     return decodeRelease(bytes,releaseSha256,releaseConfig.r29Scope,releaseConfig.productionSeal);
