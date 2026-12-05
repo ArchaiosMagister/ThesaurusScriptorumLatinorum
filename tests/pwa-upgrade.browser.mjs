@@ -1,10 +1,32 @@
-import { test, expect } from '@playwright/test';
+import { test as base, expect, chromium, webkit, devices } from '@playwright/test';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildRootWorker } from '../scripts/root-pwa.mjs';
+
+// Installed PWAs use persistent profiles. The CacheStorage semantics of
+// ephemeral WebKit test contexts differ from installed applications:
+// https://github.com/microsoft/playwright/issues/41618
+const test = base.extend({
+  page: async ({ browserName }, use) => {
+    const profile = await mkdtemp(join(tmpdir(), 'scrinium-pwa-profile-'));
+    let context;
+    try {
+      const { defaultBrowserType, ...device } = devices['iPhone 13'];
+      context = await (browserName === 'webkit' ? webkit : chromium).launchPersistentContext(profile, {
+        ...(browserName === 'webkit' ? device : { viewport: { width: 1440, height: 900 } }),
+        headless: true
+      });
+      const page = context.pages()[0] ?? await context.newPage();
+      await use(page);
+    } finally {
+      try { await context?.close(); }
+      finally { await rm(profile, { recursive: true, force: true }); }
+    }
+  }
+});
 
 const path = '/ThesaurusScriptorumLatinorum/';
 const dependency = 'modulos/cuaderno-integrado/ui/boot-dependency.js';

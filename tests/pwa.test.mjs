@@ -153,8 +153,14 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     assert.equal(blocked.ok, false);
     otherWindows[0].frameType = 'nested';
     assert.equal((await guarded('message', 'activate')).ok, true);
+    const foreignName = 'atl-app:https://example.test/ScholaClassica/:otra-revision';
+    const foreignUrl = 'https://example.test/ScholaClassica/prueba.js';
+    await (await caches.open(foreignName)).put(foreignUrl, new Response('intacto'));
     await next('activate');
-    assert.deepEqual(await caches.keys(), [names[1]], 'al activar se limpia solo la caché antigua');
+    assert.deepEqual((await caches.keys()).sort(), [names[1], foreignName].sort(),
+      'al activar se limpia solo la caché antigua de Scrinium');
+    assert.equal(await (await (await caches.open(foreignName)).match(foreignUrl)).text(), 'intacto',
+      'una PWA del mismo origen conserva tanto su caché como sus recursos');
     const ready = JSON.parse(await (await newCache.match(new URL('offline-disponible', scope).href)).text());
     assert.match(ready.digests['./' + assets[0]], /^[a-f0-9]{64}$/);
   } finally {
