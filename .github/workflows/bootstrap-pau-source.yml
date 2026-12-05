@@ -1,0 +1,39 @@
+name: Incorporar la fuente docente PAU
+on:
+  push:
+    branches: [codex/banco-pau-autosuficiente]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bootstrap:
+    if: github.ref == 'refs/heads/codex/banco-pau-autosuficiente'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Materializar la fuente canónica una sola vez
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if test -f data/pau/bank.json; then exit 0; fi
+          if ! test -f data/pau/recovery-overlay.b64 || ! test -f scripts/restore-public-pau.mjs; then exit 0; fi
+          gh release download scrinium-r30-editorial --repo "$GITHUB_REPOSITORY" --pattern 'Scrinium-R30-editorial.tar.gz' --dir "$RUNNER_TEMP"
+          python3 - "$RUNNER_TEMP/Scrinium-R30-editorial.tar.gz" "$RUNNER_TEMP/public-bank.json" <<'PY'
+          import sys, tarfile
+          with tarfile.open(sys.argv[1]) as archive:
+              matches = [m for m in archive.getmembers() if m.isfile() and m.name.endswith('/ratified-release-c7c1faefde60d3ac273c476ffbaa529289ca75ec45c79c956ce8df704b3bff2b.json')]
+              assert len(matches) == 1
+              with open(sys.argv[2], 'wb') as out:
+                  out.write(archive.extractfile(matches[0]).read())
+          PY
+          node scripts/restore-public-pau.mjs "$RUNNER_TEMP/public-bank.json" data/pau/recovery-overlay.b64 data/pau/bank.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/pau/bank.json
+          git commit -m 'Versionar la fuente canónica de textos PAU y gramática docente'
+          git push origin HEAD:refs/heads/codex/banco-pau-autosuficiente
