@@ -4,7 +4,7 @@ import { quarterlyAuthors, quarterlyAuthor, legacyQuarterlyAuthor, validateQuart
 import { bankProvenance, ratifiedTag } from './ratified-bank.js';
 import { guideMarkdown, ratifiedGuide } from './ratified-plan.js';
 import { compileQuarterlyProgram, excludeQuarterlyReservations, defaultQuarterlyProgram, loadQuarterlyPrograms,
-  maxBlocks, maxTexts, maxQuarterlyFileBytes, serializeQuarterlyProgram, permittedRoles, quarterlyGuide, quarterlyPositions, relativeSubjunctive } from './quarterly-program.js';
+  maxBlocks, maxTexts, maxQuarterlyFileBytes, serializeQuarterlyProgram, checkQuarterlyProgram, permittedRoles, quarterlyGuide, quarterlyPositions, relativeSubjunctive } from './quarterly-program.js';
 import { quarterlyAuthorAvailability, quarterlyAvailability, quarterlySelectionConflict, manualQuarterlyConflict, summarizeQuarterly, quarterlyRescueReasons, recoverQuarterlyNotebook, quarterlySolverInput, validatedQuarterlyReply, introduces } from './quarterly-selection.js';
 import { selectividadLabel } from './atl-bank-curriculum.js';
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
@@ -163,6 +163,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   try {
     const last = JSON.parse(localStorage.getItem(lastConfigurationKey));
     if (last?.program) {
+      last.program = checkQuarterlyProgram(last.program, catalogue, false);
       serializeQuarterlyProgram(last.program, catalogue);
       validateQuarterlyReadingPreferences(last.program, authors, legacyAuthors);
       program = last.program;
@@ -221,7 +222,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     if (closed || saving) return;
     if (!confirmDiscard('Hay cambios sin guardar en la programación o selección. ¿Cargar otra programación?')) return;
     importGeneration++;
-    program = structuredClone(next);
+    program = structuredClone(checkQuarterlyProgram(next, catalogue, false));
     stored = record;
     authorTerm = blockTerm = next.scope ? next.scope - 1 : 0;
     dirty = false;
@@ -364,7 +365,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         importGeneration++;
         resetResult();
         const {sequenceVersion, acceptance, auditedSources, auditReleaseSha256, ...recoveredProgram} = recovered.program;
-        program = recoveredProgram;
+        program = checkQuarterlyProgram(recoveredProgram, catalogue, false);
         allowPoetry = recovered.allowPoetry;
         compiled = recovered.data;
         availability = nextAvailability;

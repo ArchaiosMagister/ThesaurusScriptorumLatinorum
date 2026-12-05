@@ -31,7 +31,7 @@ Para mantener los motores, edita los ficheros de `vendor/cuaderno` o `vendor/exa
 
 ## Banco PAU y programación docente
 
-La fuente canónica del banco PAU es [data/pau/bank.json](data/pau/bank.json). La compilación utiliza ese archivo y los motores versionados. El banco consta de 1.194 textos visibles, 87 conceptos y ninguna valoración pendiente. Consulta [AGENTS.md](AGENTS.md) para mantener y publicar Scrinium.
+La fuente canónica del banco PAU consta de [data/pau/bank.json](data/pau/bank.json) y la [revisión de grados](data/pau/degree-review.json). La compilación combina ambos archivos con los motores versionados. El banco consta de 1.194 textos visibles, 89 conceptos y ninguna valoración pendiente; comparativo y superlativo son gramática de fondo sin cuota. Consulta el [criterio de grados](docs/grados-pau.md). Consulta [AGENTS.md](AGENTS.md) para mantener y publicar Scrinium.
 
 El Banco de textos combina la búsqueda con filtros por autor, obra y etiquetas gramaticales confirmadas. En **Etiquetas gramaticales**, **Incluir propuestas pendientes de Collatinus** amplía la búsqueda a los análisis de la versión actual del pasaje. Las propuestas se marcan como pendientes y se confirman o descartan en **Etiquetar**. El lector recorre los resultados filtrados y ordenados. Examinator puede copiar un pasaje del banco y conserva su acceso a Perseus. La cabecera general ofrece la actualización de la aplicación.
 

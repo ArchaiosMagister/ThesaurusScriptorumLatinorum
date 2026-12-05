@@ -1664,7 +1664,8 @@ test('Cuadernos regenera términos de léxico conservando los demás', async ({ 
   const paste = notebook.locator('.original-paste');
   await paste.getByRole('textbox', { name: 'Texto latino' }).fill(lexicalPassage);
   await paste.getByRole('button', { name: 'Añadir al cuaderno' }).click();
-  await expect(paste).toBeHidden();
+  // The committed passage may take longer to render on a loaded WebKit runner.
+  await expect(paste).toBeHidden({ timeout: 20000 });
   const bases = notebook.locator('.edition-option').filter({ hasText: 'Modificación preverbial' });
   const generated = bases.locator('.edition-option-statement').first();
   let previous = await generated.innerText();
@@ -1799,7 +1800,8 @@ test('Cuadernos reúne preguntas y vocabulario en la misma columna', async ({ pa
   const paste = notebook.locator('.original-paste');
   await paste.getByRole('textbox', { name: 'Texto latino' }).fill(lexicalPassage);
   await paste.getByRole('button', { name: 'Añadir al cuaderno' }).click();
-  await expect(paste).toBeHidden();
+  // The committed passage may take longer to render on a loaded WebKit runner.
+  await expect(paste).toBeHidden({ timeout: 20000 });
   const left = notebook.locator('.edition-settings');
   await expect(left.locator('.edition-question-panel > .edition-question-top :is(h3, h4)')).toHaveText([
     'Traducción', 'Sintaxis', 'Análisis morfológico', 'Preguntas y ejercicios'

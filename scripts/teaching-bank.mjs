@@ -4,19 +4,22 @@ import { pathToFileURL } from 'node:url';
 import { sha256, teachingSealFormat, validateRatifiedPackage, evaluatePlacement, present, absent, uncertain, unaudited } from './ratified-data.js';
 import { assertPublicR30, r30ReleaseConfig } from './r30-public-release.mjs';
 import { prepareLocalSeed } from './ratified-bank.js';
+import { applyDegreeReview } from './degree-review.mjs';
 
 // Only the versioned source is required. The digest is an integrity check,
 // never a claim of independent philological certification.
-export async function compileTeachingBank(sourceBytes) {
+export async function compileTeachingBank(sourceBytes, degreeReviewBytes) {
   const source = JSON.parse(new TextDecoder().decode(sourceBytes));
   if (source.format !== 'scrinium-pau-source-v1' || source.productionCertified !== false)
     throw Error('Formato de fuente docente incompatible.');
+  const reviewBytes = degreeReviewBytes ?? await readFile(new URL('../data/pau/degree-review.json',import.meta.url));
+  const degrees = applyDegreeReview(source, JSON.parse(new TextDecoder().decode(reviewBytes)));
   const {exchange,catalogue,evidence,program,duplicates,tips,legacyMigration,commonOptions} = source;
   const texts = exchange.bank.payload.corpus.texts;
   const annotations = exchange.annotations;
   const positions = [1,2,3].flatMap(t => program['T'+t].map((_,i)=>[t,i+1]));
   const matrix = {program, rows: annotations.map(a=>({id:a.id,slots:positions.map(slot=>evaluatePlacement(a,catalogue.concepts,slot))}))};
-  const bundle = {format:'scrinium-teaching-package-v1',productionCertified:false,manifestSha256:await sha256(sourceBytes),
+  const bundle = {format:'scrinium-teaching-package-v1',productionCertified:false,manifestSha256:await sha256(JSON.stringify([await sha256(sourceBytes),await sha256(reviewBytes)])),
     exchange,catalogue,evidence,matrix,duplicates,tips,legacyMigration,commonOptions};
   const states = {[present]:0,[absent]:0,[uncertain]:0,[unaudited]:0};
   for (const a of annotations) for (const v of Object.values(a.featureStates)) {
@@ -36,7 +39,7 @@ export async function compileTeachingBank(sourceBytes) {
   const eligible=(allowPoetry)=>[...data.texts.values()].filter(t=>!aliases.has(t.id)&&
     (t.literaryForm==='prose'||(allowPoetry&&t.literaryForm==='poetry'))&&
     data.placements.get(t.id).some(p=>p.status==='admitido_en_modelo')).length;
-  return {bundle,bytes,seal,data,report:{visible,counts,eligibleProse:eligible(false),eligibleIncludingPoetry:eligible(true)}};
+  return {bundle,bytes,seal,data,report:{visible,counts,degrees,eligibleProse:eligible(false),eligibleIncludingPoetry:eligible(true)}};
 }
 export async function packageTeachingBank(source,ui) {
   const {bundle,bytes,seal,data,report}=await compileTeachingBank(await readFile(source));
