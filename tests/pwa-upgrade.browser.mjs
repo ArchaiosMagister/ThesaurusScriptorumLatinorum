@@ -60,6 +60,9 @@ async function fixture(work) {
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
+      // A real, same-origin HTTP resource belonging to a different PWA.
+      if (url.pathname === '/OtraAplicacion/prueba.js')
+        return res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'max-age=3600' }).end('intacto');
       if (!url.pathname.startsWith(path)) return res.writeHead(404).end();
       const name = url.pathname.slice(path.length) || 'index.html';
       if (denyUpdate && name === 'sw.js') return res.writeHead(503).end();
@@ -99,8 +102,10 @@ async function firstVisit(page, url) {
   await page.evaluate(async () => {
     localStorage.setItem('test-docente', 'conservar');
     const cache = await caches.open('otra-aplicacion');
-    const key = new URL('/OtraAplicacion/prueba', location.origin).href;
-    await cache.put(key, new Response('intacto', { headers: { 'Content-Type': 'text/plain' } }));
+    const key = new URL('/OtraAplicacion/prueba.js', location.origin).href;
+    const response = await fetch(key);
+    if (!response.ok) throw Error('No se pudo obtener el recurso de la otra PWA.');
+    await cache.put(key, response);
     await new Promise((resolve, reject) => {
       const open = indexedDB.open('scrinium-prueba-docente', 1);
       open.onupgradeneeded = () => open.result.createObjectStore('cuadernos');
@@ -121,7 +126,7 @@ async function assertPreserved(page) {
   // Do not create a missing cache while checking it. Poll to accommodate the
   // visibility of CacheStorage across WebKit document/process transitions.
   await expect.poll(() => page.evaluate(async () => {
-    const key = new URL('/OtraAplicacion/prueba', location.origin).href;
+    const key = new URL('/OtraAplicacion/prueba.js', location.origin).href;
     const names = await caches.keys();
     const cache = names.includes('otra-aplicacion') ? await caches.open('otra-aplicacion') : null;
     const notebook = await new Promise((resolve, reject) => {
