@@ -120,8 +120,9 @@ export function integrateEditionSourceRefresh(source) {
             const source = await options.findCorpusSource(placement.source.sourceId);
             if (!source) throw new Error('La ficha ya no está en el banco. El cuaderno conserva su copia.');
             if (draft !== edition || selection()?.id !== placementId) throw new Error('El cuaderno cambió. Vuelve a intentarlo.');
-            const fields = Object.entries({ latin: source.latin, author: source.source.author,
-                work: source.source.work, reference: source.source.reference })
+            const { bibliographyOfText } = await import('../core/pau-bibliography.js');
+            if (draft !== edition || selection()?.id !== placementId) throw new Error('El cuaderno cambió. Vuelve a intentarlo.');
+            const fields = Object.entries({ latin: source.latin, ...bibliographyOfText(source) })
                 .filter(([key, value]) => placement.text[key] !== value);
             if (!fields.length) {
                 setMessage('El pasaje y la referencia coinciden con los del banco.');
