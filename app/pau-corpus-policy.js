@@ -1,4 +1,4 @@
-import { ratifiedJournalKey, r30JournalSchema, scopedRatifiedJournal, factoryPauIdsOf } from './ratified-journal.js';
+import { ratifiedJournalKey, r30JournalSchema, scopedRatifiedJournal, factoryPauIdsOf, compatibleTeachingJournal } from './ratified-journal.js';
 
 // Shipped PAU records have reserved IDs; locally imported official records
 // have doc.* or pau.national.<digest> IDs and are portable, read-only sources.
@@ -68,6 +68,15 @@ export function restorePauJournal(incoming,local) {
   const remote=ratifiedJournalRow(incoming)?.value;
   if (!scopedRatifiedJournal(remote)) return incoming;
   const previous=ratifiedJournalRow(local)?.value;
+  if (compatibleTeachingJournal(remote, previous) && previous.releaseSha256!==remote.releaseSha256) {
+    // Official rows have already been reconciled against the installed source.
+    // Keep the installed journal; never install a release from Dropbox metadata.
+    const next=structuredClone(incoming);
+    const meta=new Map(next.meta);
+    meta.set(ratifiedJournalKey,{key:ratifiedJournalKey,value:structuredClone(previous)});
+    next.meta=[...meta];
+    return next;
+  }
   if (!scopedRatifiedJournal(previous) || previous.provenanceSchema !== remote.provenanceSchema || previous.releaseSha256!==remote.releaseSha256)
     throw Error('Incorpora primero la misma versión del banco ratificado antes de recuperar la copia de Dropbox. Tus datos se conservan.');
   const next=structuredClone(incoming);

@@ -4,8 +4,11 @@ import {isolateAnalysis} from './isolated-analysis.mjs';
 const root='/ThesaurusScriptorumLatinorum/';
 const modules=root+'modulos/cuaderno-integrado/';
 const scope=process.env.SCRINIUM_ACCEPTANCE_SCOPE ?? 'synthetic';
-const expected={synthetic:3,local:956,'public-pau':814,'r30-public':1219,'r30-editorial':1219}[scope];
-const r30 = scope === 'r30-public' || scope === 'r30-editorial';
+const teaching=scope==='teaching';
+const source=teaching?JSON.parse(await readFile(new URL('../data/pau/bank.json',import.meta.url),'utf8')):null;
+const expected=teaching?source.exchange.bank.payload.corpus.texts.length:{synthetic:3,local:956,'public-pau':814,'r30-public':1219,'r30-editorial':1219}[scope];
+const r30 = teaching || scope === 'r30-public' || scope === 'r30-editorial';
+const aliasCount=teaching?source.commonOptions.length:25;
 if(!expected)throw Error('Alcance de aceptación inválido');
 test.beforeEach(({context})=>isolateAnalysis(context));
 const frameOf=page=>page.frameLocator('#panel-cuaderno iframe');
@@ -20,7 +23,7 @@ async function state(frame){
    const texts=corpus.texts.filter(t=>t.selectividad?.model!=='Modelo orientativo');
    return {count:texts.length,pau:texts.filter(t=>t.bankProvenance==='selectividad').length,
      active:journal?.active===true,certified:data.productionCertified,scope:data.r30Scope ?? data.r29Scope,
-     journalSchema:journal?.provenanceSchema, aliases: commonOptions?.length,
+     journalSchema:journal?.provenanceSchema, aliases: commonOptions?.length, teachingBank:data.teachingBank===true, journalTeachingBank:journal?.teachingBank===true, states:data.totals,
      targets:data.targets.length,concepts:data.concepts.size,
      modelInData:[...data.texts.values()].some(t=>t.selectividad?.model==='Modelo orientativo'),
      veto:[...data.annotations.values()].filter(a=>a.profile.precautionaryBlockers?.length).every(a=>data.placements.get(a.id).every(p=>p.status==='bloqueado'))};
@@ -32,11 +35,16 @@ test('la candidata incorpora el banco y conserva las acciones inmutables PAU',as
  await bank.getByRole('button',{name:'Selectividad',exact:true}).click();
  await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(expected);
  const actual=await state(frame);
- expect(actual).toMatchObject({count:expected,pau:scope==='synthetic'?3:r30?1219:814,active:true,certified:scope==='synthetic'||scope==='r30-public',concepts:87,targets:57,modelInData:false,veto:true});
+ expect(actual).toMatchObject({count:expected,pau:scope==='synthetic'?3:r30?expected:814,active:true,certified:scope==='synthetic'||scope==='r30-public',concepts:87,targets:57,modelInData:false,veto:true});
  if(scope!=='synthetic')expect(actual.scope).toBe(r30?'public-pau':scope);
- if(r30) expect(actual).toMatchObject({journalSchema:3,aliases:25});
+ if(r30) expect(actual).toMatchObject({journalSchema:3,aliases:aliasCount});
+ if(teaching) {
+   expect(actual.teachingBank).toBe(true);
+   expect(actual.states.no_auditado).toBe(0);
+   expect(actual.states.indeterminado).toBe(0);
+ }
  const cards=bank.locator('.atl-bank-card');
- if(r30) await expect(bank.locator('.cuaderno-bank-result-count')).toContainText('1194');
+ if(r30) await expect(bank.locator('.cuaderno-bank-result-count')).toContainText(String(expected-aliasCount));
  await expect(cards.first()).toBeVisible();
  await cards.first().click();
  const reader=frame.locator('.atl-bank-reader');
@@ -155,4 +163,49 @@ test('la PWA pública importa R29 privado sin petición de red y lo recupera tra
  await page.reload();
  await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(956);
  expect(outbound).toEqual([]);
+});
+
+test('actualizar R30 al banco docente conserva el espacio local sin importar auditorías',async({page,context})=>{
+ test.skip(!teaching,'Requiere la fuente docente versionada');
+ await context.route('**/acceptance-blank',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'}));
+ const oldAuditRequests=[];
+ page.on('request',req=>{if(req.url().includes('local-audit-'))oldAuditRequests.push(req.url());});
+ await page.goto(root+'acceptance-blank');
+ const old=await page.evaluate(async modules=>{
+   const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+   const {loadRatifiedRelease}=await import(modules+'ui/ratified-install.js');
+   const {seed,data}=await loadRatifiedRelease();
+   const recovered=seed.texts.find(t=>data.annotations.get(t.id)?.profile?.reviewBasis==='lectura_contextual_docente'&&t.tagIds.length);
+   if(!recovered)throw Error('Falta una ficha con etiquetas recuperadas');
+   const priorRows=seed.texts.map(t=>t.id===recovered.id?{...t,tagIds:[]}:t);
+   const personal={id:'fixture.personal.teaching',title:'Texto personal anterior',latin:'Roma est.',source:{author:null,work:null,reference:null},
+     tagIds:[],origin:{kind:'own'},bankProvenance:'personal',createdAt:'2026-11-29T00:00:00.000Z',updatedAt:'2026-11-29T00:00:00.000Z',literaryForm:'prose'};
+   const notebooks=[{id:'historic.teaching',title:'Cuaderno conservado',textIds:[personal.id,recovered.id]}];
+   const repo=new WorkspaceRepository(),current=await repo.loadCorpus();
+   const ids=seed.texts.map(t=>t.id);
+   await repo.saveCorpus({...seed,texts:[...priorRows,personal],notebooks},current.revision,{previous:undefined,
+     journal:{active:true,provenanceSchema:3,releaseSha256:'c7c1faefde60d3ac273c476ffbaa529289ca75ec45c79c956ce8df704b3bff2b',
+       seedIds:ids,factoryPauIds:ids,retained:ids.length,conflicts:[],classified:[],additions:[],tags:seed.tags}});
+   const before=(await repo.loadCorpus()).corpus;
+   return {personal:before.texts.find(t=>t.id===personal.id),notebooks:before.notebooks,recoveredId:recovered.id,canonicalTags:recovered.tagIds};
+ },modules);
+ await page.goto(root);
+ const frame=frameOf(page);
+ await expect.poll(async()=>{try{const current=await state(frame);return current.journalTeachingBank?current.count:0}catch{return 0}},{timeout:90000}).toBe(expected+1);
+ const result=await frame.locator('html').evaluate(async(_,args)=>{
+   const {WorkspaceRepository}=await import(args.modules+'storage/workspace-repository.js');
+   const {loadRatifiedRelease}=await import(args.modules+'ui/ratified-install.js');
+   const {projectAuditedTags}=await import(args.modules+'ui/ratified-bank.js');
+   const repo=new WorkspaceRepository(),corpus=(await repo.loadCorpus()).corpus;
+   const release=await loadRatifiedRelease();
+   const stored=corpus.texts.find(t=>t.id===args.recoveredId);
+   return {personal:corpus.texts.find(t=>t.id==='fixture.personal.teaching'),notebooks:corpus.notebooks,
+     tags:projectAuditedTags(stored,release.data.texts.get(stored.id)).tagIds,journal:await repo.readRatifiedSeed(),
+     releaseSha256:release.releaseSha256};
+ },{modules,recoveredId:old.recoveredId});
+ expect(result.personal).toEqual(old.personal);
+ expect(result.notebooks).toEqual(old.notebooks);
+ expect(result.tags).toEqual(old.canonicalTags);
+ expect(result.journal).toMatchObject({active:true,teachingBank:true,releaseSha256:result.releaseSha256,provenanceSchema:3});
+ expect(oldAuditRequests).toEqual([]);
 });
