@@ -2,6 +2,8 @@ name: Validar y publicar el banco PAU docente
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,18 +32,18 @@ jobs:
         run: npx playwright test --config playwright.candidate.config.mjs --workers=2
         env:
           THESAURUS_CANDIDATE: '1'
-          SCRINIUM_ACCEPTANCE_SCOPE: r30-editorial
+          SCRINIUM_ACCEPTANCE_SCOPE: teaching
       - name: Verificar ausencia de PDFs y archivos privados
         run: |
           test -z "$(find dist-candidate -type f -iname '*.pdf' -print)"
           test -z "$(find dist-candidate -type f -name 'local-audit-*' -print)"
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist-candidate
   deploy:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       pages: write
