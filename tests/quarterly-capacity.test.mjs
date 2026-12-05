@@ -6,15 +6,15 @@ import { maxTexts, checkQuarterlyProgram } from '../scripts/quarterly-program.js
 import { assertRatifiedJournalCompatibility } from '../scripts/ratified-bank.js';
 
 test('la programación y el filtro de autores admiten la ampliación sin perder límites', () => {
-  assert.equal(maxTexts, 968);
+  assert.equal(maxTexts, 10000);
   assert.equal(maxTexts, maxQuarterlyTexts);
   const program = {version:1, title:'Curso', roles:{}, origins:{personal:true,supplement:true,library:true,selectividad:true},
     rescue:false, terms:[1,2,3].map(n=>({title:'T'+n,count:null,reinforcement:0,blocks:[]}))};
-  program.terms[0].count = 968;
-  program.terms[0].blocks = [{title:'Bloque',goals:[],count:968}];
-  program.terms[0].authors = {mode:'only',ids:Array.from({length:968},(_,i)=>'autor'+i)};
+  program.terms[0].count = 10000;
+  program.terms[0].blocks = [{title:'Bloque',goals:[],count:10000}];
+  program.terms[0].authors = {mode:'only',ids:Array.from({length:10000},(_,i)=>'autor'+i)};
   assert.doesNotThrow(()=>checkQuarterlyProgram(program,new Map(),false));
-  program.terms[0].count = 969;
+  program.terms[0].count = 10001;
   assert.throws(()=>checkQuarterlyProgram(program,new Map(),false));
   program.terms[0].authors.ids.push('excedente');
   assert.throws(()=>validateQuarterlyReadingPreferences(program));

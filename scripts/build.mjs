@@ -1,4 +1,5 @@
 import { packageRatifiedRelease, packageCertifiedRelease, packageR29Release, packagePublicR29Projection } from './ratified-release.mjs';
+import { packageTeachingBank } from './teaching-bank.mjs';
 import { publishBuild } from './publish-build.mjs';
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -28,8 +29,10 @@ const publicProjection=process.env.SCRINIUM_PUBLIC_R29_BANK;
 if (publicProjection && (legacySource || certifiedSource || r29Source || ratifiedTest))
   throw Error('Selecciona exclusivamente la proyección pública R29.');
 const releaseSource = legacySource || certifiedSource || r29Source || publicProjection;
-const output = join(root, releaseSource ? 'dist-candidate' : ratifiedTest ? 'dist-ratified' : 'dist');
-const staging = join(root, releaseSource ? 'dist-build-candidate' : ratifiedTest ? 'dist-build-ratified' : 'dist-build');
+const teaching = !releaseSource && !ratifiedTest && process.env.SCRINIUM_LEGACY_TEST !== '1';
+const candidate = teaching && process.env.SCRINIUM_TEACHING_CANDIDATE === '1';
+const output = join(root, (releaseSource || candidate) ? 'dist-candidate' : ratifiedTest ? 'dist-ratified' : 'dist');
+const staging = join(root, (releaseSource || candidate) ? 'dist-build-candidate' : ratifiedTest ? 'dist-build-ratified' : 'dist-build');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 function run(tool, args, cwd) {
@@ -106,12 +109,13 @@ await cp(join(root, 'scripts', 'text-usage.js'), join(shared, 'text-usage.js'));
 await cp(join(root, 'scripts', 'personal-academic.js'), join(shared, 'personal-academic.js'));
 await cp(join(root, 'scripts', 'latin-library.js'), join(shared, 'latin-library.js'));
 await prepareLibrary(notebook, exam, shared);
-await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest, Boolean(releaseSource));
-if (publicProjection) await packagePublicR29Projection(publicProjection, join(notebook, 'ui'));
+await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest, Boolean(releaseSource) || teaching);
+if (teaching) await packageTeachingBank(join(root, 'data/pau/bank.json'), join(notebook, 'ui'));
+else if (publicProjection) await packagePublicR29Projection(publicProjection, join(notebook, 'ui'));
 else if (r29Source) await packageR29Release(r29Source, r29Scope, join(notebook, 'ui'));
 else if (certifiedSource) await packageCertifiedRelease(certifiedSource, certifiedSeal, join(notebook, 'ui'));
 else if (legacySource) await packageRatifiedRelease(legacySource, join(notebook, 'ui'));
-await adaptModule(exam, 'examinator', [''], academicRevision, false, Boolean(releaseSource));
+await adaptModule(exam, 'examinator', [''], academicRevision, false, Boolean(releaseSource) || teaching);
 await buildRootWorker(staging);
 
 // Preserve the last working build if the final filesystem operation fails.

@@ -1,0 +1,54 @@
+name: Validar y publicar el banco PAU docente
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: teaching-bank-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/teaching-bank.test.mjs
+      - run: npm run build
+        env:
+          SCRINIUM_TEACHING_CANDIDATE: '1'
+      - run: npx playwright install --with-deps webkit
+      - name: Probar banco y creador trimestral reales
+        run: npx playwright test --config playwright.candidate.config.mjs --workers=2
+        env:
+          THESAURUS_CANDIDATE: '1'
+          SCRINIUM_ACCEPTANCE_SCOPE: r30-editorial
+      - name: Verificar ausencia de PDFs y archivos privados
+        run: |
+          test -z "$(find dist-candidate -type f -iname '*.pdf' -print)"
+          test -z "$(find dist-candidate -type f -name 'local-audit-*' -print)"
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          path: dist-candidate
+  deploy:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

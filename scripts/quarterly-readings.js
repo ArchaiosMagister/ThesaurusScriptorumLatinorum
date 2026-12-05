@@ -2,7 +2,7 @@ import { authorityOfText, uncreditedAuthor } from './bibliographic-authority.js'
 import { assessBankDifficulty } from './bank-difficulty.js';
 
 // Capacity of the expanded corpus, not evidence that the bank is certified.
-export const maxQuarterlyTexts = 968;
+export const maxQuarterlyTexts = 10000;
 
 const aliases = new Map([
   ['cesar', 'Julio César'], ['caesar', 'Julio César'],

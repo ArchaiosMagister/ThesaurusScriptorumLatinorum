@@ -42,7 +42,7 @@ export async function assertPublicR30(bundle, data) {
   const seed = prepareLocalSeed(data, bundle.exchange);
   const project = await prepareCommonOptions(seed.texts, bundle.commonOptions);
   const visible = project(seed.texts, groupPauDuplicates(seed.texts, pauCvIdentity));
-  if (visible.active.length !== r30VisibleCount || visible.hiddenIds.size !== bundle.commonOptions.length ||
+  if (visible.active.length !== (data.teachingBank ? data.texts.size - bundle.commonOptions.length : r30VisibleCount) || visible.hiddenIds.size !== bundle.commonOptions.length ||
       bundle.commonOptions.some(({ canonicalId, aliasId }) =>
         !visible.hiddenIds.has(aliasId) || !visible.membersById.get(canonicalId)?.some(row => row.id === aliasId)))
     throw Error('La proyección R30 no conserva el censo y los alias históricos.');
