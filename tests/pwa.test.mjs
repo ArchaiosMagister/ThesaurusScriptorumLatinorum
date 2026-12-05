@@ -115,7 +115,7 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     assert.equal(await online.text(), 'contenido de ' + assets[9]);
     const resumed = await first('message', 'prepare-offline');
     assert.deepEqual({ ok: resumed.ok, downloaded: resumed.downloaded, reused: resumed.reused },
-      { ok: true, downloaded: 2, reused: 8 });
+      { ok: true, downloaded: 1, reused: 9 });
     const again = await first('message', 'prepare-offline');
     assert.deepEqual({ ok: again.ok, downloaded: again.downloaded, reused: again.reused },
       { ok: true, downloaded: 0, reused: 10 });
@@ -153,8 +153,14 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     assert.equal(blocked.ok, false);
     otherWindows[0].frameType = 'nested';
     assert.equal((await guarded('message', 'activate')).ok, true);
+    const foreignName = 'atl-app:https://example.test/ScholaClassica/:otra-revision';
+    const foreignUrl = 'https://example.test/ScholaClassica/prueba.js';
+    await (await caches.open(foreignName)).put(foreignUrl, new Response('intacto'));
     await next('activate');
-    assert.deepEqual(await caches.keys(), [names[1]], 'al activar se limpia solo la caché antigua');
+    assert.deepEqual((await caches.keys()).sort(), [names[1], foreignName].sort(),
+      'al activar se limpia solo la caché antigua de Scrinium');
+    assert.equal(await (await (await caches.open(foreignName)).match(foreignUrl)).text(), 'intacto',
+      'una PWA del mismo origen conserva tanto su caché como sus recursos');
     const ready = JSON.parse(await (await newCache.match(new URL('offline-disponible', scope).href)).text());
     assert.match(ready.digests['./' + assets[0]], /^[a-f0-9]{64}$/);
   } finally {
@@ -169,4 +175,31 @@ test('la identidad PWA es exclusiva y permanece dentro del ámbito publicado', a
   const start = new URL(manifest.start_url, url);
   assert.equal(new URL(manifest.id, start.origin).pathname, '/ThesaurusScriptorumLatinorum/');
   assert.equal(start.href, new URL(manifest.scope, url).href);
+});
+
+test('la caché inicial incluye todas las dependencias estáticas transitivas de la cabecera', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'scrinium-static-shell-'));
+  try {
+    const bridge = 'modulos/cuaderno-integrado/ui/bridge.js';
+    const model = 'modulos/cuaderno-integrado/core/model.js';
+    const optional = 'modulos/cuaderno-integrado/ui/optional.js';
+    for (const path of [...shell, bridge, model, optional]) {
+      await mkdir(dirname(join(root, path)), { recursive: true });
+      await writeFile(join(root, path), '// ' + path);
+    }
+    await writeFile(join(root, 'navigation.js'), "import { x } from './" + bridge + "';\nvoid import('./" + optional + "');\n");
+    await writeFile(join(root, bridge), "export {\n  x\n} from '../core/model.js';\n");
+    await writeFile(join(root, model), "export const x = 1;");
+    await buildRootWorker(root);
+    const source = await readFile(join(root, 'sw.js'), 'utf8');
+    const initial = JSON.parse(source.match(/const shell = (\[[^\n;]+\]);/)[1]);
+    const remaining = JSON.parse(source.match(/const files = (\[[^\n;]+\]);/)[1]);
+    assert.ok(initial.includes('./' + bridge));
+    assert.ok(initial.includes('./' + model));
+    assert.ok(!remaining.includes('./' + bridge));
+    assert.ok(!remaining.includes('./' + model));
+    assert.ok(remaining.includes('./' + optional));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

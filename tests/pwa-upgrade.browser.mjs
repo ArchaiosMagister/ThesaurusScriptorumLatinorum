@@ -1,0 +1,200 @@
+import { test as base, expect, chromium, webkit, devices } from '@playwright/test';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { buildRootWorker } from '../scripts/root-pwa.mjs';
+
+// Installed PWAs use persistent profiles. The CacheStorage semantics of
+// ephemeral WebKit test contexts differ from installed applications:
+// https://github.com/microsoft/playwright/issues/41618
+const test = base.extend({
+  page: async ({ browserName }, use) => {
+    const profile = await mkdtemp(join(tmpdir(), 'scrinium-pwa-profile-'));
+    let context;
+    try {
+      const { defaultBrowserType, ...device } = devices['iPhone 13'];
+      context = await (browserName === 'webkit' ? webkit : chromium).launchPersistentContext(profile, {
+        ...(browserName === 'webkit' ? device : { viewport: { width: 1440, height: 900 } }),
+        headless: true
+      });
+      const page = context.pages()[0] ?? await context.newPage();
+      await use(page);
+    } finally {
+      try { await context?.close(); }
+      finally { await rm(profile, { recursive: true, force: true }); }
+    }
+  }
+});
+
+const path = '/ThesaurusScriptorumLatinorum/';
+const dependency = 'modulos/cuaderno-integrado/ui/boot-dependency.js';
+const shell = ['manifest.webmanifest', 'styles.css', 'ui-tokens.css', 'pwa.js',
+  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'ratified-journal.js', 'dropbox-sync.js',
+  'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js',
+  'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js'];
+
+async function build(root, version) {
+  for (const name of ['index.html', 'recuperar.html', 'startup.js'])
+    await writeFile(join(root, name), await readFile(new URL('../app/' + name, import.meta.url)));
+  for (const name of shell) await writeFile(join(root, name), name.endsWith('.webmanifest') ? '{}' : '');
+  await mkdir(dirname(join(root, dependency)), { recursive: true });
+  await writeFile(join(root, dependency), 'export const version = ' + JSON.stringify(version) + ';');
+  await writeFile(join(root, 'navigation.js'), [
+    "import { version } from './" + dependency + "';",
+    "if (document.documentElement.dataset.scriniumStartup === 'recovering') throw Error('recovery');",
+    "document.documentElement.dataset.testVersion = version;",
+    "document.getElementById('tab-banco').addEventListener('click', () => { document.documentElement.dataset.clicked = 'yes'; });",
+    "document.getElementById('app-status').hidden = true;"
+  ].join('\n'));
+  await buildRootWorker(root);
+}
+
+async function fixture(work) {
+  const old = await mkdtemp(join(tmpdir(), 'scrinium-pwa-old-'));
+  const next = await mkdtemp(join(tmpdir(), 'scrinium-pwa-new-'));
+  await build(old, 'one');
+  await build(next, 'two');
+  let current = old, denyUpdate = false;
+  const server = createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      // A real, same-origin HTTP resource belonging to a different PWA.
+      if (url.pathname === '/OtraAplicacion/prueba.js')
+        return res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'max-age=3600' }).end('intacto');
+      if (!url.pathname.startsWith(path)) return res.writeHead(404).end();
+      const name = url.pathname.slice(path.length) || 'index.html';
+      if (denyUpdate && name === 'sw.js') return res.writeHead(503).end();
+      const type = name.endsWith('.js') ? 'text/javascript' :
+        name.endsWith('.html') ? 'text/html; charset=utf-8' :
+        name.endsWith('.css') ? 'text/css' : 'application/json';
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+      res.end(await readFile(join(current, name)));
+    } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    await work('http://127.0.0.1:' + server.address().port + path, {
+      deploy(block = false) { current = next; denyUpdate = block; },
+      allowUpdate() { denyUpdate = false; }
+    });
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    await Promise.all([old, next].map(root => rm(root, { recursive: true, force: true })));
+  }
+}
+
+async function firstVisit(page, url, browserName) {
+  // The actual root registers after navigation. This tiny runtime only replaces
+  // the editor, so register its generated worker explicitly.
+  await page.goto(url);
+  await expect(page.locator('html')).toHaveAttribute('data-test-version', 'one');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    await navigator.serviceWorker.ready;
+  });
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  // Populate and verify the unrelated origin cache after controller activation,
+  // not while WebKit is switching to the first controlled client.
+  await page.evaluate(async () => {
+    localStorage.setItem('test-docente', 'conservar');
+    const cache = await caches.open('atl-app:' + location.origin + '/OtraAplicacion/:otra-revision');
+    const key = new URL('/OtraAplicacion/prueba.js', location.origin).href;
+    const response = await fetch(key);
+    if (!response.ok) throw Error('No se pudo obtener el recurso de la otra PWA.');
+    await cache.put(key, response);
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open('scrinium-prueba-docente', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('cuadernos');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('cuadernos', 'readwrite');
+        tx.objectStore('cuadernos').put('cuaderno conservado', 'id');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  });
+  await assertPreserved(page, browserName);
+}
+
+async function assertPreserved(page, browserName) {
+  // WebKit's headless test runner has exhibited unreadable CacheStorage entries
+  // even in the initial document before any deployment or activation.
+  // Verify the foreign namespace and both stores of user data in both engines;
+  // verify the foreign response bytes in Chromium and the actual worker's
+  // activate-handler unit test, where that independent fixture is reliable.
+  const checkBytes = browserName === 'chromium';
+  await expect.poll(() => page.evaluate(async checkBytes => {
+    const key = new URL('/OtraAplicacion/prueba.js', location.origin).href;
+    const names = await caches.keys();
+    const cacheName = 'atl-app:' + location.origin + '/OtraAplicacion/:otra-revision';
+    const cache = names.includes(cacheName) ? await caches.open(cacheName) : null;
+    const notebook = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('scrinium-prueba-docente');
+      open.onupgradeneeded = () => { open.transaction.abort(); resolve(null); };
+      open.onerror = () => resolve(null);
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains('cuadernos')) { db.close(); resolve(null); return; }
+        const read = db.transaction('cuadernos').objectStore('cuadernos').get('id');
+        read.onsuccess = () => { db.close(); resolve(read.result); };
+        read.onerror = () => { db.close(); reject(read.error); };
+      };
+    });
+    return {
+      data: localStorage.getItem('test-docente'),
+      notebook,
+      otherCacheExists: Boolean(cache),
+      ...(checkBytes ? { other: await (await cache?.match(key))?.text() } : {})
+    };
+  }, checkBytes), { timeout: 5000 }).toEqual({
+    data: 'conservar', notebook: 'cuaderno conservado', otherCacheExists: true,
+    ...(checkBytes ? { other: 'intacto' } : {})
+  });
+}
+
+test('al reabrir tras un despliegue, activa la versión completa antes de iniciar la navegación', async ({ page, browserName }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url, browserName);
+    server.deploy();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 35000 });
+    await page.getByRole('tab', { name: 'Banco de textos' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-clicked', 'yes');
+    await assertPreserved(page, browserName);
+  });
+});
+
+test('la actualización sigue disponible si falla una importación de la cabecera', async ({ page, browserName }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url, browserName);
+    await page.evaluate(async dependency => {
+      const prefix = 'atl-app:' + new URL('./', location.href).href + ':';
+      for (const name of await caches.keys()) if (name.startsWith(prefix))
+        await (await caches.open(name)).delete(new URL(dependency, location.href).href);
+    }, dependency);
+    server.deploy(true);
+    await page.reload();
+    await expect(page.locator('#startup-recovery')).toBeVisible({ timeout: 25000 });
+    await expect(page.locator('#app-status')).toContainText('No se pudo iniciar');
+    server.allowUpdate();
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 45000 });
+    await assertPreserved(page, browserName);
+  });
+});
+
+test('la página independiente recupera una instalación sin borrar el espacio docente', async ({ page, browserName }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url, browserName);
+    server.deploy();
+    await page.goto(url + 'recuperar.html');
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 45000 });
+    await assertPreserved(page, browserName);
+  });
+});

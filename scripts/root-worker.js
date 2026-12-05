@@ -162,6 +162,24 @@ self.addEventListener('fetch', event => {
     if (/\/ratified-release-[0-9a-f]{64}\.json$/u.test(url.pathname)) return fetch(event.request);
     // Never mix an old application with a newer deployment's uncached files.
     // Online loading is still available as long as the bytes match this worker.
-    return verifiedFetch(paths.get(url.href));
+    try {
+      const response = await verifiedFetch(paths.get(url.href));
+      // Retain already verified runtime resources as well, even when the user
+      // has not requested a complete offline pack. Quota errors must not block
+      // the online response.
+      try { await cache.put(url.href, response.clone()); }
+      catch { /* The complete offline marker is still managed by downloadPack. */ }
+      return response;
+    } catch (error) {
+      // If the root HTML itself was evicted, provide a recovery entry that the
+      // old worker does not need to know about. Never substitute HTML for JS.
+      if (event.request.mode === 'navigate' &&
+          (url.href === assetUrl('./') || url.href === assetUrl('./index.html'))) {
+        return new Response('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Scrinium</title><h1>Scrinium</h1><p>No se ha podido abrir esta versión.</p><p><a href="./recuperar.html">Recuperar el arranque sin borrar datos</a></p></html>', {
+          status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' }
+        });
+      }
+      throw error;
+    }
   })());
 });

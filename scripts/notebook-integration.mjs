@@ -933,12 +933,20 @@ window.addEventListener('atl-view', () => {
             setAnalysis(text, cached.result);
         }
     }
-    // Do not replace interactive cards between pointerdown and click. A
-    // background Collatinus result must not consume a teacher's tap/click.
+    // Keep interactive cards intact through pointerdown, pointerup and the
+    // subsequent click (which WebKit can deliver in a separate event-loop turn).
     let refreshTimer;
     const activePointers = new Set();
+    let quietUntil = 0;
+    const holdRefresh = () => { quietUntil = performance.now() + 350; };
+    const interactionPending = () => activePointers.size > 0 || performance.now() < quietUntil;
+    bank.addEventListener('click', holdRefresh, true);
+    for (const type of ['keydown', 'keyup']) bank.addEventListener(type, event => {
+        if (event.key === 'Enter' || event.key === ' ') holdRefresh();
+    }, true);
     let releaseListeners;
     bank.addEventListener('pointerdown', event => {
+        holdRefresh();
         activePointers.add(event.pointerId);
         if (releaseListeners) return;
         releaseListeners = new AbortController();
@@ -949,6 +957,7 @@ window.addEventListener('atl-view', () => {
             releaseListeners = undefined;
         };
         const endPointer = event => {
+            holdRefresh();
             activePointers.delete(event.pointerId);
             if (!activePointers.size) clear();
         };
@@ -961,7 +970,7 @@ window.addEventListener('atl-view', () => {
         refreshTimer = setTimeout(() => {
             refreshTimer = undefined;
             if (!bank.isConnected) return;
-            if (activePointers.size) { refreshResults(); return; }
+            if (interactionPending()) { refreshResults(); return; }
             populate();
         }, 100);
     };
@@ -1005,7 +1014,7 @@ window.addEventListener('atl-view', () => {
         pendingIndex.clear();
         recentBankAnalysis.clear();
         for (const text of texts) if (saved.has(text.id)) setAnalysis(text, saved.get(text.id));
-        if (activePointers.size) refreshResults(); else populate();
+        if (interactionPending()) refreshResults(); else populate();
         scheduleBankAnalysis(corpus.texts.filter(text => !saved.get(text.id)?.current && !isPristineNationalSeed(text, nationalSeedSignatures)), (text, review) => {
             if (!bank.isConnected) return;
             const live = currentBankText(text.id);

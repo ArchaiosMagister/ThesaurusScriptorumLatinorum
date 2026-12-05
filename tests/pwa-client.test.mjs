@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // request helper in Node without pretending to execute a browser.
 const old = globalThis.addEventListener;
 globalThis.addEventListener = () => {};
-const { requestOfflinePreparation } = await import('../app/pwa.js');
+const { requestOfflinePreparation, startApplicationWorker, prepareOffline } = await import('../app/pwa.js');
 if (old === undefined) delete globalThis.addEventListener; else globalThis.addEventListener = old;
 
 test('la espera del primer Service Worker también tiene límite y no envía una petición tardía', async () => {
@@ -24,4 +24,39 @@ test('preparación sin conexión: éxito, respuesta inválida y fallo síncrono 
   await assert.rejects(requestOfflinePreparation(respond(null), undefined, 1000), /No se pudieron/);
   await assert.rejects(requestOfflinePreparation({ active: { postMessage() { throw Error('desactivado'); } } }, undefined, 1000), /desactivado/);
   await assert.rejects(requestOfflinePreparation({ active: { postMessage() {} } }, undefined, 20), /descarga sigue/);
+});
+
+test('el primer clic sin conexión espera el registro que está iniciando la navegación', async () => {
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  let release, registrations = 0, installs = 0;
+  const active = { postMessage(message, [port]) {
+    assert.equal(message, 'prepare-offline');
+    port.postMessage({ ok: true, downloaded: 1 });
+    port.close();
+  } };
+  const registration = { scope: new URL('../app/', import.meta.url).href, active };
+  const wait = new Promise(resolve => { release = resolve; });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+    serviceWorker: {
+      getRegistrations() { registrations++; return wait; },
+      async register(url) {
+        installs++;
+        assert.equal(url.href, new URL('../app/sw.js', import.meta.url).href);
+        return registration;
+      },
+      ready: Promise.resolve(registration)
+    }
+  } });
+  try {
+    const started = startApplicationWorker();
+    const clicked = prepareOffline();
+    assert.equal(registrations, 1);
+    release([]);
+    assert.equal(await started, registration);
+    assert.deepEqual(await clicked, { ok: true, downloaded: 1 });
+    assert.equal(installs, 1);
+  } finally {
+    if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+    else delete globalThis.navigator;
+  }
 });

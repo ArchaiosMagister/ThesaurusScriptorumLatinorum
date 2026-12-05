@@ -268,7 +268,15 @@ window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refre
   patch("        } else if (viewSelect.value === 'list') {",
     "        } else if (viewSelect.value === 'list' || sortSelect.value === 'last-use') {");
   patch("            more.panel.append(button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'));", `            const favorite = button(profileFor(text).favorite ? 'Quitar de favoritos' : 'Marcar como favorito', () => {
-                try { toggleFavorite(text); refreshResults(); } catch (error) { M.toast(error.message, 6500); }
+                try {
+                    toggleFavorite(text);
+                    favorite.textContent = profileFor(text).favorite ? 'Quitar de favoritos' : 'Marcar como favorito';
+                    const badge = row.querySelector('[data-atl-source-use]');
+                    if (badge) drawUsageBadge(badge, text);
+                    // Only a filter depending on the favorite flag needs a new
+                    // result list. Otherwise preserve the card and its handlers.
+                    if (bankState.favorites) refreshResults();
+                } catch (error) { M.toast(error.message, 6500); }
             }, 'tbtn sm');
             const reservations = bankReservations(text);
             const reserve = button(reservations.length ? 'Finalizar reserva' : 'Reservar para examen', () => {
