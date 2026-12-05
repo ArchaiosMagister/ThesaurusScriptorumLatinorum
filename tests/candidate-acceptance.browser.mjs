@@ -164,3 +164,48 @@ test('la PWA pública importa R29 privado sin petición de red y lo recupera tra
  await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(956);
  expect(outbound).toEqual([]);
 });
+
+test('actualizar R30 al banco docente conserva el espacio local sin importar auditorías',async({page,context})=>{
+ test.skip(!teaching,'Requiere la fuente docente versionada');
+ await context.route('**/acceptance-blank',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'}));
+ const oldAuditRequests=[];
+ page.on('request',req=>{if(req.url().includes('local-audit-'))oldAuditRequests.push(req.url());});
+ await page.goto(root+'acceptance-blank');
+ const old=await page.evaluate(async modules=>{
+   const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+   const {loadRatifiedRelease}=await import(modules+'ui/ratified-install.js');
+   const {seed,data}=await loadRatifiedRelease();
+   const recovered=seed.texts.find(t=>data.annotations.get(t.id)?.profile?.reviewBasis==='lectura_contextual_docente'&&t.tagIds.length);
+   if(!recovered)throw Error('Falta una ficha con etiquetas recuperadas');
+   const priorRows=seed.texts.map(t=>t.id===recovered.id?{...t,tagIds:[]}:t);
+   const personal={id:'fixture.personal.teaching',title:'Texto personal anterior',latin:'Roma est.',source:{author:null,work:null,reference:null},
+     tagIds:[],origin:{kind:'own'},bankProvenance:'personal',createdAt:'2026-11-29T00:00:00.000Z',updatedAt:'2026-11-29T00:00:00.000Z',literaryForm:'prose'};
+   const notebooks=[{id:'historic.teaching',title:'Cuaderno conservado',textIds:[personal.id,recovered.id]}];
+   const repo=new WorkspaceRepository(),current=await repo.loadCorpus();
+   const ids=seed.texts.map(t=>t.id);
+   await repo.saveCorpus({...seed,texts:[...priorRows,personal],notebooks},current.revision,{previous:undefined,
+     journal:{active:true,provenanceSchema:3,releaseSha256:'c7c1faefde60d3ac273c476ffbaa529289ca75ec45c79c956ce8df704b3bff2b',
+       seedIds:ids,factoryPauIds:ids,retained:ids.length,conflicts:[],classified:[],additions:[],tags:seed.tags}});
+   const before=(await repo.loadCorpus()).corpus;
+   return {personal:before.texts.find(t=>t.id===personal.id),notebooks:before.notebooks,recoveredId:recovered.id,canonicalTags:recovered.tagIds};
+ },modules);
+ await page.goto(root);
+ const frame=frameOf(page);
+ await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(expected+1);
+ const result=await frame.locator('html').evaluate(async(_,args)=>{
+   const {WorkspaceRepository}=await import(args.modules+'storage/workspace-repository.js');
+   const {loadRatifiedRelease}=await import(args.modules+'ui/ratified-install.js');
+   const {projectAuditedTags}=await import(args.modules+'ui/ratified-bank.js');
+   const repo=new WorkspaceRepository(),corpus=(await repo.loadCorpus()).corpus;
+   const release=await loadRatifiedRelease();
+   const stored=corpus.texts.find(t=>t.id===args.recoveredId);
+   return {personal:corpus.texts.find(t=>t.id==='fixture.personal.teaching'),notebooks:corpus.notebooks,
+     tags:projectAuditedTags(stored,release.data.texts.get(stored.id)).tagIds,journal:await repo.readRatifiedSeed(),
+     releaseSha256:release.releaseSha256};
+ },{modules,recoveredId:old.recoveredId});
+ expect(result.personal).toEqual(old.personal);
+ expect(result.notebooks).toEqual(old.notebooks);
+ expect(result.tags).toEqual(old.canonicalTags);
+ expect(result.journal).toMatchObject({active:true,teachingBank:true,releaseSha256:result.releaseSha256,provenanceSchema:3});
+ expect(oldAuditRequests).toEqual([]);
+});
