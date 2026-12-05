@@ -115,7 +115,7 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     assert.equal(await online.text(), 'contenido de ' + assets[9]);
     const resumed = await first('message', 'prepare-offline');
     assert.deepEqual({ ok: resumed.ok, downloaded: resumed.downloaded, reused: resumed.reused },
-      { ok: true, downloaded: 2, reused: 8 });
+      { ok: true, downloaded: 1, reused: 9 });
     const again = await first('message', 'prepare-offline');
     assert.deepEqual({ ok: again.ok, downloaded: again.downloaded, reused: again.reused },
       { ok: true, downloaded: 0, reused: 10 });
@@ -169,4 +169,31 @@ test('la identidad PWA es exclusiva y permanece dentro del ámbito publicado', a
   const start = new URL(manifest.start_url, url);
   assert.equal(new URL(manifest.id, start.origin).pathname, '/ThesaurusScriptorumLatinorum/');
   assert.equal(start.href, new URL(manifest.scope, url).href);
+});
+
+test('la caché inicial incluye todas las dependencias estáticas transitivas de la cabecera', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'scrinium-static-shell-'));
+  try {
+    const bridge = 'modulos/cuaderno-integrado/ui/bridge.js';
+    const model = 'modulos/cuaderno-integrado/core/model.js';
+    const optional = 'modulos/cuaderno-integrado/ui/optional.js';
+    for (const path of [...shell, bridge, model, optional]) {
+      await mkdir(dirname(join(root, path)), { recursive: true });
+      await writeFile(join(root, path), '// ' + path);
+    }
+    await writeFile(join(root, 'navigation.js'), "import { x } from './" + bridge + "';\nvoid import('./" + optional + "');\n");
+    await writeFile(join(root, bridge), "export {\n  x\n} from '../core/model.js';\n");
+    await writeFile(join(root, model), "export const x = 1;");
+    await buildRootWorker(root);
+    const source = await readFile(join(root, 'sw.js'), 'utf8');
+    const initial = JSON.parse(source.match(/const shell = (\[[^\n;]+\]);/)[1]);
+    const remaining = JSON.parse(source.match(/const files = (\[[^\n;]+\]);/)[1]);
+    assert.ok(initial.includes('./' + bridge));
+    assert.ok(initial.includes('./' + model));
+    assert.ok(!remaining.includes('./' + bridge));
+    assert.ok(!remaining.includes('./' + model));
+    assert.ok(remaining.includes('./' + optional));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

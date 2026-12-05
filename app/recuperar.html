@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Scrinium · Recuperar arranque</title>
+  <style>
+    body { font: 1rem system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
+    button { font: inherit; padding: .65rem 1rem; cursor: pointer; }
+  </style>
+</head>
+<body data-scrinium-recovery>
+  <h1>Recuperar Scrinium</h1>
+  <p>Cierra las demás ventanas de Scrinium. Este procedimiento comprueba el software de la aplicación sin borrar los cuadernos, exámenes ni registros docentes.</p>
+  <button type="button" id="app-update">Comprobar y abrir Scrinium</button>
+  <p id="app-status" role="status" aria-live="polite"></p>
+  <p><a href="./">Volver a Scrinium</a></p>
+  <script src="./startup.js"></script>
+  <noscript>Activa JavaScript para recuperar el arranque.</noscript>
+</body>
+</html>

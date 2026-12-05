@@ -69,8 +69,19 @@ export async function installApplication() {
 }
 
 export async function updateApplication(prepareReload) {
-  if (!registration) throw new Error('La actualización no está disponible en este navegador.');
-  if (!registration.waiting) await registration.update();
+  let timer;
+  try {
+    await Promise.race([(async () => {
+      if (!registration && navigator.serviceWorker) {
+        const current = await navigator.serviceWorker.getRegistration(base.href);
+        if (current?.scope === base.href) registration = current;
+      }
+      if (!registration) throw new Error('La actualización todavía no está disponible. Vuelve a intentarlo.');
+      if (!registration.waiting && !registration.installing) await registration.update();
+    })(), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('No se pudo comprobar la actualización. Vuelve a intentarlo.')), 12000);
+    })]);
+  } finally { clearTimeout(timer); }
   if (!registration.waiting) {
     return registration.installing ? 'La actualización se está preparando. Vuelve a pulsar Actualizar.' : 'La aplicación está actualizada.';
   }

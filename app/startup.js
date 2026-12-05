@@ -1,0 +1,202 @@
+// Inline in the compiled HTML, including the independent recovery page.
+// No imports, storage writes or workspace access before activation.
+(() => {
+  const base = new URL('./', location.href);
+  const recovery = document.body.hasAttribute('data-scrinium-recovery');
+  const root = document.documentElement;
+  const status = document.getElementById('app-status');
+  const help = document.getElementById('startup-recovery');
+  const button = document.getElementById('app-update');
+  const sw = navigator.serviceWorker;
+  let busy = false;
+
+  function show(message, failed = false) {
+    status.textContent = message;
+    status.hidden = !message;
+    if (help) help.hidden = !failed;
+  }
+
+  // A slow connection, a failed installation or blocked SW support must not
+  // leave the header permanently inert.
+  function bounded(promise, ms, message) {
+    let timer;
+    return Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms);
+    })]).finally(() => clearTimeout(timer));
+  }
+
+  async function registration() {
+    if (!sw || (location.hostname === '127.0.0.1' && base.pathname.startsWith('/ThesaurusLocal/'))) return null;
+    const item = await bounded(sw.getRegistration(base.href), 3000, 'No se pudo consultar la actualización.');
+    return item?.scope === base.href ? item : null;
+  }
+
+  function waitForInstallation(worker, ms) {
+    if (!worker || ['installed', 'activated', 'redundant'].includes(worker.state)) return Promise.resolve();
+    return new Promise(resolve => {
+      const timer = setTimeout(finish, ms);
+      function finish() {
+        clearTimeout(timer);
+        worker.removeEventListener('statechange', changed);
+        resolve();
+      }
+      function changed() {
+        if (['installed', 'activated', 'redundant'].includes(worker.state)) finish();
+      }
+      worker.addEventListener('statechange', changed);
+      changed();
+    });
+  }
+
+  async function check(item, manual) {
+    if (!item || item.waiting) return item?.waiting ?? null;
+    if (navigator.onLine === false) return null;
+    if (!item.active) return null; // first installation activates normally
+    if (!item.installing) {
+      try {
+        await bounded(item.update(), manual ? 12000 : 4000, 'La comprobación de la versión ha tardado demasiado.');
+      } catch (error) {
+        if (manual && !item.waiting && !item.installing) throw error;
+      }
+    }
+    if (!item.waiting && item.installing)
+      await waitForInstallation(item.installing, manual ? 30000 : 8000);
+    return item.waiting;
+  }
+
+  // The worker refuses activation if a different editing window is open.
+  // Never start the editor after an activation request of uncertain outcome.
+  function activate(item, worker) {
+    return new Promise((resolve, reject) => {
+      const channel = new MessageChannel();
+      let done = false;
+      const timer = setTimeout(() => finish(new Error('No se ha confirmado la activación. Comprueba de nuevo la actualización.')), 20000);
+      function finish(error, result) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        channel.port1.close();
+        channel.port2.close();
+        sw.removeEventListener('controllerchange', changed);
+        worker.removeEventListener('statechange', changed);
+        if (error) reject(error); else resolve(result);
+      }
+      function changed() {
+        if (sw.controller === worker || (item.active === worker && worker.state === 'activated'))
+          finish(null, { ok: true });
+        else if (worker.state === 'redundant') finish(new Error('La actualización no se pudo activar.'));
+      }
+      sw.addEventListener('controllerchange', changed);
+      worker.addEventListener('statechange', changed);
+      channel.port1.onmessage = ({ data }) => {
+        if (data?.ok === false) finish(null, { ok: false, message: data.message });
+        else if (!data?.ok) finish(new Error('Respuesta de actualización no válida.'));
+        else changed();
+      };
+      channel.port1.onmessageerror = () => finish(new Error('No se pudo recibir la respuesta de actualización.'));
+      try {
+        // A different client may have activated it since the check.
+        changed();
+        if (!done) worker.postMessage('activate', [channel.port2]);
+      } catch (error) { finish(error); }
+    });
+  }
+
+  function openApplication() {
+    if (recovery) location.replace(base.href);
+    else location.reload();
+  }
+
+  async function recover() {
+    if (busy) return;
+    if (!recovery && document.querySelector('iframe')) return;
+    busy = true;
+    root.dataset.scriniumStartup = 'recovering';
+    show('Comprobando la versión de Scrinium…', !recovery);
+    try {
+      const item = await registration();
+      const worker = await check(item, true);
+      if (worker) {
+        show('Aplicando actualización…');
+        const result = await activate(item, worker);
+        if (!result.ok) throw new Error(result.message || 'Cierra las otras ventanas de Scrinium.');
+        openApplication();
+        return;
+      }
+      if (item?.installing) {
+        show('La actualización sigue preparándose. Pulsa Actualizar de nuevo cuando termine.', !recovery);
+        return;
+      }
+      if (navigator.onLine === false) {
+        show('No hay conexión. Conéctate a internet para recuperar el arranque.', !recovery);
+        return;
+      }
+      // A current worker can recover evicted resources from the same deployment.
+      openApplication();
+    } catch (error) {
+      show(error.message || 'No se pudo actualizar Scrinium.', !recovery);
+    } finally { busy = false; }
+  }
+
+  // This handler is installed before the application imports any modules.
+  // Once navigation has started, the normal update action protects pending edits.
+  button.addEventListener('click', event => {
+    if (!recovery && (root.dataset.scriniumStartup === 'ready' || document.querySelector('iframe'))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    void recover();
+  }, true);
+
+  async function start() {
+    busy = true;
+    root.dataset.scriniumStartup = 'checking';
+    let item = null;
+    try { item = await registration(); }
+    catch { /* The current application may still work without SW support. */ }
+    if (item?.active) {
+      show('Comprobando actualizaciones…');
+      const waiting = await check(item, false);
+      if (waiting) {
+        show('Aplicando actualización…');
+        try {
+          const result = await activate(item, waiting);
+          if (result.ok) { openApplication(); return; }
+          // An already-open editor refused activation: keep this revision.
+        } catch (error) {
+          root.dataset.scriniumStartup = 'recovering';
+          show(error.message, true);
+          busy = false;
+          return;
+        }
+      }
+    }
+    busy = false;
+    root.dataset.scriniumStartup = 'loading';
+    show('Abriendo Scrinium…');
+    const watchdog = setTimeout(() => {
+      if (root.dataset.scriniumStartup === 'loading' && !document.querySelector('iframe'))
+        show('El arranque está tardando demasiado. Puedes pulsar Actualizar.', true);
+    }, 12000);
+    try {
+      await import('./navigation.js');
+      if (root.dataset.scriniumStartup === 'recovering') return;
+      root.dataset.scriniumStartup = 'ready';
+      if (status.textContent === 'Abriendo Scrinium…') show('');
+      if (help) help.hidden = true;
+    } catch (error) {
+      if (root.dataset.scriniumStartup !== 'recovering') {
+        root.dataset.scriniumStartup = 'failed';
+        show('No se pudo iniciar Scrinium. Pulsa Actualizar o recupera el arranque.', true);
+        console.error('Scrinium: error de arranque', error);
+      }
+    } finally { clearTimeout(watchdog); }
+  }
+
+  if (recovery) void recover();
+  else void start().catch(error => {
+    busy = false;
+    root.dataset.scriniumStartup = 'failed';
+    show('No se pudo iniciar Scrinium. Pulsa Actualizar.', true);
+    console.error('Scrinium: error de arranque', error);
+  });
+})();
