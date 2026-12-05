@@ -14,7 +14,8 @@ test('Examinator exporta PAU real con marcas compuestas y léxico original a Wor
  await page.goto(path+'#examinator');
  const exam=page.frameLocator('#panel-examinator iframe');
  const root=exam.locator('html');
- await expect.poll(()=>root.evaluate(()=>typeof window.M?.setTextFromLibrary)).toBe('function');
+ await expect.poll(()=>root.evaluate(()=>document.documentElement.dataset.atlExamReady === 'true' &&
+   Boolean(window.M?.S) && typeof window.M?.setTextFromLibrary === 'function')).toBe(true);
  for(const doc of [recent,old]){
    await root.evaluate((_,doc)=>window.M.setTextFromLibrary({urn:'',text:doc.latin,author:doc.author,obra:doc.work,cita:doc.reference,bank:{id:'pau.audit.'+doc.pauCv,title:doc.title,updatedAt:'2026-11-24T00:00:00.000Z',pau:doc}}),doc);
    await expect.poll(()=>root.evaluate(()=>window.M.S.textAnalyzed),{timeout:45000}).toBe(doc.latin);

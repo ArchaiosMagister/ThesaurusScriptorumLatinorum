@@ -940,6 +940,23 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       guardedStart = requiredPatch(guardedStart, entry,
         'if (M.atlRequireReviewed?.() === false) return;\n      ' + entry, 'Revisión después de preparar la exportación');
     }
+    // The exported functions exist before the first exam is restored. Keep
+    // controls inert until the real initialization, including academic lists,
+    // completes; expose the same readiness contract to browser tests.
+    guardedStart = requiredPatch(guardedStart,
+      "  }\n  window.addEventListener('DOMContentLoaded', init);",
+      `    document.documentElement.dataset.atlExamReady = 'true';
+    for (const control of document.querySelectorAll('[data-atl-startup-control]')) control.disabled = false;
+    document.querySelector('header')?.removeAttribute('aria-busy');
+  }
+  window.addEventListener('DOMContentLoaded', () => {
+    void init().catch(error => {
+      document.documentElement.dataset.atlExamReady = 'failed';
+      document.querySelector('header')?.removeAttribute('aria-busy');
+      console.error('Examinator: error de inicio', error);
+      M.toast('No se pudo iniciar Examinator. Vuelve a abrir Scrinium o pulsa Actualizar.', 10000);
+    });
+  });`, 'Disponibilidad real de Examinator');
     await writeFile(join(directory, 'js', 'atl-exam-start.js'), integrateExamContextValidation(guardedStart));
     const lists = (await readFile(join(directory, 'js', 'lists.js'), 'utf8'))
       .replaceAll("if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '');
@@ -1043,6 +1060,12 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         ['<script src="js/bancos-datos.js"></script>', '<script src="../academic/teacher-bank.js"></script>\n<script src="js/bancos-datos.js"></script>'],
         ['</body>', '<script type="module" src="./atl-exam-bank.js"></script>\n</body>']
       ], 'HTML de Examinator');
+      html = requiredPatch(html, '<header>', '<header aria-busy="true">', 'Cabecera de Examinator durante el inicio');
+      for (const id of ['btnMobileMenu', 'btnMobileLibrary', 'btnNew', 'btnOpen', 'btnSave', 'btnLib',
+        'btnLists', 'btnSettings', 'btnAcademicHistory', 'btnDocx', 'btnPdf', 'previewLatinSpacing']) {
+        const marker = 'id="' + id + '"';
+        html = requiredPatch(html, marker, marker + ' disabled data-atl-startup-control', 'Control inicial de Examinator: ' + id);
+      }
     }
     if (page === notebookPage) {
       html = requiredPatch(html, '../ui/examinator-notebook-app.js', '../ui/atl-repertorios.js', 'HTML de Cuadernos');
@@ -1061,6 +1084,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       morphologyStyles = bridge.slice(start, end).replaceAll('data-cuaderno-theme', 'data-theme');
     }
     const examStyles = module === 'examinator' ? `
+[data-atl-startup-control]:disabled { opacity: .6; cursor: wait; }
 .atl-exam-bank-list { display: grid; gap: .5rem; }
 .atl-exam-bank-text { display: grid; gap: .25rem; text-align: start; white-space: normal; }
 .atl-exam-bank-text i { font-family: var(--text-font); }

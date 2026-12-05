@@ -1057,7 +1057,9 @@ test('Examinator carga JSZip bajo demanda, exporta Word válido y evita descarga
   await page.goto(path + '#examinator');
   const exam = page.frameLocator('#panel-examinator iframe');
   await expect.poll(() => exam.locator('html').evaluate(() =>
+    document.documentElement.dataset.atlExamReady === 'true' && Boolean(window.M?.S) &&
     typeof window.M?.Exam?.docx === 'function' && typeof window.atlLoadWordExporter === 'function')).toBe(true);
+  await expect(exam.locator('#btnDocx')).toBeEnabled();
   expect(requests).toHaveLength(0);
   const valid = await exam.locator('html').evaluate(async () => {
     // Una sola descarga aunque dos exportaciones pidan la biblioteca a la vez.

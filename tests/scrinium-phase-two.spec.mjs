@@ -72,8 +72,12 @@ test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha 
     return (await new IndexedDbCorpusRepository().load()).corpus.texts.find(text => text.id === id);
   }, id);
   const original = await readSource();
+  const originalCard = await card(bank, 'Pasaje PAU').elementHandle();
   await cardAction(bank, 'Pasaje PAU', 'atl-card-more', 'Marcar como favorito');
   await card(bank, 'Pasaje PAU').click();
+  await expect(notebook.locator('.atl-bank-reader')).toBeVisible();
+  expect(await card(bank, 'Pasaje PAU').evaluate((node, previous) => node === previous, originalCard)).toBe(true);
+  await expect(article(bank, 'Pasaje PAU').getByRole('button', { name: 'Favorito · Ver historial' })).toBeAttached();
   await notebook.locator('.atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
   const history = notebook.locator('.atl-teacher-history');
   await history.getByRole('textbox', { name: 'Anotación privada' }).fill('Revisar el ablativo con el grupo.');
