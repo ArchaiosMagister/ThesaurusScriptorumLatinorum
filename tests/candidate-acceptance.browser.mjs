@@ -23,7 +23,7 @@ async function state(frame){
    const texts=corpus.texts.filter(t=>t.selectividad?.model!=='Modelo orientativo');
    return {count:texts.length,pau:texts.filter(t=>t.bankProvenance==='selectividad').length,
      active:journal?.active===true,certified:data.productionCertified,scope:data.r30Scope ?? data.r29Scope,
-     journalSchema:journal?.provenanceSchema, aliases: commonOptions?.length, teachingBank:data.teachingBank===true, states:data.totals,
+     journalSchema:journal?.provenanceSchema, aliases: commonOptions?.length, teachingBank:data.teachingBank===true, journalTeachingBank:journal?.teachingBank===true, states:data.totals,
      targets:data.targets.length,concepts:data.concepts.size,
      modelInData:[...data.texts.values()].some(t=>t.selectividad?.model==='Modelo orientativo'),
      veto:[...data.annotations.values()].filter(a=>a.profile.precautionaryBlockers?.length).every(a=>data.placements.get(a.id).every(p=>p.status==='bloqueado'))};
@@ -191,7 +191,7 @@ test('actualizar R30 al banco docente conserva el espacio local sin importar aud
  },modules);
  await page.goto(root);
  const frame=frameOf(page);
- await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(expected+1);
+ await expect.poll(async()=>{try{const current=await state(frame);return current.journalTeachingBank?current.count:0}catch{return 0}},{timeout:90000}).toBe(expected+1);
  const result=await frame.locator('html').evaluate(async(_,args)=>{
    const {WorkspaceRepository}=await import(args.modules+'storage/workspace-repository.js');
    const {loadRatifiedRelease}=await import(args.modules+'ui/ratified-install.js');
