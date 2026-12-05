@@ -60,8 +60,10 @@ function validateQuarterlyPreference(value) {
   const title = x => typeof x === 'string' && x.trim() && x.length <= 140;
   const count = x => Number.isInteger(x) && x >= 0 && x <= maxQuarterlyTexts;
   const goal = g => validRatifiedId(g?.id) && count(g.quota);
+  const roleCount = Object.keys(p?.roles ?? {}).length;
+  const degreeCount = ['grado.comparativo','grado.superlativo'].filter(id=>Object.hasOwn(p?.roles ?? {},id)).length;
   if (new TextEncoder().encode(value).length > 256 * 1024 || !validRevision(record?.revision) || p?.version !== 1 || !title(p.title) ||
-      !p.roles || Object.keys(p.roles).length !== 87 || Object.entries(p.roles).some(([id, role]) =>
+      !p.roles || !((roleCount===87 && degreeCount===0) || (roleCount===89 && degreeCount===2)) || Object.entries(p.roles).some(([id, role]) =>
         !validRatifiedId(id) || !['fondo', 'progresivo', 'excluido', 'interno'].includes(role)) ||
       !['personal', 'supplement', 'library'].every(k => typeof p.origins?.[k] === 'boolean') ||
       (p.origins.selectividad !== undefined && typeof p.origins.selectividad !== 'boolean') || typeof p.rescue !== 'boolean' || (p.scope !== undefined && ![0,1,2,3].includes(p.scope)) ||

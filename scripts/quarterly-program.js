@@ -1,4 +1,4 @@
-import { evaluatePlacement, present } from './ratified-data.js';
+import { evaluatePlacement, present, degreeConceptIds } from './ratified-data.js';
 import { maxQuarterlyTexts, quarterlyAuthor, legacyQuarterlyAuthor, quarterlyAuthorAllowed, quarterlyAuthors, quarterlyDifficulty, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
 
 export const maxBlocks = 40;
@@ -8,7 +8,7 @@ export const maxQuarterlyFileBytes = 256 * 1024;
 const byteLength = value => new TextEncoder().encode(value).length;
 
 export function serializeQuarterlyProgram(program, catalogue) {
-  checkQuarterlyProgram(program, catalogue, false);
+  program = checkQuarterlyProgram(program, catalogue, false);
   const compact = JSON.stringify(program);
   if (byteLength(compact) > maxQuarterlyFileBytes - 128) throw Error('La programación supera el tamaño permitido.');
   const pretty = JSON.stringify(program, null, 2);
@@ -43,7 +43,18 @@ export function defaultQuarterlyProgram(data) {
   };
 }
 
+// Only the exact former catalogue can be upgraded automatically; never
+// silently repair unrelated missing or unknown concepts. Keep saved editions immutable.
+export function migrateDegreeRoles(program, catalogue) {
+  const old = program?.roles;
+  if (!old || catalogue.size !== 89 || Object.keys(old).length !== 87 ||
+      !degreeConceptIds.every(id => catalogue.has(id) && !Object.hasOwn(old,id)) ||
+      [...catalogue.keys()].some(id => !degreeConceptIds.includes(id) && !Object.hasOwn(old,id))) return program;
+  return { ...program, roles: { ...old, ...Object.fromEntries(degreeConceptIds.map(id=>[id,'fondo'])) } };
+}
+
 export function checkQuarterlyProgram(program, catalogue, complete = true) {
+  program = migrateDegreeRoles(program,catalogue);
   const fail = message => { throw Error(message); };
   const number = value => Number.isInteger(value) && value >= 0 && value <= maxTexts;
   const title = value => typeof value === 'string' && value.trim() && value.length <= 140;
@@ -113,7 +124,7 @@ export function excludeQuarterlyReservations(data, reserved) {
 }
 
 export function compileQuarterlyProgram(data, program) {
-  checkQuarterlyProgram(program, data.concepts);
+  program = checkQuarterlyProgram(program, data.concepts);
   validateQuarterlyReadingPreferences(program, quarterlyAuthors(data), quarterlyAuthors(data, true));
   const readingAuthors = new Map([...data.texts].map(([id, text]) => [id, (data.auditedAuthors?.get(id) ?? quarterlyAuthor(text)).id]));
   const legacyReadingAuthors = new Map([...data.texts].map(([id, text]) => [id, (data.legacyAuditedAuthors?.get(id) ?? legacyQuarterlyAuthor(text)).id]));
@@ -195,8 +206,7 @@ export function loadQuarterlyPrograms(storage, catalogue) {
     if (typeof raw !== 'string' || byteLength(raw) > maxQuarterlyFileBytes) throw Error('La programación supera el tamaño permitido.');
     const record = JSON.parse(raw);
     if (!Number.isSafeInteger(record?.revision) || record.revision < 1) throw Error('Revisión de programación inválida.');
-    checkQuarterlyProgram(record.program, catalogue, false);
-    return { revision: record.revision, program: record.program };
+    return { revision: record.revision, program: checkQuarterlyProgram(record.program, catalogue, false) };
   }
   return {
     list() {
@@ -206,6 +216,7 @@ export function loadQuarterlyPrograms(storage, catalogue) {
       }).sort((a, b) => a.program.title.localeCompare(b.program.title, 'es'));
     },
     save(program, old, createId) {
+      program = checkQuarterlyProgram(program, catalogue, false);
       serializeQuarterlyProgram(program, catalogue);
       const id = old?.id ?? createId();
       if (!validId(id)) throw Error('Identificador de programación inválido.');

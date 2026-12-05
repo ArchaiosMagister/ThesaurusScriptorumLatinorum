@@ -2,14 +2,48 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {compileTeachingBank} from '../scripts/teaching-bank.mjs';
-import {defaultQuarterlyProgram} from '../scripts/quarterly-program.js';
+import {defaultQuarterlyProgram,checkQuarterlyProgram,compileQuarterlyProgram,serializeQuarterlyProgram} from '../scripts/quarterly-program.js';
+import {evaluatePlacement,degreeConceptIds} from '../scripts/ratified-data.js';
+import {prepareLocalSeed} from '../scripts/ratified-bank.js';
+import {applyDegreeReview} from '../scripts/degree-review.mjs';
 import {assertHistoricalQuarterlySnapshot} from '../scripts/quarterly-edition.js';
 test('la fuente PAU versionada proporciona toda la gramática sin archivos externos',async()=>{
-  const {data,report,bundle}=await compileTeachingBank(await readFile(new URL('../data/pau/bank.json',import.meta.url)));
-  assert.equal(data.concepts.size,87);
+  const sourceBytes=await readFile(new URL('../data/pau/bank.json',import.meta.url));
+  const old=JSON.parse(sourceBytes);
+  const {data,report,bundle}=await compileTeachingBank(sourceBytes);
+  assert.equal(data.concepts.size,89);
+  assert.equal(data.targets.length,57);
+  assert.equal(data.program.length,19);
+  assert.deepEqual(report.degrees,{records:1219,visible:1194,comparativo:261,superlativo:291,both:61,
+    visibleComparativo:253,visibleSuperlativo:283,visibleBoth:57,occurrencesComparativo:325,occurrencesSuperlativo:395});
+  assert.deepEqual(bundle.exchange.bank.payload.corpus,old.exchange.bank.payload.corpus);
+  assert.deepEqual(bundle.matrix.program,old.program);
+  const seed=prepareLocalSeed(data,bundle.exchange);
+  assert.equal(seed.tags.find(t=>t.id==='gram.ratified.grado.comparativo').label,'Comparativo');
+  assert.equal(seed.tags.find(t=>t.id==='gram.ratified.grado.superlativo').label,'Superlativo');
+  for(const a of old.exchange.annotations){
+    const now=data.annotations.get(a.id);
+    assert.deepEqual(Object.fromEntries(Object.entries(now.featureStates).filter(([id])=>!degreeConceptIds.includes(id))),a.featureStates);
+    assert.deepEqual(now.candidateTagIds.filter(id=>!degreeConceptIds.includes(id)),a.candidateTagIds);
+    assert.deepEqual(data.placements.get(a.id),data.program.map(({position})=>evaluatePlacement(a,old.catalogue.concepts,position)));
+  }
+  const plan=defaultQuarterlyProgram(data);
+  const legacy=structuredClone(plan);
+  for(const id of degreeConceptIds){assert.equal(plan.roles[id],'fondo');delete legacy.roles[id];}
+  assert.deepEqual(checkQuarterlyProgram(legacy,data.concepts),plan);
+  assert.equal(Object.keys(legacy.roles).length,87);
+  assert.deepEqual(JSON.parse(serializeQuarterlyProgram(legacy,data.concepts)),plan);
+  const runtime=compileQuarterlyProgram(data,legacy);
+  assert.equal(runtime.targets.length,57);
+  for(const id of degreeConceptIds)assert.ok(runtime.background.includes(id));
+  const incomplete=structuredClone(plan);delete incomplete.roles[degreeConceptIds[0]];
+  assert.throws(()=>checkQuarterlyProgram(incomplete,data.concepts),/incompleta/);
+  const reviewed=JSON.parse(await readFile(new URL('../data/pau/degree-review.json',import.meta.url)));
+  const omitted={...reviewed,rows:reviewed.rows.slice(1)};
+  assert.throws(()=>applyDegreeReview(old,omitted),/censo incompatible/);
   assert.equal(report.counts.states.no_auditado,0);
   assert.equal(report.counts.states.indeterminado,0);
-  assert.equal(report.counts.states.presencia_confirmada+report.counts.states.ausencia_confirmada,report.counts.texts*87);
+  assert.equal(report.counts.states.presencia_confirmada+report.counts.states.ausencia_confirmada,report.counts.texts*89);
   assert.equal(report.visible,report.counts.texts-bundle.commonOptions.length);
   assert.ok(report.visible>=1194);
   assert.ok(report.eligibleProse>0);

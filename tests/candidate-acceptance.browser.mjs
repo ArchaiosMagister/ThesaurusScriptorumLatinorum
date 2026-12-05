@@ -35,7 +35,7 @@ test('la candidata incorpora el banco y conserva las acciones inmutables PAU',as
  await bank.getByRole('button',{name:'Selectividad',exact:true}).click();
  await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(expected);
  const actual=await state(frame);
- expect(actual).toMatchObject({count:expected,pau:scope==='synthetic'?3:r30?expected:814,active:true,certified:scope==='synthetic'||scope==='r30-public',concepts:87,targets:57,modelInData:false,veto:true});
+ expect(actual).toMatchObject({count:expected,pau:scope==='synthetic'?3:r30?expected:814,active:true,certified:scope==='synthetic'||scope==='r30-public',concepts:teaching?89:87,targets:57,modelInData:false,veto:true});
  if(scope!=='synthetic')expect(actual.scope).toBe(r30?'public-pau':scope);
  if(r30) expect(actual).toMatchObject({journalSchema:3,aliases:aliasCount});
  if(teaching) {
@@ -233,9 +233,11 @@ test('las estadísticas PAU abren los textos de un concepto y de una combinació
  await statistics.click();
  const panel = frame.locator('.atl-teacher-history');
  const concepts = panel.locator('details').filter({hasText:'Textos PAU por concepto'});
- await expect(concepts.locator('li')).toHaveCount(87);
+ await expect(concepts.locator('li')).toHaveCount(89);
  await concepts.locator('summary').click();
- await concepts.getByRole('button').first().click();
+ await expect(concepts.getByRole('button',{name:'Comparativo · 253 textos',exact:true})).toBeVisible();
+ await expect(concepts.getByRole('button',{name:'Superlativo · 283 textos',exact:true})).toBeVisible();
+ await concepts.getByRole('button',{name:'Comparativo · 253 textos',exact:true}).click();
  await expect(frame.locator('.atl-bank-reader')).toBeVisible();
  await frame.getByRole('button', {name:'Volver al listado'}).click();
  await statistics.click();

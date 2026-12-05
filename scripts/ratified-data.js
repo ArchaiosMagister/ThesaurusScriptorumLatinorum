@@ -22,6 +22,43 @@ export const uncertain = 'indeterminado';
 export const unaudited = 'no_auditado';
 const allowedStates = new Set([present, absent, uncertain, unaudited]);
 
+// Additive teaching catalogue only. Historical signed releases keep their 87 definitions.
+export const degreeConcepts = Object.freeze([
+  {
+    "id": "grado.comparativo",
+    "label": "Comparativo",
+    "dimension": "morfologia",
+    "role": "fondo",
+    "trimester": null,
+    "definition": "Grado comparativo de adjetivos y adverbios, incluidas formas sustantivadas, irregulares y comparativos analíticos con magis o minus; excluye los homógrafos no comparativos y la comparativa oracional sin forma de grado.",
+    "visibility": "secundaria",
+    "examples": [],
+    "diagnosticRequired": false,
+    "mandatoryQuota": null,
+    "introducedAtProposal": null,
+    "coverageRule": "no cuota independiente",
+    "introducedAt": null,
+    "coverageDeadline": null
+  },
+  {
+    "id": "grado.superlativo",
+    "label": "Superlativo",
+    "dimension": "morfologia",
+    "role": "fondo",
+    "trimester": null,
+    "definition": "Grado superlativo de adjetivos y adverbios, relativo o absoluto, incluidas formas irregulares y superlativos analíticos con maxime; excluye los nombres propios personales, los sustantivos homógrafos y las locuciones lexicalizadas sin valor de grado.",
+    "visibility": "secundaria",
+    "examples": [],
+    "diagnosticRequired": false,
+    "mandatoryQuota": null,
+    "introducedAtProposal": null,
+    "coverageRule": "no cuota independiente",
+    "introducedAt": null,
+    "coverageDeadline": null
+  }
+].map(Object.freeze));
+export const degreeConceptIds = Object.freeze(degreeConcepts.map(c => c.id));
+
 function requireValid(condition, message) {
   if (!condition) throw Error(message);
 }
@@ -90,6 +127,13 @@ export async function validateRatifiedPackage(data, productionSeal) {
     'La entrega editorial no coincide con los bytes aprobados para R30.');
   const teaching = productionSeal?.format === teachingSealFormat;
   const production = productionSeal !== undefined && !editorial && !teaching;
+  const degreeDefinitions = (data.catalogue?.concepts ?? []).filter(c => degreeConceptIds.includes(c.id));
+  const degreeCount = degreeDefinitions.length;
+  requireValid(degreeCount === 0 || (teaching && degreeCount === 2 &&
+    degreeConcepts.every(def => degreeDefinitions.some(c =>
+      c.id === def.id && JSON.stringify(orderedKeys(c)) === JSON.stringify(orderedKeys(def))))),
+    'Ampliación de los grados incompatible.');
+  const conceptCount = 87 + degreeCount;
   const r30 = teaching || editorial || productionSeal?.format === r30SealFormat;
   const r29 = data.expansion?.version === 'R29-ratificada-1' ? 'source' : data.r29Projection?.scope;
   requireValid(!r29 || Object.hasOwn(r29Counts, r29), 'Proyección R29 desconocida.');
@@ -118,7 +162,7 @@ export async function validateRatifiedPackage(data, productionSeal) {
       (editorial ? expected.prose + expected.poetry <= expected.texts : expected.prose + expected.poetry === expected.texts) && expected.blockedD26 <= expected.texts &&
       [...allowedStates].every(key => Number.isSafeInteger(expected.states?.[key]) && expected.states[key] >= 0) &&
       (r30 || expected.states[uncertain] === 0) && (editorial || expected.states[unaudited] === 0) &&
-      expected.states[present] + expected.states[absent] + expected.states[uncertain] + expected.states[unaudited] === expected.texts * 87 &&
+      expected.states[present] + expected.states[absent] + expected.states[uncertain] + expected.states[unaudited] === expected.texts * conceptCount &&
       (productionSeal.scope !== 'public-pau' || expected.pau === expected.texts),
       'El sello no acredita un censo completo sin indeterminaciones.');
     requireValid(Array.isArray(data.exchange?.bank?.payload?.corpus?.notebooks) &&
@@ -161,7 +205,7 @@ export async function validateRatifiedPackage(data, productionSeal) {
   const records = index(evidence.records, x => x.evidenceId);
   const rows = index(matrix.rows, x => x.id);
   requireValid(texts.size === expected.texts && annotations.size === texts.size && rows.size === texts.size &&
-    concepts.size === 87 && records.size === expected.evidence, 'Recuentos de la V1 incompatibles.');
+    concepts.size === conceptCount && records.size === expected.evidence, 'Recuentos de la V1 incompatibles.');
 
   const program = [1, 2, 3].flatMap(term => matrix.program['T' + term].map((ids, i) => ({
     position: [term, i + 1], ids
@@ -181,7 +225,7 @@ export async function validateRatifiedPackage(data, productionSeal) {
 
   const hashes = new Map(await Promise.all([...texts].map(async ([id, text]) => [id, await sha256(text.latin)])));
   if (r30) {
-    const syllabus = catalogue.concepts.map(({ examples, ...definition }) => definition)
+    const syllabus = catalogue.concepts.filter(c => !degreeConceptIds.includes(c.id)).map(({ examples, ...definition }) => definition)
       .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     requireValid(await sha256(JSON.stringify(orderedKeys([syllabus, catalogue.relationships,
       [matrix.program.T1, matrix.program.T2, matrix.program.T3], catalogue.pendingPolicy]))) === r30CurriculumSha256,
