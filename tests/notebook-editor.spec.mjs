@@ -1,0 +1,197 @@
+import { expect, test } from './isolated-bank.mjs';
+import { openNotebookAdd } from './scrinium-ui.mjs';
+
+test.use({ serviceWorkers: 'block' });
+
+const path = '/ThesaurusScriptorumLatinorum/';
+const title = 'Edición de lecturas';
+const first = 'Cum Caesar venit, milites manserunt.\nCum amicis Zorvalix ambulat.';
+const second = 'Legiones castra muniunt. Hostes redeunt.';
+
+async function add(frame, name, latin) {
+  await openNotebookAdd(frame);
+  await frame.getByRole('button', { name: 'Pegar texto', exact: true }).click();
+  const paste = frame.locator('.original-paste');
+  await paste.getByRole('textbox', { name: 'Título', exact: true }).fill(name);
+  await paste.getByRole('textbox', { name: 'Texto latino', exact: true }).fill(latin);
+  await paste.getByRole('button', { name: 'Añadir al cuaderno', exact: true }).click();
+  await expect(paste).toBeHidden();
+  await expect(frame.getByRole('textbox', { name: 'Título del texto' })).toHaveValue(name);
+}
+
+async function setup(page) {
+  await page.goto(path + '#cuadernos');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  page.once('dialog', prompt => prompt.accept(title));
+  await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+  await add(frame, 'Primer pasaje', first);
+  await add(frame, 'Segundo pasaje', second);
+  return frame;
+}
+
+function readStored(frame) {
+  return frame.locator('html').evaluate(async (_, title) => {
+    const { WorkspaceRepository } = await import('../storage/workspace-repository.js');
+    return (await new WorkspaceRepository().listEditions()).find(row => row.edition.title === title).edition;
+  }, title);
+}
+
+async function openWord(frame, word, index, info) {
+  const button = frame.locator('.edition-words').getByRole('button', { name: new RegExp('^' + word + '(?: ·|$)') }).nth(index);
+  if (info.project.name === 'iPhone') await button.tap();
+  else if (info.project.name === 'iPad') await button.click();
+  else await button.press('Enter');
+  return button;
+}
+
+test('Cuadernos conserva lecturas, vocabulario manual y anclajes al editar y cambiar de pasaje', async ({ page }, info) => {
+  const frame = await setup(page);
+  const nav = frame.getByRole('navigation', { name: 'Navegación de textos del cuaderno' });
+  const picker = nav.getByRole('combobox');
+  await expect(nav.getByText('Texto 2 de 2')).toBeVisible();
+  await nav.getByRole('button', { name: 'Anterior', exact: true }).click();
+  await expect(nav.getByText('Texto 1 de 2')).toBeVisible();
+  const field = frame.getByRole('textbox', { name: 'Texto latino', exact: true });
+  const words = frame.locator('.edition-words');
+  await expect(field).toHaveValue(first);
+  expect(await words.textContent()).toBe(first);
+  await expect(frame.locator('.edition-word-count')).toHaveText('9 palabras');
+
+  await openWord(frame, 'Cum', 1, info);
+  await frame.getByRole('menuitem', { name: 'Subrayar', exact: true }).click();
+  await expect(words.locator('button.u').filter({ hasText: /^Cum$/ })).toHaveCount(1);
+
+  const word = await openWord(frame, 'Cum', 0, info);
+  await frame.getByRole('menuitem', { name: 'Consultar Collatinus' }).click();
+  const reading = frame.getByRole('dialog', { name: 'Lematización de Cum' });
+  const choices = reading.getByRole('combobox', { name: 'Lectura de esta palabra' });
+  await expect(choices).toBeVisible();
+  await expect(choices.locator('option')).not.toHaveCount(1);
+  const alternative = await choices.evaluate(select => [...select.options].find(option => option.value && !option.selected)?.value);
+  expect(alternative).toBeDefined();
+  await choices.selectOption(alternative);
+  await reading.getByRole('button', { name: 'Guardar lectura' }).click();
+  await expect(reading.getByRole('status')).toHaveText('Lectura guardada.');
+  await reading.getByRole('button', { name: 'Cerrar ficha' }).click();
+  if (info.project.name === 'escritorio') await expect(word).toBeFocused();
+  await expect(word).toHaveAccessibleName(/lectura elegida/);
+  await openWord(frame, 'Cum', 0, info);
+  await frame.getByRole('menuitem', { name: 'Etiquetar gramaticalmente' }).click();
+  const grammar = frame.getByRole('dialog', { name: 'Etiquetar gramaticalmente' });
+  await grammar.getByRole('combobox', { name: 'Etiqueta gramatical' }).selectOption({ index: 1 });
+  await grammar.getByRole('button', { name: 'Asignar al fragmento' }).click();
+  await expect(word).toHaveAccessibleName(/etiqueta gramatical/);
+
+  await openWord(frame, 'Zorvalix', 0, info);
+  await frame.getByRole('menuitem', { name: 'Consultar Collatinus' }).click();
+  const unknown = frame.getByRole('dialog', { name: 'Lematización de Zorvalix' });
+  await expect(unknown).toContainText('No hay análisis');
+  await unknown.getByRole('button', { name: 'Cerrar ficha' }).click();
+  await openWord(frame, 'Zorvalix', 0, info);
+  await frame.getByRole('menuitem', { name: 'Añadir al vocabulario' }).click();
+  const vocabulary = frame.getByRole('dialog', { name: 'Añadir al vocabulario' });
+  await vocabulary.getByRole('textbox', { name: 'Significado en español' }).fill('Entrada docente');
+  await vocabulary.getByRole('button', { name: 'Incorporar al vocabulario' }).click();
+  await expect(vocabulary).toBeHidden();
+  await expect(words.getByRole('button', { name: /Zorvalix ·.*vocabulario/ })).toBeVisible();
+
+  await frame.getByRole('textbox', { name: 'Título del texto' }).fill('Lectura corregida');
+  await frame.getByRole('textbox', { name: 'Autor', exact: true }).fill('César');
+  await frame.getByRole('textbox', { name: 'Obra', exact: true }).fill('De bello Gallico');
+  await frame.getByRole('textbox', { name: 'Pasaje o referencia' }).fill('I, 1');
+  await field.fill(first + ' Ita.');
+  await expect(frame.locator('.edition-word-count')).toHaveText('10 palabras');
+  await expect.poll(() => field.evaluate(area => [area.matches(':focus'), area.selectionStart]))
+    .toEqual([true, first.length + 5]);
+  await nav.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await expect(field).toHaveValue(second);
+  await picker.selectOption({ index: 0 });
+  await expect(field).toHaveValue(first + ' Ita.');
+  await frame.getByRole('button', { name: 'Actualizar con Collatinus', exact: true }).click();
+  await expect.poll(async () => (await readStored(frame)).placements[0].vocabulary
+    .find(entry => entry.meaning === 'Entrada docente')?.included).toBe(true);
+
+  await frame.getByRole('button', { name: 'Mis cuadernos', exact: true }).click();
+  await page.reload();
+  await frame.getByRole('button', { name: 'Abrir cuaderno «' + title + '»' }).click();
+  await expect(field).toHaveValue(first + ' Ita.');
+  await expect(words.getByRole('button', { name: /^Cum ·.*lectura elegida/ })).toHaveCount(1);
+  const saved = (await readStored(frame)).placements[0];
+  expect(saved.text).toMatchObject({ title: 'Lectura corregida', author: 'César', work: 'De bello Gallico', reference: 'I, 1' });
+  expect(saved.grammarReview).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'reading', exact: 'Cum', startUtf16: 0 })]));
+  expect(saved.text.markup).toEqual(expect.arrayContaining([expect.objectContaining({ exact: 'Cum', startUtf16: first.lastIndexOf('Cum') })]));
+
+  await frame.getByRole('button', { name: 'Organizar cuaderno', exact: true }).click();
+  await frame.getByRole('button', { name: 'Subir Segundo pasaje', exact: true }).click();
+  await expect.poll(async () => (await readStored(frame)).placements.map(p => p.text.title))
+    .toEqual(['Segundo pasaje', 'Lectura corregida']);
+});
+
+test('la vista previa ajusta el interlineado del cuaderno desde una misma preferencia', async ({ page }) => {
+  const frame = await setup(page);
+  const mobile = frame.locator('.edition-mobile-switch').getByRole('button', { name: 'Vista previa' });
+  if (await mobile.isVisible()) await mobile.click();
+  const preview = frame.locator('.edition-preview');
+  await expect(preview.locator('.edition-paper')).toHaveCount(1);
+  await preview.getByRole('button', { name: 'Ver cuaderno completo' }).click();
+  await expect(preview.locator('.edition-paper')).toHaveCount(2);
+  const paper = preview.locator('.edition-paper').first();
+  const geometry = () => paper.evaluate(el => {
+    const heading = el.querySelector('.edition-paper-head');
+    const latin = el.querySelector('.edition-latin');
+    const range = document.createRange();
+    range.selectNodeContents(latin);
+    const rects = [...range.getClientRects()].filter(rect => rect.width);
+    return { gap: rects[0].top - heading.getBoundingClientRect().bottom,
+      lines: rects.at(-1).top - rects[0].top };
+  });
+  const spacing = preview.getByRole('spinbutton', { name: 'Interlineado latino del cuaderno (+pt)', exact: true });
+  await spacing.fill('0');
+  const initial = await geometry();
+  await spacing.fill('15');
+  const increased = await geometry();
+  // WebKit redondea glifos y alturas al mostrar una hoja ampliada o reducida.
+  expect(Math.abs(initial.gap - increased.gap)).toBeLessThan(1.5);
+  expect(increased.lines).toBeGreaterThan(initial.lines + 5);
+  await frame.getByRole('button', { name: 'Formato y ajustes' }).click();
+  const advanced = frame.locator('.atl-organize-format').getByRole('spinbutton', {
+    name: 'Espacio adicional entre líneas (pt)'
+  });
+  await expect(advanced).toHaveValue('15');
+  await expect.poll(async () => {
+    const { format } = await readStored(frame);
+    return Math.round(format.lineSpacingPt - format.fontSizePt * 1.2);
+  }).toBe(15);
+  await advanced.fill('0');
+  if (await mobile.isVisible()) await mobile.click();
+  await expect(spacing).toHaveValue('0');
+});
+
+
+test('un análisis retrasado no repinta el texto activo ni aplica decisiones de otro pasaje', async ({ page }) => {
+  await page.route('**/ui/atl-repertorios.js', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    await route.fulfill({ response, body: source.replace('async function analyzeLatin(latin) {', `async function analyzeLatin(latin) {
+      if (latin.startsWith('Interim '))
+        await new Promise(resolve => (window.releaseOldAnalyses ??= []).push(resolve));`) });
+  });
+  const frame = await setup(page);
+  const selector = frame.getByRole('combobox', { name: 'Ir a texto del cuaderno' });
+  await selector.selectOption({ label: 'Primer pasaje' });
+  const field = frame.getByRole('textbox', { name: 'Texto latino', exact: true });
+  await expect(field).toHaveValue(first);
+  await field.fill('Interim ' + first);
+  const html = frame.locator('html');
+  await expect.poll(() => html.evaluate(() => window.releaseOldAnalyses?.length ?? 0)).toBeGreaterThan(1);
+  await selector.selectOption({ label: 'Segundo pasaje' });
+  await expect(field).toHaveValue(second);
+  const latest = second + ' Pax.';
+  await field.fill(latest);
+  await html.evaluate(() => window.releaseOldAnalyses.splice(0).forEach(release => release()));
+  await expect(frame.locator('.edition-words-status')).toBeHidden();
+  await expect(field).toBeFocused();
+  expect(await frame.locator('.edition-words').textContent()).toBe(latest);
+  await expect.poll(async () => (await readStored(frame)).placements.map(p => p.text.latin))
+    .toEqual(['Interim ' + first, latest]);
+});

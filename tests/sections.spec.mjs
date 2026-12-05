@@ -1661,9 +1661,20 @@ test('Cuadernos regenera términos de léxico conservando los demás', async ({ 
   const otherTerms = notebook.locator('.edition-option-rows input');
   const readTerms = () => otherTerms.evaluateAll(rows => rows.map(input => input.value));
   const untouched = await readTerms();
+  const editor = notebook.locator('#editor');
+  await expect(editor.locator('.edition-words-status')).toBeHidden();
+  await editor.evaluate(container => {
+    container.dataset.wordAnalysisRestarted = 'false';
+    new MutationObserver(() => {
+      if (container.querySelector('.edition-words-status')?.textContent?.startsWith('Analizando')) {
+        container.dataset.wordAnalysisRestarted = 'true';
+      }
+    }).observe(container, { childList: true, subtree: true });
+  });
   for (let round = 0; round < 6; round++) {
     await bases.getByRole('button', { name: 'Generar Modificación preverbial' }).click();
     await expect.poll(() => generated.innerText()).not.toBe(previous);
+    await expect(editor).toHaveAttribute('data-word-analysis-restarted', 'false');
     previous = await generated.innerText();
     expect(previous).toMatch(/\(3\).*\(2\)/s);
     expect(await readTerms()).toEqual(untouched);
@@ -1779,18 +1790,19 @@ test('Cuadernos reúne preguntas y vocabulario en la misma columna', async ({ pa
   await paste.getByRole('button', { name: 'Añadir al cuaderno' }).click();
   await expect(paste).toBeHidden();
   const left = notebook.locator('.edition-settings');
-  await expect(left.locator('.edition-question-panel > .edition-question-top h3')).toHaveText([
-    '1. Traducción', '2. Sintaxis', '3. Morfología', '4. Elección'
+  await expect(left.locator('.edition-question-panel > .edition-question-top :is(h3, h4)')).toHaveText([
+    'Traducción', 'Sintaxis', 'Análisis morfológico', 'Preguntas y ejercicios'
   ]);
-  await expect(left.locator('.edition-question-top h3, .edition-vocab-entries > h3')).toHaveText([
-    '1. Traducción', '2. Sintaxis', '3. Morfología', 'Vocabulario', '4. Elección'
-  ]);
+  await expect(left.locator('.edition-menu-questions > .card h3').filter({
+    hasText: /^(Texto|Palabras del texto|Traducción y sintaxis|Análisis morfológico|Vocabulario|Preguntas y ejercicios)$/
+  })).toHaveText(['Texto', 'Palabras del texto', 'Traducción y sintaxis', 'Análisis morfológico',
+    'Vocabulario', 'Preguntas y ejercicios']);
   await expect(left.locator('.edition-question-index, .edition-question-fold, .edition-option-advanced')).toHaveCount(0);
   await expect(left.getByRole('button', { name: 'Generar pregunta 4', exact: true })).toBeVisible();
   const toolbar = notebook.locator('.atl-edition-toolbar');
   await expect.poll(() => toolbar.evaluate(el => {
     // paint() reemplaza el elemento completo: el nodo puede estar desligado durante evaluate().
-    const container = el.parentElement;
+    const container = el.closest('.edition-workbar')?.parentElement;
     const layout = container?.querySelector(':scope > .edition-layout');
     return Boolean(container && layout && !el.closest('.edition-layout') &&
       el.getBoundingClientRect().top < layout.getBoundingClientRect().top);
@@ -1810,7 +1822,8 @@ test('Cuadernos reúne preguntas y vocabulario en la misma columna', async ({ pa
   await expect(toolbar.getByRole('button', { name: 'Texto', exact: true })).toHaveCount(0);
   await toolbar.getByRole('button', { name: 'Editar texto', exact: true }).click();
   await expect(left.locator('.edition-menu-text')).toContainText('Texto latino');
-  await expect(left.getByRole('button', { name: 'Editar etiquetas', exact: true })).toHaveCount(1);
+  await left.locator('.edition-tags-summary > summary').click();
+  await expect(left.getByRole('button', { name: 'Editar etiquetas', exact: true })).toBeVisible();
   await expect(left.getByRole('heading', { name: 'Vocabulario', exact: true })).toBeAttached();
   await expect(left.locator('.edition-question-panel')).toHaveCount(4);
 });
@@ -2170,7 +2183,13 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
   expect(newWord.surface).toBe('Zorvalix');
   expect(updatedMorph.filter(word => word.id !== newWord.id)).toEqual(priorMorph.filter(word => word.id !== removedId));
   const configTab = notebook.locator('.edition-mobile-switch').getByRole('button', { name: 'Configurar' });
-  if (await configTab.isVisible()) await configTab.click();
+  if (await configTab.isVisible()) {
+    await configTab.scrollIntoViewIfNeeded();
+    const header = await notebook.locator('header.atl-notebook-header').boundingBox();
+    const config = await configTab.boundingBox();
+    expect(config.y).toBeGreaterThanOrEqual(header.y + header.height);
+    await configTab.click();
+  }
   await expect(notebook.locator('.edition-academic-morph-row').filter({ hasText: 'Zorvalix' })).toBeVisible();
 });
 

@@ -1,3 +1,4 @@
+import { latinWords } from './latin-context-edit.js';
 import { requiredPatch as patch } from './required-patch.mjs';
 
 export function editorialEditor(source) {
@@ -6,7 +7,7 @@ export function editorialEditor(source) {
   fix('  M.renderEditor = function () {',String.raw`  function renderTextTools() {
     const S = M.S, count = $('#atlWordCount'), selected = $('#atlSyntaxSelection'), clear = $('#atlSyntaxClear');
     if (!S || !count) return;
-    const n = (String(S.texto || '').match(/\p{L}[\p{L}\p{M}]*/gu) || []).length;
+    const n = Array.from((${latinWords.toString()})(S.texto)).length;
     count.textContent = n + (n === 1 ? ' palabra' : ' palabras');
     const exact = M.Exam.syntaxText(S);
     if (selected) selected.textContent = exact || (S.atlNationalPau ? 'No se incluirá análisis sintáctico. Selecciona una oración para añadirlo.' : 'Se analizará el texto completo. Selecciona una oración y abre el menú contextual.');
