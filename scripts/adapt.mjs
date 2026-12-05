@@ -98,7 +98,7 @@ function composeEditionSource(source) {
     .reduce((code, transform) => transform(code), source);
 }
 
-export async function adaptModule(directory, module, pages, academicRevision, ratifiedTest = false, ratifiedRelease = false) {
+export async function adaptModule(directory, module, pages, academicRevision, ratifiedTest = false, ratifiedRelease = false, teaching = false) {
   const checks = module === 'cuaderno'
     ? [
       ['storage/workspace-repository.js', 'cuaderno-textos-latinos-workspace'],
@@ -523,7 +523,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         }), 'hbtn');
         bankActions.append(ratifiedButton);
     }
-    ${ratifiedRelease ? `{
+    ${ratifiedRelease && !teaching ? `{
         const active = ratifiedJournal?.active;
         if (supportsHistoricalAudit) {
             const archive = el('input');

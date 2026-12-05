@@ -11,10 +11,11 @@ let load;
 const privateSha = r29ProjectionHashes.local;
 export const legacyAuditSha = '59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe';
 export const immutablePublicBank = [r30SealFormat, r30EditorialFormat, teachingSealFormat].includes(releaseConfig.productionSeal?.format);
-export const supportsHistoricalAudit = Boolean(releaseConfig.r29Scope) || immutablePublicBank;
+const teachingBank = releaseConfig.productionSeal?.format === teachingSealFormat;
+export const supportsHistoricalAudit = !teachingBank && (Boolean(releaseConfig.r29Scope) || immutablePublicBank);
 const privateCacheName = 'scrinium-private-audit-r29:' + new URL('../../../',import.meta.url).href;
 const auditRequest = digest => new Request(new URL('./local-audit-'+digest+'.json',import.meta.url));
-export const supportsPrivateAudit = releaseConfig.r29Scope === 'public-pau' || immutablePublicBank;
+export const supportsPrivateAudit = !teachingBank && (releaseConfig.r29Scope === 'public-pau' || immutablePublicBank);
 
 async function decodeRelease(bytes, releaseSha256, scope, seal) {
   if (await sha256(bytes) !== releaseSha256) throw Error('La huella del banco ratificado no coincide.');
