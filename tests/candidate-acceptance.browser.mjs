@@ -73,6 +73,18 @@ test('el creador trimestral abre con el banco incorporado',async({page})=>{
  const panel=frame.locator('.quarterly-dialog');
  await expect(panel.getByRole('heading',{name:'Configuración'})).toBeVisible({timeout:90000});
  expect((await state(frame)).count).toBe(expected);
+ if (teaching) {
+   await panel.getByLabel('Periodo', {exact:true}).selectOption('1');
+   await panel.getByText('Preferencias de selección', {exact:true}).click();
+   await expect(panel.getByLabel(/Excluir textos reservados para examen/)).toBeChecked();
+   await panel.getByLabel(/Excluir textos reservados para examen/).uncheck();
+   await panel.getByLabel('Variar los autores').check();
+   await panel.getByLabel('Preferir textos sin uso registrado').check();
+   await panel.getByLabel('Equilibrar extensión y riqueza gramatical').check();
+   await panel.getByLabel('Dificultad progresiva').check();
+   await panel.getByRole('button', {name:'Siguiente', exact:true}).click();
+   await expect(panel.locator('.quarterly-selected').first()).toBeVisible({timeout:45000});
+ }
 });
 test('migración real desde R16 conserva las fichas y cuadernos históricos',async({page,context})=>{
  test.skip(scope!=='local'||!process.env.SCRINIUM_ACCEPTANCE_R16_SEED,'Requiere la semilla privada R16 verificada');

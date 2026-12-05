@@ -432,3 +432,20 @@ test('las reservas reducen la cobertura sin relajar los vetos y el motor declara
   assert.equal(result.plan.complete, false);
   assert.equal(data.unavailable, undefined);
 });
+
+test('las preferencias favorecen lecturas nuevas y autores distintos en plazas equivalentes', async () => {
+  const { solve } = await solver;
+  const data = sample();
+  const program = defaultQuarterlyProgram(data);
+  program.terms[0].count = 3;
+  program.preferUnused = true;
+  program.authorVariety = true;
+  // El bloque inicial tiene un texto. En el posterior se eligen dos de tres.
+  for (const [id, author] of [['one', 'César'], ['two', 'Eutropio'], ['three', 'César'], ['doubt', 'Nepote']]) {
+    data.texts.get(id).source = { author };
+  }
+  const input = quarterlySolverInput(compileQuarterlyProgram(data, program), text => text.id === 'three');
+  const { plan } = solveQuarterly(input, solve);
+  assert.deepEqual(new Set(plan.selected.map(row => row.id)), new Set(['one', 'two', 'doubt']));
+  assert.equal(plan.missing, 0);
+});

@@ -87,11 +87,12 @@ import { reservationMatcher } from '../../shared/text-usage.js';
   }
   if (source.includes('initialData: bindLocalRatifiedTexts(')) {
     patch('initialData: bindLocalRatifiedTexts(ratifiedRelease.data, corpus.texts),',
-      'initialData: bindLocalRatifiedTexts(ratifiedRelease.data, corpus.texts), reserved: reservationMatcher(),');
+      'initialData: bindLocalRatifiedTexts(ratifiedRelease.data, corpus.texts), reserved: text => reserved(text, pauGroups.membersById.get(text.id)),\n            used: text => {\n                if (!usageLookup) throw Error(\'No se pudo consultar el historial. Vuelve a abrir el creador para usar esta preferencia.\');\n                return usageLookup(text, pauGroups.membersById.get(text.id)).some(isRecordedUse);\n            },');
     patch('                assertQuarterlySourceCurrent(ratifiedRelease.data, latest.texts, plan);',
       `                assertQuarterlySourceCurrent(ratifiedRelease.data, latest.texts, plan);
                 const reserved = reservationMatcher();
-                if (plan.some(({ text }) => reserved(text, pauGroups.membersById.get(text.id))))
+                if (JSON.parse(curriculumProgram).excludeReservations !== false &&
+                    plan.some(({ text }) => reserved(text, pauGroups.membersById.get(text.id))))
                     throw Error('Hay textos reservados desde el cálculo. Cierra y vuelve a abrir el creador.');`);
   }
   return source;

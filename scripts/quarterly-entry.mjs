@@ -28,6 +28,13 @@ export function integrateQuarterlyEntry(source) {
         } finally {
             ratifiedButton.disabled = false;
         }
+        let usageLookup;
+        try {
+            usageLookup = teacherUsageIndex(await loadUsageIndex());
+        } catch (error) {
+            M.toast('No se pudo consultar el historial docente: ' + error.message, 7000);
+        }
+        const reserved = reservationMatcher();
         showRatifiedPlanner({`);
   shared = requiredPatch(shared, 'returnFocus: () => ratifiedButton.focus({ preventScroll: true }),', `returnFocus: () => {
                 if (ratifiedButton.isConnected && !ratifiedButton.closest('[hidden]')) ratifiedButton.focus({ preventScroll: true });

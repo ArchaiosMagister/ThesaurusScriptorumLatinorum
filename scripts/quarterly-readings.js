@@ -1,6 +1,8 @@
 import { authorityOfText, uncreditedAuthor } from './bibliographic-authority.js';
 import { assessBankDifficulty } from './bank-difficulty.js';
 
+export { uncreditedAuthor };
+
 // Capacity of the expanded corpus, not evidence that the bank is certified.
 export const maxQuarterlyTexts = 10000;
 
@@ -34,6 +36,10 @@ export function quarterlyAuthors(data, legacy = false) {
 export function validateQuarterlyReadingPreferences(program, authors, legacyAuthors = authors) {
   if (program.difficultyProgression !== undefined && typeof program.difficultyProgression !== 'boolean')
     throw Error('La preferencia de dificultad no es válida.');
+  for (const key of ['authorVariety', 'preferUnused', 'balanceReadings', 'excludeReservations']) {
+    if (program[key] !== undefined && typeof program[key] !== 'boolean')
+      throw Error('Hay una preferencia de selección no válida.');
+  }
   for (const [index, term] of program.terms.entries()) {
     const rule = term?.authors;
     if (rule === undefined) continue;
