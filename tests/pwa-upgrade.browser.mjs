@@ -1,0 +1,126 @@
+import { test, expect } from '@playwright/test';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { buildRootWorker } from '../scripts/root-pwa.mjs';
+
+const path = '/ThesaurusScriptorumLatinorum/';
+const dependency = 'modulos/cuaderno-integrado/ui/boot-dependency.js';
+const shell = ['manifest.webmanifest', 'styles.css', 'ui-tokens.css', 'pwa.js',
+  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'ratified-journal.js', 'dropbox-sync.js',
+  'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js',
+  'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js'];
+
+async function build(root, version) {
+  for (const name of ['index.html', 'recuperar.html', 'startup.js'])
+    await writeFile(join(root, name), await readFile(new URL('../app/' + name, import.meta.url)));
+  for (const name of shell) await writeFile(join(root, name), name.endsWith('.webmanifest') ? '{}' : '');
+  await mkdir(dirname(join(root, dependency)), { recursive: true });
+  await writeFile(join(root, dependency), 'export const version = ' + JSON.stringify(version) + ';');
+  await writeFile(join(root, 'navigation.js'), [
+    "import { version } from './" + dependency + "';",
+    "if (document.documentElement.dataset.scriniumStartup === 'recovering') throw Error('recovery');",
+    "document.documentElement.dataset.testVersion = version;",
+    "document.getElementById('tab-banco').addEventListener('click', () => { document.documentElement.dataset.clicked = 'yes'; });",
+    "document.getElementById('app-status').hidden = true;"
+  ].join('\n'));
+  await buildRootWorker(root);
+}
+
+async function fixture(work) {
+  const old = await mkdtemp(join(tmpdir(), 'scrinium-pwa-old-'));
+  const next = await mkdtemp(join(tmpdir(), 'scrinium-pwa-new-'));
+  await build(old, 'one');
+  await build(next, 'two');
+  let current = old, denyUpdate = false;
+  const server = createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      if (!url.pathname.startsWith(path)) return res.writeHead(404).end();
+      const name = url.pathname.slice(path.length) || 'index.html';
+      if (denyUpdate && name === 'sw.js') return res.writeHead(503).end();
+      const type = name.endsWith('.js') ? 'text/javascript' :
+        name.endsWith('.html') ? 'text/html; charset=utf-8' :
+        name.endsWith('.css') ? 'text/css' : 'application/json';
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+      res.end(await readFile(join(current, name)));
+    } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    await work('http://127.0.0.1:' + server.address().port + path, {
+      deploy(block = false) { current = next; denyUpdate = block; },
+      allowUpdate() { denyUpdate = false; }
+    });
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    await Promise.all([old, next].map(root => rm(root, { recursive: true, force: true })));
+  }
+}
+
+async function firstVisit(page, url) {
+  // The actual root registers after navigation. This tiny runtime only replaces
+  // the editor, so register its generated worker explicitly.
+  await page.goto(url);
+  await expect(page.locator('html')).toHaveAttribute('data-test-version', 'one');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    await navigator.serviceWorker.ready;
+    localStorage.setItem('test-docente', 'conservar');
+    const cache = await caches.open('otra-aplicacion');
+    await cache.put(new URL('test', location.href), new Response('intacto'));
+  });
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+}
+
+async function assertPreserved(page) {
+  expect(await page.evaluate(async () => ({
+    data: localStorage.getItem('test-docente'),
+    other: await (await (await caches.open('otra-aplicacion')).match(new URL('test', location.href)))?.text()
+  }))).toEqual({ data: 'conservar', other: 'intacto' });
+}
+
+test('al reabrir tras un despliegue, activa la versión completa antes de iniciar la navegación', async ({ page }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url);
+    server.deploy();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 35000 });
+    await page.getByRole('tab', { name: 'Banco de textos' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-clicked', 'yes');
+    await assertPreserved(page);
+  });
+});
+
+test('la actualización sigue disponible si falla una importación de la cabecera', async ({ page }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url);
+    await page.evaluate(async dependency => {
+      const prefix = 'atl-app:' + new URL('./', location.href).href + ':';
+      for (const name of await caches.keys()) if (name.startsWith(prefix))
+        await (await caches.open(name)).delete(new URL(dependency, location.href).href);
+    }, dependency);
+    server.deploy(true);
+    await page.reload();
+    await expect(page.locator('#startup-recovery')).toBeVisible({ timeout: 25000 });
+    await expect(page.locator('#app-status')).toContainText('No se pudo iniciar');
+    server.allowUpdate();
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 45000 });
+    await assertPreserved(page);
+  });
+});
+
+test('la página independiente recupera una instalación sin borrar el espacio docente', async ({ page }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url);
+    server.deploy();
+    await page.goto(url + 'recuperar.html');
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 45000 });
+    await assertPreserved(page);
+  });
+});

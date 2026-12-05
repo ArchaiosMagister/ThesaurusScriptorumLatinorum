@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 async function list(root, prefix) {
   const result = [];
@@ -12,14 +12,59 @@ async function list(root, prefix) {
   return result.sort();
 }
 
+// All static relative module imports/re-exports reachable from the root shell
+// must belong to that same verified shell. In particular backup-store imports
+// compiled Cuaderno modules. Missing a single one prevents navigation.js from
+// evaluating, even if its own cached bytes are correct.
+async function includeStaticImports(root, shell, files) {
+  const known = new Set([...shell, ...files]);
+  const included = new Set(shell);
+  // Match top-level static ESM declarations, including multiline named imports.
+  // Dynamic imports remain optional; the normal runtime handles their errors.
+  const imports = /(?:^|\n)[\t ]*(?:import[\t ]+(?:[^;'"]*?\bfrom[\t \r\n]+)?|export[\t ]+(?:\*[^;'"]*?|\{[^}]*\})[\t \r\n]+from[\t \r\n]+)(['"])(\.{1,2}\/[^'"\r\n]+)\1/g;
+  for (let index = 0; index < shell.length; index++) {
+    const path = shell[index];
+    if (!/\.m?js$/.test(path)) continue;
+    const source = await readFile(join(root, path), 'utf8');
+    for (const match of source.matchAll(imports)) {
+      const dependency = './' + posix.normalize(posix.join(posix.dirname(path), match[2]));
+      if (!known.has(dependency)) throw Error('Dependencia estática fuera del paquete PWA: ' + path + ' → ' + dependency);
+      if (!included.has(dependency)) {
+        included.add(dependency);
+        shell.push(dependency);
+      }
+    }
+  }
+  return files.filter(path => !included.has(path));
+}
+
+async function embedStartup(root) {
+  const marker = '<script src="./startup.js"></script>';
+  const index = join(root, 'index.html');
+  const html = await readFile(index, 'utf8');
+  // Synthetic worker fixtures deliberately have no HTML bootstrap.
+  if (!html.includes(marker)) return;
+  const startup = await readFile(join(root, 'startup.js'), 'utf8');
+  if (/<\/script/i.test(startup)) throw Error('El arranque no se puede incluir en línea.');
+  const inline = '<script>\n' + startup + '\n</script>';
+  for (const page of ['index.html', 'recuperar.html']) {
+    const filename = join(root, page);
+    const content = await readFile(filename, 'utf8');
+    if (content.split(marker).length !== 2) throw Error('Arranque independiente ausente o duplicado: ' + page);
+    await writeFile(filename, content.replace(marker, () => inline));
+  }
+}
+
 /**
  * Each generated asset receives its own digest, so a ready offline pack can be
  * upgraded without downloading unchanged academic banks, libraries and fonts.
  */
 export async function buildRootWorker(root) {
-  const files = await list(root, 'modulos/');
+  await embedStartup(root);
+  let files = await list(root, 'modulos/');
   const shell = ['./', './index.html', './manifest.webmanifest', './navigation.js', './styles.css', './ui-tokens.css', './pwa.js',
     './backup-ui.js', './recovery-history.js', './backup-store.js', './ratified-journal.js', './dropbox-sync.js', './dropbox-plan.js', './curriculum-templates.js', './partial-backup.js', './pau-progress.js', './pau-corpus-policy.js', './pau-storage.js', './teacher-records.js'];
+  files = await includeStaticImports(root, shell, files);
   const template = await readFile(new URL('./root-worker.js', import.meta.url), 'utf8');
   const digests = {};
   for (const path of [...shell.slice(1), ...files]) {

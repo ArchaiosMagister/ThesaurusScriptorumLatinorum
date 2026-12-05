@@ -2,6 +2,11 @@ import { setupDropbox } from './dropbox-sync.js';
 import { setupBackup } from './backup-ui.js';
 import { installApplication, prepareOffline, startApplicationWorker, updateApplication } from './pwa.js';
 
+// A slow module graph can finish after the independent recovery action began.
+// Do not create an editing runtime in that case.
+if (document.documentElement.dataset.scriniumStartup === 'recovering')
+  throw new Error('Arranque aplazado durante la recuperación.');
+
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
 const update = document.getElementById('app-update');
