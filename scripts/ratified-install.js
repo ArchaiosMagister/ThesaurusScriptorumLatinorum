@@ -150,6 +150,7 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const journal = { active: true, releaseSha256, provenanceSchema: schema,
       ...(scope && {fromLegacy,seedIds:[...new Set([...(knownSeedIds ?? []), ...seed.texts.map(t=>t.id)])]}),
       ...(schema === r30JournalSchema && { factoryPauIds: seed.texts.filter(t => t.bankProvenance === 'selectividad').map(t => t.id) }),
+      ...(release?.data?.teachingBank && { teachingBank:true }),
       retained: plan.retained,
       conflicts: plan.conflicts.filter(id=>!knownVariants?.has(id)),
       classified: [...new Map([...(previous?.active ? previous.classified ?? [] : []),

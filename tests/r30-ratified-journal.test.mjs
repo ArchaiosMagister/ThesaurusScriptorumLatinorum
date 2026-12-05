@@ -53,3 +53,17 @@ test('Dropbox omite las altas de fábrica R30 y conserva sus referencias y el di
   assert.deepEqual(restored.corpus[0][1].corpus.texts.find(text => text.id === canonical.id), canonical);
   assert.deepEqual(restored.meta, local.meta);
 });
+
+test('un banco docente instalado admite restaurar un censo anterior sin instalar su sello',()=>{
+  const old=journal(1219);
+  const current={...journal(1220),releaseSha256:'3'.repeat(64),teachingBank:true};
+  assert.doesNotThrow(()=>validate(current));
+  assert.doesNotThrow(()=>assertR30RestoreCompatible(old,current));
+  assert.throws(()=>assertR30RestoreCompatible({...old,factoryPauIds:['externo']},current),/misma versión/u);
+  assert.throws(()=>assertR30RestoreCompatible({...old,active:false},{...current,active:false}),/misma versión/u);
+  const remote={meta:[[ratifiedJournalKey,metaRow(old)]]};
+  const local={meta:[[ratifiedJournalKey,metaRow(current)]]};
+  const restored=restorePauJournal(remote,local);
+  assert.deepEqual(restored.meta,local.meta);
+  assert.deepEqual(remote.meta[0][1].value,old);
+});

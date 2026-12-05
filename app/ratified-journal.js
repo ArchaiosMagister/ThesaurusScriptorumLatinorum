@@ -7,7 +7,7 @@ export const r30JournalSchema = 3;
 
 export const validRatifiedId = id => typeof id === 'string' && /^[\w.:-]{1,250}$/u.test(id);
 export const ratifiedJournalLimit = journal => journal?.provenanceSchema === r30JournalSchema
-  ? r30JournalLimit : legacyJournalLimit;
+  ? (journal.teachingBank === true ? 10000 + 154 : r30JournalLimit) : legacyJournalLimit;
 
 export function scopedRatifiedJournal(journal) {
   return journal?.active === true && [2, r30JournalSchema].includes(journal.provenanceSchema);
@@ -23,6 +23,7 @@ export function validateRatifiedJournal(row) {
   if (!journal.active) return journal;
 
   const schema = journal.provenanceSchema;
+  if (journal.teachingBank !== undefined && (journal.teachingBank !== true || schema !== r30JournalSchema)) throw invalidJournal();
   const limit = ratifiedJournalLimit(journal);
   const validList = (rows, getId) => Array.isArray(rows) && rows.length <= limit &&
     rows.every(item => validRatifiedId(getId(item))) && new Set(rows.map(getId)).size === rows.length;
@@ -52,8 +53,18 @@ function invalidJournal() {
 }
 
 // A full backup carries a diary, not the trust needed to install a release.
+ // The installed teaching source, never the incoming diary, authorizes a
+ // migration. A previous PAU census may be restored only as a subset.
+export function compatibleTeachingJournal(incoming, installed) {
+  if (installed?.teachingBank !== true || installed.provenanceSchema !== r30JournalSchema ||
+      installed.active !== true || incoming?.active !== true ||
+      incoming.provenanceSchema !== r30JournalSchema ||
+      !Array.isArray(incoming.factoryPauIds) || !Array.isArray(installed.factoryPauIds)) return false;
+  const ids = new Set(installed.factoryPauIds);
+  return incoming.factoryPauIds.length > 0 && incoming.factoryPauIds.every(id=>ids.has(id));
+}
 export function assertR30RestoreCompatible(incoming, installed) {
-  if (incoming?.provenanceSchema !== r30JournalSchema) return;
+  if (incoming?.provenanceSchema !== r30JournalSchema || compatibleTeachingJournal(incoming, installed)) return;
   if (installed?.provenanceSchema !== r30JournalSchema || incoming.releaseSha256 !== installed.releaseSha256 ||
       (incoming.active && !installed.active)) {
     throw Error('La restauración requiere el banco ratificado R30 de la misma versión. Los datos locales se conservan.');
