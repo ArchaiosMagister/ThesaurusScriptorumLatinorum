@@ -99,5 +99,8 @@ async function verifyPages(root, reviewSha256) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   if (!process.argv[2] || !process.argv[3])
     throw Error('Indica el directorio exacto de Pages y la huella del dictamen independiente.');
-  console.log(JSON.stringify(await verifyPages(process.argv[2], process.argv[3])));
+  verifyPages(process.argv[2], process.argv[3]).then(result => console.log(JSON.stringify(result))).catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 }
