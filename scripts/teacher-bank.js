@@ -1,7 +1,7 @@
 import { academicYear, levels, putTeacherRecord, readTeacherRecord,
   sameCohort, searchCriteria, searchFields, teacherKey, teacherRecordsOf } from '../../../teacher-records.js';
 import { choiceField, editUsage, inputField, lastExamOptions } from '../../shared/teacher-forms.js';
-import { indexTextUses, usageList } from '../../shared/text-usage.js';
+import { findTextUses, indexTextUses, isNotebookUse, loadUsageIndex, usageList } from '../../shared/text-usage.js';
 
 const sessionKey = 'atl-v1:bank-session';
 export function restoreBankSession() {
@@ -177,7 +177,7 @@ export function usageIndicators(text, matches, reservations, open) {
   const documents = new Set(), realizations = new Set();
   for (const { document: doc, possible } of matches) {
     if (possible) continue;
-    if (doc.type === 'histórico' || doc.type === 'cuaderno' && ['delivered', 'archived'].includes(doc.status)) {
+    if (isNotebookUse({ document: doc })) {
       documents.add(JSON.stringify([doc.type, doc.id]));
     } else if (doc.type === 'examen' && doc.status === 'held') realizations.add(doc.key ?? doc.id);
   }
@@ -205,7 +205,7 @@ export function compareLastUse(first, second) {
   return Number(a !== null) - Number(b !== null) || (b ?? '').localeCompare(a ?? '');
 }
 
-export function showTeacherHistory({ text, matches, modal, open, updated, report }) {
+export function showTeacherHistory({ text, matches, modal, open, updated, report, register }) {
   const panel = node('div');
   panel.className = 'atl-teacher-history';
   const profile = profileFor(text);
@@ -250,7 +250,7 @@ export function showTeacherHistory({ text, matches, modal, open, updated, report
     reader.close();
     open(document, placement);
   }, { manage });
-  panel.append(list);
+  panel.append(list, button('Registrar uso en examen', () => { reader.close(); register(); }));
   if (!matches.some(({ document }) => document.type === 'reserva' && !document.endedAt)) {
     panel.append(button('Reservar para examen', () => {
       try {
@@ -263,11 +263,25 @@ export function showTeacherHistory({ text, matches, modal, open, updated, report
   const reader = modal('Usos de «' + text.title + '»', panel, [{ label: 'Cerrar' }]);
 }
 
-export function registerBankExam(text, modal, saved) {
-  const key = teacherKey('exam');
-  editUsage({ modal, key, onSaved: saved, record: { ...lastExamOptions(), year: academicYear(), title: text.title,
-    documentId: crypto.randomUUID(), recordedAt: new Date().toISOString(), status: 'held',
-    passages: [{ latin: text.latin, sourceId: text.id, sourceVersion: text.updatedAt }] } });
+export async function registerBankExam(text, aliases, modal, saved, report) {
+  try {
+    const matches = findTextUses(await loadUsageIndex(), text, undefined, aliases).filter(isNotebookUse);
+    let warning;
+    if (matches.length) {
+      warning = node('div');
+      warning.setAttribute('role', 'status');
+      warning.append(node('p', 'Este pasaje coincide con textos de cuadernos. Revisa las coincidencias antes de guardar.'));
+      const list = node('ul');
+      for (const { document, kind, position } of matches)
+        list.append(node('li', kind + ' · ' + document.title + (position ? ' · texto ' + position : '')));
+      warning.append(list);
+    }
+    const key = teacherKey('exam');
+    editUsage({ modal, key, warning, onSaved: () => { saved(); report('Registro docente guardado.'); },
+      record: { ...lastExamOptions(), year: academicYear(), title: text.title,
+        documentId: crypto.randomUUID(), recordedAt: new Date().toISOString(), status: 'held',
+        passages: [{ latin: text.latin, sourceId: text.id, sourceVersion: text.updatedAt }] } });
+  } catch (error) { report('No se pudo consultar el historial académico. ' + error.message); }
 }
 
 export function teacherUsageIndex(entries) {

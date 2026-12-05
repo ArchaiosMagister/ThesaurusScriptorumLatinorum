@@ -190,6 +190,15 @@ export function reservationMatcher() {
   return (text, aliases) => matches(text, aliases).length > 0;
 }
 
+export function isNotebookUse({ document }) {
+  return document.type === 'cuaderno' || document.type === 'histórico';
+}
+
+export function isRecordedUse(match) {
+  return !match.possible && (isNotebookUse(match) ||
+    match.document.type === 'examen' && match.document.status !== 'prepared');
+}
+
 export function sortUsage(matches, scope) {
   const rank = ({ document: doc }) => Number(sameCohort(scope, doc)) * (doc.type === 'cuaderno' ? 2 : 1);
   return [...matches].sort((a, b) => rank(b) - rank(a));
