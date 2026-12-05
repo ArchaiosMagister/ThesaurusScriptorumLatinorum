@@ -12,7 +12,7 @@ import { integrateContextGrammar, integrateContextNotebook, integrateContextCorp
 import { requiredPatch, requiredPatches, requiredReplaceAll } from './required-patch.mjs';
 import { integratePeriodValidation, integrateCurriculumComposer, integrateCurriculumExport, protectQuarterlyComposer } from './curriculum-integration.mjs';
 import { simplifyNotebookOrganization, simplifyNotebookHeader, stableNotebookOverview } from './notebook-organizer.mjs';
-import { modernizeBank, placePublicQuarterlyEntry } from './bank-interface.mjs';
+import { modernizeBank, placePublicQuarterlyEntry, integrateGrammarStatistics } from './bank-interface.mjs';
 import { sharedExamEditorStyle, alignNotebookEditorMarkup } from './exam-editor-style.mjs';
 import { integrateExamMorphology } from './exam-morphology-integration.mjs';
 import { integrateLatinReadingCard, integrateReadingCardPreview } from './reading-card-integration.mjs';
@@ -585,6 +585,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     }
     else integrated = placePublicQuarterlyEntry(integrated);
     integrated = integrateTeacherBank(integrateTeacherNotebooks(integrated), ratifiedRelease);
+    if (teaching) {
+      await cp(new URL('./grammar-statistics.js', import.meta.url), join(directory, 'ui', 'grammar-statistics.js'));
+      integrated = integrateGrammarStatistics(integrated);
+    }
     integrated = "import { authorityOfText, bibliographySearch, bibliographyLabel } from '../core/bibliographic-authority.js';\n" + integrated
       .replace(/const authorChoices = .*?\n    const sortSelect/su, `const authorChoices = [...new Set(scopedTexts.map(t => authorityOfText(t).author.label))].sort(bankCollator.compare);
     authorSelect.append(new Option('Todos los autores', 'all'));

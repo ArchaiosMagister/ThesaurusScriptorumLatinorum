@@ -221,3 +221,27 @@ test('actualizar R30 al banco docente conserva el espacio local sin importar aud
  expect(result.journal).toMatchObject({active:true,teachingBank:true,releaseSha256:result.releaseSha256,provenanceSchema:3});
  expect(oldAuditRequests).toEqual([]);
 });
+
+test('las estadísticas PAU abren los textos de un concepto y de una combinación', async ({page}) => {
+ test.skip(!teaching, 'Requiere el banco docente');
+ await page.goto(root);
+ const frame = frameOf(page);
+ const bank = frame.getByRole('region', {name:'Banco de textos propios'});
+ await bank.getByRole('button', {name:'Selectividad', exact:true}).click();
+ const statistics = bank.getByRole('button', {name:'Estadísticas gramaticales'});
+ await expect(statistics).toBeVisible({timeout:90000});
+ await statistics.click();
+ const panel = frame.locator('.atl-teacher-history');
+ const concepts = panel.locator('details').filter({hasText:'Textos PAU por concepto'});
+ await expect(concepts.locator('li')).toHaveCount(87);
+ await concepts.locator('summary').click();
+ await concepts.getByRole('button').first().click();
+ await expect(frame.locator('.atl-bank-reader')).toBeVisible();
+ await frame.getByRole('button', {name:'Volver al listado'}).click();
+ await statistics.click();
+ const pairs = panel.locator('details').filter({hasText:'Combinaciones de dos conceptos más frecuentes'});
+ await pairs.locator('summary').click();
+ await expect(pairs.getByRole('button')).toHaveCount(10);
+ await pairs.getByRole('button').first().click();
+ await expect(frame.locator('.atl-bank-reader')).toBeVisible();
+});
