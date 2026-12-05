@@ -1,5 +1,29 @@
 import { requiredPatch } from './required-patch.mjs';
 
+// Keep this transformation independently testable: its anchors refer to
+// the template produced by integrateNotebook, not to the vendored engine.
+export function guardBankRefresh(source) {
+  const replace = (before, after) => {
+    source = requiredPatch(source, before, () => after, 'Protección de interacción del banco');
+  };
+  replace('    const refreshResults = () => {', `    let refreshAfterActions = false;
+    bank.addEventListener('toggle', event => {
+        if (!refreshAfterActions || !event.target.matches('.atl-actions') || bank.querySelector('.atl-actions[open]')) return;
+        refreshAfterActions = false;
+        refreshResults();
+    }, true);
+    const refreshResults = () => {`);
+  replace('            if (interactionPending()) { refreshResults(); return; }', `            if (bank.querySelector('.atl-actions[open]')) {
+                refreshAfterActions = true;
+                return;
+            }
+            if (interactionPending()) { refreshResults(); return; }`);
+  replace('        if (interactionPending()) refreshResults(); else populate();', '        refreshResults();');
+  replace('    refreshBankUses = () => { if (bank.isConnected && bankState.usage) populate(); };',
+    '    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };');
+  return source;
+}
+
 export function modernizeBank(source) {
   const replace = (before, after) => {
     if (source.split(before).length !== 2) throw Error('Revisar la interfaz del banco: ' + before);
@@ -192,21 +216,7 @@ export function modernizeBank(source) {
         if (event.target.closest('button')) filterToggle.focus({ preventScroll: true });
     });
 ` + source.slice(to);
-  replace('    const refreshResults = () => {', `    let refreshAfterActions = false;
-    bank.addEventListener('toggle', event => {
-        if (!refreshAfterActions || !event.target.matches('.atl-actions') || bank.querySelector('.atl-actions[open]')) return;
-        refreshAfterActions = false;
-        refreshResults();
-    }, true);
-    const refreshResults = () => {`);
-  replace('            if (activePointers.size) { refreshResults(); return; }', `            if (bank.querySelector('.atl-actions[open]')) {
-                refreshAfterActions = true;
-                return;
-            }
-            if (activePointers.size) { refreshResults(); return; }`);
-  replace('        if (activePointers.size) refreshResults(); else populate();', '        refreshResults();');
-  replace('    refreshBankUses = () => { if (bank.isConnected && bankState.usage) populate(); };',
-    '    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };');
+  source = guardBankRefresh(source);
   replace('    bankToolbar.append(resetBankFilters);', '');
   replace("    const showBank = view === 'banco';", `    const showBank = view === 'banco';
     if (!showBank) bankView?.querySelector('.atl-filter-drawer[open]')?.close();`);

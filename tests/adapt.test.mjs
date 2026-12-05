@@ -140,3 +140,18 @@ test('la sustitución de dist conserva el resultado anterior si falta la compila
     assert.equal(await readFile(join(output, 'index.html'), 'utf8'), 'nueva');
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+import { guardBankRefresh } from '../scripts/bank-interface.mjs';
+
+test('la protección de los clics del banco conserva los anclajes reales de la integración', async () => {
+  const template = await readFile(new URL('../scripts/notebook-integration.mjs', import.meta.url), 'utf8');
+  // Apply the very same strict transform to the current source template,
+  // so anchor drift is caught even before the full compilation.
+  const guarded = guardBankRefresh(template);
+  assert.match(guarded, /if \(interactionPending\(\)\) \{ refreshResults\(\); return; \}/);
+  assert.match(guarded, /let refreshAfterActions = false;/);
+  assert.match(guarded, /bank\.querySelector\('\.atl-actions\[open\]'\)/);
+  assert.doesNotMatch(guarded, /if \(interactionPending\(\)\) refreshResults\(\); else populate\(\);/);
+  assert.throws(() => guardBankRefresh(template.replace('if (interactionPending()) { refreshResults(); return; }',
+    'if (activePointers.size) { refreshResults(); return; }')), /Protección de interacción/);
+});
