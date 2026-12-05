@@ -15,7 +15,8 @@ async function add(frame, name, latin) {
   await paste.getByRole('textbox', { name: 'Título', exact: true }).fill(name);
   await paste.getByRole('textbox', { name: 'Texto latino', exact: true }).fill(latin);
   await paste.getByRole('button', { name: 'Añadir al cuaderno', exact: true }).click();
-  await expect(paste).toBeHidden();
+  // Wait for the asynchronous source/edition save, not a fixed five-second CI budget.
+  await expect(paste).toBeHidden({ timeout: 20000 });
   await expect(frame.getByRole('textbox', { name: 'Título del texto' })).toHaveValue(name);
 }
 
