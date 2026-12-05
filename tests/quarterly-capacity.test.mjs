@@ -19,10 +19,8 @@ test('la programación y el filtro de autores admiten la ampliación sin perder 
   program.terms[0].authors.ids.push('excedente');
   assert.throws(()=>validateQuarterlyReadingPreferences(program));
 });
-test('la restauración integral usa el mismo límite que el editor', async () => {
+test('la restauración de la programación conserva el límite del editor', async () => {
   const source = await readFile(new URL('../app/backup-store.js',import.meta.url),'utf8');
-  assert.match(source,/rows\.length <= maxQuarterlyTexts/);
-  assert.match(source,/j\.retained > maxQuarterlyTexts/);
   assert.match(source,/x <= maxQuarterlyTexts/);
 });
 

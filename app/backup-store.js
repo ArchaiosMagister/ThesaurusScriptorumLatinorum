@@ -3,6 +3,7 @@ import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore }
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
 import { projectPauEditor, restorePauRows, restorePauJournal } from './pau-corpus-policy.js';
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
+import { ratifiedJournalKey, r30JournalSchema, validRatifiedId, validateRatifiedJournal, assertR30RestoreCompatible } from './ratified-journal.js';
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
 import { saveRecoveryCopy } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
@@ -46,28 +47,13 @@ async function verifyQuarterlyRows(workspace) {
   await assertPortableQuarterlyEditions(editions);
 }
 
+const workspaceJournal = data => data.databases[workspaceName]?.meta?.find(([key]) => key === ratifiedJournalKey);
+
 const corpusName = 'atl-v1:cuaderno-textos-latinos';
 const examKeys = new Set(['asig', 'current', 'config', 'espacioPreguntas', 'espacioVocabularioPuntos',
   'fuente', 'hueco', 'interlineado', 'interlineadoPuntos', 'qty', 'tamano', 'theme', 'trimestre', 'vocabulario']);
 const scopedLocal = /^(?:atl-v1:examinator\.fs:\/datos\/listas\/(?:preverbios|evolucion|prefijos|latinismos)\.json|atl-v1:cuaderno-(?:ui-theme-v1|examinator-ultimo-v1|examinator\.vocabulario\.v1|banco-review-v1:.+|collatinus-revision-v1:.+))$/u;
-const ratifiedJournalKey = 'migration-ratified-v1';
 const isQuarterlyKey = key => /^atl-v1:programacion:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/u.test(key);
-const validRatifiedId = id => typeof id === 'string' && /^[\w.:-]{1,250}$/u.test(id);
-function validateRatifiedJournal(row) {
-  const j = row?.value;
-  const validList = (rows, getId) => Array.isArray(rows) && rows.length <= maxQuarterlyTexts &&
-    rows.every(row => validRatifiedId(getId(row))) && new Set(rows.map(getId)).size === rows.length;
-  if (row?.key !== ratifiedJournalKey || typeof j?.active !== 'boolean' || !/^[a-f0-9]{64}$/u.test(j.releaseSha256) ||
-      (j.active && (!Number.isInteger(j.retained) || j.retained < 0 || j.retained > maxQuarterlyTexts ||
-      ![undefined, 1, 2].includes(j.provenanceSchema) ||
-      (j.provenanceSchema === 2 && (!validList(j.seedIds, x => x) || (j.fromLegacy !== undefined && typeof j.fromLegacy !== 'boolean'))) || !validList(j.conflicts, x => x) ||
-      !validList(j.additions, x => x?.id) || !j.additions.every(x => typeof x.latin === 'string' && Array.isArray(x.tagIds)) ||
-      !validList(j.tags, x => x?.id) || !j.tags.every(x => typeof x.label === 'string') ||
-      (j.classified !== undefined && (!validList(j.classified, x => x?.[0]) ||
-        !j.classified.every(x => Array.isArray(x) && x.length === 2 && ['personal', 'selectividad', 'supplement', 'library'].includes(x[1]))))))) {
-    throw Error('Registro de migración ratificada inválido.');
-  }
-}
 function validateQuarterlyPreference(value) {
   const record = JSON.parse(value), p = record?.program;
   // The editor additionally validates concept IDs and curricular constraints against the frozen catalogue.
@@ -275,7 +261,9 @@ export async function protectLocal(reason) {
 export async function previewExactRestore(payload) {
   const version = metadata.get(payload);
   if (!version?.complete) throw Error('Solo una copia integral verificada admite sustituir todo el espacio.');
-  return fingerprint(await readLocal());
+  const local = await readLocal();
+  assertR30RestoreCompatible(workspaceJournal(payload)?.[1].value, workspaceJournal(local)?.[1].value);
+  return fingerprint(local);
 }
 
 export async function restoreExact(payload, baseline) {
@@ -342,7 +330,15 @@ export async function readBackupFile(contents, { verifyCurriculum = true } = {})
 // is never allowed to replace a locally installed official source. Personal
 // editions and the progress register remain part of the backup.
 function protectedRestoreData(payload, local) {
+  const localJournal = workspaceJournal(local);
+  assertR30RestoreCompatible(workspaceJournal(payload)?.[1].value, localJournal?.[1].value);
   const result = structuredClone(payload);
+  const workspace = result.databases[workspaceName];
+  if (workspace && localJournal?.[1].value.provenanceSchema === r30JournalSchema) {
+    const meta = new Map(workspace.meta ?? []);
+    meta.set(ratifiedJournalKey, structuredClone(localJournal[1]));
+    workspace.meta = [...meta];
+  }
   // Earlier backups did not declare whether the teacher collection was complete.
   if (!metadata.get(payload)?.teacherRecords) {
     for (const [key, value] of Object.entries(local.preferences)) {
@@ -383,8 +379,10 @@ export async function planRestore(payload) {
   const version = metadata.get(payload);
   let comparison = 'legacy';
   let baseline;
+  const local = await readLocal();
+  assertR30RestoreCompatible(workspaceJournal(payload)?.[1].value, workspaceJournal(local)?.[1].value);
   if (version) {
-    baseline = await fingerprint(await readLocal());
+    baseline = await fingerprint(local);
     comparison = baseline === version.contentHash ? 'same' :
       ancestry().includes(version.contentHash) ? 'older' :
       version.ancestors.includes(baseline) ? 'newer' : 'unknown';
@@ -395,7 +393,6 @@ export async function planRestore(payload) {
   const preferences = {};
   const conflicts = [];
   let pristineReplacement;
-  const local = await readLocal();
   const effective = protectedRestoreData(payload, local);
   for (const [name, stores] of Object.entries(effective.databases)) {
     const existing = local.databases[name];

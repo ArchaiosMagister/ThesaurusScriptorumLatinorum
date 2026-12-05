@@ -1,3 +1,5 @@
+import { ratifiedJournalKey, r30JournalSchema, scopedRatifiedJournal, factoryPauIdsOf } from './ratified-journal.js';
+
 // Shipped PAU records have reserved IDs; locally imported official records
 // have doc.* or pau.national.<digest> IDs and are portable, read-only sources.
 export const isBundledPau = text => typeof text?.id === 'string' &&
@@ -17,13 +19,13 @@ function collectTagIds(text) {
 
 // Archive historical dependencies, but do not distribute active factory rows.
 // Linked sources are retained as a snapshot in the historical corpus only.
-export function projectPauCorpus(corpus) {
+export function projectPauCorpus(corpus, factoryPauIds = new Set()) {
   const result = structuredClone(corpus);
   const required = new Set((result.notebooks ?? []).flatMap(book => {
     const retained = new Set((book.retainedTexts ?? []).map(item => item.textId));
     return book.textIds.filter(id => !retained.has(id));
   }));
-  const removed = result.texts.filter(text => (isBundledPau(text) || isPauModel(text)) && !required.has(text.id));
+  const removed = result.texts.filter(text => (isBundledPau(text) || factoryPauIds.has(text.id) || isPauModel(text)) && !required.has(text.id));
   const removedIds = new Set(removed.map(text => text.id));
   result.texts = result.texts.filter(text => !removedIds.has(text.id));
   const originalTags = new Map(result.tags.map(tag => [tag.id, tag]));
@@ -44,18 +46,18 @@ export function projectPauCorpus(corpus) {
   return result;
 }
 
-const ratifiedJournalKey='migration-ratified-v1';
 const ratifiedJournalRow=stores=>stores?.meta?.find(([key])=>key===ratifiedJournalKey)?.[1];
 export function projectPauEditor(editor) {
   const projected = structuredClone(editor);
   for (const stores of Object.values(projected)) {
     const row = stores.corpus?.[0]?.[1];
-    if (row) row.corpus = projectPauCorpus(row.corpus);
     const journal=ratifiedJournalRow(stores)?.value;
+    const factoryPauIds = factoryPauIdsOf(journal);
+    if (row) row.corpus = projectPauCorpus(row.corpus, factoryPauIds);
     // R29's installation journal is local rollback metadata, not a second
     // route for distributing the official corpus through Dropbox.
-    if (journal?.active && journal.provenanceSchema===2)
-      journal.additions=journal.additions.filter(text=>!isBundledPau(text));
+    if (scopedRatifiedJournal(journal))
+      journal.additions=journal.additions.filter(text=>!isBundledPau(text) && !factoryPauIds.has(text.id));
   }
   return projected;
 }
@@ -64,16 +66,19 @@ export function projectPauEditor(editor) {
 // Preserve the exact local rollback baseline for factory additions.
 export function restorePauJournal(incoming,local) {
   const remote=ratifiedJournalRow(incoming)?.value;
-  if (!remote?.active || remote.provenanceSchema!==2) return incoming;
+  if (!scopedRatifiedJournal(remote)) return incoming;
   const previous=ratifiedJournalRow(local)?.value;
-  if (!previous?.active || previous.provenanceSchema!==2 || previous.releaseSha256!==remote.releaseSha256)
-    throw Error('Incorpora primero la misma versión del banco R29 antes de recuperar la copia de Dropbox. Tus datos se conservan.');
+  if (!scopedRatifiedJournal(previous) || previous.provenanceSchema !== remote.provenanceSchema || previous.releaseSha256!==remote.releaseSha256)
+    throw Error('Incorpora primero la misma versión del banco ratificado antes de recuperar la copia de Dropbox. Tus datos se conservan.');
   const next=structuredClone(incoming);
   const target=ratifiedJournalRow(next).value;
-  const portable=new Map(target.additions.filter(text=>!isBundledPau(text)).map(text=>[text.id,text]));
+  const factoryPauIds = factoryPauIdsOf(previous);
+  const factory = text => isBundledPau(text) || factoryPauIds.has(text.id);
+  if (previous.provenanceSchema === r30JournalSchema) target.factoryPauIds = [...factoryPauIds];
+  const portable=new Map(target.additions.filter(text=>!factory(text)).map(text=>[text.id,text]));
   const additions=[];
   for(const text of previous.additions) {
-    if(isBundledPau(text)) additions.push(structuredClone(text));
+    if(factory(text)) additions.push(structuredClone(text));
     else if(portable.has(text.id)) {
       additions.push(portable.get(text.id));
       portable.delete(text.id);
@@ -90,7 +95,9 @@ export function restorePauRows(incoming, local, { validate, retainImported = fal
   const installed = local.corpus?.[0]?.[1];
   if (!installed) return next;
   const source = installed.corpus;
-  const official = source.texts.filter(text => text.selectividad || text.pauCv || text.teacherDocx?.pauCv || text.teacherDocx?.nationalPau || isBundledPau(text));
+  const factoryPauIds = factoryPauIdsOf(ratifiedJournalRow(local)?.value);
+  const factory = text => isBundledPau(text) || factoryPauIds.has(text.id);
+  const official = source.texts.filter(text => text.selectividad || text.pauCv || text.teacherDocx?.pauCv || text.teacherDocx?.nationalPau || factory(text));
   if (!official.length && !versions.some(key => source[key])) return next;
   let row = next.corpus?.[0]?.[1];
   if (!row) {
@@ -103,7 +110,7 @@ export function restorePauRows(incoming, local, { validate, retainImported = fal
   // Reconcile those against installed sources without throwing away the
   // original text or any notebook that refers to it.
   if (preserveHistory) {
-    const canonicalSources = official.filter(text => isBundledPau(text) && !isPauModel(text));
+    const canonicalSources = official.filter(text => factory(text) && !isPauModel(text));
     const definitions = new Map(source.tags.map(tag=>[tag.id,tag]));
     const needed = new Set();
     function include(id) {
@@ -140,7 +147,7 @@ export function restorePauRows(incoming, local, { validate, retainImported = fal
     // Historical model dependencies are only available if the incoming
     // notebook still needs them; ordinary new uses are blocked by the bank.
     if (isPauModel(text) && !saved) continue;
-    if (!isBundledPau(text) && !isPauModel(text)) {
+    if (!factory(text) && !isPauModel(text)) {
       if (!saved && !retainImported) throw Error('La copia no contiene una ficha PAU importada y protegida: ' + text.title);
       if (saved && !equal(canonical, withoutProgress(saved)))
         throw Error('La copia intenta modificar una ficha PAU importada y protegida: ' + text.title);

@@ -5,6 +5,7 @@ import { sha256, validateRatifiedPackage, r29ProjectionHashes } from './ratified
 import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade, assertOfficialWitnesses, verifiedR29FactoryVariants } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
+import { ratifiedJournalKey, r30JournalSchema, ratifiedJournalLimit, validateRatifiedJournal } from '../../../ratified-journal.js';
 
 let load;
 const privateSha = r29ProjectionHashes.local;
@@ -95,24 +96,25 @@ async function loadBundledRelease() {
 export async function installRatifiedSeed(workspace, historical, seed, reactivate = false, { protect, release } = {}) {
   const releaseSha256=release?.releaseSha256 ?? bundledSha256;
   const scope=release?.scope ?? releaseConfig.r29Scope;
+  const schema = scope ? (release?.journalVersion === 30 ? r30JournalSchema : 2) : 1;
   for (let attempt = 0; attempt < 3; attempt++) {
     const previous = await workspace.readRatifiedSeed();
     const upgrading = previous?.active && previous.releaseSha256 !== releaseSha256;
     if (!upgrading || !(releaseConfig.productionSeal || scope)) assertRatifiedJournalCompatibility(previous, releaseSha256);
-    if (previous?.active && !upgrading && [1,2].includes(previous.provenanceSchema)) return previous;
+    if (previous?.active && !upgrading && [1, 2, r30JournalSchema].includes(previous.provenanceSchema)) return previous;
     if (supportsPrivateAudit && previous?.releaseSha256===privateSha && releaseSha256!==privateSha) throw Error('El banco privado está activo o reservado. Reimporta su auditoría antes de continuar.');
     if (previous && !previous.active && !reactivate) return previous;
     let knownSeedIds;
     const fromLegacy = previous?.fromLegacy === true || previous?.releaseSha256 === releaseConfig.legacyReleaseSha256 && Boolean(releaseConfig.legacyReleaseSha256);
     if (upgrading && scope) {
-      knownSeedIds = previous.provenanceSchema === 2 ? previous.seedIds :
+      knownSeedIds = [2, r30JournalSchema].includes(previous.provenanceSchema) ? previous.seedIds :
         previous.releaseSha256 === releaseConfig.legacyReleaseSha256 ?
           [...new Set([...releaseConfig.legacySeedIds, ...previous.additions.map(t=>t.id)])] : undefined;
       // Every R29 private witness belongs to R16. A public-only R16 migration
       // must not cause these old personal withdrawals to be reintroduced.
       if (scope==='local' && fromLegacy && Array.isArray(knownSeedIds))
         knownSeedIds=[...new Set([...knownSeedIds,...seed.texts.filter(t=>t.bankProvenance!=='selectividad').map(t=>t.id)])];
-      if (!Array.isArray(knownSeedIds) || knownSeedIds.length > 968 ||
+      if (!Array.isArray(knownSeedIds) || knownSeedIds.length > ratifiedJournalLimit(previous) ||
           new Set(knownSeedIds).size !== knownSeedIds.length ||
           knownSeedIds.some(id=>typeof id!=='string'||!id.trim()))
         throw Error('No se puede identificar de forma segura el censo anterior; se conservan tus datos.');
@@ -135,8 +137,10 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const addedTags = new Set(plan.tags.map(tag => tag.id));
     const priorAdditions = new Map((previous?.active ? previous.additions : []).map(text => [text.id, text]));
     const classified = new Map(plan.classified);
-    const journal = { active: true, releaseSha256, provenanceSchema: scope ? 2 : 1,
-      ...(scope && {fromLegacy,seedIds:[...new Set([...(knownSeedIds ?? []), ...seed.texts.map(t=>t.id)])]}), retained: plan.retained,
+    const journal = { active: true, releaseSha256, provenanceSchema: schema,
+      ...(scope && {fromLegacy,seedIds:[...new Set([...(knownSeedIds ?? []), ...seed.texts.map(t=>t.id)])]}),
+      ...(schema === r30JournalSchema && { factoryPauIds: seed.texts.filter(t => t.bankProvenance === 'selectividad').map(t => t.id) }),
+      retained: plan.retained,
       conflicts: plan.conflicts.filter(id=>!knownVariants?.has(id)),
       classified: [...new Map([...(previous?.active ? previous.classified ?? [] : []),
         ...plan.classified.filter(([id]) => !priorAdditions.has(id))])],
@@ -150,6 +154,7 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
             texts: [{ ...text, bankProvenance }] }).texts[0];
         })],
       tags: [...(previous?.active ? previous.tags : []), ...normalized.tags.filter(tag => addedTags.has(tag.id))] };
+    if (schema === r30JournalSchema) validateRatifiedJournal({ key: ratifiedJournalKey, value: journal });
     try {
       await workspace.saveCorpus(normalized, current.revision, { previous, journal,
         ...(snapshot && { expectedWorkspaceRevision: snapshot.workspaceRevision }) });
@@ -170,7 +175,8 @@ export async function deactivateRatifiedSeed(workspace, historical) {
   const historicalBooks = { placements: historical.notebooks.flatMap(book =>
     book.textIds.map(sourceId => ({ source: { sourceId } }))) };
   const rollback = rollbackLocalSeed(current.corpus, previous, [...editions, historicalBooks]);
-  const journal = { active: false, releaseSha256: previous.releaseSha256 };
+  const journal = { active: false, releaseSha256: previous.releaseSha256,
+    ...(previous.provenanceSchema === r30JournalSchema && { provenanceSchema: r30JournalSchema }) };
   await workspace.saveCorpus(rollback, current.revision, { previous, journal,
     expectedWorkspaceRevision: snapshot.workspaceRevision });
   return journal;
