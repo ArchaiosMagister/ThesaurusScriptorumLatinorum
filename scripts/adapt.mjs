@@ -211,7 +211,11 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
     await writeFile(editionOperations, integrateNotebookQuestionAnchors(integrateContextGrammar(editionSource)).replace('function reanchorGrammarSpan(', 'export function reanchorGrammarSpan('));
     await cp(new URL('./notebook-marked-latin.js', import.meta.url), join(directory, 'core', 'atl-marked-latin.js'));
     const factory = join(directory, 'core', 'edition-factory.js');
-    await writeFile(factory, integrateContextFactory(await readFile(factory, 'utf8')));
+    await cp(new URL('./pau-bibliography.js', import.meta.url), join(directory, 'core', 'pau-bibliography.js'));
+    await writeFile(factory, requiredPatch(
+      "import { bibliographyOfText } from './pau-bibliography.js';\n" + integrateContextFactory(await readFile(factory, 'utf8')),
+      'author: text.source.author,\n        work: text.source.work, reference: text.source.reference,',
+      '...bibliographyOfText(text),', 'Bibliografía de Cuadernos'));
     for (const file of ['bank-editorial-context.js', 'notebook-context.js', 'notebook-context-academic.js', 'notebook-words.js']) {
       await cp(new URL('./' + file, import.meta.url), join(directory, 'ui', 'atl-' + file));
     }
@@ -333,6 +337,8 @@ export function lexicalValuesForDocument(option) {
     let integrated = requiredPatches(requiredReplaceAll(
       integrateBankContextAcademic(integrateContextBank(composeNotebookSource(await readFile(file, 'utf8')))), './pwa-controls.js', './atl-pwa.js'), [
       ['./edition-app.js', './atl-edition.js'],
+      [/findCorpusSource:\s*async\s+\(?id\)?\s*=>\s*\(await loadCombinedCorpus\(\)\)\.texts\.find\(\(?text\)?\s*=>\s*text\.id\s*===\s*id\),/u,
+        "findCorpusSource: async id => (await loadCombinedCorpus()).texts.find(text => text.id === id),\n    findCorpusSources: async () => (await loadCombinedCorpus()).texts,"],
       ["function reviewWordImport(documents, failures, editionId) {", "function reviewWordImport(documents, failures, editionId, format = 'Word') {"],
       ["M.modal('Revisar importación Word', panel", "M.modal('Revisar importación ' + format, panel"],
       ["M.modal('Resultado de la importación Word', report", "M.modal('Resultado de la importación ' + format, report"],
@@ -563,6 +569,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       'Edición de una ficha nacional'));
 
     const edition = requiredPatches(composeEditionSource(await readFile(join(directory, 'ui', 'edition-app.js'), 'utf8')), [
+      [/author:\s*text\.source\.author,\s*work:\s*text\.source\.work,\s*reference:\s*text\.source\.reference(?=\s*\})/u, '...bibliographyOfText(text)'],
       ["throw Error('No existe el cuaderno.');\n                return validateEdition({ ...old, updatedAt: at, placements: [...old.placements, place] });", "throw Error('No existe el cuaderno.');\n                return validateEdition({ ...old, updatedAt: at, placements: [...old.placements, doc.nationalPau ? prospective : place] });"],
       ['if (autoApply)\n                await academics.generateInitial(place.id);\n            if (!draft)', 'if (!doc.nationalPau && autoApply)\n                await academics.generateInitial(place.id);\n            if (!draft)'],
       ["? applyParsedTeacherDocx(p, doc, () => freshId('item')) : p)", "? (doc.nationalPau ? p : applyParsedTeacherDocx(p, doc, () => freshId('item'))) : p)"],
@@ -637,7 +644,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await writeFile(classic, (await readFile(classic, 'utf8'))
       .replace("navigator.serviceWorker.register('./service-worker.js')", 'navigator.serviceWorker.ready'));
     notebookRevision = createHash('sha256').update(integrated).update(notebookStyles).update(commonUI)
-      .update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
+      .update(await readFile(new URL('./pau-bibliography.js', import.meta.url))).update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
       .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(finalComposer)
       .update(await readFile(new URL('./notebook-words.js', import.meta.url)))
       .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
@@ -1032,7 +1039,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       additions.push('./atl-index.html', './atl-cuadernos.html', './atl-repertorios.html', '../ui/atl-repertorios.js', '../ui/atl-edition.js',
         '../ui/atl-pwa.js', '../ui/atl-bank-catalog.js', '../ui/atl-bank-review.js', '../ui/atl-bank-difficulty.js', '../ui/atl-bank-curriculum.js', '../ui/atl-bank-pau-editor.js', ...(!ratifiedRelease ? ['../ui/atl-bank-planner.js'] : []),
         '../ui/atl-bank-editorial-context.js', '../ui/atl-notebook-context.js', '../ui/atl-notebook-context-academic.js', '../ui/atl-notebook-words.js', '../../shared/latin-context-edit.js', '../../shared/latin-context-menu.js', '../../shared/latin-context-academic.js',
-        '../core/atl-marked-latin.js', '../ui/atl-bank-vocabulary.js', '../ui/atl-pau-cv-seed.js', '../ui/atl-pau-cv-seed.json', '../ui/pau-national-seed.js', '../ui/atl-pau-national-seed.json',
+        '../core/atl-marked-latin.js', '../core/pau-bibliography.js', '../ui/atl-bank-vocabulary.js', '../ui/atl-pau-cv-seed.js', '../ui/atl-pau-cv-seed.json', '../ui/pau-national-seed.js', '../ui/atl-pau-national-seed.json',
         '../ui/atl-pau-national-signatures.js', '../ui/pau-national-storage.js', '../ui/pau-canonical.js', '../../shared/text-usage.js');
     }
     await writeFile(workerPath, requiredPatch(worker, marker, marker + additions.map(path => JSON.stringify(path)).join(',') + ',', workerPath));
