@@ -27,6 +27,7 @@ export const communities = [
   'Extremadura', 'Galicia', 'Islas Baleares', 'La Rioja', 'Melilla', 'Navarra',
   'País Vasco', 'Región de Murcia'
 ];
+export const unedSelectividad = 'UNED';
 
 const retiredTags = new Set(['gram.interrogativa.indirecta', 'gram.gerundio', 'gram.gerundivo', 'gram.concordancia.nominal']);
 export const isRetiredTag = id => retiredTags.has(id);

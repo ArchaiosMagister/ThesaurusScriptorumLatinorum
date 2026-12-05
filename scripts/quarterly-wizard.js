@@ -1,14 +1,16 @@
 import { difficultyText } from './bank-difficulty.js';
-import { quarterlyAuthors, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
+import { authorityOfText, bibliographySearch } from './bibliographic-authority.js';
+import { quarterlyAuthors, quarterlyAuthor, legacyQuarterlyAuthor, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
 import { bankProvenance, ratifiedTag } from './ratified-bank.js';
 import { guideMarkdown, ratifiedGuide } from './ratified-plan.js';
 import { compileQuarterlyProgram, excludeQuarterlyReservations, defaultQuarterlyProgram, loadQuarterlyPrograms,
   maxBlocks, maxTexts, maxQuarterlyFileBytes, serializeQuarterlyProgram, permittedRoles, quarterlyGuide, quarterlyPositions, relativeSubjunctive } from './quarterly-program.js';
-import { quarterlyAvailability, quarterlySelectionConflict, manualQuarterlyConflict, summarizeQuarterly, quarterlyRescueReasons, recoverQuarterlyNotebook, quarterlySolverInput, validatedQuarterlyReply, introduces } from './quarterly-selection.js';
+import { quarterlyAuthorAvailability, quarterlyAvailability, quarterlySelectionConflict, manualQuarterlyConflict, summarizeQuarterly, quarterlyRescueReasons, recoverQuarterlyNotebook, quarterlySolverInput, validatedQuarterlyReply, introduces } from './quarterly-selection.js';
 import { selectividadLabel } from './atl-bank-curriculum.js';
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 
-const steps = ['Programación', 'Textos', 'Cuaderno'];
+const steps = ['Configuración', 'Selección y creación'];
+const lastConfigurationKey = 'atl-v1:quarterly-last-configuration';
 const roleLabels = { fondo: 'Fondo', progresivo: 'Progresivo', excluido: 'Excluido', interno: 'Sin programar' };
 const originLabels = { personal: 'Textos personales', supplement: 'Suplementos didácticos', library: 'Biblioteca', selectividad: 'Selectividad' };
 const dimensionLabels = { morfologia: 'Morfología', sintaxis: 'Sintaxis', mixta: 'Otros contenidos' };
@@ -122,9 +124,17 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   const reservedCount = initialData.reservedIds.size;
   const catalogue = initialData.concepts;
   const authors = quarterlyAuthors(initialData);
-  const expandedAuthors = new Set();
+  const legacyAuthors = quarterlyAuthors(initialData, true);
+  const authorGroups = new Map([...authors.keys()].map(id => [id, new Set()]));
+  const authorSearch = new Map();
+  for (const [id, text] of initialData.texts) {
+    const authority = initialData.auditedAuthors?.get(id) ?? quarterlyAuthor(text);
+    authorGroups.get(authority.id).add((initialData.legacyAuditedAuthors?.get(id) ?? legacyQuarterlyAuthor(text)).id);
+    authorSearch.set(authority.id, fold([authority.label, ...(authority.forms ?? [])].join(' ')));
+  }
   const templates = loadQuarterlyPrograms(localStorage, catalogue);
   const original = () => defaultQuarterlyProgram(initialData);
+  const suggestedTitle = scope => 'Latín II · Cuaderno de textos · ' + (scope ? 'Trimestre ' + scope : 'Curso completo');
   const panel = element('div', '', 'atl-ratified-panel quarterly-wizard');
   const navigation = element('ol', '', 'quarterly-steps');
   navigation.append(...steps.map(label => element('li', label)));
@@ -143,11 +153,29 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   let compiled, availability, selection = [], solved, worker, calculationTimer, status = '', busy = false, saving = false;
   let catalogueSearch = '', blockTerm = 0, candidateQuery = '', edit;
   const visibleTerms = new Set([1]);
-  const defaultNotebookTitle = 'Latín II · Cuaderno de textos';
+  let authorTerm = 0, authorQuery = '';
+  let authorCounts, refreshAuthorCounts = () => {};
   let advancedOpen = false, acceptedPartial = false, managementOpen = false;
   const advancedSections = new Set();
-  let notebookTitle = defaultNotebookTitle, titleDirty = false, closed = false, importGeneration = 0;
+  let notebookTitle = suggestedTitle(0), titleDirty = false, closed = false, importGeneration = 0;
   let recoveryOmissions = [], manualChanged = false;
+  try {
+    const last = JSON.parse(localStorage.getItem(lastConfigurationKey));
+    if (last?.program) {
+      serializeQuarterlyProgram(last.program, catalogue);
+      validateQuarterlyReadingPreferences(last.program, authors, legacyAuthors);
+      program = last.program;
+      stored = templates.list().find(record => record.id === last.templateId);
+      allowPoetry = last.allowPoetry === true;
+      authorTerm = blockTerm = program.scope ? program.scope - 1 : 0;
+      notebookTitle = suggestedTitle(program.scope);
+    }
+  } catch { /* The installed bank or stored configuration may have changed. */ }
+  function rememberConfiguration() {
+    try {
+      localStorage.setItem(lastConfigurationKey, JSON.stringify({ program, templateId: stored?.id, allowPoetry }));
+    } catch { /* A storage failure must not block planning. */ }
+  }
   const hasChanges = () => dirty || manualChanged || titleDirty;
   const confirmDiscard = message => !hasChanges() || window.confirm(message);
 
@@ -165,7 +193,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   function resetResult() {
     acceptedPartial = false;
     cancelCalculation();
-    compiled = availability = solved = edit = undefined;
+    compiled = availability = solved = edit = authorCounts = undefined;
     selection = [];
     manualChanged = false;
     tell('');
@@ -175,10 +203,12 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     dirty = true;
     importGeneration++;
     resetResult();
+    rememberConfiguration();
+    refreshAuthorCounts();
     if (discarded) tell('La programación ha cambiado; la selección manual anterior se ha invalidado. Vuelve a calcular.');
   }
   function moveStep(index) {
-    if (saving || index === step || (index === 2 && (!solved || busy || !selection.length || Boolean(edit)))) return;
+    if (saving || index === step) return;
     importGeneration++;
     step = index;
     if (!busy) tell('');
@@ -192,14 +222,15 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     importGeneration++;
     program = structuredClone(next);
     stored = record;
-    blockTerm = next.scope ? next.scope - 1 : 0;
+    authorTerm = blockTerm = next.scope ? next.scope - 1 : 0;
     dirty = false;
     allowPoetry = false;
     recoveryOmissions = [];
-    notebookTitle = defaultNotebookTitle;
+    notebookTitle = suggestedTitle(next.scope);
     titleDirty = false;
     resetResult();
     step = 0;
+    rememberConfiguration();
     render();
   }
   function compile() {
@@ -221,7 +252,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       else item.removeAttribute('aria-current');
     });
     screen.replaceChildren();
-    const heading = element('h2', ['Elige las lecturas del curso', 'Revisa la selección', 'Guarda el cuaderno'][step]);
+    const heading = element('h2', steps[step], 'quarterly-step-heading');
     heading.tabIndex = -1;
     screen.append(heading);
     footer.replaceChildren();
@@ -231,35 +262,35 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       moveStep(1);
       if (!solved && !busy) calculate();
     }), true));
-    if (step === 1) {
-      const next = button('Siguiente', () => moveStep(2), true);
-      next.disabled = !solved || busy || !selection.length || Boolean(edit);
-      footer.append(next);
-    }
-    [programming, () => preview(false), () => preview(true)][step]();
+    if (step === 0) programming();
+    else preview();
     if (restoreFocus && !previousFocus.isConnected) heading.focus({ preventScroll: true });
+  }
+
+  function programSelector() {
+    const list = templates.list();
+    const options = [['default', 'Plantilla Latín II'], ...list.map(record => [record.id, record.program.title])];
+    if (!stored && program.title !== original().title) options.push(['current', program.title]);
+    const current = stored?.id ?? (options.at(-1)[0] === 'current' ? 'current' : 'default');
+    const picker = select(options, current, value => {
+      if (value === 'default') load(original());
+      else if (value !== 'current') {
+        const record = list.find(item => item.id === value);
+        if (record) load(record.program, record);
+      }
+      if (picker.isConnected) picker.value = current;
+    });
+    return field('Programación elegida', picker);
   }
 
   function general() {
     const section = element('div');
-    const management = element('details', '', 'quarterly-card quarterly-template-controls');
+    const management = element('details', '', 'quarterly-template-controls');
     management.append(element('summary', 'Gestionar programaciones'));
     management.open = managementOpen;
     management.addEventListener('toggle', () => { if (management.isConnected) managementOpen = management.open; });
-    const list = templates.list();
-    const options = [['default', 'Plantilla Latín II'], ...list.map(record => [record.id, record.program.title])];
-    const saved = select(options, stored?.id ?? 'default', () => {});
-    const choose = button('Recuperar programación', () => {
-      if (saved.value === 'default') { load(original()); return; }
-      const record = templates.list().find(item => item.id === saved.value);
-      if (!record) {
-        tell('La programación ya no está disponible. Vuelve a abrir la lista de programaciones.');
-        return;
-      }
-      load(record.program, record);
-    });
     const controls = element('div', '', 'quarterly-actions');
-    controls.append(choose, button('Nueva programación', () => {
+    controls.append(button('Nueva programación', () => {
       const blank = original();
       blank.title = 'Nueva programación';
       for (const id of Object.keys(blank.roles)) {
@@ -274,7 +305,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       changed();
       render();
     }), button('Restaurar plantilla Latín II', () => load(original())));
-    management.append(field('Programaciones guardadas', saved), controls,
+    management.append(controls,
       field('Nombre de la programación', inputText(program.title, value => { program.title = value; changed(); })),
       button('Guardar programación', async event => {
         const control = event.currentTarget;
@@ -284,6 +315,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
           if (closed || generation !== importGeneration) return;
           stored = templates.save(program, stored, () => crypto.randomUUID());
           dirty = false;
+          rememberConfiguration();
           tell('Programación guardada en este dispositivo.');
           render();
         };
@@ -308,7 +340,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         const imported = JSON.parse(await source.text());
         if (closed || saving || generation !== importGeneration || step !== 0) return;
         serializeQuarterlyProgram(imported, catalogue);
-        validateQuarterlyReadingPreferences(imported, authors);
+        validateQuarterlyReadingPreferences(imported, authors, legacyAuthors);
         load(imported);
       } catch (error) { if (!closed && generation === importGeneration) tell(error.message); }
     });
@@ -342,6 +374,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         stored = undefined;
         dirty = false;
         solved = nextReport;
+        rememberConfiguration();
         step = 1;
         tell('Cuaderno recuperado.');
         render();
@@ -350,115 +383,229 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     }
   }
 
+  function activeTerms() {
+    return program.scope ? [program.scope - 1] : [0, 1, 2];
+  }
+
   function programming() {
-    const top = element('div', '', 'quarterly-card');
-    top.append(field('Alcance', select([['0','Curso completo'],['1','1.ª evaluación'],['2','2.ª evaluación'],['3','3.ª evaluación']], String(program.scope ?? 0), value => {
-        program.scope = Number(value); if (program.scope) blockTerm = program.scope - 1; changed(); render();
-      })));
-    if (program.scope > 1) top.append(element('p', 'Se dan por impartidas las evaluaciones anteriores.', 'quarterly-muted'));
+    refreshAuthorCounts = () => {};
+    const top = element('div', '', 'quarterly-card quarterly-settings');
+    top.append(programSelector(), field('Periodo', select([['0','Curso completo'],['1','Trimestre 1'],['2','Trimestre 2'],['3','Trimestre 3']], String(program.scope ?? 0), value => {
+      program.scope = Number(value);
+      if (program.scope) authorTerm = blockTerm = program.scope - 1;
+      if (!titleDirty) notebookTitle = suggestedTitle(program.scope);
+      changed(); render();
+    })));
+    const amounts = element('div', '', 'quarterly-amounts');
+    for (const index of activeTerms()) {
+      const term = program.terms[index];
+      const row = element('fieldset');
+      row.append(element('legend', term.title),
+        field('Cantidad de textos', quantity(term.count, value => { term.count = value; changed(); }, true)),
+        field('Refuerzo', quantity(term.reinforcement, value => { term.reinforcement = value; changed(); })));
+      amounts.append(row);
+    }
+    top.append(amounts);
     const pauMode = program.origins.selectividad ? 'all' : program.rescue ? 'rescue' : 'off';
     top.append(field('Textos PAU', select([
-      ['off', 'No incluir'], ['rescue', 'Solo para cubrir carencias'], ['all', 'Incluir en la selección']
+      ['off', 'No incluir'], ['rescue', 'Solo para cubrir carencias'], ['all', 'Inclusión ordinaria']
     ], pauMode, mode => {
       program.origins.selectividad = mode === 'all';
       program.rescue = mode === 'rescue';
       changed();
-    })), field('Favorecer dificultad ascendente', checkbox(program.difficultyProgression === true, value => {
+    })));
+    screen.append(top, authorPicker(), field('Dificultad progresiva', checkbox(program.difficultyProgression === true, value => {
       program.difficultyProgression = value; changed();
     })));
-    screen.append(top);
-    const background = element('details', '', 'quarterly-card');
-    background.append(element('summary','Gramática de fondo · ' + Object.values(program.roles).filter(role => role === 'fondo').length + ' conceptos'));
-    for (const [id, concept] of catalogue) if (program.roles[id] === 'fondo') background.append(element('p', concept.label));
 
-    const tabs = element('div', '', 'quarterly-actions quarterly-term-tabs');
-    program.terms.forEach((term,i) => {
-      const tab = button(term.title, () => { blockTerm=i; render(); }, i===blockTerm);
-      tab.setAttribute('aria-pressed',String(i===blockTerm)); tabs.append(tab);
-    });
-    screen.append(tabs);
-    const term = program.terms[blockTerm];
-    screen.append(authorPicker(term, blockTerm));
-    const sequence = element('details', '', 'quarterly-card quarterly-quantities');
-    const openAmounts = term.count != null || term.reinforcement > 0 || term.blocks.some(block => block.count != null);
-    sequence.append(element('summary', 'Bloques y cantidades'));
-    sequence.open = openAmounts;
-    for (const [i, block] of term.blocks.entries()) {
-      const row = element('div', '', 'quarterly-sequence-row');
-      row.append(element('strong', (blockTerm + 1) + '.' + (i + 1) + ' ' + block.title),
-        field('Textos del bloque ' + (i + 1), quantity(block.count ?? null, value => { block.count = value; changed(); }, true)));
-      sequence.append(row);
-    }
-    sequence.append(field('Total ordinario exacto de la evaluación', quantity(term.count, value => { term.count = value; changed(); }, true)),
-      field('Refuerzo al cierre', quantity(term.reinforcement, value => { term.reinforcement = value; changed(); })));
-    screen.append(sequence);
-    general();
     const advanced = element('details','','quarterly-card quarterly-advanced');
     advanced.append(element('summary','Configuración avanzada'));
     advanced.open = advancedOpen;
     const advancedBody = element('div','','quarterly-screen');
-    advanced.append(advancedBody); screen.append(advanced);
+    advanced.append(advancedBody);
+    screen.append(advanced);
     function fillAdvanced() {
       if (advancedBody.childElementCount) return;
+      const background = element('details', '', 'quarterly-card');
+      background.append(element('summary','Gramática de fondo · ' + Object.values(program.roles).filter(role => role === 'fondo').length + ' conceptos'));
+      for (const [id, concept] of catalogue) if (program.roles[id] === 'fondo') background.append(element('p', concept.label));
       advancedBody.append(background);
-      for (const [heading,fn] of [['Roles gramaticales',grammar],['Editar bloques y cuotas',blocks],['Procedencia y diagnóstico',criteria]]) {
-        const section = element('details','','quarterly-card'); section.append(element('summary',heading));
-        const populate=()=>{ const before=screen.childElementCount; fn(); section.append(...[...screen.children].slice(before)); };
-        section.open=advancedSections.has(heading);
-        section.addEventListener('toggle',()=>{
+      for (const [heading, fn] of [['Roles gramaticales', grammar], ['Bloques, cantidades específicas y cuotas', blocks], ['Procedencia, poesía y diagnóstico', criteria]]) {
+        const section = element('details','','quarterly-card');
+        section.append(element('summary', heading));
+        const populate = () => {
+          const before = screen.childElementCount;
+          fn();
+          section.append(...[...screen.children].slice(before));
+        };
+        section.open = advancedSections.has(heading);
+        section.addEventListener('toggle', () => {
           if (!section.isConnected) return;
-          if (section.open) { advancedSections.add(heading); if(section.childElementCount===1) populate(); }
-          else advancedSections.delete(heading);
+          if (section.open) {
+            advancedSections.add(heading);
+            if (section.childElementCount === 1) populate();
+          } else advancedSections.delete(heading);
         });
         advancedBody.append(section);
         if (section.open) populate();
       }
+      const before = screen.childElementCount;
+      general();
+      advancedBody.append(...[...screen.children].slice(before));
     }
-    advanced.addEventListener('toggle',()=>{ advancedOpen=advanced.open; if (advanced.open) fillAdvanced(); });
+    advanced.addEventListener('toggle', () => {
+      if (!advanced.isConnected) return;
+      advancedOpen = advanced.open;
+      if (advanced.open) fillAdvanced();
+    });
     if (advancedOpen) fillAdvanced();
   }
 
-  function authorPicker(term, index) {
-    const group = element('details', '', 'quarterly-card quarterly-authors');
-    const summary = element('summary');
-    const choices = element('fieldset', '', 'quarterly-author-list');
-    const modes = [['all', 'Todos los autores'], ['only', 'Solo los seleccionados'], ['exclude', 'Excluir los seleccionados']];
-    const mode = select(modes, term.authors?.mode ?? 'all', next => {
-      if (next === 'all') delete term.authors;
-      else term.authors = { mode: next, ids: term.authors?.ids ?? [] };
+  function authorPicker() {
+    const group = card('Autores por trimestre');
+    group.classList.add('quarterly-authors');
+    const tabs = element('div', '', 'quarterly-actions quarterly-author-tabs');
+    tabs.setAttribute('aria-label', 'Trimestre de autores');
+    const list = element('div', '', 'quarterly-author-list');
+    const modes = [['all', 'Todos'], ['only', 'Solo seleccionados'], ['exclude', 'Excluir seleccionados']];
+    const terms = activeTerms();
+    const matching = () => [...authors].filter(([id]) => authorSearch.get(id).includes(fold(authorQuery.trim())));
+    const countsStatus = element('p', '', 'quarterly-muted');
+    const toggleTerm = index => { authorTerm = index; paint(); };
+
+    function selected(rule, id) {
+      if (!rule) return false;
+      if (rule.catalogue === 1) return rule.ids.includes(id);
+      const historical = [...authorGroups.get(id)];
+      const hits = historical.filter(key => rule.ids.includes(key)).length;
+      return hits === 0 ? false : hits === historical.length ? true : 'mixed';
+    }
+
+    function replaceRule(index, mode, ids) {
+      const term = program.terms[index];
+      if (term.authors && term.authors.catalogue !== 1 && mode !== 'all' &&
+          !window.confirm('Esta selección usa identificadores históricos. ¿Actualizarla al catálogo de autores? Las agrupaciones pueden cambiar los textos admisibles.')) return false;
+      if (mode === 'all') delete term.authors;
+      else term.authors = { catalogue: 1, mode, ids: [...ids] };
       changed();
-      paint();
-    });
-    group.open = expandedAuthors.has(index);
-    group.append(summary, field('Filtro de autores', mode), choices);
-    group.addEventListener('toggle', () => {
+      return true;
+    }
+
+    function changeSelection(index, ids, checked) {
+      const rule = program.terms[index].authors;
+      if (!rule) return;
+      const next = new Set([...authors.keys()].filter(id => selected(rule, id) === true));
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      if (replaceRule(index, rule.mode, next)) paint();
+    }
+
+    function column(node, index) {
+      node.dataset.authorTerm = String(index);
+      node.classList.toggle('quarterly-author-current', index === authorTerm);
+      return node;
+    }
+
+    function updateCounts() {
       if (!group.isConnected) return;
-      if (group.open) expandedAuthors.add(index);
-      else expandedAuthors.delete(index);
-    });
-    function updateSummary() {
-      const filter = term.authors;
-      if (!filter) summary.textContent = 'Autores · Todos';
-      else {
-        const names = filter.ids.map(id => authors.get(id) ?? id);
-        const selected = names.length > 3 ? names.slice(0, 3).join(', ') + ' y ' + (names.length - 3) + ' más' : names.join(', ');
-        summary.textContent = 'Autores · ' + (filter.mode === 'only' ? 'Solo ' : 'Excluir ') + (selected || 'elige autores');
+      if (!authorCounts) {
+        try {
+          const countProgram = { ...program, terms: program.terms.map(term =>
+            term.authors?.mode === 'only' && !term.authors.ids.length ? { ...term, authors: undefined } : term) };
+          authorCounts = quarterlyAuthorAvailability(compileQuarterlyProgram(initialData, countProgram), allowPoetry);
+        } catch { authorCounts = []; }
       }
+      for (const cell of list.querySelectorAll('[data-author-count]')) {
+        const index = Number(cell.closest('[data-author-term]').dataset.authorTerm);
+        const rule = program.terms[index].authors;
+        const count = rule?.mode === 'only' && !rule.ids.length ? 0 : authorCounts[index]?.get(cell.dataset.authorCount) ?? 0;
+        cell.textContent = authorCounts.length ? String(count) : '—';
+      }
+      countsStatus.textContent = authorCounts.length ? 'Textos admisibles por trimestre' : 'Completa la programación para ver los recuentos.';
     }
-    function paint() {
-      updateSummary();
-      choices.hidden = !term.authors;
-      choices.replaceChildren(element('legend', 'Autores de la evaluación'));
-      if (!term.authors) return;
-      for (const [id, label] of authors) {
-        choices.append(field(label, checkbox(term.authors.ids.includes(id), selected => {
-          term.authors.ids = selected ? [...term.authors.ids, id] : term.authors.ids.filter(key => key !== id);
-          changed();
-          updateSummary();
+
+    function paint(focus = document.activeElement) {
+      const old = focus?.dataset.authorId && focus.closest('[data-author-term]')?.dataset.authorTerm;
+      list.replaceChildren();
+      tabs.replaceChildren(...terms.filter(() => terms.length > 1).map(index => {
+        const tab = button(program.terms[index].title, () => toggleTerm(index), index === authorTerm);
+        tab.setAttribute('aria-pressed', String(index === authorTerm));
+        return tab;
+      }));
+      const table = element('table', '', 'quarterly-author-matrix');
+      const header = element('tr');
+      header.append(element('th', 'Autor'));
+      for (const index of terms) {
+        const term = program.terms[index];
+        const cell = column(element('th'), index);
+        cell.scope = 'col';
+        const rule = term.authors;
+        const mode = select(modes, rule?.mode ?? 'all', next => {
+          if (rule && rule.catalogue !== 1 && next !== 'all') {
+            term.authors = { ...rule, mode: next };
+            changed(); paint();
+          } else if (replaceRule(index, next, rule?.ids ?? [])) paint();
+        });
+        cell.append(element('span', term.title), field('Modo de autores · ' + term.title, mode));
+        if (rule) {
+          const actions = element('div', '', 'quarterly-actions');
+          actions.append(button('Marcar resultados', () => changeSelection(index, matching().map(([id]) => id), true)),
+            button('Desmarcar resultados', () => changeSelection(index, matching().map(([id]) => id), false)));
+          cell.append(actions);
+        }
+        if (terms.length > 1) cell.append(field('Copiar selección a', select([
+          ['', 'Elegir trimestre'], ...terms.filter(other => other !== index).map(other => [String(other), program.terms[other].title])
+        ], '', value => {
+          if (!value) return;
+          const destination = program.terms[Number(value)];
+          if (rule) destination.authors = structuredClone(rule);
+          else delete destination.authors;
+          changed(); paint();
         })));
+        header.append(cell);
       }
+      const head = element('thead');
+      head.append(header);
+      const body = element('tbody');
+      for (const [id, label] of matching()) {
+        const row = element('tr');
+        const name = element('th', label);
+        name.scope = 'row';
+        row.append(name);
+        for (const index of terms) {
+          const cell = column(element('td'), index);
+          const rule = program.terms[index].authors;
+          if (rule) {
+            const state = selected(rule, id);
+            const check = checkbox(state === true, checked => changeSelection(index, [id], checked));
+            check.indeterminate = state === 'mixed';
+            check.setAttribute('aria-label', label + ' · ' + program.terms[index].title);
+            check.dataset.authorId = id;
+            cell.append(check);
+          }
+          const count = element('span', '', 'quarterly-author-count');
+          count.dataset.authorCount = id;
+          cell.append(count);
+          row.append(cell);
+        }
+        body.append(row);
+      }
+      table.append(head, body);
+      list.append(table);
+      if (!body.childElementCount) list.append(element('p', 'Sin autores para esta búsqueda.'));
+      if (old) [...list.querySelectorAll('[data-author-id]')].find(input =>
+        input.dataset.authorId === focus.dataset.authorId && input.closest('[data-author-term]').dataset.authorTerm === old)?.focus();
+      updateCounts();
     }
+
+    group.append(field('Buscar autor', inputText(authorQuery, value => {
+      authorQuery = value; paint();
+    }, 'search')), tabs, countsStatus, list);
+    refreshAuthorCounts = updateCounts;
     paint();
+    queueMicrotask(updateCounts);
     return group;
   }
 
@@ -527,10 +674,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     }
     screen.append(tabs);
     const term = program.terms[blockTerm], config = card('Evaluación ' + (blockTerm + 1));
-    config.append(field('Nombre de la evaluación', inputText(term.title, value => { term.title = value; changed(); })),
-      field('Textos ordinarios de la evaluación', quantity(term.count, value => { term.count = value; changed(); }, true)),
-      field('Textos de refuerzo al cierre', quantity(term.reinforcement, value => { term.reinforcement = value; changed(); })));
-    config.append(element('p', 'Las cantidades indicadas son exactas. Deja la cantidad ordinaria vacía para elegir automáticamente la extensión.'));
+    config.append(field('Nombre de la evaluación', inputText(term.title, value => { term.title = value; changed(); })));
     screen.append(config);
     const assigned = new Set(program.terms.flatMap(item => item.blocks.flatMap(block => block.goals.map(goal => goal.id))));
     const pending = [...catalogue].filter(([id]) => program.roles[id] === 'progresivo' && !assigned.has(id));
@@ -552,7 +696,8 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       previous.disabled = index === 0;
       next.disabled = index === term.blocks.length - 1;
       actions.append(previous, next, button('Eliminar bloque', () => { term.blocks.splice(index, 1); changed(); render(); }));
-      group.append(field('Nombre del bloque ' + (index + 1), inputText(block.title, value => { block.title = value; changed(); })), actions);
+      group.append(field('Nombre del bloque ' + (index + 1), inputText(block.title, value => { block.title = value; changed(); })),
+        field('Textos del bloque ' + (index + 1), quantity(block.count ?? null, value => { block.count = value; changed(); }, true)), actions);
       const destinations = program.terms.flatMap((item, target) => target === blockTerm || item.blocks.length >= maxBlocks ||
           (target !== 2 && block.goals.some(goal => relativeSubjunctive.has(goal.id))) ? [] : [[String(target), item.title]]);
       if (destinations.length) {
@@ -632,16 +777,9 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         program.origins[origin] = value; changed(); render();
       })));
     }
-    section.append(field('Incluir Selectividad como fuente ordinaria', checkbox(program.origins.selectividad === true, value => {
-      program.origins.selectividad = value; changed(); render();
-    })));
-    const rescue = checkbox(program.rescue, value => {
-      program.rescue = value; changed(); render();
-    });
-    rescue.disabled = program.origins.selectividad === true;
-    section.append(field('Rescate excepcional de Selectividad', rescue), field('Permitir textos en verso para este cuaderno', checkbox(allowPoetry, value => {
+    section.append(field('Permitir textos en verso para este cuaderno', checkbox(allowPoetry, value => {
       if (manualChanged && !window.confirm('Cambiar el permiso de verso invalidará la selección manual. ¿Continuar?')) { render(); return; }
-      allowPoetry = value; resetResult(); render();
+      allowPoetry = value; resetResult(); rememberConfiguration(); render();
     })), element('p', 'La poesía exige permiso por cuaderno. Las indeterminaciones se conservan y D26 permanece pendiente.'));
     screen.append(section);
     attempt(() => {
@@ -740,7 +878,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     const eligible = [...data.texts].flatMap(([id, text]) => {
       if (edit.mode === 'move' ? id !== edit.id : id === edit.id) return [];
       const positions = quarterlyPositions(data, id).filter(position => (!edit.fixed || String(position)===String(edit.position)) && !manualQuarterlyConflict(data, rest, id, position, allowPoetry, before));
-      return positions.length ? [{ id, text, positions, search: fold(text.title + ' ' + text.latin + ' ' + text.source.author + ' ' + selectividadLabel(text)) }] : [];
+      return positions.length ? [{ id, text, positions, search: fold(text.title + ' ' + text.latin + ' ' + bibliographySearch(text) + ' ' + selectividadLabel(text)) }] : [];
     });
     const list = element('div', '', 'quarterly-candidates');
     group.append(button('Cancelar cambio', () => { edit = undefined; render(); }));
@@ -758,7 +896,9 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         if (edit.mode !== 'move' && !search.includes(query)) continue;
         if (++count > 24) continue;
         const row = element('details', '', 'quarterly-card quarterly-text');
-        const label = data.annotations.get(id).PAU ? selectividadLabel(text) : originLabels[text.bankProvenance ?? bankProvenance(text)];
+        const bib = authorityOfText(text);
+        const origin = data.annotations.get(id).PAU ? selectividadLabel(text) : originLabels[text.bankProvenance ?? bankProvenance(text)];
+        const label = [bib.author.label, bib.work, origin].filter(Boolean).join(' · ');
         row.append(element('summary', text.title + ' · ' + label), element('p', readingDifficulty(data, id)));
         const latin = element('p');
         latin.lang = 'la';
@@ -789,41 +929,35 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     paint();
   }
 
-  function preview(finalScreen) {
+  function preview() {
     const data = compile();
+    screen.append(field('Título del cuaderno', inputText(notebookTitle, value => { notebookTitle = value; titleDirty = true; })));
     if (busy) {
-      screen.append(button('Cancelar búsqueda', () => { cancelCalculation(); tell('Búsqueda cancelada.'); render(); }));
+      footer.append(button('Cancelar búsqueda', () => { cancelCalculation(); tell('Búsqueda cancelada.'); render(); }));
       return;
     }
     if (!solved) {
-      screen.append(button('Buscar textos', calculate, true));
+      footer.append(button('Buscar textos', calculate, true));
       return;
     }
-    if (edit && !finalScreen) { selectionEditor(data); return; }
     const rescueReasons = quarterlyRescueReasons(data, selection);
-    if (finalScreen) {
-      review(data, solved, rescueReasons);
-      return;
-    }
+    review(data, solved, rescueReasons);
+    if (edit) { selectionEditor(data); return; }
 
     const actions = element('div', '', 'quarterly-actions quarterly-text-toolbar');
     actions.append(element('strong', textCount(selection.length) + ' en la selección'),
       button('Añadir ficha', () => { edit = { mode: 'add' }; candidateQuery = ''; render(); }));
-    if (manualChanged) actions.append(button('Recalcular', calculate));
+    actions.append(button('Recalcular', calculate));
     screen.append(actions);
-    if (!selection.length) screen.append(element('p', 'No hay textos que encajen con estos criterios. Puedes volver a Programación y revisarlos.'));
+    if (!selection.length) screen.append(element('p', 'No hay textos que encajen con estos criterios. Puedes volver a Configuración y revisarlos.'));
     const groups = new Map();
     for (const block of solved.blocks) {
       const position = block.position;
       const termIndex = position[0];
       const term = program.terms[termIndex - 1];
       if (!groups.has(termIndex)) {
-        const detail = element('details', '', 'quarterly-card quarterly-text-term');
+        const detail = element('details', '', 'quarterly-text-term');
         detail.append(element('summary', term.title + ' · ' + textCount(solved.terms[termIndex - 1].count)));
-        if (term.authors?.ids.length) {
-          const prefix = term.authors.mode === 'only' ? 'Solo autores: ' : 'Autores excluidos: ';
-          detail.append(element('p', prefix + term.authors.ids.map(id => authors.get(id)).join(', '), 'quarterly-muted'));
-        }
         detail.open = Boolean(program.scope) || visibleTerms.has(termIndex);
         detail.addEventListener('toggle', () => {
           if (!detail.isConnected) return;
@@ -833,7 +967,8 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         groups.set(termIndex, detail);
         screen.append(detail);
       }
-      const section = card(block.title);
+      const section = element('section', '', 'quarterly-reading-block');
+      section.append(element('h3', block.title));
       const list = element('div', '', 'quarterly-reading-list');
       for (const item of selection.filter(entry => String(entry.position) === String(position))) {
         list.append(readingRow(data, item, rescueReasons));
@@ -845,7 +980,8 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       const group = groups.get(termIndex);
       group.append(section);
       if (position[1] === term.blocks.length && term.reinforcement) {
-        const extra = card('Refuerzo');
+        const extra = element('section', '', 'quarterly-reading-block');
+        extra.append(element('h3', 'Refuerzo'));
         for (const item of selection.filter(entry => entry.position[0] === termIndex && entry.position[2])) {
           extra.append(readingRow(data, item, rescueReasons));
         }
@@ -859,25 +995,33 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
 
   function readingRow(data, item, rescueReasons) {
     const text = data.texts.get(item.id);
-    const row = element('details', '', 'quarterly-selected');
+    const row = element('article', '', 'quarterly-selected');
+    const detail = element('details');
     const label = element('summary');
-    const source = item.pau ? selectividadLabel(text) : authors.get(data.readingAuthors.get(item.id));
+    const bib = authorityOfText(text);
+    const origin = item.pau ? selectividadLabel(text) : originLabels[text.bankProvenance ?? bankProvenance(text)];
+    const source = [bib.author.label, bib.work, origin].filter(Boolean).join(' · ');
     const level = data.readingDifficulty.get(item.id)?.level;
     label.append(element('strong', text.title), element('span', source + (level ? ' · Dificultad ' + level + '/5' : ''), 'quarterly-muted'));
     const latin = element('p', text.latin, 'quarterly-latin');
     latin.lang = 'la';
-    row.append(label, latin, element('p', readingDifficulty(data, item.id)));
+    detail.append(label, latin, element('p', readingDifficulty(data, item.id)));
     const block = data.program.find(b => String(b.position) === String(item.position));
     const newContent = block?.ids.filter(id => data.annotations.get(item.id).featureStates[id]?.state === 'presencia_confirmada') ?? [];
-    if (newContent.length) row.append(element('p', 'Introduce ' + newContent.map(id => catalogue.get(id).label).join(', ')));
-    if (item.covers.length) row.append(element('p', 'Practica ' + item.covers.map(id => data.targets.find(goal => goal.id === id)?.label ?? id).join(', ')));
+    if (newContent.length) detail.append(element('p', 'Introduce ' + newContent.map(id => catalogue.get(id).label).join(', ')));
+    if (item.covers.length) detail.append(element('p', 'Practica ' + item.covers.map(id => data.targets.find(goal => goal.id === id)?.label ?? id).join(', ')));
     const reasons = rescueReasons.get(item.id);
-    if (reasons?.length) row.append(element('p', 'Rescate PAU por ' + reasons.join(', ')));
+    if (reasons?.length) detail.append(element('p', 'Rescate PAU por ' + reasons.join(', ')));
     const actions = element('div', '', 'quarterly-actions');
     actions.append(button('Sustituir', () => { edit = { mode: 'replace', id: item.id, position: item.position, fixed: true }; candidateQuery = ''; render(); }));
-    if (!item.position[2]) actions.append(button('Mover', () => { edit = { mode: 'move', id: item.id, position: item.position }; render(); }));
-    actions.append(button('Quitar', () => setSelection(selection.filter(entry => entry.id !== item.id))));
-    row.append(actions);
+    const secondary = element('details', '', 'quarterly-row-actions');
+    const more = element('summary', 'Más acciones');
+    more.setAttribute('aria-label', 'Más acciones · ' + text.title);
+    secondary.append(more);
+    if (!item.position[2]) secondary.append(button('Mover', () => { edit = { mode: 'move', id: item.id, position: item.position }; render(); }));
+    secondary.append(button('Quitar', () => setSelection(selection.filter(entry => entry.id !== item.id))));
+    actions.append(secondary);
+    row.append(detail, actions);
     return row;
   }
 
@@ -885,14 +1029,14 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     const redundantRescue = [...rescueReasons.values()].some(reasons => !reasons.length);
     const partial = !report.complete || recoveryOmissions.length > 0;
     const name = element('section', '', 'quarterly-card');
-    name.append(field('Título del cuaderno', inputText(notebookTitle, value => { notebookTitle = value; titleDirty = true; })));
     const list = element('ul', '', 'quarterly-final-counts');
     report.terms.forEach((term, i) => {
       if (program.scope && program.scope !== i + 1) return;
       list.append(element('li', program.terms[i].title + ' · ' + textCount(term.count) +
         (term.reinforcement ? ' y ' + term.reinforcement + ' de refuerzo' : '')));
     });
-    name.append(list);
+    name.append(element('p', report.covered + '/' + report.target + ' objetivos cubiertos · ' +
+      report.missingBlocks + ' introducciones pendientes · ' + report.missingTexts + ' textos pendientes'), list);
     if (program.difficultyProgression) {
       const levels = report.selected.filter(item => !item.position[2]).map(item => data.readingDifficulty.get(item.id)?.level).filter(Boolean);
       const declines = levels.slice(1).filter((value, i) => value < levels[i]).length;
@@ -902,11 +1046,10 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     screen.append(name);
 
     const createBook = button('Crear cuaderno', () => void persist(data, createBook), true);
-    createBook.disabled = redundantRescue || (partial && !acceptedPartial);
+    createBook.disabled = Boolean(edit) || !selection.length || redundantRescue || (partial && !acceptedPartial);
     if (partial || redundantRescue) {
       const note = card('Antes de crear');
       note.classList.add('quarterly-review-note');
-      if (partial) note.append(element('p', 'Puedes guardar esta selección como propuesta parcial.'));
       const unavailable = element('ul');
       const unfilled = element('ul');
       for (const block of report.blocks.filter(item => item.introductionMissing)) {
@@ -922,14 +1065,16 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       if (report.missingTexts) gaps.append(element('li', 'Quedan cantidades de textos por cubrir. Puedes consultarlas en el detalle.'));
       if (recoveryOmissions.length) gaps.append(element('li', recoveryOmissions.length +
         (recoveryOmissions.length === 1 ? ' ficha quedó fuera al recuperar el cuaderno.' : ' fichas quedaron fuera al recuperar el cuaderno.')));
-      if (redundantRescue) gaps.append(element('li', 'Revisa en Textos las fichas PAU de rescate que ya no cubren una carencia.'));
+      if (redundantRescue) gaps.append(element('li', 'Revisa las fichas PAU de rescate que ya no cubren una carencia.'));
       if (gaps.childElementCount) note.append(gaps);
       if (partial) note.append(field('Acepto guardar el cuaderno como propuesta parcial', checkbox(acceptedPartial, value => {
-        acceptedPartial = value; createBook.disabled = saving || redundantRescue || !value;
+        acceptedPartial = value; createBook.disabled = saving || Boolean(edit) || !selection.length || redundantRescue || !value;
       })));
       screen.append(note);
     }
-    screen.append(reviewDetails(report), button('Descargar guía del cuaderno', () => downloadGuide(data, selection)));
+    const details = reviewDetails(report);
+    details.append(button('Descargar guía del cuaderno', () => downloadGuide(data, selection)));
+    screen.append(details);
     footer.append(createBook);
   }
 
@@ -979,7 +1124,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
           period: (reinforcement ? 'refuerzo-' : 'trimestre-') + term, curriculumBlock,
           ...(item.pau ? { displayTitle: text.title + ' · ' + selectividadLabel(text) } : {}) };
       });
-      const id = await create(notebookTitle.trim(), entries, allowPoetry, JSON.stringify({...program, sequenceVersion: initialData.r29Scope ? 29 : 18, ...(initialData.r29Scope && {auditReleaseSha256:initialData.auditReleaseSha256}), acceptance: {recoveryOmissions: recoveryOmissions.length, partial: !report.complete || Boolean(recoveryOmissions.length), missingBlocks: report.missingBlocks, missingQuotas: report.missing, missingTexts: report.missingTexts, missingBlockPositions: report.blocks.filter(b=>b.introductionMissing).map(b=>b.position)}}));
+      const id = await create(notebookTitle.trim(), entries, allowPoetry, JSON.stringify({...program, sequenceVersion: (initialData.r30Scope || initialData.r29Scope) ? 29 : 18, ...((initialData.r30Scope || initialData.r29Scope) && {auditReleaseSha256:initialData.auditReleaseSha256}), acceptance: {recoveryOmissions: recoveryOmissions.length, partial: !report.complete || Boolean(recoveryOmissions.length), missingBlocks: report.missingBlocks, missingQuotas: report.missing, missingTexts: report.missingTexts, missingBlockPositions: report.blocks.filter(b=>b.introductionMissing).map(b=>b.position)}}));
       saving = false;
       dirty = false;
       manualChanged = false;

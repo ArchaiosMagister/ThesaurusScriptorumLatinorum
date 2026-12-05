@@ -58,7 +58,7 @@ async function chooseFile(page,button,path) {
 async function openWizard(page){
  await page.getByRole('tab',{name:'Cuadernos'}).click();
  await frameOf(page).getByRole('button',{name:'Crear cuaderno por trimestres',exact:true}).click();
- await expect(frameOf(page).locator('.quarterly-dialog').getByRole('heading',{name:'Elige las lecturas del curso'})).toBeVisible({timeout:120000});
+ await expect(frameOf(page).locator('.quarterly-dialog').getByRole('heading',{name:'Configuración'})).toBeVisible({timeout:120000});
 }
 test.beforeEach(async({context})=>{
  // A fresh browser context only; no access to the user's real PWA or Dropbox.

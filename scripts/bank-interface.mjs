@@ -253,7 +253,7 @@ export function modernizeBank(source) {
   replace('examSession, examModel, infTime, infVoice } = filters.read();', 'examSession, examModel, examOption, infTime, infVoice } = filters.read();');
   replace('            if (examSession || examModel) {', '            if (examSession || examModel || examOption) {');
   replace("                if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;",
-    "                if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;\n                if (examOption && metadata?.option !== examOption) return false;");
+    "                if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;\n                if (examOption && metadata?.option !== examOption && !(metadata?.option === 'Común A/B' && ['A', 'B'].includes(examOption))) return false;");
   replace('    bank.append(bulk);', '    resultsHeader.append(bulk);');
   replace(`    bulk.append(el('p', 'small muted', 'Selecciona los resultados de la búsqueda o marca textos individuales. ' +
         'Los cuadernos editoriales no se borrarán. Los textos de cuadernos históricos están protegidos.'));`, '');

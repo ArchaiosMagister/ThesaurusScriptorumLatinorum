@@ -342,7 +342,13 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await expect(button).toBeEnabled({ timeout: 15000 });
     await button.evaluate(control => control.click());
   };
+  const synced = target => expect(target.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+  const syncAndReload = (target, action) => Promise.all([
+    target.waitForEvent('framenavigated', { predicate: frame => frame === target.mainFrame(), timeout: 15000 }),
+    action()
+  ]);
   await sync(page);
+  await synced(page);
   await expect.poll(() => {
     const data = files.get('/thesaurus-sync-v1.json');
     return data && JSON.parse(data.body).data.teacher;
@@ -355,11 +361,8 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     const second = await device2.newPage();
     await second.goto(new URL(path, page.url()).href);
     await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
-    await Promise.all([
-      second.waitForEvent('framenavigated', { predicate: frame => frame === second.mainFrame(), timeout: 15000 }),
-      sync(second)
-    ]);
-    await expect(second.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+    await syncAndReload(second, () => sync(second));
+    await synced(second);
     await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
     expect(await second.evaluate(async () => (await import('./teacher-records.js')).localTeacherRecords())).toEqual(claims);
 
@@ -382,24 +385,24 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await annotate(page, profileKey, 'Modificación local');
     await annotate(second, profileKey, 'Modificación remota');
     await sync(second);
+    await synced(second);
     await expect.poll(() => JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
       .find(([key]) => key === profileKey)[1].note).toBe('Modificación remota');
     await sync(page);
     await expect(page.locator('#dropbox-conflict')).toBeVisible();
     await expect(page.locator('#dropbox-conflict-detail')).toContainText('Un registro docente');
-    await page.locator('#dropbox-keep-remote').click();
-    await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
-    await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key)).note, profileKey)).toBe('Modificación remota');
+    await syncAndReload(page, () => page.locator('#dropbox-keep-remote').click());
+    await synced(page);
+    await expect(frames(page).bank.getByRole('searchbox')).toBeVisible();
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).note, profileKey)).toBe('Modificación remota');
 
     await page.evaluate(key => localStorage.removeItem(key), profileKey);
     await sync(page);
+    await synced(page);
     await expect.poll(() => JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
       .some(([key]) => key === profileKey)).toBe(false);
-    await Promise.all([
-      second.waitForEvent('framenavigated', { predicate: frame => frame === second.mainFrame(), timeout: 15000 }),
-      sync(second)
-    ]);
-    await expect(second.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+    await syncAndReload(second, () => sync(second));
+    await synced(second);
     expect(await second.evaluate(key => localStorage.getItem(key), profileKey)).toBeNull();
   } finally { await device2.close(); }
 });

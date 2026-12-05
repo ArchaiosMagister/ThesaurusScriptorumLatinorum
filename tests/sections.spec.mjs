@@ -145,7 +145,7 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   const library = notebook.locator('#lib');
   await expect(library.getByRole('button', { name: 'Volver al banco' })).toBeVisible();
   await library.locator('.atl-library-author[data-author="César"] > summary').click();
-  await library.locator('.lrow').filter({ hasText: 'Bellum Gallicum' }).click();
+  await library.locator('.lrow').filter({ hasText: 'De bello Gallico' }).click();
   const line = library.locator('.rtext .rx').first();
   await expect(line).toBeVisible();
   await line.evaluate(node => {
@@ -230,7 +230,7 @@ test('el lector combina obra, búsqueda y etiquetas y recorre el orden de refere
   await bank.getByRole('combobox', { name: 'Filtrar textos por procedencia' }).selectOption('unknown');
   await expect(bank.getByRole('status').first()).toContainText('Mostrando 1 de 4');
   await bank.getByRole('combobox', { name: 'Filtrar textos por procedencia' }).selectOption('');
-  await bank.getByRole('combobox', { name: 'Filtrar textos por obra' }).selectOption('Bellum Gallicum');
+  await bank.getByRole('combobox', { name: 'Filtrar textos por obra' }).selectOption('De bello Gallico');
   await closeBankFilters(bank);
   await bank.getByRole('searchbox', { name: 'Buscar en banco de textos propios' }).fill('lux');
   await openBankFilters(bank, 'grammar');
@@ -243,7 +243,7 @@ test('el lector combina obra, búsqueda y etiquetas y recorre el orden de refere
   }
   await expect(bank.getByRole('status').first()).toContainText('Mostrando 2 de 4');
   await expect(bank.locator('.atl-bank-card .atl-card-citation')).toHaveText([
-    'César · Bellum Gallicum · 2', 'César · Bellum Gallicum · 10'
+    'César · De bello Gallico · 2', 'César · De bello Gallico · 10'
   ]);
   const reference = bank.getByRole('textbox', { name: 'Filtrar textos por referencia' });
   await reference.fill('2');

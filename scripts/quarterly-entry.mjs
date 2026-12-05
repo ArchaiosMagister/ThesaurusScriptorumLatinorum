@@ -38,8 +38,8 @@ export function integrateQuarterlyEntry(source) {
     return ratifiedButton;
 }`, 'Acceso trimestral común');
   if (shared === old || !shared.startsWith('function quarterlyEntry(')) throw Error('No se pudo extraer el acceso trimestral.');
-  source = source.slice(0, start) + '    if (!administration) maintenance.append(quarterlyEntry());' + source.slice(end);
+  source = source.slice(0, start) + '    if (!administration) bankActions.append(quarterlyEntry());' + source.slice(end);
   source = requiredPatch(source, 'function renderHome() {', shared + '\nfunction renderHome() {', 'Acceso en Cuadernos');
-  source = requiredPatch(source, "    const actions = el('div', 'cuaderno-home-actions');\n    // Reutilizar", "    const actions = el('div', 'cuaderno-home-actions');\n    actions.append(quarterlyEntry());\n    // Reutilizar", 'Botón principal trimestral');
+  source = requiredPatch(source, "    const actions = el('div', 'cuaderno-home-actions');\n    // Reutilizar", "    const actions = el('div', 'cuaderno-home-actions');\n    actions.append(quarterlyEntry(true));\n    // Reutilizar", 'Botón principal trimestral');
   return source;
 }

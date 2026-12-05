@@ -47,7 +47,7 @@ export function groupLibraryAuthors(source, useSharedLibrary = false) {
       .replaceAll('M.call(', 'call(')
       .replaceAll("window.api.on('dl-", "void on('dl-");
   }
-  const result = source.replace('    box.innerHTML = items.map((it) =>', `    const openAuthors = new Set(Array.from(box.querySelectorAll('.atl-library-author[open]'), group => group.dataset.author));
+  const result = source.replace("it.author + ' ' + it.title + ' ' + it.latin", "(it.bibliographySearch ?? it.author) + ' ' + it.title + ' ' + it.latin").replace('    box.innerHTML = items.map((it) =>', `    const openAuthors = new Set(Array.from(box.querySelectorAll('.atl-library-author[open]'), group => group.dataset.author));
     const authors = new Map();
     for (const item of items) {
       if (!authors.has(item.author)) authors.set(item.author, []);

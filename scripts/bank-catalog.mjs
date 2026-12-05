@@ -1,7 +1,8 @@
+import { authorityOfText, bibliographyLabel } from '../core/bibliographic-authority.js';
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { bankTagIds } from './atl-bank-review.js';
 import { bindLatinContext } from '../../shared/latin-context-menu.js';
-import { bankTagAssignable, bankTagVisible, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, matchesInfinitive, selectividadLabel, selectividadMetadata, unknownSelectividad } from './atl-bank-curriculum.js';
+import { bankTagAssignable, bankTagVisible, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, matchesInfinitive, selectividadLabel, selectividadMetadata, unedSelectividad, unknownSelectividad } from './atl-bank-curriculum.js';
 import { communitySelect } from './atl-bank-pau-editor.js';
 import { GRAMMAR_GROUP_IDS, matchesGrammarTag } from '../core/grammar-tags.js';
 import { foldLatin } from '../core/library.js';
@@ -39,7 +40,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   const work = element('select');
   work.setAttribute('aria-label', 'Filtrar textos por obra');
   const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
-  const works = [...new Set(texts.map(text => text.source.work?.trim()).filter(Boolean))].sort(compare);
+  const works = [...new Set(texts.map(text => authorityOfText(text).work).filter(Boolean))].sort(compare);
   work.append(new Option('Todas las obras', ''));
   for (const title of works) work.append(new Option(title, title));
   if (state.work && !works.includes(state.work)) work.append(new Option(state.work, state.work));
@@ -106,6 +107,7 @@ export function createBankFilters(texts, catalogue, state, onChange) {
       const key = exam.community ?? unknownSelectividad;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
+    if (counts.has(unedSelectividad)) examCommunity.append(new Option(unedSelectividad, unedSelectividad));
     examCommunity.append(new Option('Comunidad sin indicar', unknownSelectividad));
     for (const option of [...examCommunity.options].slice(1)) {
       option.label = option.textContent + ' (' + (counts.get(option.value) ?? 0) + ')';
@@ -517,7 +519,7 @@ export function openBankReader(options) {
     if (focused === previous && previous.disabled) next.focus();
     if (focused === next && next.disabled) previous.focus();
     title.textContent = text.title;
-    reference.textContent = [text.source.author, text.source.work, text.source.reference].filter(Boolean).join(' · ');
+    reference.textContent = bibliographyLabel(text);
     exam.textContent = selectividadLabel(text);
     exam.hidden = !exam.textContent;
     const url = text.selectividad?.sourceUrl;

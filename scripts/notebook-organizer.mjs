@@ -120,7 +120,7 @@ export function simplifyNotebookOrganization(source) {
             }, 'atl-organize-open');
             open.setAttribute('aria-label', 'Editar «' + p.text.title + '»');
             info.append(open);
-            const reference = [p.text.author, p.text.work, p.text.reference].filter(Boolean).join(' · ');
+            const reference = displayBibliography(p.text);
             if (reference) info.append(node('span', 'small muted', reference));
             if (p.id === session?.activePlacementId) {
                 row.classList.add('is-current');

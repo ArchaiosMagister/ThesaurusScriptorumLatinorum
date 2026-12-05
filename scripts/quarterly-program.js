@@ -1,5 +1,5 @@
 import { evaluatePlacement, present } from './ratified-data.js';
-import { maxQuarterlyTexts, quarterlyAuthor, quarterlyAuthorAllowed, quarterlyAuthors, quarterlyDifficulty, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
+import { maxQuarterlyTexts, quarterlyAuthor, legacyQuarterlyAuthor, quarterlyAuthorAllowed, quarterlyAuthors, quarterlyDifficulty, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
 
 export const maxBlocks = 40;
 export const maxTexts = maxQuarterlyTexts;
@@ -39,7 +39,7 @@ export function defaultQuarterlyProgram(data) {
         goals: ids.map(id => ({ id, quota: Number(data.concepts.get(id).diagnosticRequired === true) }))
       }))
     })),
-    origins: { personal: true, supplement: true, library: true, selectividad: data.r29Scope === 'public-pau' }, rescue: false
+    origins: { personal: true, supplement: true, library: true, selectividad: (data.r30Scope ?? data.r29Scope) === 'public-pau' }, rescue: false
   };
 }
 
@@ -114,8 +114,9 @@ export function excludeQuarterlyReservations(data, reserved) {
 
 export function compileQuarterlyProgram(data, program) {
   checkQuarterlyProgram(program, data.concepts);
-  validateQuarterlyReadingPreferences(program, quarterlyAuthors(data));
+  validateQuarterlyReadingPreferences(program, quarterlyAuthors(data), quarterlyAuthors(data, true));
   const readingAuthors = new Map([...data.texts].map(([id, text]) => [id, (data.auditedAuthors?.get(id) ?? quarterlyAuthor(text)).id]));
+  const legacyReadingAuthors = new Map([...data.texts].map(([id, text]) => [id, (data.legacyAuditedAuthors?.get(id) ?? legacyQuarterlyAuthor(text)).id]));
   const readingDifficulty = new Map([...data.texts].map(([id, text]) => [id, quarterlyDifficulty(text, data.annotations.get(id))]));
   const blocks = program.terms.flatMap((term, i) => term.blocks.map((block, j) => ({
     position: [i + 1, j + 1], title: block.title, ids: block.goals.map(goal => goal.id), goals: block.goals, joint: block.joint, count: block.count ?? null
@@ -138,7 +139,7 @@ export function compileQuarterlyProgram(data, program) {
     id, (data.unavailable?.has(id) ? [] : blocks).map(({ position }) => evaluatePlacement(annotation, rules, position))
   ]));
   return {
-    ...data, concepts, placements, program: blocks, readingAuthors, readingDifficulty,
+    ...data, concepts, placements, program: blocks, readingAuthors, legacyReadingAuthors, readingDifficulty,
     targets: [...rules.filter(concept => concept.role === 'progresivo' && concept.quota > 0), ...jointTargets, ...reviewTargets].filter(goal => !program.scope || goal.trimester === program.scope),
     background: rules.filter(concept => concept.role === 'fondo').map(concept => concept.id),
     termSettings: program.terms, configuration: program

@@ -11,9 +11,9 @@ test('el banco inicial PAU CV se instala una vez, persiste y protege las fichas'
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  await expect(bank.getByText('Mostrando 88 de 88 textos', {exact:true})).toBeVisible({timeout:30000});
  const author=bank.getByRole('combobox',{name:'Filtrar textos por autor',includeHidden:true});
- await expect(author.locator('option').filter({hasText:/^Julio César$/})).toHaveCount(1);
- await expect(author.locator('option').filter({hasText:/^César$/})).toHaveCount(0);
- await selectBankFilter(bank, 'bibliography', author, {label:'Julio César'});
+ await expect(author.locator('option').filter({hasText:/^Julio César$/})).toHaveCount(0);
+ await expect(author.locator('option').filter({hasText:/^César$/})).toHaveCount(1);
+ await selectBankFilter(bank, 'bibliography', author, {label:'César'});
  await expect(bank.getByText('Mostrando 43 de 88 textos',{exact:true})).toBeVisible();
  await selectBankFilter(bank, 'bibliography', author, 'all');
  await selectBankFilter(bank, 'characteristics', bank.getByRole('combobox',{name:'Filtrar textos por curso'}), '2bach');
@@ -78,7 +78,7 @@ test('acceso rápido Solo Selectividad se combina con autor y se sincroniza con 
  await shortcut.click();
  await expect(shortcut).toHaveAttribute('aria-pressed','true');
  await expect(bank.getByText('Mostrando 88 de 89 textos',{exact:true})).toBeVisible();
- await selectBankFilter(bank, 'bibliography', bank.getByRole('combobox',{name:'Filtrar textos por autor'}), {label:'Julio César'});
+ await selectBankFilter(bank, 'bibliography', bank.getByRole('combobox',{name:'Filtrar textos por autor'}), {label:'César'});
  await expect(bank.getByText('Mostrando 43 de 89 textos',{exact:true})).toBeVisible();
  await bank.getByRole('button', {name:'Todos', exact:true}).click();
  await expect(bank.getByText('Mostrando 44 de 89 textos',{exact:true})).toBeVisible();
@@ -206,7 +206,7 @@ test('Excluir Selectividad alterna con Solo Selectividad, sincroniza filtros y r
  await expect(bank.getByText('Mostrando 4 de 89 textos',{exact:true})).toBeVisible();
  await exclude.click();
  await expect(exclude).toHaveAttribute('aria-pressed','true');
- await selectBankFilter(bank, 'bibliography', bank.getByRole('combobox',{name:'Filtrar textos por autor'}), {label:'Julio César'});
+ await selectBankFilter(bank, 'bibliography', bank.getByRole('combobox',{name:'Filtrar textos por autor'}), {label:'César'});
  await expect(bank.getByText('Mostrando 1 de 89 textos',{exact:true})).toBeVisible();
  await bank.getByRole('button',{name:'Quitar filtro «Excluir Selectividad»'}).click();
  await expect(exclude).toHaveAttribute('aria-pressed','false');

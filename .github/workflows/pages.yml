@@ -9,6 +9,9 @@ on:
       archive-sha256:
         description: SHA-256 del archivo público probado con WebKit
         required: true
+      review-sha256:
+        description: SHA-256 de la aprobación editorial o del dictamen R30
+        required: true
       tested-revision:
         description: Commit con validación integrada satisfactoria
         required: true
@@ -31,6 +34,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verificar y recuperar la compilación probada
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,7 +52,7 @@ jobs:
           gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs" \
             -f head_sha="$REVISION" -f event=pull_request -f per_page=1 \
             --jq '.workflow_runs[0].conclusion // "pending"' | grep -Fxq success
-          archive="$RUNNER_TEMP/scrinium-r29-pages.tar.gz"
+          archive="$RUNNER_TEMP/scrinium-r30-pages.tar.gz"
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$archive"
           printf '%s  %s\n' "$SHA256" "$archive" | sha256sum --check
           mkdir pages
@@ -60,25 +68,10 @@ jobs:
           PY
           test -f pages/index.html
           test -f pages/sw.js
-      - name: Comprobar el alcance del banco distribuido
-        run: |
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import { readFile, readdir } from 'node:fs/promises';
-          import { r29ProjectionHashes, sha256 } from './scripts/ratified-data.js';
-
-          const ui = 'pages/modulos/cuaderno-integrado/ui';
-          const digest = r29ProjectionHashes['public-pau'];
-          const name = 'ratified-release-' + digest + '.json';
-          assert.deepEqual((await readdir(ui)).filter(file => /^ratified-release-.*\.json$/.test(file)), [name]);
-          const bytes = await readFile(ui + '/' + name);
-          assert.equal(await sha256(bytes), digest);
-          const bank = JSON.parse(bytes);
-          assert.equal(bank.productionCertified, false);
-          assert.equal(bank.r29Projection.scope, 'public-pau');
-          assert.equal(bank.exchange.annotations.length, 814);
-          assert.ok(bank.exchange.annotations.every(row => row.PAU));
-          JS
+      - name: Verificar el artefacto exacto y el banco público R30
+        env:
+          REVIEW_SHA256: ${{ inputs.review-sha256 }}
+        run: node scripts/r30-public-release.mjs pages "$REVIEW_SHA256"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: pages

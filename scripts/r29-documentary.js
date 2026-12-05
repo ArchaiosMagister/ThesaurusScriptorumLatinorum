@@ -14,7 +14,7 @@ function mergedAnchors(latin,existing,added,id){
   return [...unique.values()].sort((a,b)=>a.startUtf16-b.startUtf16||a.endUtf16-b.endUtf16);
 }
 export function applyR29DocumentaryCorrection(data,text){
-  if(!['source','local','public-pau'].includes(data.r29Scope))return text;
+  if(!['source','local','public-pau'].includes(data.r30Scope ?? data.r29Scope))return text;
   const row=byId.get(text.id);
   if(!row)return text;
   const [id,hash,pdf,page,bold,underlines,reference,warning]=row;
@@ -31,7 +31,7 @@ export function applyR29DocumentaryCorrection(data,text){
   };
 }
 export function assertR29DocumentaryCoverage(data){
-  if(!['source','local','public-pau'].includes(data.r29Scope))return;
+  if(!['source','local','public-pau'].includes(data.r30Scope ?? data.r29Scope))return;
   for(const [id] of r29DocumentaryRows){
     const text=data.texts.get(id);
     if(!text)throw Error('Falta el testimonio documental '+id);

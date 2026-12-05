@@ -1,18 +1,20 @@
 import * as releaseConfig from './ratified-release-config.js';
 const { releaseSha256: bundledSha256 } = releaseConfig;
 import { WorkspaceRepository } from '../storage/workspace-repository.js';
-import { sha256, validateRatifiedPackage, r29ProjectionHashes } from './ratified-data.js';
+import { sha256, validateRatifiedPackage, r29ProjectionHashes, r30SealFormat, r30EditorialFormat } from './ratified-data.js';
 import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade, assertOfficialWitnesses, verifiedR29FactoryVariants } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
+import { ratifiedJournalKey, r30JournalSchema, ratifiedJournalLimit, validateRatifiedJournal } from '../../../ratified-journal.js';
 
 let load;
 const privateSha = r29ProjectionHashes.local;
 export const legacyAuditSha = '59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe';
-export const supportsHistoricalAudit = Boolean(releaseConfig.r29Scope);
+export const immutablePublicBank = [r30SealFormat, r30EditorialFormat].includes(releaseConfig.productionSeal?.format);
+export const supportsHistoricalAudit = Boolean(releaseConfig.r29Scope) || immutablePublicBank;
 const privateCacheName = 'scrinium-private-audit-r29:' + new URL('../../../',import.meta.url).href;
 const auditRequest = digest => new Request(new URL('./local-audit-'+digest+'.json',import.meta.url));
-export const supportsPrivateAudit = releaseConfig.r29Scope === 'public-pau';
+export const supportsPrivateAudit = releaseConfig.r29Scope === 'public-pau' || immutablePublicBank;
 
 async function decodeRelease(bytes, releaseSha256, scope, seal) {
   if (await sha256(bytes) !== releaseSha256) throw Error('La huella del banco ratificado no coincide.');
@@ -22,7 +24,9 @@ async function decodeRelease(bytes, releaseSha256, scope, seal) {
     throw Error('Alcance R29 incompatible.');
   const data = await validateRatifiedPackage(bundle, seal);
   const seed = validateCorpus(prepareLocalSeed(data, bundle.exchange));
-  return { data: {...data, auditReleaseSha256:releaseSha256,texts:new Map(seed.texts.map(t=>[t.id,t]))},seed,releaseSha256,scope };
+  const commonOptions = data.r30Scope ? bundle.commonOptions : undefined;
+  return { data: { ...data, auditReleaseSha256:releaseSha256, texts:new Map(seed.texts.map(t=>[t.id,t])) },
+    seed, releaseSha256, scope: data.r30Scope ?? scope, ...(commonOptions && { commonOptions, journalVersion: 30 }) };
 }
 // CacheStorage is local to this origin. The immutable audit archive is never
 // requested from the network and never included in the public build.
@@ -67,7 +71,7 @@ export async function loadRatifiedReleaseForSha(digest) {
   return readArchive(digest);
 }
 export async function loadRatifiedRelease() {
-  if (supportsPrivateAudit) {
+  if (supportsPrivateAudit && !immutablePublicBank) {
     const journal=await new WorkspaceRepository().readRatifiedSeed();
     if(journal?.releaseSha256===privateSha) return readArchive(privateSha);
   }
@@ -80,12 +84,19 @@ async function loadBundledRelease() {
     if (typeof releaseConfig.embeddedRelease === 'string') {
       bytes = new TextEncoder().encode(releaseConfig.embeddedRelease);
     } else {
-      try {
-        const response = await fetch(new URL('./ratified-release-' + releaseSha256 + '.json', import.meta.url));
-        if (!response.ok) throw Error('HTTP ' + response.status);
-        bytes = await response.arrayBuffer();
-      } catch (error) {
-        throw Error('Lectura del archivo del banco: ' + error.message, { cause: error });
+      const url = new URL('./ratified-release-' + releaseSha256 + '.json', import.meta.url);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) throw Error('HTTP ' + response.status);
+          bytes = await response.arrayBuffer();
+          break;
+        } catch (error) {
+          if (!(error instanceof TypeError) || attempt === 2)
+            throw Error('Lectura del archivo del banco: ' + error.message, { cause: error });
+          // WebKit can interrupt a large fetch when the first worker takes control.
+          await new Promise(resolve => setTimeout(resolve, 300));
+        }
       }
     }
     return decodeRelease(bytes,releaseSha256,releaseConfig.r29Scope,releaseConfig.productionSeal);
@@ -95,24 +106,25 @@ async function loadBundledRelease() {
 export async function installRatifiedSeed(workspace, historical, seed, reactivate = false, { protect, release } = {}) {
   const releaseSha256=release?.releaseSha256 ?? bundledSha256;
   const scope=release?.scope ?? releaseConfig.r29Scope;
+  const schema = scope ? (release?.journalVersion === 30 ? r30JournalSchema : 2) : 1;
   for (let attempt = 0; attempt < 3; attempt++) {
     const previous = await workspace.readRatifiedSeed();
     const upgrading = previous?.active && previous.releaseSha256 !== releaseSha256;
     if (!upgrading || !(releaseConfig.productionSeal || scope)) assertRatifiedJournalCompatibility(previous, releaseSha256);
-    if (previous?.active && !upgrading && [1,2].includes(previous.provenanceSchema)) return previous;
-    if (supportsPrivateAudit && previous?.releaseSha256===privateSha && releaseSha256!==privateSha) throw Error('El banco privado está activo o reservado. Reimporta su auditoría antes de continuar.');
-    if (previous && !previous.active && !reactivate) return previous;
+    if (previous?.active && !upgrading && [1, 2, r30JournalSchema].includes(previous.provenanceSchema)) return previous;
+    if (supportsPrivateAudit && !immutablePublicBank && previous?.releaseSha256===privateSha && releaseSha256!==privateSha) throw Error('El banco privado está activo o reservado. Reimporta su auditoría antes de continuar.');
+    if (previous && !previous.active && !reactivate && !immutablePublicBank) return previous;
     let knownSeedIds;
     const fromLegacy = previous?.fromLegacy === true || previous?.releaseSha256 === releaseConfig.legacyReleaseSha256 && Boolean(releaseConfig.legacyReleaseSha256);
     if (upgrading && scope) {
-      knownSeedIds = previous.provenanceSchema === 2 ? previous.seedIds :
+      knownSeedIds = [2, r30JournalSchema].includes(previous.provenanceSchema) ? previous.seedIds :
         previous.releaseSha256 === releaseConfig.legacyReleaseSha256 ?
           [...new Set([...releaseConfig.legacySeedIds, ...previous.additions.map(t=>t.id)])] : undefined;
       // Every R29 private witness belongs to R16. A public-only R16 migration
       // must not cause these old personal withdrawals to be reintroduced.
       if (scope==='local' && fromLegacy && Array.isArray(knownSeedIds))
         knownSeedIds=[...new Set([...knownSeedIds,...seed.texts.filter(t=>t.bankProvenance!=='selectividad').map(t=>t.id)])];
-      if (!Array.isArray(knownSeedIds) || knownSeedIds.length > 968 ||
+      if (!Array.isArray(knownSeedIds) || knownSeedIds.length > ratifiedJournalLimit(previous) ||
           new Set(knownSeedIds).size !== knownSeedIds.length ||
           knownSeedIds.some(id=>typeof id!=='string'||!id.trim()))
         throw Error('No se puede identificar de forma segura el censo anterior; se conservan tus datos.');
@@ -135,8 +147,10 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const addedTags = new Set(plan.tags.map(tag => tag.id));
     const priorAdditions = new Map((previous?.active ? previous.additions : []).map(text => [text.id, text]));
     const classified = new Map(plan.classified);
-    const journal = { active: true, releaseSha256, provenanceSchema: scope ? 2 : 1,
-      ...(scope && {fromLegacy,seedIds:[...new Set([...(knownSeedIds ?? []), ...seed.texts.map(t=>t.id)])]}), retained: plan.retained,
+    const journal = { active: true, releaseSha256, provenanceSchema: schema,
+      ...(scope && {fromLegacy,seedIds:[...new Set([...(knownSeedIds ?? []), ...seed.texts.map(t=>t.id)])]}),
+      ...(schema === r30JournalSchema && { factoryPauIds: seed.texts.filter(t => t.bankProvenance === 'selectividad').map(t => t.id) }),
+      retained: plan.retained,
       conflicts: plan.conflicts.filter(id=>!knownVariants?.has(id)),
       classified: [...new Map([...(previous?.active ? previous.classified ?? [] : []),
         ...plan.classified.filter(([id]) => !priorAdditions.has(id))])],
@@ -150,6 +164,7 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
             texts: [{ ...text, bankProvenance }] }).texts[0];
         })],
       tags: [...(previous?.active ? previous.tags : []), ...normalized.tags.filter(tag => addedTags.has(tag.id))] };
+    if (schema === r30JournalSchema) validateRatifiedJournal({ key: ratifiedJournalKey, value: journal });
     try {
       await workspace.saveCorpus(normalized, current.revision, { previous, journal,
         ...(snapshot && { expectedWorkspaceRevision: snapshot.workspaceRevision }) });
@@ -161,6 +176,7 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
 }
 
 export async function deactivateRatifiedSeed(workspace, historical) {
+  if (immutablePublicBank) throw Error('El banco PAU de R30 permanece activo.');
   const previous = await workspace.readRatifiedSeed();
   if (!previous?.active) return previous;
   const snapshot = await workspace.snapshot();
@@ -170,7 +186,8 @@ export async function deactivateRatifiedSeed(workspace, historical) {
   const historicalBooks = { placements: historical.notebooks.flatMap(book =>
     book.textIds.map(sourceId => ({ source: { sourceId } }))) };
   const rollback = rollbackLocalSeed(current.corpus, previous, [...editions, historicalBooks]);
-  const journal = { active: false, releaseSha256: previous.releaseSha256 };
+  const journal = { active: false, releaseSha256: previous.releaseSha256,
+    ...(previous.provenanceSchema === r30JournalSchema && { provenanceSchema: r30JournalSchema }) };
   await workspace.saveCorpus(rollback, current.revision, { previous, journal,
     expectedWorkspaceRevision: snapshot.workspaceRevision });
   return journal;
