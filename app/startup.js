@@ -8,6 +8,7 @@
   const help = document.getElementById('startup-recovery');
   const button = document.getElementById('app-update');
   const sw = navigator.serviceWorker;
+  const startupControls = [...document.querySelectorAll('[data-startup-control]')];
   let busy = false;
 
   function show(message, failed = false) {
@@ -150,6 +151,7 @@
   async function start() {
     busy = true;
     root.dataset.scriniumStartup = 'checking';
+    show('Abriendo Scrinium…');
     let item = null;
     try { item = await registration(); }
     catch { /* The current application may still work without SW support. */ }
@@ -181,6 +183,8 @@
       await import('./navigation.js');
       if (root.dataset.scriniumStartup === 'recovering') return;
       root.dataset.scriniumStartup = 'ready';
+      for (const control of startupControls) control.disabled = false;
+      document.querySelector('header')?.removeAttribute('aria-busy');
       if (status.textContent === 'Abriendo Scrinium…') show('');
       if (help) help.hidden = true;
     } catch (error) {

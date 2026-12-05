@@ -117,7 +117,11 @@ test('el banco conserva la búsqueda al cambiar de pestaña y permite guardar te
 
 test('las pestañas se pueden seleccionar mediante teclado y volver con el historial', async ({ page }) => {
   await page.goto(path);
-  await page.getByRole('tab', { name: 'Banco de textos' }).focus();
+  // The independent bootstrap intentionally delays interaction until the
+  // runtime is ready. Test the actual keyboard behavior once it is enabled.
+  const bankTab = page.getByRole('tab', { name: 'Banco de textos' });
+  await expect(bankTab).toBeEnabled();
+  await bankTab.focus();
   await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(/#cuadernos$/);
   await expect(page.getByRole('tab', { name: 'Cuadernos' })).toBeFocused();
@@ -276,12 +280,13 @@ test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se
   await expect(listing.locator(':scope > article')).toHaveCount(4);
   await expect(listing.locator('details[open]')).toHaveCount(0);
   const columns = () => listing.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length);
-  expect(await columns()).toBeGreaterThan(1);
+  await expect.poll(columns).toBeGreaterThan(1);
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await columns()).toBe(1);
+  await expect.poll(columns).toBe(1);
   expect(await bank.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize(viewport);
+  await expect.poll(columns).toBeGreaterThan(1);
 
   const cards = listing.locator('.atl-bank-card');
   const card = bank.getByRole('button', { name: 'Abrir ficha de «Cuatro»' });

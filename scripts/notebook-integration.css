@@ -753,9 +753,24 @@
   #editor .atl-bank .atl-bank-results-section > h4 { margin: 0 0 .45rem; }
 
   #editor .atl-bank .cuaderno-home-bank-list {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
     gap: .45rem;
     align-items: stretch;
+  }
+  /* Explicit tracks avoid WebKit collapsing percentage-based auto-fit tracks
+     while the embedded bank is being laid out after an asynchronous startup. */
+  @media (min-width: 760px) {
+    #editor .atl-bank .cuaderno-home-bank-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1100px) {
+    #editor .atl-bank .cuaderno-home-bank-list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 
   #editor .atl-bank .cuaderno-home-text {

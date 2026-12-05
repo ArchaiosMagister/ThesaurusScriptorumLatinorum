@@ -21,6 +21,7 @@ body {
   height: 100dvh;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 header {
   position: relative;
@@ -102,7 +103,7 @@ nav button {
   background: var(--paper);
   font: inherit;
 }
-.app-actions button:disabled { opacity: .6; }
+header :is(button, select):disabled { opacity: .6; cursor: wait; }
 #app-status:not([hidden]) {
   position: absolute;
   z-index: 2;
@@ -146,7 +147,7 @@ nav button[aria-selected="true"] {
   font-weight: 700;
 }
 nav button:focus-visible, .app-actions button:focus-visible, .app-theme select:focus-visible { outline: var(--atl-focus); outline-offset: 2px; }
-main, section { height: 100%; min-height: 0; }
+main, section { height: 100%; min-height: 0; min-width: 0; }
 main { background: var(--paper); }
 iframe { display: block; width: 100%; height: 100%; border: 0; }
 :root:is([data-theme="dark"], [data-theme="oled"]) {

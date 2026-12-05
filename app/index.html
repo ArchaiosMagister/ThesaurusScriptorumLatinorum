@@ -11,22 +11,22 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <header>
+  <header aria-busy="true">
     <h1 lang="la">Scrinium</h1>
     <div class="app-actions">
       <label class="app-theme" for="app-theme">Tema
-        <select id="app-theme">
+        <select id="app-theme" data-startup-control disabled>
           <option value="light">Claro</option>
           <option value="dark">Oscuro</option>
           <option value="oled">OLED</option>
         </select>
       </label>
-      <button type="button" id="app-academic">Listas académicas</button>
+      <button type="button" id="app-academic" data-startup-control disabled>Listas académicas</button>
       <button type="button" id="app-update">Actualizar</button>
-      <button type="button" id="app-backup">Copias de seguridad</button>
-      <button type="button" id="app-offline">Preparar sin conexión</button>
-      <button type="button" id="app-install">Instalar</button>
-      <button type="button" id="app-dropbox-sync" class="dropbox-primary">
+      <button type="button" id="app-backup" data-startup-control disabled>Copias de seguridad</button>
+      <button type="button" id="app-offline" data-startup-control disabled>Preparar sin conexión</button>
+      <button type="button" id="app-install" data-startup-control disabled>Instalar</button>
+      <button type="button" id="app-dropbox-sync" data-startup-control disabled class="dropbox-primary">
         <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
           <path d="M6 1.8 0 5.6l6 3.8 6-3.8-6-3.8Zm12 0-6 3.8 6 3.8 6-3.8-6-3.8ZM0 13.2 6 17l6-3.8-6-3.8-6 3.8Zm18-3.8-6 3.8 6 3.8 6-3.8-6-3.8ZM6 18.5l6 3.8 6-3.8-6-3.8-6 3.8Z"/>
         </svg>
@@ -35,9 +35,9 @@
       <span id="app-status" role="status" aria-live="polite" hidden></span>
     </div>
     <nav aria-label="Secciones" role="tablist">
-      <button type="button" role="tab" id="tab-banco" aria-selected="true" aria-controls="panel-cuaderno" data-section="banco">Banco de textos</button>
-      <button type="button" role="tab" id="tab-cuadernos" aria-selected="false" tabindex="-1" aria-controls="panel-cuaderno" data-section="cuadernos">Cuadernos</button>
-      <button type="button" role="tab" id="tab-examinator" aria-selected="false" tabindex="-1" aria-controls="panel-examinator" data-section="examinator">Examinator</button>
+      <button type="button" role="tab" id="tab-banco" data-startup-control disabled aria-selected="true" aria-controls="panel-cuaderno" data-section="banco">Banco de textos</button>
+      <button type="button" role="tab" id="tab-cuadernos" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-cuaderno" data-section="cuadernos">Cuadernos</button>
+      <button type="button" role="tab" id="tab-examinator" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-examinator" data-section="examinator">Examinator</button>
     </nav>
   </header>
   <main>
