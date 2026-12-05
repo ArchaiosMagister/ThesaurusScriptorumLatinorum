@@ -70,18 +70,59 @@ async function firstVisit(page, url) {
   await page.evaluate(async () => {
     await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
     await navigator.serviceWorker.ready;
-    localStorage.setItem('test-docente', 'conservar');
-    const cache = await caches.open('otra-aplicacion');
-    await cache.put(new URL('test', location.href), new Response('intacto'));
   });
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  // Populate and verify the unrelated origin cache after controller activation,
+  // not while WebKit is switching to the first controlled client.
+  await page.evaluate(async () => {
+    localStorage.setItem('test-docente', 'conservar');
+    const cache = await caches.open('otra-aplicacion');
+    const key = new URL('/OtraAplicacion/prueba', location.origin).href;
+    await cache.put(key, new Response('intacto', { headers: { 'Content-Type': 'text/plain' } }));
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open('scrinium-prueba-docente', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('cuadernos');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('cuadernos', 'readwrite');
+        tx.objectStore('cuadernos').put('cuaderno conservado', 'id');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  });
+  await assertPreserved(page);
 }
 
 async function assertPreserved(page) {
-  expect(await page.evaluate(async () => ({
-    data: localStorage.getItem('test-docente'),
-    other: await (await (await caches.open('otra-aplicacion')).match(new URL('test', location.href)))?.text()
-  }))).toEqual({ data: 'conservar', other: 'intacto' });
+  // Do not create a missing cache while checking it. Poll to accommodate the
+  // visibility of CacheStorage across WebKit document/process transitions.
+  await expect.poll(() => page.evaluate(async () => {
+    const key = new URL('/OtraAplicacion/prueba', location.origin).href;
+    const names = await caches.keys();
+    const cache = names.includes('otra-aplicacion') ? await caches.open('otra-aplicacion') : null;
+    const notebook = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('scrinium-prueba-docente');
+      open.onupgradeneeded = () => { open.transaction.abort(); resolve(null); };
+      open.onerror = () => resolve(null);
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains('cuadernos')) { db.close(); resolve(null); return; }
+        const read = db.transaction('cuadernos').objectStore('cuadernos').get('id');
+        read.onsuccess = () => { db.close(); resolve(read.result); };
+        read.onerror = () => { db.close(); reject(read.error); };
+      };
+    });
+    return {
+      data: localStorage.getItem('test-docente'),
+      notebook,
+      otherCacheExists: Boolean(cache),
+      other: await (await cache?.match(key))?.text()
+    };
+  }), { timeout: 5000 }).toEqual({
+    data: 'conservar', notebook: 'cuaderno conservado', otherCacheExists: true, other: 'intacto'
+  });
 }
 
 test('al reabrir tras un despliegue, activa la versión completa antes de iniciar la navegación', async ({ page }) => {
