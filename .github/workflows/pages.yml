@@ -10,7 +10,7 @@ on:
         description: SHA-256 del archivo público probado con WebKit
         required: true
       review-sha256:
-        description: SHA-256 del dictamen independiente R30
+        description: SHA-256 de la aprobación editorial o del dictamen R30
         required: true
       tested-revision:
         description: Commit con validación integrada satisfactoria

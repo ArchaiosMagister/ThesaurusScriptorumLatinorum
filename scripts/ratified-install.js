@@ -1,7 +1,7 @@
 import * as releaseConfig from './ratified-release-config.js';
 const { releaseSha256: bundledSha256 } = releaseConfig;
 import { WorkspaceRepository } from '../storage/workspace-repository.js';
-import { sha256, validateRatifiedPackage, r29ProjectionHashes, r30SealFormat } from './ratified-data.js';
+import { sha256, validateRatifiedPackage, r29ProjectionHashes, r30SealFormat, r30EditorialFormat } from './ratified-data.js';
 import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade, assertOfficialWitnesses, verifiedR29FactoryVariants } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
@@ -10,7 +10,7 @@ import { ratifiedJournalKey, r30JournalSchema, ratifiedJournalLimit, validateRat
 let load;
 const privateSha = r29ProjectionHashes.local;
 export const legacyAuditSha = '59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe';
-export const immutablePublicBank = releaseConfig.productionSeal?.format === r30SealFormat;
+export const immutablePublicBank = [r30SealFormat, r30EditorialFormat].includes(releaseConfig.productionSeal?.format);
 export const supportsHistoricalAudit = Boolean(releaseConfig.r29Scope) || immutablePublicBank;
 const privateCacheName = 'scrinium-private-audit-r29:' + new URL('../../../',import.meta.url).href;
 const auditRequest = digest => new Request(new URL('./local-audit-'+digest+'.json',import.meta.url));

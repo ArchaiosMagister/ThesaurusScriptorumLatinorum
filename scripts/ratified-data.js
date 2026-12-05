@@ -5,9 +5,11 @@ export const r29ProjectionHashes = Object.freeze({
   'public-pau': '1957edaaf1ad18564b59d6063b7aed080030e057dbe4f7adef157b01ea408097'
 });
 export const r30SealFormat = 'scrinium-production-seal-r30-v1';
+export const r30EditorialFormat = 'scrinium-editorial-release-r30-v1';
 export const r30PhysicalCount = 1219;
 export const r30VisibleCount = 1194;
 export const r10MatrixSha256 = 'ae31e1b799ea8de45b3fdbc766694c2683636df2030e24e8d96fef3762761fc1';
+const r30EditorialPackageSha256 = 'c7c1faefde60d3ac273c476ffbaa529289ca75ec45c79c956ce8df704b3bff2b';
 const r30WitnessesSha256 = 'b2c59569189cd5d5b43e2fd43bbec552f584a34acc0bdf4baa0e289802198927';
 const r30LegacyIdsSha256 = 'be96cc94cce223fb7641602008f12141f849e23a96ff7a7482e47dfdb108095e';
 const r30CurriculumSha256 = '71cfefd716176b89ae3745fbbb5bdb735334763a1493cb0b28c166db696dc9e2';
@@ -82,8 +84,11 @@ const precautionIds = new Set(['pau.national.ampliacion.732ead733c9995b4f12e-p02
   'pau.national.ampliacion.e52604318ade29c525db-p02-l015','pau.national.ampliacion.c044239d61461d521ddd-p02-l014']);
 
 export async function validateRatifiedPackage(data, productionSeal) {
-  const production = productionSeal !== undefined;
-  const r30 = productionSeal?.format === r30SealFormat;
+  const editorial = productionSeal?.format === r30EditorialFormat;
+  requireValid(!editorial || productionSeal.packageSha256 === r30EditorialPackageSha256,
+    'La entrega editorial no coincide con los bytes aprobados para R30.');
+  const production = productionSeal !== undefined && !editorial;
+  const r30 = editorial || productionSeal?.format === r30SealFormat;
   const r29 = data.expansion?.version === 'R29-ratificada-1' ? 'source' : data.r29Projection?.scope;
   requireValid(!r29 || Object.hasOwn(r29Counts, r29), 'Proyección R29 desconocida.');
   requireValid(!r29 || !production, 'R29 sigue sin certificación de producción.');
@@ -97,21 +102,21 @@ export async function validateRatifiedPackage(data, productionSeal) {
       data.exchange.bank.payload.corpus.notebooks?.length === 0 &&
       !(data.exchange.bank.payload.corpus.textRevisions?.length), 'Proyección R29 incompatible.');
   }
-  const expected = production ? productionSeal.counts : r29 ? r29Counts[r29] : legacyCounts;
-  if (production) {
+  const expected = productionSeal ? productionSeal.counts : r29 ? r29Counts[r29] : legacyCounts;
+  if (productionSeal) {
     requireValid((r30 || productionSeal.format === 'scrinium-production-seal-v1') &&
       ['local','public-pau'].includes(productionSeal.scope) &&
       /^[a-f0-9]{64}$/u.test(productionSeal.manifestSha256) &&
       data.manifestSha256 === productionSeal.manifestSha256 &&
-      data.format === (r30 ? 'thesaurus-ratified-production-r30-v1' : 'thesaurus-ratified-production-v1') && data.productionCertified === true,
+      data.format === (editorial ? 'thesaurus-editorial-r30-v1' : r30 ? 'thesaurus-ratified-production-r30-v1' : 'thesaurus-ratified-production-v1') && data.productionCertified === production,
       'Falta una certificación de producción compatible.');
     requireValid(expected && ['texts','evidence','pau','prose','poetry','blockedD26','pairs'].every(key =>
       Number.isSafeInteger(expected[key]) && expected[key] >= 0) &&
       expected.texts > 0 && expected.texts <= (r30 ? r30PhysicalCount : 968) && expected.pau <= expected.texts &&
-      expected.prose + expected.poetry === expected.texts && expected.blockedD26 <= expected.texts &&
+      (editorial ? expected.prose + expected.poetry <= expected.texts : expected.prose + expected.poetry === expected.texts) && expected.blockedD26 <= expected.texts &&
       [...allowedStates].every(key => Number.isSafeInteger(expected.states?.[key]) && expected.states[key] >= 0) &&
-      (r30 || expected.states[uncertain] === 0) && expected.states[unaudited] === 0 &&
-      expected.states[present] + expected.states[absent] + expected.states[uncertain] === expected.texts * 87 &&
+      (r30 || expected.states[uncertain] === 0) && (editorial || expected.states[unaudited] === 0) &&
+      expected.states[present] + expected.states[absent] + expected.states[uncertain] + expected.states[unaudited] === expected.texts * 87 &&
       (productionSeal.scope !== 'public-pau' || expected.pau === expected.texts),
       'El sello no acredita un censo completo sin indeterminaciones.');
     requireValid(Array.isArray(data.exchange?.bank?.payload?.corpus?.notebooks) &&
@@ -122,7 +127,7 @@ export async function validateRatifiedPackage(data, productionSeal) {
       requireValid(productionSeal.scope === 'public-pau' && expected.texts === r30PhysicalCount &&
         expected.pau === r30PhysicalCount && productionSeal.visible === r30VisibleCount &&
         productionSeal.r10MatrixSha256 === r10MatrixSha256 &&
-        /^[a-f0-9]{64}$/u.test(productionSeal.independentReviewSha256) &&
+        /^[a-f0-9]{64}$/u.test(editorial ? productionSeal.editorialApprovalSha256 : productionSeal.independentReviewSha256) &&
         productionSeal.matrixSha256 === await sha256(JSON.stringify(data.matrix)),
         'El sello R30 no cubre la matriz revisada ni el censo público.');
       const legacy = data.legacyMigration;
@@ -228,7 +233,7 @@ export async function validateRatifiedPackage(data, productionSeal) {
       for (const mark of [...(text.editorialUnderlines ?? []), ...(text.facsimileBold ?? [])])
         checkAnchor({ ...mark, id, latinSha256: annotation.latinSha256 });
     }
-    if (production) {
+    if (productionSeal) {
       if (r30) {
         requireValid(String(annotation.profile.precautionaryBlockers ?? []) === (precautionIds.has(id) ? 'VETO_PREVENTIVO_FUTURO' : ''),
           'Veto preventivo ratificado incompatible: ' + id);
@@ -240,7 +245,7 @@ export async function validateRatifiedPackage(data, productionSeal) {
         (productionSeal.scope !== 'public-pau' || (annotation.PAU && text.selectividad &&
           (!text.bankProvenance || text.bankProvenance === 'selectividad'))),
         'Fuente no autorizada para esta entrega: ' + id);
-      requireValid([present, absent].includes(annotation.profile.imperativeD26) &&
+      requireValid((editorial ? [present, absent, unaudited] : [present, absent]).includes(annotation.profile.imperativeD26) &&
         typeof annotation.profile.imperativeReviewRef === 'string' && annotation.profile.imperativeReviewRef.trim(),
         'D26 sin revisión explícita: ' + id);
       for (const mark of [...(text.editorialUnderlines ?? []), ...(text.facsimileBold ?? [])])

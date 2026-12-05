@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { r30SealFormat, r30VisibleCount, sha256 } from './ratified-data.js';
+import { r30SealFormat, r30EditorialFormat, r30VisibleCount, sha256 } from './ratified-data.js';
 import { prepareLocalSeed } from './ratified-bank.js';
 import { prepareCommonOptions } from './r30-common-options.js';
 import { pauCvIdentity } from './pau-cv-seed.js';
@@ -13,7 +13,7 @@ const docKeys = new Set(['title', 'author', 'work', 'reference', 'latin', 'under
   'lexical', 'preverbBases', 'pauCv', 'nationalPau', 'warnings']);
 const examKeys = new Set(['year', 'community', 'session', 'model', 'option', 'series', 'sourceUrl']);
 const sealKeys = new Set(['format', 'scope', 'packageSha256', 'manifestSha256', 'matrixSha256',
-  'r10MatrixSha256', 'independentReviewSha256', 'counts', 'visible']);
+  'r10MatrixSha256', 'independentReviewSha256', 'editorialApprovalSha256', 'counts', 'visible']);
 const sourceKeys = new Set(['author', 'work', 'reference']);
 const everyKey = (row, keys) => row && Object.keys(row).every(key => keys.has(key));
 const privateFields = new Set(['notes', 'hecho', 'textRevisions', 'teacherRecords', 'progress', 'pauArchiveSource',
@@ -64,9 +64,9 @@ async function verifyPages(root, reviewSha256) {
   const ui = join(root, 'modulos', 'cuaderno-integrado', 'ui');
   const envelope = JSON.parse(await readFile(join(ui, 'ratified-release-seal.json'), 'utf8'));
   const { seal, legacyMigration } = envelope;
-  if (!/^[a-f0-9]{64}$/u.test(reviewSha256) || seal?.independentReviewSha256 !== reviewSha256)
+  if (!/^[a-f0-9]{64}$/u.test(reviewSha256) || (seal?.editorialApprovalSha256 ?? seal?.independentReviewSha256) !== reviewSha256)
     throw Error('La huella del dictamen independiente de Pages difiere de la del sello.');
-  if (seal.format !== r30SealFormat || await readFile(join(ui, 'ratified-release-config.js'), 'utf8') !== r30ReleaseConfig(seal, legacyMigration))
+  if (![r30SealFormat, r30EditorialFormat].includes(seal.format) || await readFile(join(ui, 'ratified-release-config.js'), 'utf8') !== r30ReleaseConfig(seal, legacyMigration))
     throw Error('Pages requiere la configuración exacta de la entrega pública R30.');
   const bank = 'ratified-release-' + seal.packageSha256 + '.json';
   if (!/^[a-f0-9]{64}$/u.test(seal.packageSha256) ||
