@@ -96,3 +96,26 @@ test('Dropbox distingue un censo docente anterior compatible de otro banco', () 
   const inactive={meta:[[ratifiedJournalKey,metaRow({active:false,releaseSha256:current.releaseSha256,provenanceSchema:3})]]};
   assert.deepEqual(restorePauJournal(inactive,local),local);
 });
+
+ 
+test('Dropbox admite diarios históricos R16 y R29 reconocidos conservando íntegro el banco docente', () => {
+  const installed = {...journal(3), teachingBank:true};
+  const local = {meta:[[ratifiedJournalKey,metaRow(installed)]]};
+  const cases = [
+    { ...journal(2, 1), releaseSha256:'59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe' },
+    { ...journal(4, 2), releaseSha256:'1957edaaf1ad18564b59d6063b7aed080030e057dbe4f7adef157b01ea408097' },
+    { ...journal(4, 2), releaseSha256:'e1ea4b91770d416377c7c3bd98e4a812ef35481e54941ccf9288d06f530a3275' },
+    { ...journal(2, 2), releaseSha256:'4'.repeat(64) }
+  ];
+  for (const prior of cases) {
+    assert.doesNotThrow(() => validate(prior));
+    const incoming = {meta:[[ratifiedJournalKey,metaRow(prior)]]};
+    assert.equal(keepsInstalledTeachingJournal(incoming,local),true);
+    assert.deepEqual(restorePauJournal(incoming,local),local);
+    assert.deepEqual(restorePauJournal(incoming,restorePauJournal(incoming,local)),local);
+    assert.deepEqual(incoming.meta[0][1].value,prior);
+  }
+  const unknown = {...journal(4,2),releaseSha256:'5'.repeat(64)};
+  assert.equal(keepsInstalledTeachingJournal({meta:[[ratifiedJournalKey,metaRow(unknown)]]},local),false);
+  assert.throws(()=>restorePauJournal({meta:[[ratifiedJournalKey,metaRow(unknown)]]},local),/Incorpora primero/);
+});

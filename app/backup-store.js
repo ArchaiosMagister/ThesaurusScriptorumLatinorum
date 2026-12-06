@@ -696,7 +696,15 @@ export function syncTargetRows(data, before) {
   if (keepJournal) validateRatifiedJournal(localJournalRow);
   if (localJournal && !keepJournal && (!remoteJournal || remoteJournal.releaseSha256 !== localJournal.releaseSha256 ||
       (localJournal.active && !remoteJournal.active))) {
-    throw Error('La copia de Dropbox no conserva el registro de migración del banco ratificado local. No se ha sustituido el espacio.');
+    // The short digests and schema numbers identify the versions without
+    // disclosing any teacher text or Dropbox credentials.
+    const version = journal => !journal ? 'sin diario' :
+      'esquema ' + (journal.provenanceSchema ?? 1) + ', ' +
+      (journal.teachingBank ? 'docente' : 'histórico') + ', ' + journal.releaseSha256.slice(0,12) +
+      (journal.active ? '' : ', inactivo');
+    throw Error('La copia de Dropbox tiene un registro de migración incompatible. Local: ' +
+      version(localJournal) + '; Dropbox: ' + version(remoteJournal) +
+      '. No se ha sustituido el espacio. Comprueba que Scrinium está actualizado en ambos dispositivos.');
   }
   const exams = new Map(before[archiveName].exams);
   const combined = new Map(data.usages.map(([id, row]) => {
