@@ -2,7 +2,8 @@ const shell = ATL_SHELL;
 const files = ATL_FILES;
 const digests = ATL_DIGESTS;
 const prefix = 'atl-app:' + self.registration.scope + ':';
-const cacheName = prefix + ATL_REVISION;
+const revision = ATL_REVISION;
+const cacheName = prefix + revision;
 const marker = new URL('./offline-disponible', self.registration.scope).href;
 const urls = new Set([...shell, ...files].map(path => new URL(path, self.registration.scope).href));
 const assetUrl = path => new URL(path, self.registration.scope).href;
@@ -112,6 +113,10 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('message', event => {
+  if (event.data === 'revision') {
+    event.ports[0]?.postMessage({ revision });
+    return;
+  }
   if (event.data === 'activate') {
     event.waitUntil((async () => {
       // An explicit activation changes the controller of all clients. Do not

@@ -39,10 +39,14 @@ async function build(root, version) {
   for (const name of ['index.html', 'recuperar.html', 'startup.js'])
     await writeFile(join(root, name), await readFile(new URL('../app/' + name, import.meta.url)));
   for (const name of shell) await writeFile(join(root, name), name.endsWith('.webmanifest') ? '{}' : '');
+  for (const name of ['pwa.js', 'dropbox-plan.js'])
+    await writeFile(join(root, name), await readFile(new URL('../app/' + name, import.meta.url)));
   await mkdir(dirname(join(root, dependency)), { recursive: true });
   await writeFile(join(root, dependency), 'export const version = ' + JSON.stringify(version) + ';');
   await writeFile(join(root, 'navigation.js'), [
     "import { version } from './" + dependency + "';",
+    "import { updateApplication } from './pwa.js';",
+    "document.getElementById('app-update').addEventListener('click', async () => { const status = document.getElementById('app-status'); const show = message => { status.hidden = false; status.textContent = message; }; try { show(await updateApplication(async () => {}, show)); } catch (error) { show(error.message); } });",
     "if (document.documentElement.dataset.scriniumStartup === 'recovering') throw Error('recovery');",
     "document.documentElement.dataset.testVersion = version;",
     "document.getElementById('tab-banco').addEventListener('click', () => { document.documentElement.dataset.clicked = 'yes'; });",
@@ -195,6 +199,24 @@ test('la página independiente recupera una instalación sin borrar el espacio d
     server.deploy();
     await page.goto(url + 'recuperar.html');
     await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 45000 });
+    await assertPreserved(page, browserName);
+  });
+});
+
+test('un solo clic actualiza una ventana abierta y confirma la revisión publicada', async ({ page, browserName }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url, browserName);
+    const old = await page.evaluate(async () => (await (await fetch('./version.json', {cache:'no-store'})).json()).revision);
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(page.locator('#app-status')).toContainText('versión ' + old.slice(0,10));
+    server.deploy();
+    page.on('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 45000 });
+    const current = await page.evaluate(async () => (await (await fetch('./version.json', {cache:'no-store'})).json()).revision);
+    expect(current).not.toBe(old);
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(page.locator('#app-status')).toContainText('versión ' + current.slice(0,10));
     await assertPreserved(page, browserName);
   });
 });

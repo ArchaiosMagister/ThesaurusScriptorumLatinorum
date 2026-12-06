@@ -72,6 +72,9 @@ export async function buildRootWorker(root) {
     digests[path] = createHash('sha256').update(bytes).digest('hex');
   }
   const revision = createHash('sha256').update(template).update(JSON.stringify(digests)).digest('hex').slice(0, 20);
+  // Intentionally outside the cached shell: this lightweight endpoint reports
+  // the deployed build, not the revision kept by a previously installed PWA.
+  await writeFile(join(root, 'version.json'), JSON.stringify({ revision }) + '\n');
   await writeFile(join(root, 'sw.js'), template
     .replace('ATL_SHELL', JSON.stringify(shell))
     .replace('ATL_FILES', JSON.stringify(files))
