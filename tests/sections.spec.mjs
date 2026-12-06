@@ -1112,6 +1112,9 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
   let offline = false;
   let updated = false;
   let expensiveRequests = 0;
+  // Simulate a distinct deployed revision without changing any academic
+  // resource bytes. Keep the online version endpoint and worker in agreement.
+  const nextRevision = revision => (revision[0] === '0' ? '1' : '0') + revision.slice(1);
   const server = createServer(async (request, response) => {
     if (request.url?.endsWith('/modulos/examinator/js/datos.js')) {
       expensiveRequests++;
@@ -1126,8 +1129,14 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
       const result = await fetch(new URL(request.url, source));
       response.writeHead(result.status, { 'Content-Type': result.headers.get('Content-Type') || 'text/plain' });
       if (updated && request.url === path + 'sw.js') {
-        const worker = (await result.text()).replace(/(const cacheName = prefix \+ "[a-f\d]+")/, '$1 + ":prueba"');
+        const original = await result.text();
+        const worker = original.replace(/(const revision = ")([a-f0-9]{20})(")/,
+          (_, start, revision, end) => start + nextRevision(revision) + end);
+        if (worker === original) throw Error('No se pudo simular una revisión nueva del Service Worker.');
         response.end(worker);
+      } else if (updated && new URL(request.url, source).pathname === path + 'version.json') {
+        const version = await result.json();
+        response.end(JSON.stringify({ revision: nextRevision(version.revision) }));
       } else {
         response.end(Buffer.from(await result.arrayBuffer()));
       }
@@ -1183,15 +1192,17 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
     await exam.locator('[data-k="titulo"]').fill('Conservado al actualizar');
     offline = false;
     updated = true;
-    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
-    await expect.poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting)),
-      { timeout: 45000 }).toBe(true);
-    expect(expensiveRequests).toBe(firstDownload);
+    // The new updater follows the install event and activates from this
+    // single click. Accept its confirmation before the worker becomes ready.
     page.once('dialog', prompt => prompt.accept());
-    const reload = page.waitForEvent('load');
+    const reload = page.waitForEvent('load', { timeout: 45000 });
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
     await reload;
     await expect(exam.locator('[data-k="titulo"]')).toHaveValue('Conservado al actualizar');
+    expect(expensiveRequests).toBe(firstDownload);
+    const deployed = await page.evaluate(async () => (await (await fetch('./version.json', { cache: 'no-store' })).json()).revision);
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(page.locator('#app-status')).toHaveText('Scrinium actualizado · versión ' + deployed.slice(0, 10) + '.');
   } finally {
     server.close();
     server.closeAllConnections();
