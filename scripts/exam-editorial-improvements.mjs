@@ -32,6 +32,20 @@ export function editorialEditor(source) {
 // No se inventan preguntas ni puntuaciones; una selección explícita permite añadir sintaxis.
 export function editorialQuestions(S, E) {
   const syntax = E.syntaxText(S);
+  if (S.textoB) {
+    const questions = S.atlNationalPau ? [
+      'Traducción de uno de los dos textos.',
+      'Análisis sintáctico de la oración correspondiente al texto traducido.',
+      'Análisis morfológico de las palabras subrayadas en el texto traducido.',
+      ...(E.q4(S).length ? ['Léxico.'] : [])
+    ] : [
+      'Traducción de uno de los dos textos. (4p.)',
+      'Análisis sintáctico de la oración correspondiente al texto traducido. (1p.)',
+      'Análisis morfológico de las palabras subrayadas en el texto traducido. (1p.)',
+      E.questions[3]
+    ];
+    return S.documento === 'repaso' ? questions.map(q => q.replace(/\s*\(\d+p\.\)/g, '')) : questions;
+  }
   const syntaxLabel = 'Análisis sintáctico de la siguiente oración del texto traducido.';
   if (S.atlNationalPau) return [
     'Traducción del texto.',

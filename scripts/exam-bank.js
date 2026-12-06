@@ -17,6 +17,7 @@ import { academicYear, examPassages, teacherKey, teacherRecordsOf } from '../../
 import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
+const editPassage = () => exam.editPassage();
 exam.atlExportBibliography = exportBibliography;
 let reviewing = false;
 const unreviewed = new Map();
@@ -122,20 +123,23 @@ window.atlUseBankText = async (text, options) => {
   const current = exam.S;
   if (isPauModel(text)) throw Error('Los modelos orientativos no pertenecen al banco oficial.');
   if (!current) throw Error('Examinator aún no está preparado.');
-  if (!(await confirmUses([text], current, options))) return false;
-  if (current.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return false;
-  if (exam.S !== current) return false;
+  const passage = editPassage();
+  const canApply = () => editPassage() === passage && (options?.canApply?.() ?? true);
+  if (!(await confirmUses([text], current, { ...options, canApply }))) return false;
+  if (passage.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return false;
+  if (exam.S !== current || !canApply()) return false;
   exam.setTextFromLibrary(sourceData(structuredClone(text)));
   return true;
 };
 
 async function refreshFromBank() {
-  const current = exam.S;
+  const owner = exam.S;
+  const current = editPassage();
   const link = current.atlBankSource;
   if (typeof link?.id !== 'string' || !link.id) return;
   const original = [current.texto, current.refAutor, current.refObra, current.refCita];
   const corpus = await loadBank();
-  if (exam.S !== current || current.atlBankSource !== link ||
+  if (editPassage() !== current || current.atlBankSource !== link ||
       [current.texto, current.refAutor, current.refObra, current.refCita].some((value, index) => value !== original[index])) {
     throw new Error('El examen cambió mientras se consultaba la ficha. Vuelve a intentarlo.');
   }
@@ -151,8 +155,8 @@ async function refreshFromBank() {
     ? '¿Copiar la referencia actual del banco?'
     : '¿Copiar el latín y la referencia del banco? El latín se volverá a analizar. Revisa el vocabulario y los subrayados después del cambio.';
   if (!window.confirm(question)) return;
-  if (data.text !== current.texto && !await confirmUses([text], current)) return;
-  if (exam.S !== current || current.atlBankSource !== link || current.texto !== original[0]) return;
+  if (data.text !== current.texto && !await confirmUses([text], owner, { canApply: () => editPassage() === current })) return;
+  if (editPassage() !== current || current.atlBankSource !== link || current.texto !== original[0]) return;
   exam.refreshFromBank(data);
   exam.toast('Copia actualizada desde el banco.');
 }
@@ -199,8 +203,9 @@ async function inspectUses(texts, current, { excludeId = current?.atlArchiveId, 
 exam.atlReviewImportedExam = (loaded, current) => confirmUses(
   examPassages(loaded).map(item => ({ latin: item.latin, id: item.sourceId })), current, { excludeId: loaded.atlArchiveId, reopening: true });
 exam.atlReviewLibraryUse = async (passage, apply) => {
+  const target = editPassage();
   if (await confirmUses([{ latin: passage.text }], exam.S, {
-    canApply: () => !document.getElementById('lib').classList.contains('hidden'),
+    canApply: () => editPassage() === target && !document.getElementById('lib').classList.contains('hidden'),
     closePicker: () => document.querySelector('#lib [data-act="close"]')?.click()
   })) apply();
 };
@@ -235,7 +240,7 @@ async function reviewManual(field, value, original = field.value, alreadyEdited 
     if (alreadyEdited && canApply() && exam.S === current) applyManual(field, original);
     return;
   }
-  detachManualSource(field, current, original, value);
+  detachManualSource(field, editPassage(), original, value);
   if (expected === value) { beforeEdit.set(field, value); unreviewed.delete(field); }
   else applyManual(field, value);
 }
@@ -329,16 +334,16 @@ document.addEventListener('click', async event => {
         }
         row.append(excerpt);
         row.addEventListener('click', async () => {
-          const current = exam.S;
+          const current = exam.S, passage = editPassage();
           const useText = () => {
-            if (exam.S !== current) throw new Error('El examen activo cambió. Abre de nuevo el banco.');
-            if (exam.S.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return;
+            if (exam.S !== current || editPassage() !== passage) throw new Error('El examen activo cambió. Abre de nuevo el banco.');
+            if (passage.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return;
             exam.setTextFromLibrary(sourceData(text));
             picker.close();
           };
           row.disabled = true;
           try {
-            if (await confirmUses([text], current, { canApply: () => row.isConnected,
+            if (await confirmUses([text], current, { canApply: () => row.isConnected && editPassage() === passage,
               closePicker: picker.close, aliases: groups.membersById.get(text.id) ?? [] })) useText();
           } catch (error) {
             exam.toast(error.message, 6500);

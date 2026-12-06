@@ -118,7 +118,7 @@ export function examAcademic(field, exam, literature, callbacks, range, point, r
       }
     }
 
-    if (!exam.atlPauLexical) {
+    if (!callbacks.alternative && !exam.atlPauLexical) {
       if (exact) {
         const evolution = F.evolCandidates(exam).find(item => matches(item.w));
         const usedLabels = new Set(exam.evol.map(item => item?.g));

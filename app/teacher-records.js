@@ -35,7 +35,7 @@ const date = value => bounded(value, 10) && /^\d{4}-\d{2}-\d{2}$/u.test(value) &
 const passage = row => bounded(row?.latin, 250000) && Boolean(row.latin.trim()) &&
   (row.sourceId === undefined || bounded(row.sourceId, 400)) &&
   (row.sourceVersion === undefined || bounded(row.sourceVersion, 100)) &&
-  (row.position === undefined || row.position === 'Literatura' || Number.isSafeInteger(row.position));
+  (row.position === undefined || ['Texto A', 'Texto B', 'Literatura'].includes(row.position) || Number.isSafeInteger(row.position));
 const snapshot = row => Array.isArray(row.passages) && row.passages.length <= 2048 && row.passages.every(passage);
 export const searchFields = {
   query: '', author: 'all', sort: 'author-asc', difficulty: '', work: '', reference: '', origin: '', course: '',
@@ -111,9 +111,12 @@ export function notebookPassages(edition) {
 }
 export function examPassages(exam) {
   return [
-    ...(exam.texto?.trim() ? [{ latin: exam.texto,
-      ...(exam.atlBankSource?.id && { sourceId: exam.atlBankSource.id }),
-      ...(exam.atlBankSource?.updatedAt && { sourceVersion: exam.atlBankSource.updatedAt }) }] : []),
+    ...[exam, exam.textoB].flatMap((passage, index) => passage?.texto?.trim() ? [{
+      latin: passage.texto,
+      ...(exam.textoB && { position: index ? 'Texto B' : 'Texto A' }),
+      ...(passage.atlBankSource?.id && { sourceId: passage.atlBankSource.id }),
+      ...(passage.atlBankSource?.updatedAt && { sourceVersion: passage.atlBankSource.updatedAt })
+    }] : []),
     ...(exam.literatura?.texto?.trim() ? [{ latin: exam.literatura.texto, position: 'Literatura' }] : [])
   ];
 }
