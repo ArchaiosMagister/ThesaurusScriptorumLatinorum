@@ -29,7 +29,12 @@
   async function registration() {
     if (!sw || (location.hostname === '127.0.0.1' && base.pathname.startsWith('/ThesaurusLocal/'))) return null;
     const item = await bounded(sw.getRegistration(base.href), 3000, 'No se pudo consultar la actualización.');
-    return item?.scope === base.href ? item : null;
+    if (item?.scope !== base.href) return null;
+    const script = new URL('sw.js', base);
+    if (item.updateViaCache !== 'none' ||
+        [item.active, item.waiting, item.installing].filter(Boolean).some(worker => worker.scriptURL !== script.href))
+      return bounded(sw.register(script, { updateViaCache: 'none' }), 12000, 'No se pudo renovar el registro de Scrinium.');
+    return item;
   }
 
   function waitForInstallation(worker, ms) {
@@ -60,8 +65,12 @@
         if (manual && !item.waiting && !item.installing) throw error;
       }
     }
-    if (!item.waiting && item.installing)
-      await waitForInstallation(item.installing, manual ? 30000 : 8000);
+    if (!item.waiting && item.installing) {
+      const installing = item.installing;
+      await waitForInstallation(installing, manual ? 90000 : 8000);
+      if (manual && !item.waiting && installing.state === 'redundant')
+        throw Error('No se pudo instalar la nueva versión. Tus datos se conservan; vuelve a comprobar la actualización.');
+    }
     return item.waiting;
   }
 

@@ -25,8 +25,14 @@ export async function startApplicationWorker() {
       const scopes = new Set(legacy.map(path => new URL(path, base).href));
       const registrations = await worker.getRegistrations();
       await Promise.all(registrations.filter(item => scopes.has(item.scope)).map(item => item.unregister()));
-      return registrations.find(item => item.scope === base.href) ??
-        await worker.register(new URL('sw.js', base), { updateViaCache: 'none' });
+      const existing = registrations.find(item => item.scope === base.href);
+      const script = new URL('sw.js', base);
+      // Old installations may retain the browser's original cache policy or
+      // an obsolete script URL. Re-register only this scope; never clear data.
+      if (existing?.updateViaCache === 'none' &&
+          [existing.active, existing.waiting, existing.installing].filter(Boolean)
+            .every(item => item.scriptURL === script.href)) return existing;
+      return worker.register(script, { updateViaCache: 'none' });
     })();
     registrationRequest = Promise.race([pending, new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error('El registro del modo sin conexión ha tardado demasiado. Vuelve a intentarlo.')), 12000);
@@ -89,7 +95,68 @@ export async function installApplication() {
   return (await prompt.userChoice).outcome === 'accepted' ? 'Instalación iniciada.' : 'Instalación cancelada.';
 }
 
-export async function updateApplication(prepareReload) {
+// registration.update() need not wait for the install event (including the
+// verified offline pack). A single click must follow the actual worker state.
+export function waitForWorkerInstallation(worker, limit = 90000) {
+  if (!worker || ['installed', 'activated', 'redundant'].includes(worker.state))
+    return Promise.resolve(worker?.state);
+  return new Promise(resolve => {
+    const timeout = setTimeout(finish, limit);
+    function finish() {
+      clearTimeout(timeout);
+      worker.removeEventListener('statechange', changed);
+      resolve(worker.state);
+    }
+    function changed() {
+      if (['installed', 'activated', 'redundant'].includes(worker.state)) finish();
+    }
+    worker.addEventListener('statechange', changed);
+    changed();
+  });
+}
+
+function runningRevision(worker, limit = 3000) {
+  if (!worker) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const timeout = setTimeout(() => finish(null), limit);
+    function finish(value) {
+      clearTimeout(timeout);
+      channel.port1.close();
+      channel.port2.close();
+      resolve(value);
+    }
+    channel.port1.onmessage = ({ data }) => finish(/^[a-f0-9]{20}$/.test(data?.revision ?? '') ? data.revision : null);
+    channel.port1.onmessageerror = () => finish(null);
+    try { worker.postMessage('revision', [channel.port2]); }
+    catch { finish(null); }
+  });
+}
+
+async function confirmPublishedRevision() {
+  let onlineRevision;
+  const abort = new AbortController();
+  const timeout = setTimeout(() => abort.abort(), 12000);
+  try {
+    const url = new URL('version.json', base);
+    url.searchParams.set('check', String(Date.now()));
+    const response = await fetch(url, { cache: 'no-store', signal: abort.signal });
+    if (response.ok) onlineRevision = (await response.json()).revision;
+  } catch { /* Without a network answer we cannot certify the current release. */ }
+  finally { clearTimeout(timeout); }
+  const localRevision = await runningRevision(navigator.serviceWorker.controller);
+  if (!/^[a-f0-9]{20}$/.test(onlineRevision ?? ''))
+    return 'No se ha podido comprobar la versión publicada. Tus datos se conservan.';
+  if (localRevision !== onlineRevision)
+    return 'La versión publicada (' + onlineRevision.slice(0, 10) + ') aún no está activa en esta ventana' +
+      (localRevision ? ' (' + localRevision.slice(0, 10) + ')' : '') +
+      '. Cierra las demás ventanas de Scrinium y vuelve a comprobar la actualización.';
+  return 'Scrinium actualizado · versión ' + localRevision.slice(0, 10) + '.';
+}
+
+export async function updateApplication(prepareReload, report = () => {}) {
+  const initialController = navigator.serviceWorker?.controller;
+  if (navigator.onLine === false) throw Error('Conéctate a internet para comprobar la actualización.');
   let timer;
   try {
     await Promise.race([(async () => {
@@ -100,8 +167,23 @@ export async function updateApplication(prepareReload) {
       timer = setTimeout(() => reject(new Error('No se pudo comprobar la actualización. Vuelve a intentarlo.')), 12000);
     })]);
   } finally { clearTimeout(timer); }
+  if (!registration.waiting && registration.installing) {
+    report('Preparando la nueva versión de Scrinium…');
+    const state = await waitForWorkerInstallation(registration.installing);
+    if (!registration.waiting && state === 'redundant')
+      throw Error('La nueva versión no ha podido instalarse. Se conserva la versión anterior; vuelve a pulsar Actualizar.');
+    if (!registration.waiting && registration.installing)
+      return 'La nueva versión sigue descargándose. No se han borrado tus datos.';
+  }
   if (!registration.waiting) {
-    return registration.installing ? 'La actualización se está preparando. Vuelve a pulsar Actualizar.' : 'La aplicación está actualizada.';
+    // Another client can activate the new worker while this action waits.
+    if (initialController && navigator.serviceWorker.controller !== initialController)
+      return withWorkspaceLock(async () => {
+        await prepareReload();
+        location.reload();
+        return 'Recargando Scrinium…';
+      });
+    return confirmPublishedRevision();
   }
   if (!window.confirm('¿Aplicar la actualización y recargar la aplicación?')) return 'Actualización pendiente.';
   const activate = async () => {
@@ -112,7 +194,10 @@ export async function updateApplication(prepareReload) {
       for (const [root] of states) root.inert = true;
       await prepareReload();
       const waiting = registration.waiting;
-      if (!waiting) return 'La actualización ya se ha aplicado. Puedes recargar.';
+      if (!waiting) {
+        location.reload();
+        return 'Recargando Scrinium…';
+      }
       const channel = new MessageChannel();
       // Keep the write lock until the controller changes or activation is refused.
       return await new Promise((resolve, reject) => {

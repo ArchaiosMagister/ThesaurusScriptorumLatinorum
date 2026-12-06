@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // request helper in Node without pretending to execute a browser.
 const old = globalThis.addEventListener;
 globalThis.addEventListener = () => {};
-const { requestOfflinePreparation, startApplicationWorker, prepareOffline } = await import('../app/pwa.js');
+const { requestOfflinePreparation, startApplicationWorker, prepareOffline, waitForWorkerInstallation } = await import('../app/pwa.js');
 if (old === undefined) delete globalThis.addEventListener; else globalThis.addEventListener = old;
 
 test('la espera del primer Service Worker también tiene límite y no envía una petición tardía', async () => {
@@ -59,4 +59,20 @@ test('el primer clic sin conexión espera el registro que está iniciando la nav
     if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
     else delete globalThis.navigator;
   }
+});
+
+test('una actualización en instalación espera la activación o detecta un fallo real', async () => {
+  const worker = new EventTarget();
+  worker.state = 'installing';
+  const installed = waitForWorkerInstallation(worker, 1000);
+  worker.state = 'installed';
+  worker.dispatchEvent(new Event('statechange'));
+  assert.equal(await installed, 'installed');
+  worker.state = 'installing';
+  const failed = waitForWorkerInstallation(worker, 1000);
+  worker.state = 'redundant';
+  worker.dispatchEvent(new Event('statechange'));
+  assert.equal(await failed, 'redundant');
+  worker.state = 'installing';
+  assert.equal(await waitForWorkerInstallation(worker, 10), 'installing');
 });

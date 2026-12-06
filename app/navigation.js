@@ -116,7 +116,7 @@ function headerAction(button, pending, run) {
   });
 }
 
-headerAction(update, 'Comprobando actualizaciones…', () => updateApplication(prepareReload));
+headerAction(update, 'Comprobando actualizaciones…', () => updateApplication(prepareReload, setStatus));
 headerAction(document.getElementById('app-install'), '', installApplication);
 headerAction(document.getElementById('app-offline'), 'Descargando recursos de las tres pestañas…', async () => {
   const summary = await prepareOffline();
