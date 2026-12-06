@@ -92,9 +92,12 @@ export function attachLatinReadingCards(root, analyze, underline = null, interac
 }
 
 export function integrateExamContextCard(source) {
-  return patches(source, [
-    ["  function tokenAt(tokens, hit) {", `  async function tokensForSelection(field, latin, range, literature) {
-    const exam = M.S;
+  const prepared = source.replaceAll("(hit.literature ? 'literatura' : 'texto') + ':' +",
+    "(hit.literature ? 'literatura' : hit.paragraph.dataset.textOption || 'texto') + ':' +");
+  return patches(prepared, [
+    ["  function tokenAt(tokens, hit) {", `  const passageFor = field => field.dataset.textOption === 'B' ? M.S.textoB : M.S;
+  async function tokensForSelection(field, latin, range, literature) {
+    const exam = passageFor(field);
     const raw = literature ? exam.literatura?.texto : exam.texto;
     const tokens = !literature && raw === exam.textAnalyzed ? exam.tokens : await analyzed(raw);
     if (field instanceof HTMLTextAreaElement)
@@ -108,8 +111,12 @@ export function integrateExamContextCard(source) {
       "  function render(card, token, hit, append) {\n    if (!append) card.querySelector('.ex-latin-card-body')?.remove();"],
     ["    const body = node('div', 'ex-latin-card-body');",
       "    const body = node('div', 'ex-latin-card-body');\n    if (append && token) body.append(node('strong', '', token.w));"],
+    ["    const source = hit.literature ? exam.literatura?.texto : exam.texto;",
+      "    const passage = passageFor(hit.paragraph);\n    const source = hit.literature ? exam.literatura?.texto : passage?.texto;"],
+    ["source !== (hit.literature ? exam.literatura?.texto : exam.texto)",
+      "source !== (hit.literature ? exam.literatura?.texto : passageFor(hit.paragraph)?.texto)"],
     ["      const token = await tokenFor(hit, exam);", `      let tokens = hit.manual ? await tokensForSelection(hit.paragraph, hit.latin, hit, hit.literature) :
-        [await tokenFor(hit, exam)];
+        [await tokenFor(hit, passage)];
       if (hit.manual && !tokens.length && hit.word.trim() !== hit.latin.trim()) tokens = await analyzed(hit.word);`],
     ["          !sheet.contains(hit.paragraph) || hit.paragraph.textContent !== hit.latin ||",
       "          !hit.paragraph.isConnected || (hit.paragraph.value ?? hit.paragraph.textContent) !== hit.latin ||"],

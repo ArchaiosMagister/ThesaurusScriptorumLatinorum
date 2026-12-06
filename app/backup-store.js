@@ -132,8 +132,12 @@ async function sha256(data) {
   return [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function desktopExam(value) {
+function desktopExam(value, allowOptionB = true) {
   if (!value || typeof value.texto !== 'string') throw new Error('Examen inválido en la copia.');
+  if (value.textoB !== undefined) {
+    if (!allowOptionB) throw new Error('Texto B inválido en la copia.');
+    desktopExam(value.textoB, false);
+  }
   for (const key of ['tokens', 'vocabItems', 'subr', 'prev', 'evol', 'pref', 'latin']) {
     if (value[key] !== undefined && !Array.isArray(value[key])) throw new Error('Apartado de examen inválido: ' + key);
   }
@@ -550,15 +554,22 @@ export async function restoreBackup(payload, preview) {
 const archiveName = 'atl-v1:exam-archive';
 const syncNames = [corpusName, workspaceName, archiveName];
 
-function examUsage(row) {
-  const { texto, atlBankSource, literatura } = row.usage ?? row.snapshot;
+function examPassageUsage({ texto, atlBankSource }) {
   return {
     texto,
     ...(typeof atlBankSource?.id === 'string' && { atlBankSource: {
       id: atlBankSource.id,
       ...(typeof atlBankSource.updatedAt === 'string' && { updatedAt: atlBankSource.updatedAt })
-    } }),
-    ...(typeof literatura?.texto === 'string' && { literatura: { texto: literatura.texto } })
+    } })
+  };
+}
+
+function examUsage(row) {
+  const snapshot = row.usage ?? row.snapshot;
+  return {
+    ...examPassageUsage(snapshot),
+    ...(typeof snapshot.textoB?.texto === 'string' && { textoB: examPassageUsage(snapshot.textoB) }),
+    ...(typeof snapshot.literatura?.texto === 'string' && { literatura: { texto: snapshot.literatura.texto } })
   };
 }
 

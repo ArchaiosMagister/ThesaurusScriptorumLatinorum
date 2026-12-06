@@ -1,3 +1,4 @@
+import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
 import { isPauModel } from '../app/pau-corpus-policy.js';
 import { editorialEditor, editorialRender, editorialMotor, editorialVocabulary } from './exam-editorial-improvements.mjs';
@@ -876,10 +877,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("const S = M.S, box = $('#editor .q4'); if (!box) return;",
         "const S = M.S, box = $('#editor .q4'); if (!box) return;\n    const editor = $('#editor'), scrollTop = editor.scrollTop;")
       .replace("    $$('select[data-q=prevn]', box).forEach", match => "    editor.scrollTop = scrollTop;\n" + match);
-    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), editorialEditor(integrateContextExam(
+    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), optionEditor(editorialEditor(integrateContextExam(
       requiredPatch(editor, "    const saved = M.store.set('current', M.S);",
         "    if (M.atlReusePending?.()) return false;\n    const saved = M.store.set('current', M.S);",
-        'Guardado automático pendiente de revisar'))));
+        'Guardado automático pendiente de revisar')))));
     const renderFile = join(directory, 'js', 'render.js');
     const rendering = integrateExamContextRender((await readFile(renderFile, 'utf8')).replace(
       ' }))\n      .sort((a, b) => coll.compare(a.txt, b.txt));', ' }));'));
@@ -905,7 +906,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("k === 3 ? \`<ol", "(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ? \`<ol")
       .replace('const last = k === 3;', 'const last = k === (S.atlNationalPau ? E.q4(S).length - 1 : 3);')
       .replace("{ t: '5.', b: true }", "{ t: S.atlNationalPau ? (E.questionList(S).length + 1) + '.' : '5.', b: true }"));
-    await writeFile(renderFile, editorialRender(await readFile(renderFile, 'utf8')));
+    const optionRendering = optionRender(editorialRender(await readFile(renderFile, 'utf8')));
+    await writeFile(renderFile, optionRendering);
     const examIndex = join(directory, 'index.html');
     await writeFile(examIndex, requiredPatch(await readFile(examIndex, 'utf8'),
       '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Historial académico…</button>\n  <span class="sep"></span>',
@@ -957,7 +959,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       M.toast('No se pudo iniciar Examinator. Vuelve a abrir Scrinium o pulsa Actualizar.', 10000);
     });
   });`, 'Disponibilidad real de Examinator');
-    await writeFile(join(directory, 'js', 'atl-exam-start.js'), integrateExamContextValidation(guardedStart));
+    await writeFile(join(directory, 'js', 'atl-exam-start.js'), optionStart(integrateExamContextValidation(guardedStart)));
     const lists = (await readFile(join(directory, 'js', 'lists.js'), 'utf8'))
       .replaceAll("if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '');
     await writeFile(join(directory, 'js', 'atl-exam-lists.js'), lists);
@@ -1038,7 +1040,9 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await writeFile(motorPath, editorialMotor(await readFile(motorPath, 'utf8')));
     await writeFile(vocabularyPath, editorialVocabulary(await readFile(vocabularyPath, 'utf8')));
     examRevision = createHash('sha256').update(editor).update(morphology).update(bankScript).update(start).update(usage).update(lists).update(library)
-      .update(filters).update(proposals).update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
+      .update(filters).update(proposals).update(optionRendering)
+      .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
+      .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
       .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI)
       .digest('hex').slice(0, 12);
   }
