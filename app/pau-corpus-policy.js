@@ -62,6 +62,27 @@ export function projectPauEditor(editor) {
   return projected;
 }
 
+// Historical release identities are the ones recognized by ratified-install.js
+// and ratified-data.js. They identify old local migration metadata, not trusted
+// sources of official PAU texts. In particular R29's private census includes
+// personal IDs that a fresh public installation has never seen.
+const legacyDropboxReleases = new Map([
+  ['59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe', 1],
+  ['1957edaaf1ad18564b59d6063b7aed080030e057dbe4f7adef157b01ea408097', 2],
+  ['e1ea4b91770d416377c7c3bd98e4a812ef35481e54941ccf9288d06f530a3275', 2]
+]);
+
+function compatibleLegacyDropboxJournal(remote, installed) {
+  const schema = remote.provenanceSchema ?? 1;
+  const knownSchema = legacyDropboxReleases.get(remote.releaseSha256);
+  if (knownSchema === schema || (remote.active === false && knownSchema !== undefined)) return true;
+  // A prior scoped journal from a migration on this device is also safe:
+  // every former seed must be in the installed journal's accumulated census.
+  if (remote.active !== true || schema !== 2 || !remote.seedIds?.length) return false;
+  const knownIds = new Set(installed.seedIds);
+  return remote.seedIds.every(id => knownIds.has(id));
+}
+
 // A Dropbox snapshot does not install or roll back the bundled teaching bank.
 // The local installation is the authority for its migration journal. Older
 // R30 snapshots may have a different release digest but a compatible census;
@@ -74,7 +95,8 @@ export function keepsInstalledTeachingJournal(incoming, local) {
   return !remote ||
     (remote.active === false && remote.releaseSha256 === installed.releaseSha256) ||
     (remote.releaseSha256 !== installed.releaseSha256 &&
-      compatibleTeachingJournal(remote, installed));
+      (compatibleTeachingJournal(remote, installed) ||
+        compatibleLegacyDropboxJournal(remote, installed)));
 }
 
 // Used only when applying a scoped Dropbox snapshot, never by full backups.

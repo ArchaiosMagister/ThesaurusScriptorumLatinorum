@@ -282,23 +282,37 @@ test('Dropbox recupera datos anteriores al nuevo banco docente sin perder su dia
    const planned=syncTargetRows(old,before.rows);
    const plannedMissing=syncTargetRows(missing,before.rows);
    const identical=await syncFingerprint(planned)===await syncFingerprint(plannedMissing);
+   const historicalR29=structuredClone(old);
+   const previous=historicalR29.editor[name].meta.find(([id])=>id===key)[1].value;
+   previous.provenanceSchema=2;
+   previous.releaseSha256='1957edaaf1ad18564b59d6063b7aed080030e057dbe4f7adef157b01ea408097';
+   previous.seedIds=['fixture.r29.retired'];
+   previous.retained=0;previous.additions=[];previous.conflicts=[];previous.classified=[];previous.tags=[];
+   delete previous.factoryPauIds;delete previous.teachingBank;
+   const historicalR16=structuredClone(historicalR29);
+   const legacy=historicalR16.editor[name].meta.find(([id])=>id===key)[1].value;
+   legacy.provenanceSchema=1;
+   legacy.releaseSha256='59162cc768ab0c1e8e1cc5cef292a2a894bd48bb553fe074982c67c72e8f5bfe';
+   delete legacy.seedIds;
+   const historicCompatible=await syncFingerprint(syncTargetRows(historicalR29,before.rows))===await syncFingerprint(planned) &&
+     await syncFingerprint(syncTargetRows(historicalR16,before.rows))===await syncFingerprint(planned);
    const alien=structuredClone(old);
    const unknown=alien.editor[name].meta.find(([id])=>id===key)[1].value;
    unknown.seedIds=['foreign.id'];unknown.factoryPauIds=['foreign.id'];unknown.additions=[];unknown.conflicts=[];unknown.classified=[];unknown.retained=0;
    let refused=false;
-   try{syncTargetRows(alien,before.rows)}catch(error){refused=/registro de migración/.test(error.message)}
+   try{syncTargetRows(alien,before.rows)}catch(error){refused=/registro de migración incompatible/.test(error.message)&&/Local:/.test(error.message)&&/Dropbox:/.test(error.message)}
    const unchanged=await syncFingerprint((await readSyncData()).rows)===await syncFingerprint(before.rows);
-   await applySyncData(old,before.rows);
+   await applySyncData(historicalR29,before.rows);
    const after=await readSyncData();
    const saved=after.rows[name].corpus[0][1].corpus;
    const book=saved.notebooks.find(b=>b.id==='historic.dropbox');
    const revision=saved.textRevisions.find(r=>r.id===book.retainedTexts.find(t=>t.textId===official.id).revisionId);
-   return {identical,refused,unchanged,
+   return {identical,historicCompatible,refused,unchanged,
      journal:await syncFingerprint(after.rows[name].meta.find(([id])=>id===key)[1].value)===await syncFingerprint(journal),
      personal:saved.texts.find(t=>t.id===personal.id)?.latin===personal.latin,
      official:await syncFingerprint(saved.texts.find(t=>t.id===official.id))===await syncFingerprint(official),
      historical:await syncFingerprint(revision.text)===await syncFingerprint(historical),
      idempotent:await syncFingerprint(syncTargetRows(old,after.rows))===await syncFingerprint(after.rows)};
  },{root});
- expect(result).toEqual({identical:true,refused:true,unchanged:true,journal:true,personal:true,official:true,historical:true,idempotent:true});
+ expect(result).toEqual({identical:true,historicCompatible:true,refused:true,unchanged:true,journal:true,personal:true,official:true,historical:true,idempotent:true});
 });
