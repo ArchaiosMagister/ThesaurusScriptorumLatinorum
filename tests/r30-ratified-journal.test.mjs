@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { assertR30RestoreCompatible, ratifiedJournalKey, validateRatifiedJournal } from '../app/ratified-journal.js';
-import { projectPauEditor, restorePauJournal, restorePauRows } from '../app/pau-corpus-policy.js';
+import { projectPauEditor, restorePauJournal, restorePauRows, keepsInstalledTeachingJournal } from '../app/pau-corpus-policy.js';
 
 const digest = '2'.repeat(64);
 const makeText = index => ({ id: 'public.test.' + index, title: 'Prueba', latin: 'Milites exspectabant.',
@@ -66,4 +66,33 @@ test('un banco docente instalado admite restaurar un censo anterior sin instalar
   const restored=restorePauJournal(remote,local);
   assert.deepEqual(restored.meta,local.meta);
   assert.deepEqual(remote.meta[0][1].value,old);
+});
+
+ 
+test('Dropbox conserva el diario docente incluso si la copia anterior no lo contiene', () => {
+  const installed = {...journal(3), teachingBank:true};
+  const local = {meta:[[ratifiedJournalKey,metaRow(installed)]]};
+  const older = {meta:[['workspace-revision',{key:'workspace-revision',value:1}]]};
+  const untouched = structuredClone(older);
+  assert.equal(keepsInstalledTeachingJournal(older,local),true);
+  const restored = restorePauJournal(older,local);
+  assert.deepEqual(restored.meta, [...local.meta,...older.meta]);
+  assert.deepEqual(older,untouched);
+  assert.deepEqual(restorePauJournal(older,restored),restored);
+  assert.equal(keepsInstalledTeachingJournal(older,{meta:[[ratifiedJournalKey,metaRow(journal(3))]]}),false);
+});
+
+test('Dropbox distingue un censo docente anterior compatible de otro banco', () => {
+  const current={...journal(3),teachingBank:true};
+  const prior={...journal(2),releaseSha256:'3'.repeat(64),teachingBank:true};
+  const local={meta:[[ratifiedJournalKey,metaRow(current)]]};
+  const old={meta:[[ratifiedJournalKey,metaRow(prior)]]};
+  assert.equal(keepsInstalledTeachingJournal(old,local),true);
+  assert.deepEqual(restorePauJournal(old,local),local);
+  const alien={...prior,seedIds:['foreign.id'],factoryPauIds:['foreign.id'],additions:[]};
+  const foreign={meta:[[ratifiedJournalKey,metaRow(alien)]]};
+  assert.equal(keepsInstalledTeachingJournal(foreign,local),false);
+  assert.throws(()=>restorePauJournal(foreign,local),/Incorpora primero/);
+  const inactive={meta:[[ratifiedJournalKey,metaRow({active:false,releaseSha256:current.releaseSha256,provenanceSchema:3})]]};
+  assert.deepEqual(restorePauJournal(inactive,local),local);
 });

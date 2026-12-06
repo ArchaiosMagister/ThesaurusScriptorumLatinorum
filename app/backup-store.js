@@ -1,7 +1,7 @@
 import { isTeacherKey, localTeacherRecords, validateTeacherRow } from './teacher-records.js';
 import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
-import { projectPauEditor, restorePauRows, restorePauJournal } from './pau-corpus-policy.js';
+import { projectPauEditor, restorePauRows, restorePauJournal, keepsInstalledTeachingJournal } from './pau-corpus-policy.js';
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
 import { ratifiedJournalKey, r30JournalSchema, validRatifiedId, validateRatifiedJournal, assertR30RestoreCompatible } from './ratified-journal.js';
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
@@ -686,12 +686,16 @@ export const syncFingerprint = fingerprint;
 
 export function syncTargetRows(data, before) {
   data = validateSyncData(data);
-  // An older remote snapshot without the migration journal would cause the
-  // candidate to reinstall deleted seed texts on the next launch. Do not
-  // discard this journal implicitly through Dropbox (including a forced pull).
-  const localJournal = before[workspaceName]?.meta?.find(([key]) => key === ratifiedJournalKey)?.[1]?.value;
+  // Keep the installed teaching bank when the personal snapshot predates its
+  // journal or comes from a compatible R30 census. Never install a release
+  // from Dropbox, and retain the old guard for incompatible/legacy banks.
+  const localJournalRow = before[workspaceName]?.meta?.find(([key]) => key === ratifiedJournalKey)?.[1];
+  const localJournal = localJournalRow?.value;
   const remoteJournal = data.editor[workspaceName]?.meta?.find(([key]) => key === ratifiedJournalKey)?.[1]?.value;
-  if (localJournal && (!remoteJournal || remoteJournal.releaseSha256 !== localJournal.releaseSha256)) {
+  const keepJournal = keepsInstalledTeachingJournal(data.editor[workspaceName], before[workspaceName]);
+  if (keepJournal) validateRatifiedJournal(localJournalRow);
+  if (localJournal && !keepJournal && (!remoteJournal || remoteJournal.releaseSha256 !== localJournal.releaseSha256 ||
+      (localJournal.active && !remoteJournal.active))) {
     throw Error('La copia de Dropbox no conserva el registro de migración del banco ratificado local. No se ha sustituido el espacio.');
   }
   const exams = new Map(before[archiveName].exams);
@@ -708,7 +712,12 @@ export function syncTargetRows(data, before) {
       combined.set(id, [id, { ...local, syncSuppressed: true }]);
   }
   const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, restorePauJournal(
-    restorePauRows(data.editor[name], before[name], {validate: validateCorpus, equal}),before[name])]));
+    restorePauRows(data.editor[name], before[name], {
+      validate: validateCorpus, equal,
+      // Old linked PAU sources must retain an exact historical snapshot, not
+      // block the pull merely because the installed grammatical tags changed.
+      ...(keepJournal && {preserveHistory: reconcilePauCorpus})
+    }),before[name])]));
   return { ...editor, teacher: data.teacher ?? before.teacher ?? [], bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], pauProgress: data.pauProgress ?? [], [archiveName]: {
     exams: [...combined.values()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   } };

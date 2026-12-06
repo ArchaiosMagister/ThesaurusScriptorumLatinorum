@@ -62,21 +62,34 @@ export function projectPauEditor(editor) {
   return projected;
 }
 
+// A Dropbox snapshot does not install or roll back the bundled teaching bank.
+// The local installation is the authority for its migration journal. Older
+// R30 snapshots may have a different release digest but a compatible census;
+// snapshots predating the journal can also restore their personal data.
+export function keepsInstalledTeachingJournal(incoming, local) {
+  const remote = ratifiedJournalRow(incoming)?.value;
+  const installed = ratifiedJournalRow(local)?.value;
+  if (installed?.active !== true || installed.teachingBank !== true ||
+      installed.provenanceSchema !== r30JournalSchema) return false;
+  return !remote ||
+    (remote.active === false && remote.releaseSha256 === installed.releaseSha256) ||
+    (remote.releaseSha256 !== installed.releaseSha256 &&
+      compatibleTeachingJournal(remote, installed));
+}
+
 // Used only when applying a scoped Dropbox snapshot, never by full backups.
 // Preserve the exact local rollback baseline for factory additions.
 export function restorePauJournal(incoming,local) {
   const remote=ratifiedJournalRow(incoming)?.value;
-  if (!scopedRatifiedJournal(remote)) return incoming;
   const previous=ratifiedJournalRow(local)?.value;
-  if (compatibleTeachingJournal(remote, previous) && previous.releaseSha256!==remote.releaseSha256) {
-    // Official rows have already been reconciled against the installed source.
-    // Keep the installed journal; never install a release from Dropbox metadata.
+  if (keepsInstalledTeachingJournal(incoming, local)) {
     const next=structuredClone(incoming);
-    const meta=new Map(next.meta);
-    meta.set(ratifiedJournalKey,{key:ratifiedJournalKey,value:structuredClone(previous)});
-    next.meta=[...meta];
+    const meta=new Map(next.meta ?? []);
+    meta.set(ratifiedJournalKey,structuredClone(ratifiedJournalRow(local)));
+    next.meta=[...meta].sort(([a],[b]) => a.localeCompare(b,'en'));
     return next;
   }
+  if (!scopedRatifiedJournal(remote)) return incoming;
   if (!scopedRatifiedJournal(previous) || previous.provenanceSchema !== remote.provenanceSchema || previous.releaseSha256!==remote.releaseSha256)
     throw Error('Incorpora primero la misma versión del banco ratificado antes de recuperar la copia de Dropbox. Tus datos se conservan.');
   const next=structuredClone(incoming);

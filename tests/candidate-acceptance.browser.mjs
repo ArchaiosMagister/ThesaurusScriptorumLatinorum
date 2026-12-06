@@ -247,3 +247,58 @@ test('las estadísticas PAU abren los textos de un concepto y de una combinació
  await pairs.getByRole('button').first().click();
  await expect(frame.locator('.atl-bank-reader')).toBeVisible();
 });
+
+
+test('Dropbox recupera datos anteriores al nuevo banco docente sin perder su diario ni el cuaderno histórico',async({page,context})=>{
+ test.skip(!teaching,'Requiere el banco docente');
+ await context.route('**/acceptance-blank',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'}));
+ await page.goto(root);
+ const frame=frameOf(page);
+ await expect.poll(async()=>{try{return (await state(frame)).journalTeachingBank}catch{return false}},{timeout:90000}).toBe(true);
+ await page.goto(root+'acceptance-blank');
+ const result=await page.evaluate(async({root})=>{
+   const {readSyncData,syncTargetRows,applySyncData,syncFingerprint}=await import(root+'backup-store.js');
+   const name='atl-v1:cuaderno-textos-latinos-workspace', key='migration-ratified-v1';
+   const before=await readSyncData();
+   const local=before.rows[name].corpus[0][1].corpus;
+   const journal=before.rows[name].meta.find(([id])=>id===key)[1].value;
+   const official=local.texts.find(t=>journal.factoryPauIds.includes(t.id)&&t.tagIds.length);
+   if(!official)throw Error('Falta una ficha PAU etiquetada');
+   const old=structuredClone(before.data);
+   const stores=old.editor[name];
+   const earlier=stores.meta.find(([id])=>id===key)[1].value;
+   earlier.releaseSha256='a'.repeat(64);
+   const corpus=stores.corpus[0][1].corpus;
+   corpus.tags=structuredClone(local.tags);
+   const personal={id:'fixture.dropbox.personal',title:'Texto personal de Dropbox',latin:'Roma est.',
+     source:{author:null,work:null,reference:null},tagIds:[],origin:{kind:'own'},bankProvenance:'personal',
+     createdAt:'2026-11-29T00:00:00.000Z',updatedAt:'2026-11-29T00:00:00.000Z',literaryForm:'prose'};
+   const historical={...official,title:official.title+' (copia anterior)'};
+   corpus.texts=corpus.texts.filter(t=>t.id!==official.id);
+   corpus.texts.push(personal,historical);
+   corpus.notebooks.push({id:'historic.dropbox',title:'Cuaderno de Dropbox',textIds:[personal.id,official.id]});
+   const missing=structuredClone(old);
+   missing.editor[name].meta=missing.editor[name].meta.filter(([id])=>id!==key);
+   const planned=syncTargetRows(old,before.rows);
+   const plannedMissing=syncTargetRows(missing,before.rows);
+   const identical=await syncFingerprint(planned)===await syncFingerprint(plannedMissing);
+   const alien=structuredClone(old);
+   const unknown=alien.editor[name].meta.find(([id])=>id===key)[1].value;
+   unknown.seedIds=['foreign.id'];unknown.factoryPauIds=['foreign.id'];unknown.additions=[];unknown.conflicts=[];unknown.classified=[];unknown.retained=0;
+   let refused=false;
+   try{syncTargetRows(alien,before.rows)}catch(error){refused=/registro de migración/.test(error.message)}
+   const unchanged=await syncFingerprint((await readSyncData()).rows)===await syncFingerprint(before.rows);
+   await applySyncData(old,before.rows);
+   const after=await readSyncData();
+   const saved=after.rows[name].corpus[0][1].corpus;
+   const book=saved.notebooks.find(b=>b.id==='historic.dropbox');
+   const revision=saved.textRevisions.find(r=>r.id===book.retainedTexts.find(t=>t.textId===official.id).revisionId);
+   return {identical,refused,unchanged,
+     journal:await syncFingerprint(after.rows[name].meta.find(([id])=>id===key)[1].value)===await syncFingerprint(journal),
+     personal:saved.texts.find(t=>t.id===personal.id)?.latin===personal.latin,
+     official:await syncFingerprint(saved.texts.find(t=>t.id===official.id))===await syncFingerprint(official),
+     historical:await syncFingerprint(revision.text)===await syncFingerprint(historical),
+     idempotent:await syncFingerprint(syncTargetRows(old,after.rows))===await syncFingerprint(after.rows)};
+ },{root});
+ expect(result).toEqual({identical:true,refused:true,unchanged:true,journal:true,personal:true,official:true,historical:true,idempotent:true});
+});
