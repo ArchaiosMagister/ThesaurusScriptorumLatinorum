@@ -5469,5 +5469,31 @@
         "R30-doc-20-p02-A.1"
       ]
     }
+  ],
+  "rejectedNameContexts": [
+    {
+      "candidate": "A Syracusanis",
+      "continuation": "nihil"
+    },
+    {
+      "candidate": "A Cicerone",
+      "continuation": "urbe"
+    },
+    {
+      "candidate": "Q. Fabius Maximus Tarentum",
+      "continuation": "cepit"
+    },
+    {
+      "candidate": "Q. Fabius Maximus Tarentum",
+      "continuation": "recepit"
+    },
+    {
+      "candidate": "P. Cornelius Scipio Hannibali",
+      "continuation": "primus occurrit"
+    },
+    {
+      "candidate": "Titus Iudaeis",
+      "continuation": "ademit"
+    }
   ]
 }

@@ -142,7 +142,7 @@
       "id": "phrase:ad-uesperum",
       "lemma": "ad vesperum",
       "headword": "ad vesperum",
-      "meaning": "hacia el atardecer",
+      "meaning": "hacia el atardecer, hasta el atardecer",
       "mode": "auto",
       "category": "temporal",
       "patterns": [
@@ -1162,7 +1162,12 @@
         "simul ac"
       ],
       "review": "provisional",
-      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU",
+      "context": {
+        "blockBetween": [
+          "puluere sudore"
+        ]
+      }
     },
     {
       "id": "phrase:ubi-primum",
@@ -3186,6 +3191,89 @@
       ],
       "review": "cotejado-en-contexto",
       "source": "R30-doc-28-p02-A.1"
+    },
+    {
+      "id": "phrase:una-ex-parte",
+      "lemma": "una ex parte",
+      "headword": "una ex parte",
+      "meaning": "por un lado",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "una ex parte"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.68676d83585c03de1203-p01-l017"
+    },
+    {
+      "id": "phrase:aliqua-ex-parte",
+      "lemma": "aliqua ex parte",
+      "headword": "aliqua ex parte",
+      "meaning": "en cierta medida",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "aliqua ex parte"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "r30.candidate.la-rioja-2011-extraordinaria.b"
+    },
+    {
+      "id": "phrase:alia-ex-parte",
+      "lemma": "alia ex parte",
+      "headword": "alia ex parte",
+      "meaning": "por otro lado",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "alia ex parte"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.3e7748eae2d18d086e2a-p01-l037"
+    },
+    {
+      "id": "phrase:in-fugam-conicere",
+      "lemma": "in fugam conicere",
+      "headword": "in fugam conicere",
+      "meaning": "poner en fuga",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "in fugam conicere",
+        "in fugam coniciunt",
+        "in fugam coniectis",
+        "in fugam coniecti",
+        "in fugam coiciunt",
+        "in fugam coiectis"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.6dea4d03ae82511fa433-p01-l019; pau.national.ampliacion.7d579808210c78506bdd-p01-l039; pau.national.ampliacion.8eab9172ee9556e76338-p01-l022; pau.national.ampliacion.a6c72333e65d66dd5fac-p01-l016; pau.national.ampliacion.d79836cb6661222c9b33-p01-l015; pau.national.ampliacion.fd9c4f00c1051dab9c49-p01-l012; pau.national.r30.navarra-2022-ordinaria.a"
+    },
+    {
+      "id": "phrase:hac-re-cognita",
+      "lemma": "hac re cognita",
+      "headword": "hac re cognita",
+      "meaning": "conocido esto, al enterarse de esto",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "hac re cognita"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.836504401f1a3320de78-p10-l013; pau.national.seed.madrid-2026-ordinaria.b"
+    },
+    {
+      "id": "phrase:hac-re-nuntiata",
+      "lemma": "hac re nuntiata",
+      "headword": "hac re nuntiata",
+      "meaning": "comunicado esto, al recibir la noticia",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "hac re nuntiata"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.d9b76ce148f82927d2fd-p01-l038; pau.national.ampliacion.fafce433e56670eac86c-p03-l012; pau.national.archive.baleares-2014-extraordinaria.a; pau.national.seed.baleares-2026-ordinaria.a"
     }
   ]
 }

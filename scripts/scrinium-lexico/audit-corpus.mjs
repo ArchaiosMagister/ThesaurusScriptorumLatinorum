@@ -1,18 +1,21 @@
-/** Offline review queue; not a certification or a corpus modification.
- * Usage: node audit-corpus.mjs bank.json [--visible] > audit.json
- * Group exact duplicate Latin texts only for the purpose of human review. */
+/** Offline concordance of the repertory and its optional contextual decisions. */
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {parseArgs} from 'node:util';
 import {makeRecognizer} from './recognizer.mjs';
+
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-const args=process.argv.slice(2);
-if(args.length<1||args.length>2||args.length===2&&args[1]!=='--visible')throw Error('Uso: node audit-corpus.mjs bank.json [--visible] > audit.json');
-const bytes=readFileSync(args[0]),input=JSON.parse(bytes.toString('utf8')),exchange=input.exchange??input;
+const usage='Uso: node audit-corpus.mjs bank.json [--visible] [--decisions cotejo.json] > audit.json';
+const {values,positionals}=parseArgs({
+  allowPositionals:true,options:{visible:{type:'boolean'},decisions:{type:'string'}},
+});
+if(positionals.length!==1)throw Error(usage);
+const bytes=readFileSync(positionals[0]),input=JSON.parse(bytes.toString('utf8')),exchange=input.exchange??input;
 const rows=exchange.bank?.payload?.corpus?.texts,annotations=exchange.annotations;
 if(!Array.isArray(rows)||!Array.isArray(annotations))throw Error('Banco no reconocido.');
 const byId=new Map();
 for(const row of rows){if(typeof row?.id!=='string'||!row.id||typeof row.latin!=='string'||byId.has(row.id))throw Error('Ficha inválida o identificador duplicado.');byId.set(row.id,row);}
-const visibleOnly=args[1]==='--visible';
+const visibleOnly=values.visible===true;
 if(visibleOnly&&!Array.isArray(input.commonOptions))throw Error('El banco no identifica los alias de las opciones comunes.');
 const aliases=new Set(visibleOnly?input.commonOptions.map(row=>row.aliasId):[]);
 const pau=new Set();
@@ -50,4 +53,42 @@ for(const hit of review){
 const repertory=[...phraseData.entries,...nameData.entries].map(entry=>({
   id:entry.id,lemma:entry.lemma,review:entry.review,attestations:attestations.get(entry.id)??[],
 }));
-console.log(JSON.stringify({version:1,fingerprints,visibleOnly,repertory,cards:pau.size,uniqueExactTexts:texts.size,duplicateCards:pau.size-texts.size,counts,weightedCounts,textCoverage,review,certified:false,note:'Cola de revisión de candidatos del repertorio, no auditoría de todas las expresiones existentes. Las fichas no se alteran.'},null,2));
+function applyDecisions(ledger) {
+  if(ledger.version!==1||ledger.visibleOnly!==visibleOnly||
+      Object.keys(fingerprints).some(key=>ledger.fingerprints?.[key]!==fingerprints[key])||
+      !Array.isArray(ledger.cases)||!Array.isArray(ledger.withdrawn)||!ledger.readings)
+    throw Error('Las decisiones no corresponden a esta revisión del banco y el repertorio.');
+  const pending=new Map(review.map(hit=>[hit.reviewId,hit]));
+  const totals={compatible:0,precisar:0,descartar:0};
+  function reading(code){
+    const row=Object.hasOwn(ledger.readings,code)&&ledger.readings[code];
+    if(!row||!Object.hasOwn(totals,row.decision)||typeof row.note!=='string'||!row.note.trim())
+      throw Error('Lectura desconocida en el cotejo: '+code);
+    return row;
+  }
+  for(const [reviewId,cardId,code] of ledger.cases){
+    const hit=pending.get(reviewId);
+    if(!hit||!hit.cardIds.includes(cardId))throw Error('Concordancia ausente, duplicada o con un testimonio incorrecto: '+reviewId);
+    const {decision,note}=reading(code);
+    hit.decision=decision;hit.decisionNote=note;totals[decision]++;
+    pending.delete(reviewId);
+  }
+  if(pending.size)throw Error('Faltan decisiones para '+pending.size+' concordancias.');
+  const active=new Set(review.map(hit=>hit.textSha256+':'+hit.occurrenceId)), withdrawn=[];
+  for(const row of ledger.withdrawn){
+    const text=texts.get(row.textSha256), {decision,note}=reading(row.reading);
+    const range=row.occurrenceId.split('@').at(-1);
+    const offsets=/^[0-9]+-[0-9]+(,[0-9]+-[0-9]+)*$/u.test(range)?range.split(/[-,]/u).map(Number):[];
+    const key=row.textSha256+':'+row.occurrenceId;
+    if(decision!=='descartar'||!offsets.length||!text?.cardIds.includes(row.cardId)||active.has(key)||
+        text.latin.slice(offsets[0],offsets.at(-1))!==row.exact)
+      throw Error('Retirada sin anclaje verificable: '+row.occurrenceId);
+    active.add(key);
+    withdrawn.push({...row,decision,note});
+  }
+  return {totals,withdrawn};
+}
+const contextualReview=values.decisions?applyDecisions(JSON.parse(readFileSync(values.decisions,'utf8'))):undefined;
+console.log(JSON.stringify({version:1,fingerprints,visibleOnly,repertory,cards:pau.size,uniqueExactTexts:texts.size,
+  duplicateCards:pau.size-texts.size,counts,weightedCounts,textCoverage,review,contextualReview,certified:false,
+  note:'Concordancia del repertorio en el banco examinado. Las fichas se conservan.'},null,2));

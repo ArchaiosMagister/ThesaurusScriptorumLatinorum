@@ -8,7 +8,16 @@ El banco canónico tiene 1.194 fichas visibles. Contiene además 25 alias de opc
 node scripts/scrinium-lexico/audit-corpus.mjs data/pau/bank.json --visible > /tmp/scrinium-audit-pau.json
 ```
 
-La versión 0.7 reconocía 863 candidatos en 1.158 pasajes distintos. Tras el cotejo y las ampliaciones hay 861 candidatos, incluidos 11 nombres sin resolver. El inventario incluye las 205 expresiones y 127 nombres heredados, 3 expresiones y 15 nombres nuevos. Se cotejó una concordancia representativa para cada una de las 256 entradas con coincidencias. Las 94 restantes quedan sin testimonio detectado en este banco. La inclusión en vocabulario exige confirmación docente por aparición. El informe enlaza cada entrada de repertorio con sus ocurrencias y distingue explícitamente las entradas sin testimonio detectado.
+Las 1.194 fichas visibles corresponden a 1.158 pasajes distintos. El repertorio conserva las 205 expresiones y 127 nombres heredados y cuenta con 9 expresiones y 15 nombres añadidos. El detector encuentra testimonios para 262 de las 356 entradas. Las 94 restantes quedan sin testimonio detectado en este banco.
+
+El [registro del cotejo](scrinium-cotejo-pau.json) cubre las 877 concordancias revisadas por aparición. Para 707 la lectura es compatible con el contexto y 160 requieren precisión o preferencia por una secuencia más completa. Se retiraron 10 falsos positivos del detector en sus contextos exactos, incluidos nueve segmentos onomásticos y una lectura temporal. La confirmación docente sigue siendo necesaria para incorporar cualquier sugerencia al vocabulario.
+
+```sh
+node scripts/scrinium-lexico/audit-corpus.mjs data/pau/bank.json --visible \
+  --decisions docs/scrinium-cotejo-pau.json > /tmp/scrinium-cotejo-pau.json
+```
+
+El auditor verifica las huellas del banco y el repertorio, la correspondencia exacta de cada testimonio y la cobertura completa. La decisión «precisar» recoge un límite de traducción o identificación en la aparición concreta. El cotejo cubre las concordancias detectadas y conserva tanto las variantes PAU como las etiquetas del banco.
 
 | Pasaje o contexto | Decisión filológica |
 | --- | --- |
@@ -28,11 +37,15 @@ La versión 0.7 reconocía 863 candidatos en 1.158 pasajes distintos. Tras el co
 | `pau.r30.madrid.2011.extraordinaria.a`, `pau.national.ampliacion.0506abaaf08830d89299-p02-l006` | *Tarentum* es objeto de *cepit* o *recepit*. Los tres elementos anteriores nombran al cónsul. |
 | `pau.national.ampliacion.0280558db1aa12c17995-p01-l032` y `r30.candidate.la-rioja-2024-ordinaria.a` | *Hannibali* complementa *occurrit*. Se mantiene disponible la sugerencia del nombre abreviado *P. Cornelius Scipio*. |
 | `pau.national.seed.pais-vasco-2025-extraordinaria.a-2` | *Iudæis* complementa *ademit*. La secuencia *Titus Iudæis* no constituye un nombre compuesto. |
-| `pau.national.ampliacion.f544156f4f2a9b83ef0f-p02-l018` y las variantes de Catilina expulsado de Roma | La preposición *a* introduce un ablativo de procedencia o agente en *a Syracusanis* y *a Cicerone*. Se registran como falsos positivos del detector de nombres sin resolver. |
+| `pau.national.ampliacion.f544156f4f2a9b83ef0f-p02-l018` y las variantes de Catilina expulsado de Roma | La preposición *a* introduce un ablativo de procedencia o agente en *a Syracusanis* y *a Cicerone*. Se excluyen esas coincidencias del detector en el contexto revisado. |
 | `R30-doc-33-p06-B` | Se añade *P. Vergilius Maro*. *Mantuanus* identifica su origen y queda como ampliación sugerida. |
 | `pau.national.ampliacion.60a4a32979455bf0ec70-p01-l022` | En *Q. T. Sabinum legatum*, la secuencia abreviada puede corresponder a Quinto Titurio Sabino. Se conserva la lectura pendiente para cotejar la abreviatura del documento original. |
 
-Las otras adiciones onomásticas llevan los identificadores de sus testimonios en `names.json`. Queda pendiente el cotejo de las restantes ocurrencias de las entradas provisionales y la identificación bibliográfica de los nombres breves que pueden designar a varias personas. Los textos y las etiquetas PAU se conservan.
+Las adiciones onomásticas llevan los identificadores de sus testimonios en `names.json`. En el cotejo de las restantes ocurrencias se conservaron el valor literal de los nombres breves y sus distintas identificaciones contextuales. Quedan documentados los dos Escipiones del Ticino, los dos Agripas y las lecturas del testimonio PAU en el episodio del torque. [Livio, epítome del libro XXI](https://www.livius.org/sources/content/livy/livy-periochae-21-25?level=1) · [Eutropio II, 4–5](https://dcc.dickinson.edu/es/eutropius/2-4-and-5).
+
+El repertorio incorpora ahora *una ex parte*, *aliqua ex parte*, *alia ex parte*, *in fugam conicere*, *hac re cognita* y *hac re nuntiata*. El cotejo distingue el límite temporal de *ad vesperum* y la coordinación en el Cidno. La regla de *simul ac* elimina la lectura temporal cuando enlaza los dos ablativos de ese pasaje. [Curcio Rufo, *Historias de Alejandro* III, 5](https://latin.packhum.org/loc/860/1/4).
+
+La traducción de *praeter spem* en el episodio de la muerte de Filípides queda como sugerencia contextual. [Aulo Gelio, *Noches áticas* III, 15](https://latin.packhum.org/loc/1254/1/90/278-280%2C321-323%2C338-340%2C424-426%2C445-447%2C567-569%2C797-799%2C994-996%2C1198-1200).
 
 ## Gaffiot local
 
@@ -49,3 +62,7 @@ node scripts/scrinium-lexico/verify-gaffiot.mjs /ruta/al/gaffiot.json
 Las decisiones persisten dentro del pasaje de Cuadernos o de la opción A/B de Examinator. El estado se conserva por texto exacto. Si el latín cambia, la ficha indica la existencia de las decisiones de otra revisión y permite recuperar su aplicación al volver al texto exacto. Los exámenes completos y su vocabulario se conservan en el archivo de examen y en la copia integral local. Dropbox mantiene el alcance establecido de los registros de uso de Examinator y sincroniza los cuadernos con sus decisiones.
 
 El motor de Examinator asigna `i` al incorporar cada token al array y escribe `group` con los índices de los participantes. La proyección protege esas formas compuestas y los componentes con enclítica. Cuadernos conserva las filas históricas para las que no hay una asociación verificable por identificador de Collatinus.
+
+## Migraciones comprobadas
+
+La candidata docente se probó en WebKit de escritorio y con perfiles de iPad e iPhone. Se cotejaron las huellas de los bancos privados de R16 y R29 y se migraron localmente a la candidata docente en perfiles aislados de WebKit y Chromium. En ambos orígenes históricos se comprobó la conservación de una ficha editada y un cuaderno de prueba, el respeto de una retirada, la copia de recuperación y la recarga. Queda pendiente comprobar la interfaz táctil en un iPad físico.

@@ -61,6 +61,16 @@ export function makeRecognizer(phraseData,nameData){
   const praenomenForms=new Set(PRAENOMEN_WORDS);
   const ids=new Set(), phraseIndex=new Map(), nameIndex=new Map(), morphIndex=new Map(), contextIndex=new Map();
   const append=(map,key,value)=>{const a=map.get(key)??[];a.push(value);map.set(key,a);};
+  const rejectedNameContexts=new Map();
+  const rejected=nameData?.rejectedNameContexts??[];
+  if(!Array.isArray(rejected))throw Error('Exclusiones onomásticas inválidas.');
+  for(const {candidate,continuation} of rejected){
+    if(typeof candidate!=='string'||typeof continuation!=='string')
+      throw Error('Contexto onomástico excluido inválido.');
+    const prefix=tokenize(candidate).map(t=>t.key), suffix=tokenize(continuation).map(t=>t.key);
+    if(prefix.length<2||!suffix.length)throw Error('Falta el nombre o su contexto de exclusión.');
+    append(rejectedNameContexts,prefix.join(' '),suffix);
+  }
   function validate(entry,prefix){
     if(typeof entry.id!=='string'||!entry.id.startsWith(prefix)||ids.has(entry.id)||typeof entry.lemma!=='string'||typeof entry.meaning!=='string'||!entry.meaning.trim())throw Error('Entrada léxica inválida o repetida: '+entry.id);
     ids.add(entry.id);
@@ -70,7 +80,15 @@ export function makeRecognizer(phraseData,nameData){
     if(!['auto','suggest'].includes(entry.mode)||!Array.isArray(entry.patterns)||typeof entry.headword!=='string')throw Error('Patrón fraseológico inválido: '+entry.id);
     if(entry.context!==undefined){
       const c=entry.context;
-      if(!c||typeof c!=='object'||Array.isArray(c)||!Object.keys(c).length||Object.keys(c).some(k=>!['blockFollowing','requireFollowing','orBetween'].includes(k))||Object.entries(c).some(([k,v])=>!Array.isArray(v)||!v.length||v.some(x=>typeof x!=='string'||!(k==='orBetween'?/^\p{L}+ \p{L}+$/u:/^\p{L}+$/u).test(fold(x))))||c.orBetween&&!c.requireFollowing)throw Error('Regla contextual no válida: '+entry.id);
+      const permitted=new Set(['blockFollowing','blockBetween','requireFollowing','orBetween']);
+      const one=/^\p{L}+$/u,two=/^\p{L}+ \p{L}+$/u;
+      if(!c||typeof c!=='object'||Array.isArray(c)||!Object.keys(c).length||c.orBetween&&!c.requireFollowing)
+        throw Error('Regla contextual no válida: '+entry.id);
+      for(const [key,values] of Object.entries(c)){
+        const pattern=key==='orBetween'||key==='blockBetween'?two:one;
+        if(!permitted.has(key)||!Array.isArray(values)||!values.length||values.some(value=>typeof value!=='string'||!pattern.test(fold(value))))
+          throw Error('Regla contextual no válida: '+entry.id);
+      }
       contextIndex.set(entry.id,Object.fromEntries(Object.entries(c).map(([k,v])=>[k,new Set(v.map(fold))])));
     }
     const unique=new Set();
@@ -131,8 +149,9 @@ export function makeRecognizer(phraseData,nameData){
         const following=next&&anchored(latin,tokens,last,last+1)?next.key:null;
         const first=indices[0],prev=tokens[first-1];
         const preceding=prev&&anchored(latin,tokens,first-1,first)?prev.key:null;
-        if(context.blockFollowing?.has(following))return;
-        if(context.requireFollowing&&!context.requireFollowing.has(following)&&!context.orBetween?.has(`${preceding} ${following}`))return;
+        const between=`${preceding} ${following}`;
+        if(context.blockFollowing?.has(following)||context.blockBetween?.has(between))return;
+        if(context.requireFollowing&&!context.requireFollowing.has(following)&&!context.orBetween?.has(between))return;
       }
       const occurrenceId=entry.id+'@'+members.map(t=>`${t.start}-${t.end}`).join(',');
       if(entry.id.startsWith('name:'))knownNameOccurrences.push(members.map(t=>t.index));
@@ -245,6 +264,12 @@ export function makeRecognizer(phraseData,nameData){
       }
       if(isSeparated(members)||members.some(t=>protectedRanges.some(p=>t.start<p.end&&p.start<t.end)))continue;
       if(knownNameOccurrences.some(indices=>indices.length===members.length&&indices.every((n,k)=>n===members[k].index)))continue;
+      const contextBlocks=rejectedNameContexts.get(members.map(t=>t.key).join(' '));
+      const firstAfter=i+members.length;
+      if(contextBlocks?.some(words=>words.every((word,k)=>{
+        const index=firstAfter+k;
+        return tokens[index]?.key===word&&anchored(latin,tokens,index-1,index);
+      })))continue;
       // A suffix match must not be mistaken for recognition of the full unknown name.
       const occurrenceId='unresolved-name@'+members.map(t=>`${t.start}-${t.end}`).join(',');
       if(exclusions.has(occurrenceId))continue;
