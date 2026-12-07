@@ -130,7 +130,6 @@ export function assertRatifiedJournalCompatibility(previous, nextSha256) {
 
 export function planLocalSeed(current, historical, seed, append = true) {
   const existing = new Map([...current.texts, ...historical.texts].map(text => [text.id, text]));
-  const knownTags = new Set([...current.tags, ...historical.tags].map(tag => tag.id));
   const conflicts = seed.texts.filter(text => existing.has(text.id) && existing.get(text.id).latin !== text.latin)
     .map(text => text.id);
   const additions = append ? seed.texts.filter(text => !existing.has(text.id) && (!(append instanceof Set) || append.has(text.id))) : [];
@@ -140,9 +139,16 @@ export function planLocalSeed(current, historical, seed, append = true) {
   // definitions absent from this store without changing historical definitions.
   const editorialTags = new Set(current.tags.map(tag => tag.id));
   const tags = seed.tags.filter(tag => !editorialTags.has(tag.id));
-  const definitions = new Map([...current.tags, ...historical.tags].map(tag => [tag.id, tag]));
-  const collisionTags = seed.tags.filter(tag => knownTags.has(tag.id) && JSON.stringify(definitions.get(tag.id)) !== JSON.stringify(tag));
-  if (collisionTags.length) throw Error('Hay etiquetas locales que usan identificadores reservados de la programación.');
+  const definitions = [current, historical].map(corpus => new Map(corpus.tags.map(tag => [tag.id, tag])));
+  // Compare the validated semantic fields in BOTH stores. JSON property
+  // order is not a change of meaning, but real catalogue collisions remain
+  // blocked rather than silently relabelling a historical notebook.
+  const collisionTags = seed.tags.filter(tag => definitions.some(rows => {
+    const old = rows.get(tag.id);
+    return old && (old.label !== tag.label || old.kind !== tag.kind || old.parentId !== tag.parentId);
+  }));
+  if (collisionTags.length) throw Error('Hay etiquetas locales que usan identificadores reservados de la programación: ' +
+    collisionTags.slice(0,8).map(tag=>tag.id).join(', ') + (collisionTags.length>8?'…':''));
   const provenance = new Map(seed.texts.map(text => [text.id, text.bankProvenance]));
   const classified = current.texts.filter(text => !text.bankProvenance && provenance.has(text.id))
     .map(text => [text.id, provenance.get(text.id)]);
