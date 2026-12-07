@@ -77,12 +77,13 @@ Las estadísticas cuentan presencias confirmadas en las fichas PAU visibles. Las
 
 ## Scrinium 1.0 RC1 · Certificación
 
-La candidata docente conserva la identidad de instalación y la URL de Scrinium. La revisión de la PWA es `c92988fcde668f0ed5f4`. La compilación verificó 1.194 textos PAU visibles, 89 conceptos y 23.370 evidencias. No hay diferencias respecto a `main` en los archivos canónicos de `data/pau` ni en el manifiesto.
+La candidata docente conserva la identidad de instalación y la URL de Scrinium. La revisión de la PWA es `40075507eae98ddaabff`. La compilación verificó 1.194 textos PAU visibles, 89 conceptos y 23.370 evidencias. No hay diferencias respecto a `main` en los archivos canónicos de `data/pau` ni en el manifiesto.
 
 - Instalación con Node 22 y `npm ci`. Pasaron 433 pruebas unitarias (12 omitidas) y 23 de integración (dos omitidas por el corpus PDF externo). El inventario automatizado verifica que la partición de 331 pruebas de WebKit sea completa y sin duplicados. Las ejecuciones completas y su resultado se registran en GitHub Actions.
 - El flujo docente ejecuta la aceptación del banco real y los flujos editoriales, léxicos, táctiles y offline en Chromium y WebKit. Los escenarios comprueban tres tamaños de pantalla y mantienen separadas las pruebas que solo corresponden a una edición privada anterior o a la semilla sintética.
 - La prueba docente utiliza una ficha PAU oficial para crear un cuaderno y un examen. Verifica el aviso de uso anterior, la fuente del examen, las ligaduras de la vista previa y la correspondencia del Word y de la impresión con ella. Las verificaciones previas de formatos y paginación se reutilizan en el mismo código.
 - La referencia Gaffiot original de 72.163 entradas coincidió con su huella. Se validaron cinco expresiones o nombres compuestos, y se importó y consultó el JSON completo sin red en WebKit, Chromium y Brave. La candidata no incorpora el diccionario.
+- Wikimedia devolvía HTTP 400 para dos miniaturas de portada y la política del Cuaderno bloqueaba su carga. Las mismas fotografías usan un tamaño admitido. La política permite únicamente la ruta de miniaturas de Wikimedia y la descarga tiene un límite de espera. Se verificaron los tres JPEG y sus cabeceras CORS antes de comprobar la inserción y exportación con los archivos descargados.
 
 ### Comprobaciones externas pendientes
 

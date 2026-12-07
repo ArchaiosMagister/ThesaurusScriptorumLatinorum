@@ -16,8 +16,11 @@ let html=original.slice(0,start)
   +'<script src="./js/util.js"></script>\n'
   +'<script type="module" src="../ui/examinator-notebook-app.js"></script>\n'
   +original.slice(end);
-// La referencia de Examinator2 permanece intacta; solo se renombra la cabecera del Cuaderno.
+// Las portadas del Cuaderno consultan únicamente miniaturas de Wikimedia Commons.
+const coverThumbnails='https://upload.wikimedia.org/wikipedia/commons/thumb/';
 html=html.replace('<span class="brand">Examinator</span>','<span class="brand">Cuadernos Latinos</span>')
+  .replace("img-src 'self' file: data: blob:;", "img-src 'self' file: data: blob: "+coverThumbnails+";")
+  .replace("connect-src 'self' https://raw.githubusercontent.com;", "connect-src 'self' https://raw.githubusercontent.com "+coverThumbnails+";")
   .replace('<title>Examinator</title>','<title>Cuaderno de textos latinos</title>\n' +
     '<meta name="theme-color" content="#173f4a">\n' +
     '<meta name="apple-mobile-web-app-capable" content="yes">\n' +

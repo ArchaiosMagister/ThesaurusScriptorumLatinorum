@@ -16,13 +16,13 @@ export const COVER_PHOTOS: readonly CoverPhoto[] = [
   },
   {
     id:'colosseum',name:'Coliseo',
-    imageUrl:'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Colosseum_of_Rome%2C_Italy.jpg/1024px-Colosseum_of_Rome%2C_Italy.jpg',
+    imageUrl:'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Colosseum_of_Rome%2C_Italy.jpg/1280px-Colosseum_of_Rome%2C_Italy.jpg',
     filePage:'https://commons.wikimedia.org/wiki/File:Colosseum_of_Rome,_Italy.jpg',
     author:'Wilfredor',license:'CC0 1.0',
   },
   {
     id:'spqr',name:'SPQR',
-    imageUrl:'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/SPQR_Rome.jpg/768px-SPQR_Rome.jpg',
+    imageUrl:'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/SPQR_Rome.jpg/1280px-SPQR_Rome.jpg',
     filePage:'https://commons.wikimedia.org/wiki/File:SPQR_Rome.jpg',
     author:'DeveshT',license:'CC0 1.0',
   },
@@ -63,7 +63,7 @@ async function jpegFromBlob(blob:Blob):Promise<string>{
   }finally{URL.revokeObjectURL(url);}
 }
 export async function loadCoverPhoto(photo:CoverPhoto):Promise<string>{
-  const response=await fetch(photo.imageUrl,{mode:'cors'});
+  const response=await fetch(photo.imageUrl,{mode:'cors',signal:AbortSignal.timeout(15_000)});
   if(!response.ok)throw Error('No se pudo descargar la imagen de Wikimedia Commons.');
   return jpegFromBlob(await response.blob());
 }

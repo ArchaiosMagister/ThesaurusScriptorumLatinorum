@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { openActions } from './scrinium-ui.mjs';
 
@@ -6,6 +7,11 @@ test('la ficha PAU docente se copia a ambos editores y conserva su texto al expo
   const sourceTitle = 'CÉSAR LLEGA CON SU ESCOLTA';
   const editionTitle = 'Cuaderno de comprobación docente';
   const sourceId = 'pau.cv.2023.junio.a';
+  const image = fileURLToPath(new URL('../vendor/examinator/icon-192.png', import.meta.url));
+  const coverUrl = 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/SPQR_Rome.jpg/1280px-SPQR_Rome.jpg';
+  await page.route('https://upload.wikimedia.org/**', route => route.request().url() === coverUrl
+    ? route.fulfill({ path: image, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } })
+    : route.abort());
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
@@ -25,6 +31,12 @@ test('la ficha PAU docente se copia a ambos editores y conserva su texto al expo
   if (await preview.isVisible()) await preview.click();
   await expect(frame.locator('.edition-latin').first()).toHaveText(latin);
 
+  await frame.getByRole('button', { name: 'Formato y ajustes', exact: true }).click();
+  const cover = frame.locator('.edition-cover-editor');
+  if (await cover.getAttribute('open') === null) await cover.locator('summary').click();
+  await cover.getByRole('button', { name: 'Elegir foto SPQR', exact: true }).click();
+  await cover.getByRole('textbox', { name: 'Título de portada', exact: true }).fill('Portada de prueba');
+
   await openActions(frame, 'cuaderno-header-exports');
   const downloaded = page.waitForEvent('download');
   await frame.locator('#btnDocx').click();
@@ -33,6 +45,7 @@ test('la ficha PAU docente se copia a ambos editores y conserva su texto al expo
   const word = await readFile(await (await downloaded).path(), 'utf8');
   expect(word).toContain(sourceTitle);
   expect(word).toContain('Palatino Linotype');
+  expect(word).toContain('Portada de prueba');
 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   if (!await reader.isVisible()) await card.click();
