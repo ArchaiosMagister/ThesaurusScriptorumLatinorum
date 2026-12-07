@@ -193,7 +193,7 @@ export function optionRender(source) {
     .replace('E.textRuns(S)', 'E.textRuns(passage)')
     .replace('<div class="txt', '<div data-text-option="${optionLabel(index)}" class="txt') +
     '`;\n    }).join(\'\');\n    const q4 = E.q4(S);');
-  fix(/^\$\{voc\.length \? `<div class="voc">[^\n]+/m, '${hasVocab ? `<div class="voc${S.textoB ? \' vocOptions\' : \'\'}">${vocab.map((column, index) => `<div><div class="vh">Vocabulario${S.textoB ? \' \' + optionLabel(index) : \'\'}</div>${column.map((v) => `<p>${runsHtml(E.vocabHeadRuns(v.head))} ${esc(E.vocabGlosses(v))}${v.note ? ` (${esc(v.note)})` : \'\'}</p>`).join(\'\')}</div>`).join(\'\')}</div>` : \'\'}');
+  fix(/^\$\{voc\.length \? `<div class="voc">[^\n]+/m, '${hasVocab ? `<div class="voc${S.textoB ? \' vocOptions\' : \'\'}">${vocab.map((column, index) => `<div><div class="vh">Vocabulario${S.textoB ? \' \' + optionLabel(index) : \'\'}</div>${column.map((v) => `<p>${runsHtml(E.vocabHeadRuns(v.head, v.lexicalKind))} ${esc(E.vocabGlosses(v))}${v.note ? ` (${esc(v.note)})` : \'\'}</p>`).join(\'\')}</div>`).join(\'\')}</div>` : \'\'}');
   fix('.page .voc p {', '.page .vocOptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 0; padding-right: 0; }\n.page .vocOptions > div { padding: 0 7pt; min-width: 0; overflow-wrap: anywhere; }\n.page .vocOptions > div + div { border-left: .75pt solid #222; }\n.page .voc p {');
   fix('${k === 1 && E.syntaxText(S) ? `<p class="syntaxSentence">${esc(E.syntaxText(S))}</p>` : \'\'}',
     '${optionSyntax(S, k).map(({ label, exact }) => `<p class="syntaxSentence">${label ? `<strong>${label}.</strong> ` : \'\'}${esc(exact || \'Todo el texto\')}</p>`).join(\'\')}');

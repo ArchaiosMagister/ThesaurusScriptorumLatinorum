@@ -199,7 +199,12 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
     ], 'Metadatos de la V1');
     await writeFile(validation, corpusValidation);
     const editionValidation = join(directory, 'core', 'edition-validation.js');
-    await writeFile(editionValidation, integrateNotebookExerciseValidation(integratePeriodValidation((await readFile(editionValidation, 'utf8')).replace("['morph-underline', 'editorial-roman']", "['morph-underline', 'editorial-roman', 'facsimile-bold']"))));
+    const editionValidator = integrateNotebookExerciseValidation(integratePeriodValidation((await readFile(editionValidation, 'utf8'))
+      .replace("['morph-underline', 'editorial-roman']", "['morph-underline', 'editorial-roman', 'facsimile-bold']")));
+    await writeFile(editionValidation,
+      "import { notebookLexicalId, validateLexicalRevisions } from '../../shared/scrinium-lexico/vocabulary-projection.mjs';\n" +
+      requiredPatch(editionValidator, '    const sourceText = text(d.text, `${path}.text`);',
+        '    validateLexicalRevisions(d.scriniumLexical, notebookLexicalId);\n    const sourceText = text(d.text, `${path}.text`);', 'Validación de Scrinium léxico'));
     const operations = join(directory, 'core', 'editor-operations.js');
     await writeFile(operations, integrateBankSpanWrites(integrateContextWrites(integrateOriginWrites(requiredPatch(await readFile(operations, 'utf8'), '        tagIds: previous?.tagIds ?? [],',
       `        tagIds: previous?.tagIds ?? [],

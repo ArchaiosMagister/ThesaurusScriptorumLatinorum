@@ -234,7 +234,7 @@ function formatPoints(p:TextPlacementV1):string {
 export const WORKING_EDITION_ID='ed.seleccion-textos';
 export interface CollatinusVocabularyCandidate {
   lemma:string;headword:string;meaning:string|null;note:string|null;
-  proper?:boolean;glossesSeparated?:boolean;forms?:readonly string[];
+  lid?:number;preferred?:boolean;proper?:boolean;glossesSeparated?:boolean;forms?:readonly string[];
 }
 
 /** Mantiene el panel y el borrador vivos aunque el usuario cambie a Biblioteca. */
@@ -1242,6 +1242,8 @@ export function createEditionPane(options:{
         provenance:null,reviewState:'needs-review',origin:'generated',locked:false,
         glossesSeparated:entry.glossesSeparated===true,collatinusSource:true,
         collatinusProper:Boolean(entry.proper),
+        ...(entry.lid===undefined?{}:{collatinusLid:entry.lid,explicitSelection:false,
+          collatinusPreferred:Boolean(entry.preferred)}),
       });
     }
     if(!next.length)return true;
@@ -1377,7 +1379,8 @@ export function createEditionPane(options:{
               if(previous.origin==='generated'&&!previous.locked){
                 old[i]={...previous,lemma,headword,meaning:candidate.meaning?.trim()||null,
                   note:candidate.note?.trim()||null,glossesSeparated:candidate.glossesSeparated===true,
-                  collatinusSource:true,collatinusProper:Boolean(candidate.proper),included:previous.included};
+                  collatinusSource:true,collatinusProper:Boolean(candidate.proper),included:previous.included,
+                  ...(candidate.lid===undefined?{}:{collatinusLid:candidate.lid,collatinusPreferred:Boolean(candidate.preferred)})};
                 refreshed++;
               }
               continue;
@@ -1390,7 +1393,9 @@ export function createEditionPane(options:{
               order:order++,provenance:null,reviewState:'needs-review',
               origin:'generated',locked:false,
               glossesSeparated:candidate.glossesSeparated===true,collatinusSource:true,
-              collatinusProper:Boolean(candidate.proper)});
+              collatinusProper:Boolean(candidate.proper),
+              ...(candidate.lid===undefined?{}:{collatinusLid:candidate.lid,explicitSelection:false,
+                collatinusPreferred:Boolean(candidate.preferred)})});
           }
           return {...x,vocabulary:fromTextEdit?old.filter(v=>
             v.origin!=='generated'||v.locked||!v.collatinusSource||retained.has(v.id)):old};
@@ -1631,14 +1636,14 @@ export function createEditionPane(options:{
       apply((e,at)=>validateEdition({...e,updatedAt:at,
         placements:e.placements.map(x=>x.id!==p.id?x:{
           ...x,vocabularySelectionMode:'todo' as VocabularySelectionMode,
-          vocabulary:x.vocabulary.map(v=>({...v,included:true})),
+          vocabulary:x.vocabulary.map(v=>({...v,included:true,explicitSelection:true})),
         }),
       }));paint();
     }),action('Desmarcar todas',()=>{
       apply((e,at)=>validateEdition({...e,updatedAt:at,
         placements:e.placements.map(x=>x.id!==p.id?x:{
           ...x,vocabularySelectionMode:'elegir' as VocabularySelectionMode,
-          vocabulary:x.vocabulary.map(v=>({...v,included:false})),
+          vocabulary:x.vocabulary.map(v=>({...v,included:false,explicitSelection:true})),
         }),
       }));paint();
     }));

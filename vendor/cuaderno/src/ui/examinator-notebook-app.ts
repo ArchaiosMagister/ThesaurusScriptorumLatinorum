@@ -391,7 +391,7 @@ async function collatinusVocabulary(latin:string,quantity:VocabularyQuantityMode
     const saved=preferredFor(preferred,lemma);
     const proper=x.proper||GENTILICS.has(vocabularyKey(lemma));
     return {
-      lemma,
+      lemma,lid:x.lid,preferred:Boolean(saved),
       headword:saved?.headword??x.head,
       meaning:saved?.meaning??x.trad?.trim()??tokenGlosses.get(x.lid)??null,
       note:saved?.note??x.note??null,

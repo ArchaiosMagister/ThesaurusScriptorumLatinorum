@@ -67,8 +67,9 @@ export function editorialRender(source) {
       a.startUtf16 >= 0 && a.endUtf16 <= text.length && a.startUtf16 < a.endUtf16 &&
       text.slice(a.startUtf16,a.endUtf16) === a.exact ? a.exact : '';
   };
-  E.vocabHeadRuns = head => {
+  E.vocabHeadRuns = (head, lexicalKind) => {
     const s = String(head || '');
+    if (lexicalKind) return [{t:s,i:true},{t:':'}];
     const m = /^(.*?)\s*(\((?:[1-4](?:\.?[ªa])?|3\.?[ªa]?\s*mixta|irreg\.|adv\.|conj\.)\))$/iu.exec(s);
     if (m) return [{t:m[1],i:true},{t:' '+m[2]+':'}];
     const pp = /^(.*?)\s*\(pp\.\s+de\s+([^()]+)\)$/iu.exec(s);
@@ -81,8 +82,8 @@ export function editorialRender(source) {
     ...(S.subr?.length ? ['Análisis morfológico de las palabras subrayadas.'] : []),
     ...(E.q4(S).length ? ['Léxico.'] : [])
   ] : E.questions.map((q) => S.documento === 'repaso' ? q.replace(/\s*\(\d+p\.\)/g, '') : q);`, `E.questionList = S => (${editorialQuestions.toString()})(S, E);`);
-  fix('<i>${esc(v.head)}:</i>','${runsHtml(E.vocabHeadRuns(v.head))}');
-  fix("[{ t: v.head + ':', i: true }, { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]","[...E.vocabHeadRuns(v.head), { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]");
+  fix('<i>${esc(v.head)}:</i>','${runsHtml(E.vocabHeadRuns(v.head, v.lexicalKind))}');
+  fix("[{ t: v.head + ':', i: true }, { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]","[...E.vocabHeadRuns(v.head, v.lexicalKind), { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]");
   fix('.page ol.q > li { font-weight: bold;','.page .syntaxSentence { font-weight: normal; font-style: italic; text-align: center; margin: 3pt 0 0; white-space: pre-wrap; }\n.page ol.q > li { font-weight: bold;');
   fix('${esc(q)}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?','${esc(q)}${k === 1 && E.syntaxText(S) ? `<p class="syntaxSentence">${esc(E.syntaxText(S))}</p>` : \'\'}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?');
   fix('    });\n    const hue = Math.round(E.q4Space(S) * 567);','      if (k === 1 && E.syntaxText(S)) body += para([{t:E.syntaxText(S),i:true}], \'<w:spacing w:before="60" w:after="0"/><w:ind w:left="709"/><w:jc w:val="center"/>\');\n    });\n    const hue = Math.round(E.q4Space(S) * 567);');

@@ -1,0 +1,30 @@
+{
+  "repository": "Gaffiot/digital-gaffiot-json",
+  "path": "gaffiot.json",
+  "blobSha": "3d83c5cb082d1d3ee64c32a939857f784461d336",
+  "method": "Lectura de los 72163 registros originales en el conector GitHub; reproducción de la normalización v0.5 y recorrido íntegro del índice en el conector. No se transfirió el fichero original al entorno Node ni se importó en IndexedDB. No se reproduce el campo french ni el diccionario.",
+  "rows": 72163,
+  "malformed": 0,
+  "emptyKeys": 0,
+  "plainMultiwordRecords": 1051,
+  "marked": 32,
+  "normalizedKeys": 68545,
+  "duplicateIds": [72213],
+  "expectedQueries": {
+    "Cæsar": [9501,9502],
+    "consilium": [15863],
+    "consilio": [],
+    "bombinator": [8675],
+    "derbiosus": [19940],
+    "ha": [29608],
+    "Actorius Naso": [951],
+    "respublica": [56983],
+    "senatusconsultum": [60284],
+    "paterfamilias": [47697],
+    "iusiurandum": [36294],
+    "magnis itineribus": [],
+    "prima luce": [],
+    "lux": [38867],
+    "zonarius": [72213,72213]
+  }
+}

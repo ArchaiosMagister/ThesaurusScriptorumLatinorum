@@ -17,7 +17,7 @@ export function notebookMarks(placement, range) {
 
 export function notebookSnapshot(placement) {
   return {
-    latin: placement.text.latin, markup: placement.text.markup, vocabulary: placement.vocabulary,
+    scriniumLexical: placement.scriniumLexical, latin: placement.text.latin, markup: placement.text.markup, vocabulary: placement.vocabulary,
     grammaticalSpans: placement.grammaticalSpans, grammarReview: placement.grammarReview,
     morphology: placement.questions.find(q => q.kind === 'morphology')?.words,
     choiceOptions: placement.questions.find(q => q.kind === 'choice')?.options
@@ -25,12 +25,14 @@ export function notebookSnapshot(placement) {
 }
 
 export function applyNotebookSnapshot(edition, id, snapshot, updatedAt) {
-  const { latin, markup, vocabulary, grammaticalSpans, grammarReview, morphology, choiceOptions } = snapshot;
+  const { latin, markup, vocabulary, scriniumLexical, grammaticalSpans, grammarReview, morphology, choiceOptions } = snapshot;
   return validateEdition({ ...edition, updatedAt, placements: edition.placements.map(placement => {
     if (placement.id !== id) return placement;
     const next = { ...placement, vocabulary, text: { ...placement.text, latin, markup },
       questions: placement.questions.map(q => q.kind === 'morphology' ? { ...q, words: morphology ?? [] } :
         q.kind === 'choice' && choiceOptions ? { ...q, options: choiceOptions } : q) };
+    if (scriniumLexical !== undefined) next.scriniumLexical = scriniumLexical;
+    else delete next.scriniumLexical;
     if (grammaticalSpans !== undefined) next.grammaticalSpans = grammaticalSpans;
     else delete next.grammaticalSpans;
     if (grammarReview !== undefined) next.grammarReview = grammarReview;

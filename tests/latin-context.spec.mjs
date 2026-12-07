@@ -208,7 +208,7 @@ test('Banco consulta Collatinus, guarda vocabulario revisado y filtra una etique
     window.getSelection().addRange(range);
   });
   await readOnly.press('Shift+F10');
-  await expect(frame.getByRole('menuitem')).toHaveText(['Consultar Collatinus']);
+  await expect(frame.getByRole('menuitem')).toHaveText(['Consultar Collatinus', 'Reconocer expresiones y nombres', 'Consultar Gaffiot']);
   await readOnly.press('Escape');
 });
 

@@ -1,3 +1,4 @@
+import { examLexicalId, validateLexicalRevisions } from './modulos/shared/scrinium-lexico/vocabulary-projection.mjs';
 import { isTeacherKey, localTeacherRecords, validateTeacherRow } from './teacher-records.js';
 import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
@@ -134,6 +135,7 @@ async function sha256(data) {
 
 function desktopExam(value, allowOptionB = true) {
   if (!value || typeof value.texto !== 'string') throw new Error('Examen inválido en la copia.');
+  validateLexicalRevisions(value.scriniumLexical, examLexicalId);
   if (value.textoB !== undefined) {
     if (!allowOptionB) throw new Error('Texto B inválido en la copia.');
     desktopExam(value.textoB, false);

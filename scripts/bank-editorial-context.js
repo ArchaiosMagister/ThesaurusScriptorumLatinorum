@@ -49,6 +49,7 @@ export function bindBankContext(field, source, report, { analyze, vocabulary, gl
         current: () => field.value === latin,
         report: (message, error) => report(message, error ? 6500 : 5000),
         consult: () => consultNotebookSelection(field, analyze, latin, range, point),
+        lexical: requested => consultNotebookSelection(field, analyze, latin, range, point, undefined, undefined, requested),
         propose: () => notebookVocabulary(latin, range, analyze, vocabulary),
         saveVocabulary: proposal => {
           const before = read();
