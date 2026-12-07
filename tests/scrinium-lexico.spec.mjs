@@ -16,6 +16,24 @@ async function openContext(frame, field, word, action) {
 }
 
 test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y sus exportaciones', async ({ page }) => {
+  // A controlling service worker can make Playwright's page.route miss a
+  // request. Intercept only the publisher URL at the frame's fetch boundary,
+  // before the app loads; leave all real application/worker requests intact.
+  await page.context().addInitScript(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.scriniumGaffiotDownloadRequests = [];
+    window.fetch = (resource, options) => {
+      const url = new URL(typeof resource === 'string' ? resource : resource instanceof URL ? resource.href : resource.url, location.href);
+      if (url.origin === 'https://raw.githubusercontent.com' &&
+          url.pathname.startsWith('/Gaffiot/digital-gaffiot-json/') &&
+          url.pathname.endsWith('/gaffiot.json')) {
+        window.scriniumGaffiotDownloadRequests.push(url.href);
+        return Promise.reject(new TypeError('Conexión interrumpida en la prueba de Gaffiot'));
+      }
+      return originalFetch(resource, options);
+    };
+  });
+  const downloadRequests = () => body.evaluate(() => window.scriniumGaffiotDownloadRequests.slice());
   const started = [];
   page.on('request', request => { if (request.url().includes('gaffiot-worker.mjs')) started.push(request.url()); });
   await page.goto(root + '#examinator');
@@ -45,6 +63,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   await expect(card.locator('.ex-latin-lemma')).not.toHaveCount(0);
   await expect(card.getByText('postero die', { exact: true })).toBeVisible();
   expect(started).toHaveLength(0);
+  expect(await downloadRequests()).toEqual([]);
   expect(await body.evaluate(() => window.scriniumAnalyze)).toBe(0);
   await card.getByRole('button', { name: 'Confirmar en vocabulario' }).click();
   await expect.poll(() => body.evaluate(() => M.S.scriniumLexical?.[0]?.state.accepted.length)).toBe(1);
@@ -64,6 +83,17 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   await page.reload();
   await openContext(frame, field, 'posterō', 'Consultar Gaffiot');
   await expect(card.locator('.scrinium-lexical-status')).toHaveText('Importe primero el Gaffiot original.');
+  // No network access before an explicit download, and manual import stays
+  // available when the original publisher cannot be reached.
+  const sourceUrl = 'https://raw.githubusercontent.com/Gaffiot/digital-gaffiot-json/f88dc7480d44e6f3713e46770ef2c473fee77694/gaffiot.json';
+  const download = card.getByRole('button', { name: 'Descargar e instalar Gaffiot' });
+  await expect(download).toBeVisible();
+  expect(await downloadRequests()).toEqual([]);
+  await download.click();
+  await expect(card.locator('.scrinium-lexical-status')).toContainText('No se pudo descargar Gaffiot');
+  expect(await downloadRequests()).toEqual([sourceUrl]);
+  await expect(download).toBeEnabled();
+  await expect(card.getByRole('button', { name: 'Importar JSON' })).toBeEnabled();
   const source = [{ id: 1, latin_raw: '1 posterus', latin: 'posterus', french: 'suivant' },
     { id: 2, latin_raw: '2 posterus', latin: 'posterus', french: 'qui vient après' }];
   await card.getByLabel('JSON original de Gaffiot').setInputFiles({
@@ -74,6 +104,13 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
   await expect(card.locator('[lang="fr"]')).toHaveText([' · suivant', ' · qui vient après']);
   await expect(card.getByRole('button', { name: 'Separar del vocabulario' })).toBeVisible();
+  // A failed replacement must not erase the existing local dictionary.
+  await download.click();
+  await expect(card.locator('.scrinium-lexical-status')).toContainText('No se pudo descargar Gaffiot');
+  expect(await downloadRequests()).toEqual([sourceUrl, sourceUrl]);
+  await expect(download).toBeEnabled();
+  await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
+  await expect(card.locator('[lang="fr"]')).toHaveText([' · suivant', ' · qui vient après']);
   const copy = await body.evaluate(async () => {
     await M.atlRecordExam('lexical-browser-test', 'Examen léxico', M.S);
     const { captureBackup, readSyncData, validateSyncData } = await import('/ThesaurusScriptorumLatinorum/backup-store.js');
