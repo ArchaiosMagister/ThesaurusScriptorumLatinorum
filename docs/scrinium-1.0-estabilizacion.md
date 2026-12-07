@@ -77,7 +77,7 @@ Las estadísticas cuentan presencias confirmadas en las fichas PAU visibles. Las
 
 ## Scrinium 1.0 RC1 · Certificación
 
-La candidata docente conserva la identidad de instalación y la URL de Scrinium. La revisión de la PWA es `b9dae6859300917365de`. La compilación verificó 1.194 textos PAU visibles, 89 conceptos y 23.370 evidencias. Los archivos canónicos de `data/pau` y el manifiesto son idénticos a los de `main`.
+La candidata docente conserva la identidad de instalación y la URL de Scrinium. La primera compilación de RC1 tenía la revisión PWA `b9dae6859300917365de`; la revisión de la candidata corregida debe comprobarse en su nueva compilación. La compilación verificó 1.194 textos PAU visibles, 89 conceptos y 23.370 evidencias. Los archivos canónicos de `data/pau` y el manifiesto son idénticos a los de `main`.
 
 - Instalación con Node 22 y `npm ci`. Pasaron 433 pruebas unitarias (12 omitidas) y 23 de integración (dos omitidas por el corpus PDF externo). El inventario automatizado verifica que la partición de 331 pruebas de WebKit sea completa y sin duplicados. Las ejecuciones completas y su resultado se registran en GitHub Actions.
 - El flujo docente ejecuta la aceptación del banco real y los flujos editoriales, léxicos, táctiles y offline en Chromium y WebKit. Los escenarios comprueban tres tamaños de pantalla y mantienen separadas las pruebas que solo corresponden a una edición privada anterior o a la semilla sintética.
@@ -90,7 +90,9 @@ La candidata docente conserva la identidad de instalación y la URL de Scrinium.
 
 ### Corrección posterior a la validación de RC1
 
-El trabajo de GitHub Actions 47870554495 falló en los tres perfiles de WebKit al seleccionar la sustitución integral después de migrar R29. La regla de presentación de etiquetas del diálogo de copias podía anular `hidden` y permitir seleccionar la casilla antes de finalizar la verificación. Se corrige la visibilidad y se deshabilita la casilla hasta obtener la huella local de una copia integral compatible; también se reinicia su estado al cambiar de archivo o fallar una restauración. La regresión comprueba que la opción no está disponible antes de la migración ni durante la verificación, que se puede activar y desactivar después, que cancelar la confirmación nativa no incorpora datos de la copia y que la recuperación final conserva las aserciones de integridad. Pendiente de la nueva ejecución de CI. No se modifican los formatos de copia ni el banco PAU.
+El trabajo de GitHub Actions 47870554495 falló en los tres perfiles de WebKit al seleccionar la sustitución integral después de migrar R29. La regla de presentación de etiquetas del diálogo de copias podía anular `hidden` y permitir seleccionar la casilla antes de finalizar la verificación. Se corrige la visibilidad y se deshabilita la casilla hasta obtener la huella local de una copia integral compatible; también se reinicia su estado al cambiar de archivo o fallar una restauración. La regresión comprueba que la opción no está disponible antes de la migración ni durante la verificación, que se puede activar y desactivar después, que cancelar la confirmación nativa no incorpora datos de la copia y que la recuperación final conserva las aserciones de integridad. La prueba detiene deliberadamente la lectura del archivo hasta comprobar que la casilla y el botón de aplicación no admiten interacción. Después libera la lectura y completa la recuperación. Pendiente de la nueva ejecución de CI. No se modifican los formatos de copia ni el banco PAU.
+
+La PR acumulativa #92 reúne las fases #87–#91 contra `main` sin publicaciones intermedias. Las PR originales se conservan para trazabilidad. No se declara certificada la candidata corregida hasta comprobar los workflows de su HEAD exacto.
 
 ### Comprobaciones externas pendientes
 
