@@ -8,7 +8,7 @@ El banco canónico tiene 1.194 fichas visibles. Contiene además 25 alias de opc
 node scripts/scrinium-lexico/audit-corpus.mjs data/pau/bank.json --visible > /tmp/scrinium-audit-pau.json
 ```
 
-La versión 0.7 reconocía 863 candidatos en 1.158 pasajes distintos. Tras el cotejo y las ampliaciones hay 855 candidatos, incluidos 11 nombres sin resolver. El inventario incluye las 205 expresiones y 127 nombres heredados, 3 expresiones y 15 nombres nuevos. Se cotejó una concordancia representativa para cada una de las 256 entradas con coincidencias. Las 94 restantes quedan sin testimonio detectado en este banco. La inclusión en vocabulario exige confirmación docente por aparición. El informe enlaza cada entrada de repertorio con sus ocurrencias y distingue explícitamente las entradas sin testimonio detectado.
+La versión 0.7 reconocía 863 candidatos en 1.158 pasajes distintos. Tras el cotejo y las ampliaciones hay 861 candidatos, incluidos 11 nombres sin resolver. El inventario incluye las 205 expresiones y 127 nombres heredados, 3 expresiones y 15 nombres nuevos. Se cotejó una concordancia representativa para cada una de las 256 entradas con coincidencias. Las 94 restantes quedan sin testimonio detectado en este banco. La inclusión en vocabulario exige confirmación docente por aparición. El informe enlaza cada entrada de repertorio con sus ocurrencias y distingue explícitamente las entradas sin testimonio detectado.
 
 | Pasaje o contexto | Decisión filológica |
 | --- | --- |
@@ -17,7 +17,7 @@ La versión 0.7 reconocía 863 candidatos en 1.158 pasajes distintos. Tras el co
 | `R30-doc-28-p02-A.1` | En *in fidem atque in potestatem eius permittere*, ambos sustantivos dependen de *permittere* y expresan conjuntamente entrega y protección. Se conserva la sugerencia para el giro completo y sus partes. |
 | `R30-doc-35-p01-A` y `pau.cv.2015.julio.a` | *Ad summam rei frumentariæ inopiam* y *ad summam desperationem* contienen un superlativo adjetival. Se bloquea la sugerencia discursiva en esas secuencias. |
 | *In summa omnium rerum inopia* | *Summa* concuerda con *inopia*. Se bloquea la sugerencia discursiva en esa secuencia. |
-| *Hac re nuntiata*, *hac re cognita* y *hac re pronuntiata* | *Hac re* pertenece al ablativo absoluto. Se conserva la sugerencia causal ante predicados como *videre nostra mala non possumus*. |
+| *Hac re nuntiata*, *hac re cognita* y *hac re pronuntiata* | *Hac re* pertenece al ablativo absoluto. La ficha mantiene la sugerencia, que requiere distinguir este uso de la lectura causal en predicados como *videre nostra mala non possumus*. |
 | `pau.national.ampliacion.df53cf55b72b91c84f51-p02-l016` | *Id est de suo nomine* es una explicación. En *id est oppidum* y *id est verum* hay pronombre y predicación. Se bloquean estos dos últimos contextos para la glosa explicativa. |
 | `pau.national.ampliacion.0937696cee6ace47015e-p01-l016` y pasajes del mismo episodio | *Magno itinere confecto* admite «tras una larga marcha» y «tras avanzar rápidamente», según se destaque la distancia o el ritmo. Se conserva como sugerencia. |
 | `pau.national.ampliacion.a4a78f46b026850003f7-p02-l016` | *In medium inter duas acies* es una indicación espacial. Se mantiene la sugerencia de *in medium*, que puede tener otros valores en otros contextos. |

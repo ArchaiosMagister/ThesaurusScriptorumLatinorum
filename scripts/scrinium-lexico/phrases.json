@@ -1041,14 +1041,7 @@
         "hac re"
       ],
       "review": "provisional",
-      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU",
-      "context": {
-        "blockFollowing": [
-          "nuntiata",
-          "cognita",
-          "pronuntiata"
-        ]
-      }
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
     },
     {
       "id": "phrase:qua-re",
