@@ -8,6 +8,7 @@ const marker = new URL('./offline-disponible', self.registration.scope).href;
 const urls = new Set([...shell, ...files].map(path => new URL(path, self.registration.scope).href));
 const assetUrl = path => new URL(path, self.registration.scope).href;
 let preparing;
+const preparationPorts = new Set();
 const paths = new Map([...shell, ...files].map(path => [assetUrl(path), path]));
 const digestFor = path => digests[path === './' ? './index.html' : path];
 
@@ -84,6 +85,9 @@ async function downloadPack(previous = null) {
         await addVerified(cache, missing);
         downloaded += missing.length;
       }
+      for (const port of preparationPorts) {
+        port.postMessage({ progress: true, downloaded, reused, total: files.length });
+      }
     }
     // Never mark a partial download as complete. A retry uses cached progress.
     await cache.put(marker, new Response(JSON.stringify({ digests, verified: true }), {
@@ -142,10 +146,12 @@ self.addEventListener('message', event => {
     return;
   }
   if (event.data === 'prepare-offline') {
+    const port = event.ports[0];
+    if (port) preparationPorts.add(port);
     event.waitUntil(downloadPack().then(
-      result => event.ports[0]?.postMessage({ ok: true, ...result }),
-      error => event.ports[0]?.postMessage({ ok: false, message: error.message })
-    ));
+      result => port?.postMessage({ ok: true, ...result }),
+      error => port?.postMessage({ ok: false, message: error.message })
+    ).finally(() => preparationPorts.delete(port)));
   }
 });
 

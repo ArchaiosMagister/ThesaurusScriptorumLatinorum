@@ -1,17 +1,31 @@
 import { closeBankFilters, editBankCard, openBankAdd, openBankFilters, openBankManagement, selectBankFilter } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 
-test('el margen superior coincide con la banda del título en los tres temas', async ({ page }) => {
+test('el margen superior coincide con la banda del título en los tres temas', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--app-safe-top', '47px');
+    root.style.setProperty('--app-safe-left', '24px');
+    root.style.setProperty('--app-safe-right', '21px');
+    root.style.setProperty('--app-safe-bottom', '15px');
+  });
   for (const theme of ['light', 'dark', 'oled']) {
     await page.locator('#app-theme').selectOption(theme);
-    const actual = await page.locator('header').evaluate(header => ({
-      top: header.getBoundingClientRect().top,
-      body: getComputedStyle(document.body).backgroundColor,
-      title: getComputedStyle(header.querySelector('h1')).backgroundColor,
-    }));
-    expect(actual.top).toBe(44);
+    const actual = await page.locator('header').evaluate(header => {
+      const frame = document.querySelector('#panel-cuaderno iframe').getBoundingClientRect();
+      return {
+        top: header.getBoundingClientRect().top,
+        body: getComputedStyle(document.body).backgroundColor,
+        main: getComputedStyle(document.querySelector('main')).backgroundColor,
+        title: getComputedStyle(header.querySelector('h1')).backgroundColor,
+        frameMargins: [frame.left, innerWidth - frame.right, document.body.clientHeight - frame.bottom],
+      };
+    });
+    expect(actual.top).toBe(47);
     expect(actual.body).toBe(actual.title);
+    expect(actual.frameMargins).toEqual([24, 21, 15]);
+    if (theme === 'oled') expect(actual.main).toBe('rgb(0, 0, 0)');
   }
 });
 

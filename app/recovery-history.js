@@ -10,7 +10,7 @@ export function openLocalDatabase(name, upgrade, message, factory = globalThis.i
     request.onerror = () => reject(request.error ?? Error(message));
     request.onupgradeneeded = () => {
       if (abandoned) { request.transaction.abort(); return; }
-      upgrade(request.result);
+      upgrade(request.result, request.transaction);
     };
     request.onsuccess = () => {
       const db = request.result;

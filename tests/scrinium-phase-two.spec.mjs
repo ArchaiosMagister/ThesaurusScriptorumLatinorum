@@ -22,7 +22,7 @@ function frames(page) {
 async function seed(page) {
   await page.goto(path);
   const { notebook, bank, exam } = frames(page);
-  await expect(bank.getByRole('searchbox')).toBeVisible();
+  await bank.getByRole('searchbox').waitFor();
   await notebook.locator('html').evaluate(async (_, { id, latin, partial, other }) => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     const { upsertText } = await import('../core/editor-operations.js');
@@ -47,7 +47,7 @@ async function seed(page) {
     await repo.save(corpus, revision);
   }, { id, latin, partial, other });
   await page.reload();
-  await expect(card(bank, 'Pasaje PAU')).toBeVisible();
+  await card(bank, 'Pasaje PAU').waitFor();
   return { notebook, bank, exam };
 }
 
@@ -337,6 +337,21 @@ async function connectTestDropbox(context, files, revision) {
   });
 }
 
+test('el filtro de usos del banco se actualiza al archivar un examen en otra vista', { tag: '@banco-docente' }, async ({ page }) => {
+  const { bank } = await seed(page);
+  await openBankFilters(bank, 'origin');
+  await bank.getByRole('combobox', { name: 'Filtrar textos por uso' }).selectOption('used');
+  await closeBankFilters(bank);
+  await expect(bank.locator('.cuaderno-bank-result-count')).toContainText('Mostrando 0');
+  await page.evaluate(async ({ id, latin }) => {
+    const { recordExam } = await import('./modulos/shared/text-usage.js');
+    await recordExam('fixture.exam.live', 'Examen archivado', {
+      texto: latin, atlBankSource: { id }
+    });
+  }, { id, latin });
+  await expect(card(bank, 'Pasaje PAU')).toBeVisible();
+});
+
 test('los registros viajan por Dropbox entre dos perfiles y se restauran desde una copia integral', async ({ context, page, browser }) => {
   const files = new Map(), revision = { value: 0 };
   await connectTestDropbox(context, files, revision);
@@ -407,7 +422,8 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
       .find(([key]) => key === profileKey)[1].note).toBe('Modificación remota');
     await sync(page);
     await expect(page.locator('#dropbox-conflict')).toBeVisible();
-    await expect(page.locator('#dropbox-conflict-detail')).toContainText('Un registro docente');
+    await expect(page.locator('#dropbox-conflict-detail')).toHaveText(
+      'El registro docente «Pasaje PAU» cambió o se eliminó en ambos dispositivos.');
     await syncAndReload(page, () => page.locator('#dropbox-keep-remote').click());
     await synced(page);
     await expect(frames(page).bank.getByRole('searchbox')).toBeVisible();

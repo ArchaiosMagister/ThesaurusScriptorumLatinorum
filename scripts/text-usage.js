@@ -1,4 +1,5 @@
 import { localTeacherRecords, examPassages, notebookScope, sameCohort, levels, evaluations, examStatuses, examTypes, notebookStatuses } from '../../teacher-records.js';
+import { openLocalDatabase } from '../../recovery-history.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
 import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-repository.js';
 import { findPossibleDuplicates, normalizedLatinKey } from '../cuaderno-integrado/core/text-duplicates.js';
@@ -12,14 +13,14 @@ function requestResult(request) {
 }
 
 async function examArchive(mode, operation) {
-  const request = indexedDB.open('atl-v1:exam-archive', 1);
-  request.onupgradeneeded = () => request.result.createObjectStore('exams', { keyPath: 'id' });
-  const database = await requestResult(request);
+  const database = await openLocalDatabase('atl-v1:exam-archive',
+    db => db.createObjectStore('exams', { keyPath: 'id' }),
+    'Otra ventana bloquea el historial de exámenes. Ciérrala y vuelve a intentarlo.');
   try {
     const tx = database.transaction('exams', mode);
     const completion = new Promise((resolve, reject) => {
       tx.oncomplete = resolve;
-      tx.onabort = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? Error('No se pudo consultar o guardar el historial de exámenes.'));
     });
     const result = requestResult(operation(tx.objectStore('exams')));
     const [value] = await Promise.all([result, completion]);
@@ -29,8 +30,24 @@ async function examArchive(mode, operation) {
   }
 }
 
-export function recordExam(id, title, snapshot) {
-  return examArchive('readwrite', store => store.put({ id, title, snapshot }));
+const changes = new EventTarget();
+const usageChannel = typeof window !== 'undefined' && typeof BroadcastChannel === 'function'
+  ? new BroadcastChannel('atl-v1:usos') : null;
+usageChannel?.addEventListener('message', () => changes.dispatchEvent(new Event('change')));
+
+export function watchUsageChanges(listener) {
+  changes.addEventListener('change', listener);
+}
+
+export function notifyUsageChange() {
+  changes.dispatchEvent(new Event('change'));
+  usageChannel?.postMessage('change');
+}
+
+export async function recordExam(id, title, snapshot) {
+  const result = await examArchive('readwrite', store => store.put({ id, title, snapshot }));
+  notifyUsageChange();
+  return result;
 }
 
 export async function savedExam(id) {

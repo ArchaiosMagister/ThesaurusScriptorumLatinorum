@@ -339,6 +339,12 @@ export function createAcademicControls(repository:WorkspaceRepository,bind:Bindi
       const p=state.edition.placements.find(p=>p.id===placementId);
       if(!p)throw new Error('Texto latino no encontrado.');
       const rows=await options.onAnalyzeMorphology!(p.text.latin);
+      if(!await bind.flush())throw new Error('Primero resuelve los cambios que no se pudieron guardar.');
+      const latest=current();
+      if(latest.edition.id!==state.edition.id||latest.revision!==state.revision){
+        bind.status('El cuaderno cambió durante el análisis morfológico. Vuelve a solicitarlo.',true);
+        return;
+      }
       // Preferir siempre una ficha ya verificada. Una forma ambigua del banco
       // verificado (p. ej., dux NOM/VOC) NO se elige sin intervención docente.
       const verified=[] as import('../core/morph-categories.js').MorphChoice[];

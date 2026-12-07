@@ -88,6 +88,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   const sourceUrl = 'https://raw.githubusercontent.com/Gaffiot/digital-gaffiot-json/f88dc7480d44e6f3713e46770ef2c473fee77694/gaffiot.json';
   const download = card.getByRole('button', { name: 'Descargar e instalar Gaffiot' });
   await expect(download).toBeVisible();
+  await expect(card.getByText('No instalado en este dispositivo.')).toBeVisible();
   expect(await downloadRequests()).toEqual([]);
   await download.click();
   await expect(card.locator('.scrinium-lexical-status')).toContainText('No se pudo descargar Gaffiot');
@@ -101,6 +102,12 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   });
   await card.getByRole('button', { name: 'Importar JSON' }).click();
   await expect(card.locator('.scrinium-lexical-status')).toHaveText('Gaffiot importado en este dispositivo.');
+  await expect(card.getByText('Instalado en este dispositivo. Disponible sin conexión.')).toBeVisible();
+  const confirmation = page.waitForEvent('dialog').then(async dialog => {
+    expect(dialog.message()).toContain('¿Borrar la copia local de Gaffiot?');
+    await dialog.dismiss();
+  });
+  await Promise.all([confirmation, card.getByRole('button', { name: 'Borrar diccionario local' }).click()]);
   await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
   await expect(card.locator('[lang="fr"]')).toHaveText([' · suivant', ' · qui vient après']);
   await expect(card.getByRole('button', { name: 'Separar del vocabulario' })).toBeVisible();

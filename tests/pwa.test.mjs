@@ -60,7 +60,7 @@ function simulatedWorker(source, caches, scope, network, windows = []) {
     };
     handlers.get(type)(event);
     await Promise.all(tasks);
-    return messages[0];
+    return messages.at(-1);
   };
 }
 

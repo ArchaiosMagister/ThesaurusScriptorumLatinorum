@@ -314,7 +314,7 @@
       },
       {
         "path": "scripts/copy-static.mjs",
-        "sha256": "7ffce82e1e4d79a792ca660b79d9fe34a169fd7f94eb4e9e1042207b2eded13b"
+        "sha256": "c08e5251a42703c3e80c0f3347b9032e0f04699e268c9868ef1b14829275020f"
       },
       {
         "path": "scripts/prepare-ubuntu-playwright.sh",
@@ -394,7 +394,7 @@
       },
       {
         "path": "src/core/cover-photos.ts",
-        "sha256": "9e2d20d540651d0918b0614d667cb35266fbe6db5d4dc128dbd9fc257048d70c"
+        "sha256": "6dc60f5c5db27da7d544756d97864bd1c6ec715a7b1d1af96a4f52e99fff7e6d"
       },
       {
         "path": "src/core/docx-import-apply.ts",
@@ -690,15 +690,15 @@
       },
       {
         "path": "src/ui/academic-controls.ts",
-        "sha256": "d58d6892a38bd5c167db17dc46cf23ed7383da31d8cd8ee876c22897f0774d6b"
+        "sha256": "c64a8b606c3e0e231b5164173e83a797011e88938a06ac305e6d0920d8ed6b46"
       },
       {
         "path": "src/ui/edition-app.ts",
-        "sha256": "6fd60ae9ca0cb46be4fde59cef18d9981052b152e116b07dc4dd564c0eae254b"
+        "sha256": "0d4d298ad932dae2ba6e574011597067eb66dea6d081cd985da1f11179c89135"
       },
       {
         "path": "src/ui/examinator-notebook-app.ts",
-        "sha256": "d4c6f6bbde7629c80aff2428a5410070cf6c4e18949aaa75d19fafa75afe187a"
+        "sha256": "eef9160473052ffa096edfe9f745bcc95f8a9448f7d71a329c3a6533b9f891a9"
       },
       {
         "path": "src/ui/examinator-notebook-bridge.css",

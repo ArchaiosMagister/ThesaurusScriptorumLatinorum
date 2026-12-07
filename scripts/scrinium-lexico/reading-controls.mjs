@@ -4,8 +4,18 @@ import { attribution, downloadOriginalGaffiot } from './gaffiot.mjs';
 import { createGaffiotWorkerClient } from './gaffiot-worker-client.mjs';
 
 let enginePromise;
-let dictionaryMutationPending = false;
-const dictionary = createGaffiotWorkerClient();
+const dictionaryClientKey = Symbol.for('scrinium.gaffiot.client');
+const dictionaryHost = (() => {
+  try {
+    if (window.top.location.href.startsWith(new URL('../../../', import.meta.url).href)) return window.top;
+  } catch { /* An embedded reader may have a different origin. */ }
+  return globalThis;
+})();
+const sharedDictionary = dictionaryHost[dictionaryClientKey] ??= {
+  client: createGaffiotWorkerClient(), mutating: false
+};
+const dictionary = sharedDictionary.client;
+const mutationLock = 'atl-v1:gaffiot';
 
 export function lexicalEngine() {
   enginePromise ??= Promise.all(['phrases.json', 'names.json'].map(async name => {
@@ -71,6 +81,8 @@ function attributionNotice(parent) {
 function dictionarySettings(parent, status, current, layout) {
   const controls = element('details', '', parent);
   element('summary', 'Diccionario Gaffiot local', controls);
+  const installation = element('p', 'Comprobando si Gaffiot está instalado…', controls);
+  installation.setAttribute('role', 'status');
   attributionNotice(controls);
   const download = action(controls, 'Descargar e instalar Gaffiot');
   element('p', 'Descarga única de 26,7 MB. Después, disponible sin conexión.', controls);
@@ -80,7 +92,28 @@ function dictionarySettings(parent, status, current, layout) {
   input.setAttribute('aria-label', 'JSON original de Gaffiot');
   const install = action(controls, 'Importar JSON');
   const remove = action(controls, 'Borrar diccionario local');
+  remove.disabled = true;
   const buttons = [download, input, install, remove];
+  let busy = false, installed = false, check = 0;
+  async function refreshInstallation() {
+    const request = ++check;
+    try {
+      if (sharedDictionary.mutating) throw Error('Gaffiot se está actualizando. Vuelve a abrir estos ajustes al terminar.');
+      const result = await dictionary.status();
+      if (!current() || request !== check) return;
+      installed = result.installed;
+      installation.textContent = installed
+        ? 'Instalado en este dispositivo. Disponible sin conexión.'
+        : 'No instalado en este dispositivo.';
+    } catch (error) {
+      if (current() && request === check) installation.textContent = error.message;
+    } finally {
+      if (current() && request === check) {
+        remove.disabled = busy || !installed;
+        layout();
+      }
+    }
+  }
   function report(message) {
     if (current()) {
       status.textContent = message;
@@ -89,37 +122,52 @@ function dictionarySettings(parent, status, current, layout) {
   }
   function run(operation, start, done) {
     return async () => {
-      if (dictionaryMutationPending) {
-        report('Ya hay una operación de Gaffiot en curso.');
-        return;
-      }
-      dictionaryMutationPending = true;
+      if (busy) return;
+      busy = true;
       for (const button of buttons) button.disabled = true;
+      const proceed = async () => {
+        if (sharedDictionary.mutating) throw Error('Ya hay una operación de Gaffiot en curso.');
+        sharedDictionary.mutating = true;
+        try {
+          report(start);
+          await operation();
+          report(done);
+        } finally { sharedDictionary.mutating = false; }
+      };
       try {
-        report(start);
-        await operation();
-        report(done);
+        if (navigator.locks) await navigator.locks.request(mutationLock, { ifAvailable: true }, lock => {
+          if (!lock) throw Error('Ya hay una operación de Gaffiot en curso.');
+          return proceed();
+        });
+        else await proceed();
       } catch (error) {
         report(error.message);
       } finally {
-        dictionaryMutationPending = false;
+        busy = false;
         for (const button of buttons) button.disabled = false;
+        remove.disabled = !installed;
+        if (current()) void refreshInstallation();
       }
     };
   }
-  const installed = 'Gaffiot importado en este dispositivo.';
+  const imported = 'Gaffiot importado en este dispositivo.';
   download.onclick = run(async () => {
     const file = await downloadOriginalGaffiot({ requested: true });
     report('Importando Gaffiot…');
     await dictionary.importOriginal({ requested: true, file });
     input.value = '';
-  }, 'Descargando Gaffiot (26,7 MB)…', installed);
+  }, 'Descargando Gaffiot (26,7 MB)…', imported);
   install.onclick = run(async () => {
     await dictionary.importOriginal({ requested: true, file: input.files[0] });
     input.value = '';
-  }, 'Importando Gaffiot…', installed);
-  remove.onclick = run(() => dictionary.remove({ requested: true }),
+  }, 'Importando Gaffiot…', imported);
+  const removeDictionary = run(() => dictionary.remove({ requested: true }),
     'Procesando Gaffiot…', 'Gaffiot borrado de este dispositivo.');
+  remove.onclick = () => {
+    if (window.confirm('¿Borrar la copia local de Gaffiot? Podrás volver a instalarla.')) void removeDictionary();
+  };
+  controls.addEventListener('toggle', () => { if (controls.open && current()) void refreshInstallation(); });
+  // Keep the worker deferred until a teacher opens the dictionary settings or consults it.
   return controls;
 }
 
@@ -170,6 +218,7 @@ export async function fillLexicalCard(card, hit, {
     results.replaceChildren();
     status.textContent = 'Consultando Gaffiot…';
     try {
+      if (sharedDictionary.mutating) throw Error('Gaffiot se está actualizando. Repite la consulta al terminar.');
       const reply = context && (selected.length === 1 || group)
         ? (await bridge.consult({ requested: true, menuId: context.menuId, occurrenceId: group?.occurrenceId })).result
         : await dictionary.consultAt({

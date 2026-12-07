@@ -31,6 +31,10 @@ export function showGrammarStatistics({ texts, data, modal, open }) {
   const stats = grammarStatistics(texts, data.concepts, data.annotations);
   const panel = document.createElement('div');
   panel.className = 'atl-teacher-history';
+  const scope = document.createElement('p');
+  scope.textContent = 'Presencias confirmadas en ' + texts.length +
+    ' textos PAU del banco visible. Cada opción común cuenta una vez.';
+  panel.append(scope);
   function section(title, rows) {
     const detail = document.createElement('details');
     const summary = document.createElement('summary');

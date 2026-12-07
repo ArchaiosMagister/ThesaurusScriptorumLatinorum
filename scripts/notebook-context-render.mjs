@@ -20,10 +20,11 @@ import { formattedVocabularyMeaning }`],
                 });
             }
         }`],
-    ['            const edition = current.edition;', `            const edition = current.edition;
+    ['            const baseline = JSON.stringify(edition);', `            const baseline = JSON.stringify(edition);
             if (options.onAnalyzeMorphology)
                 await Promise.all(edition.placements.map(p => prepareNotebookLexicalAnalysis(p, analyzeNotebookPlacement)));
-            if (current?.edition !== edition) throw new Error('El cuaderno ha cambiado durante la exportación.');`],
+            if (current?.edition.id !== requestedId || JSON.stringify(draft) !== baseline)
+                throw new Error('El cuaderno ha cambiado durante la exportación. Vuelve a intentarlo.');`],
     ['    function paintPreview() {', `    function notebookLexicalContext(placementId) {
         const editionId = draft?.id;
         const getPlacement = () => draft?.id === editionId && draft.placements.find(p => p.id === placementId);

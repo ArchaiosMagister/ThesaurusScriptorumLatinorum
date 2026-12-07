@@ -99,7 +99,8 @@ export function keepsInstalledTeachingJournal(incoming, local) {
   if (installed?.active !== true || installed.teachingBank !== true ||
       installed.provenanceSchema !== r30JournalSchema) return false;
   return !remote ||
-    (remote.active === false && remote.releaseSha256 === installed.releaseSha256) ||
+    (remote.releaseSha256 === installed.releaseSha256 &&
+      (remote.active === false || compatibleTeachingJournal(remote, installed))) ||
     (remote.releaseSha256 !== installed.releaseSha256 &&
       (compatibleTeachingJournal(remote, installed) ||
         compatibleLegacyDropboxJournal(remote, installed)));

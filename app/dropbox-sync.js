@@ -1,11 +1,12 @@
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
-import { applySyncData, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncFingerprint, syncTargetRows, validateSyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
-import { fingerprintEditorParts, isRecoverableSync, mergeEditorParts, mergeUsages, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock } from './dropbox-plan.js';
+import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
+import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock } from './dropbox-plan.js';
 
 const key = 'atl-v1:dropbox';
 const file = '/thesaurus-sync-v1.json';
 const redirect = new URL('./', location.href).href;
 const format = 'thesaurus-dropbox-v1';
+const preferenceCollections = ['bankReviews', 'templates', 'teacher'];
 class RevisionConflict extends Error {}
 const tokenEndpoint = 'https://api.dropboxapi.com/oauth2/token';
 
@@ -178,7 +179,7 @@ async function readRemote(session, path = file) {
   const envelope = JSON.parse(await blob.text());
   if (envelope?.format !== format || envelope.hash !== await syncFingerprint(envelope.data ?? null))
     throw new Error('La huella del archivo de Dropbox es incorrecta.');
-  return { revision, data: validateSyncData(envelope.data), hash: envelope.hash, envelope };
+  return { revision, data: await verifySyncData(envelope.data), hash: envelope.hash, envelope };
 }
 
 async function publish(session, data, revision, hash) {
@@ -208,7 +209,12 @@ async function archiveRemote(session, remote) {
   if (copy?.hash !== remote.hash) throw Error('No se pudo verificar la copia anterior de Dropbox.');
 }
 
-async function synchronize(session, prepareReload, report, resolution, restoreFromCloud = false, lockLocal = () => {}, automatic = false, lockMigration = lockLocal) {
+function reloadAfterSync(result, value = true) {
+  try { save(sessionStorage, result, value); } catch { /* The write already committed. */ }
+  location.reload();
+}
+
+async function synchronize(session, { prepareReload, lockLocal, report, resolution, restoreFromCloud, automatic }) {
   const scope = session.appKey + ':' + session.account;
   const checkpointKey = 'checkpoint:' + scope;
   const pendingKey = 'checkpoint-pending:' + scope;
@@ -217,9 +223,12 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
   await prepareReload();
   const local = await readSyncData();
   const localHash = await syncFingerprint(local.data);
-  if (automatic && checkpoint?.revision && checkpoint.hash === localHash && !pending && !restoreFromCloud && !resolution) {
+  const localComparison = await syncComparisonFingerprint(local.data);
+  const checkpointCandidate = checkpoint?.comparisonHash === undefined ? localHash : localComparison;
+  if (automatic && checkpoint?.revision && (checkpoint.comparisonHash ?? checkpoint.hash) === checkpointCandidate &&
+      !pending && !restoreFromCloud && !resolution) {
     const revision = await remoteRevision(session);
-    if (unchangedCheckpoint(checkpoint, localHash, revision, pending)) {
+    if (unchangedCheckpoint(checkpoint, checkpointCandidate, revision, pending)) {
       report('Sincronización con Dropbox completada.', false);
       return;
     }
@@ -228,8 +237,7 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
   if (remote && needsTeachingBankForDropbox(remote.data, local.rows) && !pending) {
     // Migrate before comparing or publishing either editorial snapshot. Do
     // not invalidate an interrupted synchronization's recovery journal.
-    lockMigration();
-    await prepareReload();
+    await lockLocal();
     report('Actualizando el banco docente de este dispositivo…');
     try { await migrateTeachingBankForDropbox(remote.data, local.rows); }
     catch (error) {
@@ -238,24 +246,31 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
     }
     // Existing editor frames may still hold the R29 corpus in memory.
     // Reload after this local-only transaction; never reuse those snapshots.
-    save(sessionStorage, 'bankMigrated', true);
-    location.reload();
+    reloadAfterSync('bankMigrated', restoreFromCloud ? 'restore' : true);
     return;
   }
   if (!remote && checkpoint) throw new Error('El archivo de sincronización ya no está en Dropbox. Recupéralo desde Dropbox antes de continuar.');
+  if (remote) assertSyncJournalCompatible(remote.data, local.rows);
   const names = Object.keys(local.rows);
   const fingerprints = async rows => Object.fromEntries(await Promise.all(
     names.map(async name => [name, await syncFingerprint(rows[name])])));
+  const fingerprintRows = rows => Promise.all((rows ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)]));
+  const preferenceFingerprints = async (before, after) => Object.fromEntries(await Promise.all(
+    preferenceCollections.map(async name => [name, {
+      before: await fingerprintRows(before[name]), after: await fingerprintRows(after[name])
+    }])));
   async function saveCheckpoint(data, revision) {
     await saveSyncState(checkpointKey, {
       revision, hash: await syncFingerprint(data),
       editor: await syncFingerprint(data.editor),
+      comparisonHash: await syncComparisonFingerprint(data),
+      comparisonEditor: await syncFingerprint(editorForComparison(data.editor)),
       editorParts: await fingerprintEditorParts(data.editor, syncFingerprint),
-      bankReviews: await Promise.all((data.bankReviews ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)])),
-      templates: await Promise.all((data.templates ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)])),
-      pauProgress: await Promise.all((data.pauProgress ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)])),
-      teacher: await Promise.all((data.teacher ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)])),
-      usages: await Promise.all(data.usages.map(async ([id, row]) => [id, await syncFingerprint(row)]))
+      bankReviews: await fingerprintRows(data.bankReviews),
+      templates: await fingerprintRows(data.templates),
+      pauProgress: await fingerprintRows(data.pauProgress),
+      teacher: await fingerprintRows(data.teacher),
+      usages: await fingerprintRows(data.usages)
     });
   }
   // Una restauración explícita es unidireccional: nunca publica ni combina datos.
@@ -264,8 +279,8 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
     if (!remote) throw new Error('No existe una copia de Scrinium en Dropbox. No se han modificado los datos locales.');
     const before = await fingerprints(local.rows);
     const after = syncTargetRows(remote.data, local.rows);
+    await lockLocal();
     await protectLocal('Antes de sustituir este dispositivo por la copia de Dropbox');
-    await prepareReload();
     const current = await readSyncData();
     if (!isRecoverableSync(await fingerprints(current.rows), before, before))
       throw new Error('Los datos locales cambiaron durante la preparación. Vuelve a intentar la restauración.');
@@ -276,14 +291,13 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
     // Conserva el diario hasta verificar la aplicación y actualizar el punto de control.
     await saveSyncState(pendingKey, {
       hash: remote.hash, applyLocal: true, revision: remote.revision, previousHash: remote.hash,
-      before, after: target
+      before, after: target, preferences: await preferenceFingerprints(local.rows, after)
     });
     await applySyncData(remote.data, current.rows);
     await saveCheckpoint(remote.data, remote.revision);
     await removeSyncState(pendingKey);
     report('Sincronización con Dropbox completada.');
-    save(sessionStorage, 'completed', true);
-    location.reload();
+    reloadAfterSync('completed');
     return;
   }
   // Recupera una aplicación interrumpida entre transacciones de IndexedDB.
@@ -297,7 +311,8 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
   if (pending) {
     if (!remote || pending.hash !== remote.hash)
       throw new Error('Dropbox cambió mientras había una sincronización pendiente. Conserva una copia local y revisa ambas versiones.');
-    const current = await fingerprints(local.rows);
+    if (pending.applyLocal !== false) await lockLocal();
+    const current = (await readSyncData()).rows;
     for (const collection of ['bankReviews', 'templates', 'pauProgress', 'teacher']) {
       if (pending.before && pending.after && !Object.hasOwn(pending.before, collection) &&
           !Object.hasOwn(pending.after, collection)) {
@@ -305,26 +320,27 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
         pending.before[collection] = pending.after[collection] = empty;
       }
     }
-    const target = pending.applyLocal === false ? local.rows : syncTargetRows(remote.data, local.rows);
-    if (!isRecoverableSync(current, pending.before ?? {}, pending.after ?? {}) ||
+    const observed = await fingerprints(current);
+    for (const name of preferenceCollections) {
+      const history = pending.preferences?.[name];
+      if (observed[name] !== pending.before?.[name] && observed[name] !== pending.after?.[name] &&
+          history && isRecoverablePreferenceCollection(await fingerprintRows(current[name]), history.before, history.after))
+        observed[name] = pending.before[name];
+    }
+    const target = pending.applyLocal === false ? current : syncTargetRows(remote.data, current);
+    if (!isRecoverableSync(observed, pending.before ?? {}, pending.after ?? {}) ||
         !isRecoverableSync(await fingerprints(target), pending.after ?? {}, pending.after ?? {}))
       throw new Error('Se detectaron cambios durante una sincronización interrumpida. Conserva los datos locales y revisa ambas copias.');
-    if (pending.applyLocal !== false) {
-      lockLocal();
-      await prepareReload();
-      await applySyncData(remote.data, local.rows);
-    }
+    if (pending.applyLocal !== false) await applySyncData(remote.data, current);
     await saveCheckpoint(remote.data, remote.revision);
     await removeSyncState(pendingKey);
     report('Sincronización con Dropbox completada.');
-    if (pending.applyLocal !== false) {
-      save(sessionStorage, 'completed', true);
-      location.reload();
-    }
+    if (pending.applyLocal !== false) reloadAfterSync('completed');
     return;
   }
-  if (!resolution && remote?.hash === localHash && await syncFingerprint(remote.data) === localHash) {
-    if (!unchangedCheckpoint(checkpoint, localHash, remote.revision, pending)) await saveCheckpoint(local.data, remote.revision);
+  const remoteComparison = remote ? await syncComparisonFingerprint(remote.data) : null;
+  if (!resolution && remoteComparison === localComparison) {
+    if (!unchangedCheckpoint(checkpoint, localComparison, remote.revision, pending)) await saveCheckpoint(remote.data, remote.revision);
     report('Sincronización con Dropbox completada.', false);
     return;
   }
@@ -337,12 +353,18 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
   }
   let data = local.data;
   if (remote) {
-    const editorHash = await syncFingerprint(local.data.editor);
-    const remoteEditorHash = await syncFingerprint(remote.data.editor);
+    const [editorHash, remoteEditorHash] = await Promise.all([local.data, remote.data]
+      .map(value => syncFingerprint(editorForComparison(value.editor))));
+    let editorBaseline = checkpoint?.comparisonEditor;
+    if (checkpoint && editorBaseline === undefined) {
+      if (checkpoint.revision === remote.revision) editorBaseline = remoteEditorHash;
+      else if (checkpoint.editor === await syncFingerprint(local.data.editor)) editorBaseline = editorHash;
+      else if (checkpoint.editor === await syncFingerprint(remote.data.editor)) editorBaseline = remoteEditorHash;
+    }
     try {
       let editor;
       if (checkpoint?.editorParts && editorHash !== remoteEditorHash &&
-          editorHash !== checkpoint.editor && remoteEditorHash !== checkpoint.editor && !preference) {
+          editorHash !== editorBaseline && remoteEditorHash !== editorBaseline && !preference) {
         const merged = await mergeEditorParts(local.data.editor, remote.data.editor, checkpoint.editorParts,
           syncFingerprint, id => choices[id]);
         if (merged) {
@@ -351,7 +373,7 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
         }
       }
       if (!editor) {
-        const action = selectEditor(editorHash, remoteEditorHash, checkpoint?.editor,
+        const action = selectEditor(editorHash, remoteEditorHash, editorBaseline ?? checkpoint?.editor,
           isEmptySyncEditor(local.data.editor), preference);
         editor = action === 'download' ? remote.data.editor : local.data.editor;
       }
@@ -363,19 +385,24 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
       const merge = (name, conflict) => {
         try {
           return mergeUsages(local.data[name] ?? [], remote.data[name] ?? [], new Map(checkpoint?.[name]),
-            row => hashes.get(row), () => conflict, id => choices[JSON.stringify([name, id])]);
+            row => hashes.get(row), conflict, id => choices[JSON.stringify([name, id])]);
         } catch (error) {
           if (error instanceof SyncConflict) error.item = JSON.stringify([name, error.item]);
           throw error;
         }
       };
-      const bankReviews = merge('bankReviews', 'La revisión gramatical de una ficha cambió en ambos dispositivos.');
-      const templates = merge('templates', 'Una plantilla cambió en ambos dispositivos.');
-      const pauProgress = merge('pauProgress', 'El estado Hecho de un texto PAU cambió en ambos dispositivos.');
+      const textTitle = id => Object.values(local.rows).flatMap(stores => stores?.corpus?.[0]?.[1]?.corpus?.texts ?? [])
+        .find(text => text.id === id)?.title ?? id;
+      const bankReviews = merge('bankReviews', key =>
+        'La revisión gramatical de «' + textTitle(key.slice('atl-v1:cuaderno-banco-review-v1:'.length, -65)) + '» cambió en ambos dispositivos.');
+      const templates = merge('templates', (key, a, b) =>
+        'La plantilla «' + (a?.name ?? b?.name ?? key) + '» cambió o se eliminó en ambos dispositivos.');
+      const pauProgress = merge('pauProgress', id =>
+        'El estado Hecho de «' + textTitle(id) + '» cambió en ambos dispositivos.');
       // An older device can omit a collection it does not understand. An
       // explicit empty collection is the only remote signal of a final deletion.
       const teacher = Object.hasOwn(remote.data, 'teacher')
-        ? merge('teacher', 'Un registro docente cambió o se eliminó en ambos dispositivos.')
+        ? merge('teacher', (key, a, b) => 'El registro docente «' + (a?.title ?? b?.title ?? key) + '» cambió o se eliminó en ambos dispositivos.')
         : local.data.teacher;
       data = {
         teacher,
@@ -383,7 +410,7 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
         ...(pauProgress.length && { pauProgress }),
         ...(bankReviews.length && { bankReviews }),
         editor,
-        usages: merge('usages', 'Un uso de examen cambió o se eliminó en ambos dispositivos.')
+        usages: merge('usages')
       };
     } catch (error) {
       if (!(error instanceof SyncConflict)) throw error;
@@ -394,23 +421,27 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
   if (resolution && !sameComparison) {
     throw new Error('Una copia cambió desde la comparación. Pulsa «Sincronizar ahora» para volver a comparar.');
   }
-  const hash = await syncFingerprint(data);
-  const localChanges = hash !== localHash;
-  const remoteChanges = hash !== remote?.hash;
-  if (localChanges) await protectLocal('Antes de sincronizar con Dropbox');
-  if (remoteChanges && remote) await archiveRemote(session, remote);
+  const comparisonHash = await syncComparisonFingerprint(data);
+  const localChanges = comparisonHash !== localComparison;
+  const remoteChanges = comparisonHash !== remoteComparison;
   let verifiedRevision = remote?.revision;
   if (localChanges || remoteChanges) {
-    if (localChanges) lockLocal();
-    await prepareReload();
+    await verifySyncData(data);
+    const hash = remoteChanges ? await syncFingerprint(data) : remote.hash;
+    const after = localChanges ? syncTargetRows(data, local.rows) : local.rows;
+    if (localChanges) {
+      await lockLocal();
+      await protectLocal('Antes de sincronizar con Dropbox');
+    } else await prepareReload();
+    if (remoteChanges && remote) await archiveRemote(session, remote);
     const current = await readSyncData();
     const before = await fingerprints(local.rows);
     if (!isRecoverableSync(await fingerprints(current.rows), before, before))
       throw Error('Los datos locales cambiaron durante la preparación. Vuelve a sincronizar.');
-    const after = localChanges ? syncTargetRows(data, local.rows) : local.rows;
     await saveSyncState(pendingKey, {
       hash, applyLocal: localChanges, revision: remote?.revision ?? null, previousHash: remote?.hash ?? null,
-      before, after: await fingerprints(after)
+      before, after: await fingerprints(after),
+      ...(localChanges && { preferences: await preferenceFingerprints(local.rows, after) })
     });
     if (remoteChanges) {
       try { await publish(session, data, remote?.revision, hash); }
@@ -432,15 +463,12 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
   await saveCheckpoint(data, verifiedRevision);
   await removeSyncState(pendingKey);
   report('Sincronización con Dropbox completada.', localChanges || remoteChanges);
-  if (localChanges) {
-    save(sessionStorage, 'completed', true);
-    location.reload();
-  }
+  if (localChanges) reloadAfterSync('completed');
 }
 
 class AutoDeferred extends Error {}
 
-export async function setupDropbox(prepareReload, setStatus) {
+export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
   const dialog = document.getElementById('dropbox-dialog');
   const backupDialog = document.getElementById('backup-dialog');
   const open = document.getElementById('app-dropbox');
@@ -523,17 +551,20 @@ export async function setupDropbox(prepareReload, setStatus) {
       }
     }
   }
-  function lockForApply(automatic = true) {
+  async function lockForApply(automatic) {
     if (automatic && (!safeToSync() || !autoEnabled())) throw new AutoDeferred();
-    const roots = [document.body, ...[...document.querySelectorAll('iframe')]
+    const roots = [document.body, ...document.querySelectorAll('dialog[open]'), ...[...document.querySelectorAll('iframe')]
       .map(frame => frame.contentDocument?.documentElement).filter(Boolean)];
     const states = roots.map(root => [root, root.inert]);
     releaseLocal = () => {
       for (const [root, previous] of states) root.inert = previous;
+      pauseAutosave(false);
       releaseLocal = null;
     };
     report('Aplicando cambios de Dropbox…');
     for (const [root] of states) root.inert = true;
+    await prepareReload();
+    pauseAutosave(true);
   }
   let completionTimer = null;
   function report(text) {
@@ -647,8 +678,10 @@ export async function setupDropbox(prepareReload, setStatus) {
           lastSuccess = 'Última sincronización: ' + new Date().toLocaleString('es-ES');
         }
       };
-      const work = () => synchronize(current, prepare, notify, resolution, restoreFromCloud,
-        automatic ? lockForApply : undefined, automatic, () => lockForApply(automatic));
+      const work = () => synchronize(current, {
+        prepareReload: prepare, lockLocal: () => lockForApply(automatic),
+        report: notify, resolution, restoreFromCloud, automatic
+      });
       await withWorkspaceLock(work);
     }, automatic).finally(() => { if (!automatic) scheduleAuto(autoInterval); });
   }
@@ -672,9 +705,13 @@ export async function setupDropbox(prepareReload, setStatus) {
       scheduleAuto();
     }
   });
-  if (read(sessionStorage, 'bankMigrated')) {
+  const migration = read(sessionStorage, 'bankMigrated');
+  if (migration) {
     remove(sessionStorage, 'bankMigrated');
-    report(autoEnabled()
+    if (migration === 'restore') {
+      autoPaused = true;
+      report('Banco docente actualizado. Vuelve a pulsar «Sustituir este dispositivo por Dropbox».');
+    } else report(autoEnabled()
       ? 'Banco docente actualizado. Dropbox volverá a comparar los datos automáticamente.'
       : 'Banco docente actualizado. Pulsa «Sincronizar ahora» de nuevo. No se ha modificado Dropbox.');
   }

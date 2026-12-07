@@ -30,12 +30,23 @@ jobs:
       - run: npm run build
         env:
           SCRINIUM_TEACHING_CANDIDATE: '1'
-      - run: npx playwright install --with-deps webkit
-      - name: Probar banco y creador trimestral reales
-        run: npx playwright test --config playwright.candidate.config.mjs --workers=2
+      - run: npx playwright install --with-deps webkit chromium
+      - name: Probar la edición docente en WebKit y Chromium
+        run: |
+          for scrinium_browser in webkit chromium; do
+            export SCRINIUM_BROWSER="$scrinium_browser"
+            npx playwright test --config playwright.candidate.config.mjs --workers=2
+            npx playwright test --config playwright.teaching.config.mjs --workers=2
+          done
         env:
           THESAURUS_CANDIDATE: '1'
           SCRINIUM_ACCEPTANCE_SCOPE: teaching
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: teaching-browser-failures
+          path: test-results/
+          if-no-files-found: ignore
       - name: Verificar ausencia de PDFs y archivos privados
         run: |
           test -z "$(find dist-candidate -type f -iname '*.pdf' -print)"

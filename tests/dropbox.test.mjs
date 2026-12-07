@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fingerprintEditorParts, mergeEditorParts, isRecoverableSync, mergeUsages, selectEditor, applyBankReviewDecision, unchangedCheckpoint, withWorkspaceLock } from '../app/dropbox-plan.js';
+import { editorForComparison, fingerprintEditorParts, mergeEditorParts, isRecoverableSync, isRecoverablePreferenceCollection, mergeUsages, selectEditor, applyBankReviewDecision, unchangedCheckpoint, withWorkspaceLock } from '../app/dropbox-plan.js';
 
 test('Dropbox solo sustituye el espacio editorial si sigue la revisión conocida o está vacío', () => {
   assert.equal(selectEditor('a', 'a', null, false), 'same');
@@ -53,6 +53,15 @@ test('Una sincronización interrumpida solo se reanuda si cada almacén coincide
   assert.equal(isRecoverableSync({ corpus: 'A' }, before, after), false);
 });
 
+test('Dropbox reanuda una colección de preferencias parcialmente escrita y respeta cambios ajenos', () => {
+  const before = [['editada', 'a'], ['baja', 'b'], ['pendiente', 'c']];
+  const after = [['editada', 'A'], ['alta', 'D'], ['pendiente', 'C']];
+  const partial = [['editada', 'A'], ['pendiente', 'c']];
+  assert.equal(isRecoverablePreferenceCollection(partial, before, after), true);
+  assert.equal(isRecoverablePreferenceCollection([...partial, ['alta', 'otro']], before, after), false);
+  assert.equal(isRecoverablePreferenceCollection(partial.slice(0, 1), before, after), false);
+});
+
 test('las bajas de revisiones no se recrean y no se heredan versiones obsoletas',()=>{
  const row={start:0,end:4,tagId:'gram.x',state:'automatic',evidence:[],alternatives:[]};
  const cached={version:2,rejected:[],corrected:[],pending:[{...row,evidence:['prueba']}]};
@@ -77,6 +86,31 @@ test('Dropbox combina fichas independientes y solicita elección para una baja i
   await assert.rejects(mergeEditorParts(editor([b], 2), editor([localA, remoteB], 3), baseline, hash), /A local/);
   assert.deepEqual(await mergeEditorParts(editor([b], 2), editor([localA, remoteB], 3), baseline, hash, () => 'local'),
     editor([remoteB], 3));
+});
+
+test('Dropbox ignora revisiones y diarios locales al comparar y combinar el contenido editorial', async () => {
+  const editor = (texts, revision, digest) => ({ bank: {
+    corpus: [['current', { key: 'current', revision, corpus: { texts } }]],
+    meta: [['migration-ratified-v1', { value: digest }], ['workspace-revision', { value: revision }]]
+  } });
+  const a = { id: 'a', title: 'A' };
+  const b = { id: 'b', title: 'B' };
+  const base = editor([a, b], 1, 'R16');
+  const migrated = editor([a, b], 7, 'R29');
+  assert.notDeepEqual(base, migrated);
+  assert.deepEqual(editorForComparison(base), editorForComparison(migrated));
+  const localA = { ...a, title: 'A local' };
+  const remoteB = { ...b, title: 'B Dropbox' };
+  const hash = async data => JSON.stringify(data);
+  const baseline = await fingerprintEditorParts(base, hash);
+  const local = editor([localA, b], 8, 'R29');
+  const remote = editor([a, remoteB], 9, 'R30');
+  assert.notDeepEqual(editorForComparison(local), editorForComparison(remote));
+  const merged = await mergeEditorParts(local, remote, baseline, hash);
+  assert.deepEqual(merged.bank.corpus[0][1].corpus.texts, [localA, remoteB]);
+  assert.equal(merged.bank.corpus[0][1].revision, 9);
+  assert.equal(merged.bank.meta.find(([key]) => key === 'migration-ratified-v1')[1].value, 'R29');
+  assert.equal(merged.bank.meta.find(([key]) => key === 'workspace-revision')[1].value, 9);
 });
 
 test('solo omite la descarga cuando la revisión remota y la huella local coinciden y no hay diario pendiente', () => {

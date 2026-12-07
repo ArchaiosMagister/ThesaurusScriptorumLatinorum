@@ -10,15 +10,19 @@
   --rule: #d8d3c7;
   --accent: #315c49;
   --banner: #234536;
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  padding-block-start: max(44px, env(safe-area-inset-top));
+  padding-block-start: var(--app-safe-top);
   background: var(--banner);
   color: var(--ink);
-  min-height: 100vh;
-  height: 100dvh;
+  height: 100vh;
+  height: var(--app-viewport-height, 100dvh);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
@@ -34,7 +38,7 @@ header {
 h1 {
   grid-column: 1 / -1;
   margin: 0;
-  padding: .55rem max(.75rem, env(safe-area-inset-right)) .65rem max(.75rem, env(safe-area-inset-left));
+  padding: .55rem max(.75rem, var(--app-safe-right)) .65rem max(.75rem, var(--app-safe-left));
   background: var(--banner);
   color: white;
   text-align: center;
@@ -45,7 +49,7 @@ h1 {
 nav, .app-actions {
   display: grid;
   justify-content: center;
-  padding-inline: max(.75rem, env(safe-area-inset-left)) max(.75rem, env(safe-area-inset-right));
+  padding-inline: max(.75rem, var(--app-safe-left)) max(.75rem, var(--app-safe-right));
 }
 nav {
   grid-template-columns: repeat(3, minmax(0, 8.5rem));
@@ -62,7 +66,8 @@ nav button, .app-actions button {
   appearance: none;
   border: 1px solid var(--rule);
   border-radius: var(--atl-control-radius);
-  padding: .25rem .5rem;
+  padding: .2rem .25rem;
+  min-inline-size: 0;
   min-height: 34px;
   background: var(--panel);
   color: var(--accent);
@@ -103,18 +108,25 @@ nav button {
   background: var(--paper);
   font: inherit;
 }
+@media (pointer: coarse) {
+  nav button, .app-actions > :is(button, label), .app-theme select { min-height: 44px; }
+  nav, .app-actions { padding-block: .25rem; }
+  .app-theme select { font-size: 1rem; }
+}
 header :is(button, select):disabled { opacity: .6; cursor: wait; }
 #app-status:not([hidden]) {
   position: absolute;
   z-index: 2;
   inset-block-start: 100%;
-  inset-inline-end: .5rem;
-  max-width: min(28rem, calc(100vw - 1rem));
+  inset-inline-end: max(.5rem, var(--app-safe-right));
+  max-width: min(28rem, calc(100vw - max(.5rem, var(--app-safe-left)) - max(.5rem, var(--app-safe-right))));
   margin-top: .25rem;
   padding: .5rem .75rem;
   border: 1px solid var(--rule);
   border-radius: var(--atl-control-radius);
   background: var(--panel);
+  overflow-wrap: anywhere;
+  pointer-events: none;
 }
 @media (max-width: 339px) {
   .app-actions { grid-template-columns: repeat(2, minmax(0, 8.25rem)); }
@@ -148,8 +160,28 @@ nav button[aria-selected="true"] {
 }
 nav button:focus-visible, .app-actions button:focus-visible, .app-theme select:focus-visible { outline: var(--atl-focus); outline-offset: 2px; }
 main, section { height: 100%; min-height: 0; min-width: 0; }
-main { background: var(--paper); }
+main {
+  padding-inline: var(--app-safe-left) var(--app-safe-right);
+  padding-block-end: var(--app-safe-bottom);
+  background: var(--paper);
+}
 iframe { display: block; width: 100%; height: 100%; border: 0; }
+/* Reserve only two compact lines for the update action and its revision. */
+#app-update { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .1rem; white-space: nowrap; }
+#app-version:not([hidden]) { display: block; max-inline-size: 100%; font-size: .625rem; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#panel-cuaderno { position: relative; }
+#app-bank-status:not([hidden]) {
+  position: absolute;
+  z-index: 1;
+  inset: .5rem auto auto .5rem;
+  max-inline-size: calc(100% - 1rem);
+  margin: 0;
+  padding: .5rem .75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--atl-control-radius);
+  background: var(--panel);
+  pointer-events: none;
+}
 :root:is([data-theme="dark"], [data-theme="oled"]) {
     color-scheme: dark;
     --paper: #121619;
@@ -161,7 +193,7 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 }
 :root[data-theme="oled"] {
   --paper: #000;
-  --panel: #080808;
+  --panel: #000;
   --rule: #333;
   --banner: #000;
 }
@@ -173,15 +205,20 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
   border-radius: .6rem;
   background: var(--panel);
   color: var(--ink);
+  overscroll-behavior: contain;
+  scroll-padding: .85rem;
 }
 #backup-dialog h2 { margin-top: 0; }
-#backup-dialog label, #backup-dialog form { display: block; margin-top: .75rem; }
+#backup-dialog label:not([hidden]), #backup-dialog form { display: block; margin-top: .75rem; }
+/* A verified import plan controls visibility. Author styles must not override
+   the hidden attribute and expose an unverified replacement choice. */
+#backup-dialog [hidden] { display: none !important; }
 :is(#backup-dialog, #dropbox-dialog)::backdrop { background: rgb(0 0 0 / 45%); }
 #backup-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 #dropbox-dialog {
   width: min(32rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(var(--app-viewport-height, 100dvh) - 2rem);
   padding: clamp(1rem, 4vw, 1.75rem);
   border-radius: var(--atl-dialog-radius);
   box-shadow: var(--atl-dialog-shadow);
@@ -278,12 +315,21 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 }
 .app-actions .dropbox-primary:hover:not(:disabled) { background: #004ed0; }
 .app-actions .dropbox-primary svg { flex: none; }
+.app-actions > button.dropbox-primary { padding-block: .2rem; }
+.app-actions .dropbox-primary span { min-inline-size: 0; overflow-wrap: normal; }
+/* Preserve the Dropbox icon and the complete action label even at the
+   narrowest three- and seven-column layouts. Reduce only icon and spacing. */
+@media (max-width: 430px), (min-width: 760px) and (max-width: 960px) {
+  .app-actions > button { font-size: .75rem; }
+  .app-actions .dropbox-primary { gap: .2rem; padding-inline: .2rem; }
+  .app-actions .dropbox-primary svg { inline-size: .75rem; block-size: .75rem; }
+}
 @media (min-width: 340px) and (max-width: 759px) {
   #app-dropbox-sync { grid-column: 2; }
 }
 
 /* Same typography, spacing and control hierarchy as the integrated editors. */
-#backup-dialog { width: min(40rem, calc(100% - 1rem)); max-height: calc(100dvh - 1.5rem); padding: clamp(.85rem, 3vw, 1.5rem); border-radius: var(--atl-dialog-radius); box-shadow: var(--atl-dialog-shadow); }
+#backup-dialog { width: min(40rem, calc(100% - 1rem)); max-height: calc(var(--app-viewport-height, 100dvh) - 1.5rem); padding: clamp(.85rem, 3vw, 1.5rem); border-radius: var(--atl-dialog-radius); box-shadow: var(--atl-dialog-shadow); }
 #backup-title, #dropbox-title { color: var(--accent); font-family: var(--atl-display-font); font-size: 1.55rem; line-height: 1.2; }
 #backup-title { margin: 0; }
 .backup-intro { line-height: 1.5; margin: .65rem 0 1rem; }
@@ -328,6 +374,14 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 }
 #backup-dialog select:focus-visible { outline: var(--atl-focus); outline-offset: 2px; }
 
+@media (pointer: coarse) {
+  :is(#backup-dialog, #dropbox-dialog) :is(button, select, input[type="text"]) { min-height: 44px; }
+  :is(#backup-dialog, #dropbox-dialog) :is(select, input[type="text"]) { font-size: 1rem; }
+  :root[data-app-keyboard] :is(#backup-dialog, #dropbox-dialog) {
+    inset-block: .75rem auto;
+    margin-block: 0;
+  }
+}
 
 @media (max-width: 600px) {
   body[data-quarterly-open="true"] { grid-template-rows: minmax(0, 1fr); }

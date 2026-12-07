@@ -6,7 +6,8 @@ export function guardBankRefresh(source) {
   const replace = (before, after) => {
     source = requiredPatch(source, before, () => after, 'Protección de interacción del banco');
   };
-  replace('    const refreshResults = () => {', `    let refreshAfterActions = false;
+  replace('    const refreshResults = () => {', `    const analysisPresentation = result => JSON.stringify([result?.automatic ?? [], result?.pending ?? []]);
+    let refreshAfterActions = false;
     bank.addEventListener('toggle', event => {
         if (!refreshAfterActions || !event.target.matches('.atl-actions') || bank.querySelector('.atl-actions[open]')) return;
         refreshAfterActions = false;
@@ -17,8 +18,17 @@ export function guardBankRefresh(source) {
                 refreshAfterActions = true;
                 return;
             }
-            if (interactionPending()) { refreshResults(); return; }`);
-  replace('        if (interactionPending()) refreshResults(); else populate();', '        refreshResults();');
+            if (interactionPending()) { refreshResults(); return; }
+            if (document.querySelector('.modal-bg')) { refreshResults(); return; }`);
+  // Only actual changes in visible analysis justify rebuilding cards. The
+  // current flag affects analysis scheduling, not labels, filters or difficulty.
+  replace('        analysisIndex.clear();', `        const previousAnalysis = new Map(analysisIndex);
+        analysisIndex.clear();`);
+  replace('        if (interactionPending()) refreshResults(); else populate();', `        const changed = [...new Set([...previousAnalysis.keys(), ...analysisIndex.keys()])].some(id =>
+            analysisPresentation(previousAnalysis.get(id)) !== analysisPresentation(analysisIndex.get(id)));
+        if (changed) refreshResults();`);
+  replace('            if (JSON.stringify(previous) !== JSON.stringify(next) && (previous || next.automatic.length || next.pending.length))',
+    '            if (analysisPresentation(previous) !== analysisPresentation(next))');
   replace('    refreshBankUses = () => { if (bank.isConnected && bankState.usage) populate(); };',
     '    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };');
   return source;
@@ -137,6 +147,7 @@ export function modernizeBank(source) {
     const filterToggle = button('Filtros', () => {
         moreFilters.showModal();
         filterToggle.setAttribute('aria-expanded', 'true');
+        scheduleFacetCounts();
     }, 'hbtn atl-filter-toggle');
     filterToggle.setAttribute('aria-controls', moreFilters.id);
     filterToggle.setAttribute('aria-haspopup', 'dialog');
@@ -175,7 +186,7 @@ export function modernizeBank(source) {
         bankField('Convocatoria', filters.examSession, ''), bankField('Modelo', filters.examModel, ''), bankField('Opción', filters.examOption, ''),
         bankField('Estado', filters.examProgress, ''));
     const progressBar = el('div', 'atl-pau-progress');
-    const pauTexts = examTexts.filter(text => selectividadMetadata(text) && !isPauModel(text));
+    const pauTexts = pauGroups.active.filter(text => selectividadMetadata(text) && !isPauModel(text));
     const doneCount = pauTexts.filter(pauIsDone).length;
     const progressSummary = el('span', 'small muted', doneCount + ' de ' + pauTexts.length + ' textos hechos');
     const resetDone = button('Reiniciar todos los «Hecho»', async () => {
@@ -294,16 +305,25 @@ export function modernizeBank(source) {
     const exportSelected = button('Exportar textos seleccionados', () =>
         window.parent.atlExportSelectedTexts([...selectedForRemoval]), 'hbtn');
     exportSelected.disabled = true;
-    window.atlBankExportScope = administration ? undefined : () => ({ selected: [...selectedForRemoval], filtered: currentResults().map(text => text.id) });
-    bulkActions.append(selectedButton, deselect, removeSelected, exportSelected, selectionCount);
+    const outsideResults = el('span', 'small muted');
+    let visibleResults = [];
+    window.atlBankExportScope = administration ? undefined : () => ({ selected: [...selectedForRemoval], filtered: visibleResults.map(text => text.id) });
+    bulkActions.append(selectedButton, deselect, removeSelected, exportSelected, selectionCount, outsideResults);
     bulkActions.hidden = !bankState.selecting;
     bulk.append(bulkHeading, bulkActions);`);
   replace('        removeSelected.disabled = selectedForRemoval.size === 0;', `        bulkHeading.textContent = bankState.selecting ? 'Salir de la selección' : 'Seleccionar';
         exportSelected.disabled = selectedForRemoval.size === 0;
         exportSelected.textContent = 'Exportar textos seleccionados (' + selectedForRemoval.size + ')';
+        const hiddenSelection = selectedForRemoval.size - visibleResults.filter(text => selectedForRemoval.has(text.id)).length;
+        outsideResults.hidden = hiddenSelection === 0;
+        outsideResults.textContent = hiddenSelection + ' fuera de los resultados';
         const protectedSelection = [...selectedForRemoval].some(id => protectedIds.has(id));
         removeSelected.disabled = selectedForRemoval.size === 0 || protectedSelection;
         removeSelected.title = protectedSelection ? 'Desmarca los textos protegidos para quitar el resto.' : '';`);
+  replace('    const selectedForRemoval = new Set();', `    const selectedForRemoval = bankState.selectedIds ??= new Set();
+    const availableIds = new Set(pauGroups.active.map(text => text.id));
+    for (const id of selectedForRemoval) if (!availableIds.has(id)) selectedForRemoval.delete(id);`);
+  replace('        for (const text of currentResults())', '        for (const text of visibleResults)');
   replace('            rowSummary.append(selection);', `            const footer = el('div', 'atl-bank-card-footer');
             const actions = el('div', 'atl-bank-card-actions');
             const tagAction = button('Etiquetar', () => openFromList(restoreFocus => tagBankText(text, restoreFocus, navigation)), 'tbtn sm');
@@ -347,12 +367,27 @@ export function modernizeBank(source) {
                     chips.append(chip);
                 }`);
   replace('            row.append(chips);', '            footer.prepend(chips);\n            row.append(footer);');
-  replace('    function currentResults() {', '    function currentResults({ ignoreGrammar = false } = {}) {');
+  replace('    function currentResults() {', `    let facetFrame;
+    function scheduleFacetCounts() {
+        if (!moreFilters.open || facetFrame !== undefined) return;
+        facetFrame = requestAnimationFrame(() => {
+            facetFrame = undefined;
+            if (!bank.isConnected || !moreFilters.open) return;
+            const criteria = filters.read();
+            filters.refresh(criteria.usage && (!usesReady || usesUnavailable) ? [] : currentResults({ ignoreGrammar: true }),
+                text => [...bankTagIds(text), ...automaticFor(text.id), ...pendingFor(text.id)]);
+        });
+    }
+    function currentResults({ ignoreGrammar = false } = {}) {`);
   replace('            if (tags.length) {', '            if (!ignoreGrammar && tags.length) {');
-  replace('        if (criteria.usage && !usesReady) {', `        filters.refresh(
-            criteria.usage && !usesReady ? [] : currentResults({ ignoreGrammar: true }),
-            text => [...bankTagIds(text), ...automaticFor(text.id), ...pendingFor(text.id)]
-        );
+  replace('        return corpus.texts.filter(t => {', '        const filtered = corpus.texts.filter(t => {');
+  replace('        }).sort((a, b) => {\n            const authorA', `        });
+        if (ignoreGrammar) return filtered;
+        return filtered.sort((a, b) => {
+            const authorA`);
+  replace('    function populate() {\n        listing.replaceChildren();', '    function populate() {\n        listing.replaceChildren();\n        visibleResults = [];');
+  replace('        const matching = currentResults();', '        const matching = visibleResults = currentResults();');
+  replace('        if (criteria.usage && !usesReady) {', `        scheduleFacetCounts();
         filterChips.replaceChildren();
         const corpusMode = criteria.exam ? 'only' : criteria.excludeExam ? 'exclude' : 'all';
         for (const [mode, option] of corpusButtons) option.setAttribute('aria-pressed', String(mode === corpusMode));
