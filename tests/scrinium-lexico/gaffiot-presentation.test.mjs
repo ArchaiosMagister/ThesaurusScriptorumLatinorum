@@ -73,3 +73,16 @@ test('El renderizado crea cursiva, negrita, superíndices y referencias sin inte
   assert.equal(elements[7].children[0].textContent, '<img src=x>');
   assert.equal(elements[7].title, 'Marca editorial: \\future');
 });
+
+
+test('La paginación de la edición impresa no se muestra como comandos y las secciones conservan §', () => {
+  const doc = fakeDocument();
+  const root = doc.createElement('div');
+  appendGaffiotMarkup(root, '\\S{} 2 \\S 3 \\douzerm\\endtriplecolumns\\vfill\\eject\\begintriplecolumns\\latp{amo \\refch{1}}');
+  const elements = root.children.filter(node => node.nodeType === 1);
+  assert.deepEqual(elements.map(node => node.nodeName), ['SPAN', 'I']);
+  assert.equal(elements[0].children[0].textContent, '§');
+  assert.equal(root.children[1].textContent, ' 2 § 3 ');
+  assert.equal(elements[1].lang, 'la');
+  assert.equal(elements[1].children[1].className, 'scrinium-gaffiot-refch');
+});
