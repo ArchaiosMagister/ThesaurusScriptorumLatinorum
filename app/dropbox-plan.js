@@ -1,3 +1,5 @@
+import { ratifiedJournalKey } from './ratified-journal.js';
+
 export class SyncConflict extends Error {}
 
 export function selectEditor(localHash, remoteHash, checkpoint, localIsEmpty, preference) {
@@ -32,14 +34,11 @@ export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = 
         local: describeSyncRecord(localRow, id, oldHash === undefined),
         remote: describeSyncRecord(remoteRow, id, oldHash === undefined)
       };
-      if (typeof conflict === 'function') {
-        const error = new SyncConflict(conflict(id));
-        error.item = id;
-        error.details = details;
-        throw error;
-      }
-      const error = new SyncConflict(conflict || 'El uso del examen «' + title + '» cambió o se eliminó en ambos dispositivos. Se han conservado las dos versiones.');
-      error.item=id; error.details=details; throw error;
+      const message = typeof conflict === 'function' ? conflict(id, localRow, remoteRow) : conflict;
+      const error = new SyncConflict(message || 'El uso del examen «' + title + '» cambió o se eliminó en ambos dispositivos. Se han conservado las dos versiones.');
+      error.item = id;
+      error.details = details;
+      throw error;
     }
     const useLocal = changedLocally && (!changedRemotely || choice === 'local');
     const winner = useLocal ? localRows : remoteRows;
@@ -69,6 +68,15 @@ export function isRecoverableSync(current, before, after) {
       typeof after[name] === 'string' && (current[name] === before[name] || current[name] === after[name]));
 }
 
+export function isRecoverablePreferenceCollection(current, before, after) {
+  const maps = [current, before, after].map(rows => new Map(rows));
+  const [present, previous, target] = maps;
+  return [...new Set(maps.flatMap(rows => [...rows.keys()]))].every(key => {
+    const hash = present.get(key);
+    return hash === previous.get(key) || hash === target.get(key);
+  });
+}
+
 const reviewKey = row => [row.start, row.end, row.tagId].join(':');
 export function applyBankReviewDecision(cached, decision) {
   if (!decision) return null;
@@ -79,6 +87,15 @@ export function applyBankReviewDecision(cached, decision) {
   });
   // Do not inherit stale versions or old, deleted pending rows.
   return { ...decision, pending };
+}
+
+export function editorForComparison(editor) {
+  const internalKeys = [ratifiedJournalKey, 'migration-legacy-v1', 'workspace-revision'];
+  return Object.fromEntries(Object.entries(editor).map(([name, stores]) => [name, {
+    ...stores,
+    corpus: stores.corpus.map(([key, { revision, ...row }]) => [key, row]),
+    ...(stores.meta && { meta: stores.meta.filter(([key]) => !internalKeys.includes(key)) })
+  }]));
 }
 
 // Keep each editorial notebook together with the history that validates its revision.
@@ -121,19 +138,15 @@ export async function mergeEditorParts(local, remote, baseline, fingerprint, pre
   for (const side of [left, right]) {
     for (const [name, stores] of Object.entries(side.remainder)) {
       const corpus = stores.corpus[0]?.[1];
-      if (corpus) {
-        revisionKeys.set(name, Math.max(revisionKeys.get(name) ?? 0, corpus.revision));
-        corpus.revision = 1;
-      }
+      if (corpus) revisionKeys.set(name, Math.max(revisionKeys.get(name) ?? 0, corpus.revision));
       const revision = stores.meta?.find(([key]) => key === 'workspace-revision')?.[1];
       if (revision) {
         const key = name + ':workspace';
         revisionKeys.set(key, Math.max(revisionKeys.get(key) ?? 0, revision.value));
-        revision.value = 0;
       }
     }
   }
-  if (await fingerprint(left.remainder) !== await fingerprint(right.remainder)) return null;
+  if (await fingerprint(editorForComparison(left.remainder)) !== await fingerprint(editorForComparison(right.remainder))) return null;
   const hashes = new Map(await Promise.all([...left.parts, ...right.parts]
     .map(async ([, row]) => [row, await fingerprint(row)])));
   const merged = mergeUsages(left.parts, right.parts, new Map(baseline), row => hashes.get(row),
@@ -151,8 +164,12 @@ export async function mergeEditorParts(local, remote, baseline, fingerprint, pre
   for (const [name, stores] of Object.entries(left.remainder)) {
     const corpus = stores.corpus[0]?.[1];
     if (corpus) corpus.revision = revisionKeys.get(name);
-    const revision = stores.meta?.find(([key]) => key === 'workspace-revision')?.[1];
-    if (revision) revision.value = revisionKeys.get(name + ':workspace');
+    const value = revisionKeys.get(name + ':workspace');
+    if (value !== undefined) {
+      const meta = new Map(stores.meta);
+      meta.set('workspace-revision', { key: 'workspace-revision', value });
+      stores.meta = [...meta].sort(([a], [b]) => a.localeCompare(b, 'en'));
+    }
   }
   for (const stores of Object.values(left.remainder))
     stores.history?.sort(([a], [b]) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]);
@@ -169,7 +186,7 @@ function keyTitle(key, local, remote) {
 /** Solo se omite la descarga sobre una revisión y huella previamente verificadas. */
 export function unchangedCheckpoint(checkpoint, localHash, remoteRevision, pending) {
   return !pending && typeof remoteRevision === 'string' && remoteRevision.length > 0 &&
-    checkpoint?.revision === remoteRevision && checkpoint?.hash === localHash;
+    checkpoint?.revision === remoteRevision && (checkpoint.comparisonHash ?? checkpoint.hash) === localHash;
 }
 
 /** Todas las restauraciones y sincronizaciones comparten este bloqueo del origen. */

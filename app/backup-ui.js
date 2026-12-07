@@ -294,14 +294,22 @@ export function setupBackup(prepare, status, pauseAutosave) {
         await prepare();
         dropboxPreview = await previewDropboxRestore(dropboxData);
         summary(dropboxPreview.same ? 'La copia de Dropbox coincide con los datos locales.'
-          : 'Copia de Dropbox verificada. Se sustituirán los datos sincronizados de este dispositivo y se guardará una copia de recuperación.');
-        apply.textContent = 'Recuperar copia de Dropbox';
+          : dropboxPreview.migration
+            ? 'Copia de Dropbox verificada. Actualiza primero el banco docente de este dispositivo. Después podrás volver a abrir este archivo para recuperar sus datos.'
+            : 'Copia de Dropbox verificada. Se sustituirán los datos sincronizados de este dispositivo y se guardará una copia de recuperación.');
+        apply.textContent = dropboxPreview.migration ? 'Actualizar banco docente' : 'Recuperar copia de Dropbox';
         apply.disabled = dropboxPreview.same;
         return;
       }
       payload = await readBackupFile(content);
       await prepare();
       plan = await planRestore(payload);
+      if (plan.comparison === 'migration') {
+        summary('Copia integral verificada. Actualiza primero el banco docente de este dispositivo. Después podrás volver a abrir este archivo para recuperar sus datos.');
+        apply.textContent = 'Actualizar banco docente';
+        apply.disabled = false;
+        return;
+      }
       if (!['same', 'legacy'].includes(plan.comparison))
         exactBaseline = await previewExactRestore(payload).catch(() => undefined);
       if (plan.comparison === 'same') {
@@ -343,12 +351,16 @@ export function setupBackup(prepare, status, pauseAutosave) {
     if (restoring || apply.disabled) return;
     // Freeze the exact operation and payload confirmed by the teacher before
     // awaiting the workspace lock, autosave or any other asynchronous work.
-    let confirmation, restore, success;
+    let confirmation, restore, success, migrationSuccess;
+    const confirmMigration = '¿Actualizar el banco docente de este dispositivo? Se guardará una copia de recuperación.';
     if (dropboxData && dropboxPreview) {
       const data = dropboxData, { baseline } = dropboxPreview;
-      confirmation = '¿Recuperar en este dispositivo los datos de la copia de Dropbox?';
+      confirmation = dropboxPreview.migration
+        ? confirmMigration
+        : '¿Recuperar en este dispositivo los datos de la copia de Dropbox?';
       restore = api => api.restoreDropboxBackup(data, baseline);
       success = 'Copia de Dropbox recuperada en este dispositivo.';
+      migrationSuccess = 'Banco docente actualizado. Vuelve a abrir la copia de Dropbox para recuperar sus datos.';
     } else if (partial && partialPlan) {
       const envelope = partial, expected = partialPlan, options = partialOptions;
       confirmation = '¿' + labels[envelope.type] + '?';
@@ -357,13 +369,14 @@ export function setupBackup(prepare, status, pauseAutosave) {
     } else if (plan && payload) {
       const target = payload, expected = plan, baseline = exactBaseline;
       const replace = exact.checked && Boolean(baseline);
-      confirmation = replace
+      confirmation = expected.comparison === 'migration' ? confirmMigration : replace
         ? '¿Sustituir el espacio local por esta copia integral? Se guardará primero una copia de recuperación.'
         : expected.comparison === 'newer'
           ? '¿Actualizar este dispositivo con la copia más nueva? También se aplicarán las eliminaciones.'
           : '¿Recuperar los datos de la copia? La aplicación se recargará después de verificarlos.';
       restore = api => replace ? api.restoreExact(target, baseline) : api.restoreBackup(target, expected);
       success = 'Copia recuperada y verificada.';
+      migrationSuccess = 'Banco docente actualizado. Vuelve a abrir la copia integral para recuperar sus datos.';
     } else return;
     if (!window.confirm(confirmation)) return;
     restoring = true;
@@ -377,10 +390,12 @@ export function setupBackup(prepare, status, pauseAutosave) {
       await withWorkspaceLock(async () => {
         await prepare();
         pauseAutosave(true);
-        await restore(await import('./backup-store.js'));
+        const result = await restore(await import('./backup-store.js'));
         // The write is already committed. A sessionStorage failure must not
         // misreport a successful restore or leave editors with stale data.
-        try { sessionStorage.setItem('atl-v1:restore-result', success); } catch { /* optional notification */ }
+        try {
+          sessionStorage.setItem('atl-v1:restore-result', result?.migrated ? migrationSuccess : success);
+        } catch { /* optional notification */ }
         location.reload();
       });
     } catch (error) {

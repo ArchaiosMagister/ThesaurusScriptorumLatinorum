@@ -1,0 +1,39 @@
+# Scrinium 1.0 · Registro de estabilización
+
+La fase 0.9.1 parte de `17bfec2726e193f4040a2d0f6ec8ca5f9c1c6654` (`main`, después de la PR #86). La entrega docente se compila con `npm run build` y la aceptación se ejecuta con `SCRINIUM_TEACHING_CANDIDATE=1` y `SCRINIUM_ACCEPTANCE_SCOPE=teaching`. Las pruebas de integración que construyen sus propias colecciones usan `SCRINIUM_LEGACY_TEST=1`.
+
+## 0.9.1 · Integridad y persistencia
+
+### Fallos reproducidos
+
+| Caso | Resultado en la compilación base | Corrección |
+| --- | --- | --- |
+| Dos instalaciones comparten los mismos datos docentes con diarios y revisiones diferentes | La sincronización presenta un conflicto editorial | La comparación usa los datos docentes. Las huellas del archivo recibido y del diario de operaciones siguen cubriendo el estado exacto. |
+| Primer envío con un cuaderno que declara una secuencia curricular inválida | Se intenta subir a Dropbox | La sincronización verifica la estructura, el historial y las restricciones curriculares antes de guardar en Dropbox. |
+| Guardado interrumpido entre dos registros de una colección docente | El control anterior acepta únicamente la colección inicial o final íntegra | El diario permite reanudar cuando cada registro corresponde a una de las dos versiones verificadas. Un tercer estado impide la escritura. |
+| Examinator termina de arrancar al confirmar la migración desde una copia integral | Chromium detecta como cambio local el guardado del borrador de Examinator y detiene la migración | La vista previa de la migración compara las bases que realmente se migran. Se conserva el borrador y la restauración posterior comprueba todo el contenido de la copia. |
+
+### Revisión de persistencia
+
+- La aplicación local de cambios usa la misma protección de edición en sincronización manual, automática y restauración directa. Se vacían los cambios pendientes y se pausa el autoguardado de Examinator durante la escritura.
+- La sincronización directa y la recuperación desde un JSON de Dropbox o una copia integral usan el mismo instalador verificado cuando el dispositivo aún conserva un banco histórico. La primera confirmación aplica la migración local. Tras recargar, el docente vuelve a comparar o abrir la copia.
+- La sustitución iniciada desde Dropbox conserva su carácter unidireccional al volver de una migración. La interfaz indica cómo retomar la recuperación y pausa la sincronización automática hasta que se decida cómo continuar.
+- La recuperación conserva el diario docente instalado. Las definiciones gramaticales admiten distinto orden de propiedades JSON. Las diferencias de significado o jerarquía se siguen rechazando en las fuentes oficiales.
+- Las copias integrales conservan programaciones locales ausentes del archivo. La última configuración del creador se guarda en el dispositivo y las plantillas conservan su formato. Las operaciones de restauración comparan la versión esperada y notifican si no pueden verificar la reversión de una preferencia.
+- Dropbox archiva cada contenido reemplazado con una ruta derivada de su huella. El historial local guarda una copia por huella y ofrece descarga. Evitar sincronizaciones por cambios exclusivos del diario evita generar copias repetidas por ese motivo.
+
+### Riesgos y validaciones pendientes
+
+- Las transacciones de IndexedDB son independientes por base de datos. Una salida abrupta durante una importación manual puede dejar una operación parcial. La copia de recuperación queda disponible para revisión. La sincronización de Dropbox utiliza su propio diario de reanudación.
+- El historial sigue creciendo cuando hay contenidos distintos. Las copias personales se conservan; una instalación con espacio insuficiente puede impedir una operación que requiere copia de recuperación.
+- La serialización entre ventanas usa Web Locks en los navegadores compatibles. La cola de reserva en navegadores sin esa API cubre el documento que la ejecuta.
+- La aceptación pública usa escenarios históricos controlados y Dropbox simulado. Las pruebas que dependen de material privado, el iPad físico y una cuenta real de Dropbox se registran aparte para la certificación.
+
+### Validación ejecutada
+
+- Node 22 con `npm ci`, 430 pruebas unitarias integradas superadas (12 omitidas) y 312 del motor Cuadernos superadas. También pasaron la selección táctil del motor y la integración de Collatinus.
+- Compilaciones docente e histórica. Las fuentes PAU y los materiales ratificados coinciden con la revisión de partida. La compilación verificó 1.194 textos visibles y los 89 conceptos.
+- La integración local con Node 22 superó 23 pruebas y omitió dos casos que dependen del corpus PDF externo. El Node incluido en la aplicación rechazó la firma de la biblioteca nativa de PDF.js. La ejecución con la distribución oficial de Node 22 resolvió el problema del entorno.
+- La aceptación docente en WebKit superó 33 casos en escritorio, iPad y iPhone emulados y omitió nueve casos fuera del alcance docente. Al repetir los flujos de persistencia, una comprobación alcanzó la recarga antes de leer IndexedDB. El test ahora espera la navegación y mantiene las aserciones de integridad. La repetición de los 15 casos de reanudación y migración pasó en los tres perfiles.
+- Los ocho casos de Dropbox pasaron con la compilación docente en Chromium y Brave de escritorio. La regresión enfocada sobre la compilación histórica superó 30 casos en Chromium.
+- El inventario reproduce la partición de 316 pruebas de WebKit de GitHub Actions. La cobertura de inventario no equivale a la ejecución de todas esas pruebas.

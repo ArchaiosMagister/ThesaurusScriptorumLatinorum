@@ -215,9 +215,10 @@ if (location.hostname === '127.0.0.1' && location.pathname.startsWith('/Thesauru
 } else {
   void startApplicationWorker().catch(error => setStatus('No se pudo preparar el modo sin conexión: ' + error.message));
 }
-setupBackup(prepareReload, setStatus, paused => {
+function pauseAutosave(paused) {
   const exam = document.querySelector('#panel-examinator iframe')?.contentWindow.M;
   if (exam) exam.atlPauseAutosave = paused;
-});
+}
 
-void setupDropbox(prepareReload, setStatus).catch(error => setStatus(error.message));
+setupBackup(prepareReload, setStatus, pauseAutosave);
+void setupDropbox(prepareReload, setStatus, pauseAutosave).catch(error => setStatus(error.message));

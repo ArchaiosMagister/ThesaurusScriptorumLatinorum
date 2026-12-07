@@ -6,9 +6,9 @@ import { projectPauEditor, restorePauRows, restorePauJournal, keepsInstalledTeac
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
 import { ratifiedJournalKey, r30JournalSchema, validRatifiedId, validateRatifiedJournal, assertR30RestoreCompatible } from './ratified-journal.js';
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
-import { saveRecoveryCopy } from './recovery-history.js';
+import { openLocalDatabase, saveRecoveryCopy } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
-import { applyBankReviewDecision } from './dropbox-plan.js';
+import { applyBankReviewDecision, editorForComparison } from './dropbox-plan.js';
 import { isPristineSeed } from './modulos/cuaderno-integrado/ui/atl-pau-cv-seed.js';
 import { isPristinePauFactory } from './modulos/cuaderno-integrado/ui/pau-national-seed.js';
 import nationalSeedSignatures from './modulos/cuaderno-integrado/ui/atl-pau-national-signatures.js';
@@ -95,22 +95,14 @@ const validRevision = value => Number.isSafeInteger(value) && value > 0;
 
 async function database(name) {
   const separated = name === corpusName || name === workspaceName;
-  const open = indexedDB.open(name, separated ? PAU_DATABASE_VERSION : 1);
-  open.onupgradeneeded = () => {
+  return openLocalDatabase(name, (db, tx) => {
     for (const [store, keyPath] of Object.entries(schemas[name])) {
-      if (!open.result.objectStoreNames.contains(store))
-        open.result.createObjectStore(store, keyPath ? { keyPath } : undefined);
+      if (!db.objectStoreNames.contains(store))
+        db.createObjectStore(store, keyPath ? { keyPath } : undefined);
     }
-    if (separated) upgradePauStore(open.result, open.transaction);
-  };
-  const db = await new Promise((resolve,reject) => {
-    let blocked = false;
-    open.onblocked = () => { blocked = true; reject(Error('Otra pestaña impide actualizar el almacenamiento. Ciérrala y vuelve a intentarlo.')); };
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => { if (blocked) open.result.close(); else resolve(open.result); };
-  });
-  db.onversionchange = () => db.close();
-  return db;
+    if (separated) upgradePauStore(db, tx);
+  }, 'Otra pestaña impide actualizar el almacenamiento. Ciérrala y vuelve a intentarlo.',
+  indexedDB, separated ? PAU_DATABASE_VERSION : 1);
 }
 
 async function readDatabase(name, stores = Object.keys(schemas[name])) {
@@ -347,11 +339,12 @@ function protectedRestoreData(payload, local) {
     meta.set(ratifiedJournalKey, structuredClone(localJournal[1]));
     workspace.meta = [...meta];
   }
-  // Earlier backups did not declare whether the teacher collection was complete.
-  if (!metadata.get(payload)?.teacherRecords) {
-    for (const [key, value] of Object.entries(local.preferences)) {
-      if (isTeacherKey(key) && !Object.hasOwn(result.preferences, key)) result.preferences[key] = value;
-    }
+  // Earlier copies did not declare the completeness of these preferences.
+  // A missing quarterly program is not a deletion: the planner has no such operation.
+  const completeTeacherRecords = metadata.get(payload)?.teacherRecords;
+  for (const [key, value] of Object.entries(local.preferences)) {
+    if ((isQuarterlyKey(key) || (!completeTeacherRecords && isTeacherKey(key))) &&
+        !Object.hasOwn(result.preferences, key)) result.preferences[key] = value;
   }
   const editor = Object.fromEntries([corpusName, workspaceName]
     .filter(name => Object.hasOwn(result.databases, name))
@@ -382,12 +375,38 @@ function protectedRestoreData(payload, local) {
   return validateData(result);
 }
 
+function describeBackupConflict(store, key, local, incoming) {
+  const label = row => row?.edition?.title ?? row?.title ?? row?.label ?? row?.name ?? row?.program?.title;
+  if (store === 'corpus') {
+    const differences = [];
+    for (const [field, type] of [['texts', 'Ficha'], ['tags', 'Etiqueta'], ['notebooks', 'Cuaderno']]) {
+      const current = new Map((local.corpus[field] ?? []).map(row => [row.id, row]));
+      const saved = new Map((incoming.corpus[field] ?? []).map(row => [row.id, row]));
+      for (const id of new Set([...current.keys(), ...saved.keys()])) {
+        if (equal(canonical(current.get(id)), canonical(saved.get(id)))) continue;
+        differences.push(type + ' «' + (label(saved.get(id) ?? current.get(id)) ?? id) + '»');
+        if (differences.length === 3) return differences.join(', ');
+      }
+    }
+    return differences.length ? differences.join(', ') : 'Revisión del banco';
+  }
+  const name = label(incoming) ?? label(local);
+  return name ? '«' + name + '»' : String(key);
+}
+
+const teachingMigrationBaseline = databases => fingerprint([databases[corpusName], databases[workspaceName]]);
+
 export async function planRestore(payload) {
   validateData(payload);
   const version = metadata.get(payload);
   let comparison = 'legacy';
   let baseline;
   const local = await readLocal();
+  const incoming = { editor: payload.databases };
+  if (needsTeachingBankForDropbox(incoming, local.databases)) {
+    await teachingBankForDropbox(incoming);
+    return { comparison: 'migration', baseline: await teachingMigrationBaseline(local.databases), conflicts: [] };
+  }
   assertR30RestoreCompatible(workspaceJournal(payload)?.[1].value, workspaceJournal(local)?.[1].value);
   if (version) {
     baseline = await fingerprint(local);
@@ -417,7 +436,7 @@ export async function planRestore(payload) {
       for (const [key, value] of rows) {
         const signature = JSON.stringify(key);
         if (!byKey.has(signature)) (additions[store] ??= []).push([key, value]);
-        else if (!equal(byKey.get(signature), value)) conflicts.push(name + ' · ' + store + ' · ' + key);
+        else if (!equal(byKey.get(signature), value)) conflicts.push(describeBackupConflict(store, key, byKey.get(signature), value));
       }
     }
     if (name === workspaceName && Object.keys(additions).length &&
@@ -429,7 +448,8 @@ export async function planRestore(payload) {
   for (const [key, value] of Object.entries(effective.preferences)) {
     const existing = localStorage.getItem(key);
     if (existing === null) preferences[key] = value;
-    else if (existing !== value) conflicts.push(key);
+    else if (existing !== value) conflicts.push(isQuarterlyKey(key) || isTemplateKey(key) || isTeacherKey(key)
+      ? describeBackupConflict('preference', key, JSON.parse(existing), JSON.parse(value)) : key);
   }
   return { comparison, baseline, databases, preferences, conflicts, ...(pristineReplacement && { pristineReplacement }) };
 }
@@ -443,7 +463,10 @@ async function applyRows(name, stores, undo = false) {
       const collection = pauObjectStore(tx, store);
       if (!undo) return request(collection.keyPath ? collection.add(row) : collection.add(row, key));
       const get = collection.get(key);
-      get.onsuccess = () => { if (equal(get.result, row)) collection.delete(key); };
+      get.onsuccess = () => {
+        if (equal(get.result, row)) collection.delete(key);
+        else if (get.result !== undefined) tx.abort();
+      };
       return Promise.resolve();
     }));
     await Promise.all([...actions, done]);
@@ -478,6 +501,12 @@ async function replaceDatabase(name, before, after) {
   } finally { db.close(); }
 }
 
+async function revertPreference(key, before, after) {
+  if (localStorage.getItem(key) !== after) throw Error('Cambió una preferencia durante la reversión.');
+  if (before === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, before);
+}
+
 async function installNewer(payload, baseline) {
   const local = await readLocal();
   if (await fingerprint(local) !== baseline) throw new Error('La versión local cambió. Vuelve a comparar la copia.');
@@ -502,22 +531,28 @@ async function installNewer(payload, baseline) {
       throw new Error('La verificación posterior detectó diferencias.');
     remember([...version.ancestors, version.contentHash, expectedHash]);
   } catch (error) {
-    const reverted = await Promise.allSettled(committed.reverse().map(name =>
-      replaceDatabase(name, effective.databases[name], local.databases[name])));
-    for (const [key, before, after] of changed) if (localStorage.getItem(key) === after) {
-      if (before === null) localStorage.removeItem(key); else localStorage.setItem(key, before);
-    }
+    const reverted = await Promise.allSettled([
+      ...committed.reverse().map(name => replaceDatabase(name, effective.databases[name], local.databases[name])),
+      ...changed.reverse().map(([key, before, after]) => revertPreference(key, before, after))
+    ]);
     if (reverted.some(result => result.status === 'rejected')) throw new Error('La reversión no se pudo verificar. Conserva la copia de seguridad.');
     throw error;
   }
 }
 
 export async function restoreBackup(payload, preview) {
-  await protectLocal('Antes de importar una copia integral');
+  if (preview.comparison !== 'migration') await protectLocal('Antes de importar una copia integral');
   const plan = await planRestore(payload);
   if (plan.conflicts.length || !equal(plan, preview)) throw new Error('El estado local ha cambiado. Vuelve a revisar la copia.');
   if (plan.comparison === 'same' || plan.comparison === 'older')
     throw new Error('Esta copia no actualiza la versión local.');
+  if (plan.comparison === 'migration') {
+    const local = await readLocal();
+    if (await teachingMigrationBaseline(local.databases) !== plan.baseline)
+      throw Error('El banco o los cuadernos locales cambiaron. Vuelve a comparar la copia.');
+    if (await migrateTeachingBankForDropbox({ editor: payload.databases }, local.databases)) return { migrated: true };
+    throw Error('El banco local cambió. Vuelve a abrir la copia.');
+  }
   if (plan.comparison === 'newer') return installNewer(payload, plan.baseline);
   const committed = [];
   const preferences = [];
@@ -545,9 +580,9 @@ export async function restoreBackup(payload, preview) {
   } catch (error) {
     const reverted = await Promise.allSettled([
       ...committed.map(([name, stores]) => applyRows(name, stores, true)),
-      ...(replaced ? [replaceDatabase(corpusName, plan.pristineReplacement.after, plan.pristineReplacement.before)] : [])
+      ...(replaced ? [replaceDatabase(corpusName, plan.pristineReplacement.after, plan.pristineReplacement.before)] : []),
+      ...preferences.reverse().map(([key, value]) => revertPreference(key, null, value))
     ]);
-    for (const [key, value] of preferences) if (localStorage.getItem(key) === value) localStorage.removeItem(key);
     if (reverted.some(result => result.status === 'rejected')) throw new Error('La reversión no se pudo verificar. Conserva la copia de seguridad.');
     throw error;
   }
@@ -647,8 +682,17 @@ export function validateSyncData(data) {
   // Reconstruye los registros de uso con los únicos campos admitidos.
   const reviews = data.bankReviews ?? [];
   if (!Array.isArray(reviews) || new Set(reviews.map(row => row?.[0])).size !== reviews.length ||
-      reviews.some(row => !Array.isArray(row) || !bankReviewPattern.test(row[0]) ||
-        !Array.isArray(row[1]?.rejected) || !Array.isArray(row[1]?.corrected) || !Array.isArray(row[1]?.pending))) {
+      reviews.some(row => {
+        if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string' || !bankReviewPattern.test(row[0])) return true;
+        const { rejected, corrected, pending, version } = row[1] ?? {};
+        return (version !== undefined && (!Number.isSafeInteger(version) || version < 0)) ||
+          !Array.isArray(rejected) || rejected.some(key => typeof key !== 'string') ||
+          !Array.isArray(corrected) || corrected.some(pair =>
+            !Array.isArray(pair) || pair.length !== 2 || !pair.every(value => typeof value === 'string')) ||
+          !Array.isArray(pending) || pending.some(proposal => !Number.isSafeInteger(proposal?.start) ||
+            proposal.start < 0 || !Number.isSafeInteger(proposal.end) || proposal.end <= proposal.start ||
+            typeof proposal.tagId !== 'string');
+      })) {
     throw new Error('El historial de etiquetas de Dropbox no es válido.');
   }
   const templates = data.templates ?? [];
@@ -664,14 +708,18 @@ export function validateSyncData(data) {
     ...(templates.length && { templates: templates.map(([key, value]) => [key, validateTemplate(value)]) }) };
 }
 
+export async function verifySyncData(data) {
+  const validated = validateSyncData(data);
+  await verifyQuarterlyRows(validated.editor[workspaceName]);
+  return validated;
+}
+
 export async function readDropboxBackup(contents) {
   const envelope = JSON.parse(contents);
   if (envelope?.format !== 'thesaurus-dropbox-v1') return null;
   if (envelope.hash !== await fingerprint(envelope.data ?? null))
     throw Error('La huella SHA-256 de la copia de Dropbox es incorrecta.');
-  const data = validateSyncData(envelope.data);
-  await verifyQuarterlyRows(data.editor[workspaceName]);
-  return data;
+  return verifySyncData(envelope.data);
 }
 
 // The cloud carries personal records, not authority to install its bank. A
@@ -685,8 +733,7 @@ export function needsTeachingBankForDropbox(data, before) {
       installed.provenanceSchema === r30JournalSchema);
 }
 
-export async function migrateTeachingBankForDropbox(data, before) {
-  if (!needsTeachingBankForDropbox(data, before)) return false;
+async function teachingBankForDropbox(data) {
   const remote = validateRatifiedJournal(workspaceJournal({databases:data.editor})[1]);
   // Use only the bundled, locally verified release. Do not copy the remote
   // journal, tags or official rows into the local installation.
@@ -700,6 +747,12 @@ export async function migrateTeachingBankForDropbox(data, before) {
   if (release.data.teachingBank !== true || release.releaseSha256 !== remote.releaseSha256 ||
       remote.factoryPauIds.length !== ids.size || !remote.factoryPauIds.every(id=>ids.has(id)))
     throw Error('Dropbox contiene un banco docente distinto de la versión distribuida con Scrinium. Actualiza la aplicación en ambos dispositivos. Tus datos se conservan.');
+  return { installer, release };
+}
+
+export async function migrateTeachingBankForDropbox(data, before) {
+  if (!needsTeachingBankForDropbox(data, before)) return false;
+  const { installer, release } = await teachingBankForDropbox(data);
   const {WorkspaceRepository} = await import('./modulos/cuaderno-integrado/storage/workspace-repository.js');
   const {IndexedDbCorpusRepository} = await import('./modulos/cuaderno-integrado/storage/indexeddb-corpus-repository.js');
   const workspace = new WorkspaceRepository();
@@ -714,14 +767,18 @@ export async function migrateTeachingBankForDropbox(data, before) {
 
 export async function previewDropboxRestore(data) {
   const local = await readSyncData();
-  syncTargetRows(data, local.rows);
-  return { baseline: await fingerprint(local.rows), same: await fingerprint(data) === await fingerprint(local.data) };
+  const migration = needsTeachingBankForDropbox(data, local.rows);
+  if (migration) await teachingBankForDropbox(data);
+  else syncTargetRows(data, local.rows);
+  return { baseline: await fingerprint(local.rows), migration,
+    same: !migration && await syncComparisonFingerprint(data) === await syncComparisonFingerprint(local.data) };
 }
 
 export async function restoreDropboxBackup(data, baseline) {
-  await protectLocal('Antes de importar una copia de Dropbox');
   const local = await readSyncData();
   if (await fingerprint(local.rows) !== baseline) throw Error('Los datos locales cambiaron. Vuelve a comparar la copia.');
+  if (await migrateTeachingBankForDropbox(data, local.rows)) return { migrated: true };
+  await protectLocal('Antes de importar una copia de Dropbox');
   await applySyncData(data, local.rows);
 }
 
@@ -734,9 +791,10 @@ export function isEmptySyncEditor(editor) {
 }
 
 export const syncFingerprint = fingerprint;
+export const syncComparisonFingerprint = data =>
+  fingerprint({ ...data, teacher: data.teacher ?? [], editor: editorForComparison(data.editor) });
 
-export function syncTargetRows(data, before) {
-  data = validateSyncData(data);
+export function assertSyncJournalCompatible(data, before) {
   // Keep the installed teaching bank when the personal snapshot predates its
   // journal or comes from a compatible R30 census. Never install a release
   // from Dropbox, and retain the old guard for incompatible/legacy banks.
@@ -745,7 +803,7 @@ export function syncTargetRows(data, before) {
   const remoteJournal = data.editor[workspaceName]?.meta?.find(([key]) => key === ratifiedJournalKey)?.[1]?.value;
   const keepJournal = keepsInstalledTeachingJournal(data.editor[workspaceName], before[workspaceName]);
   if (keepJournal) validateRatifiedJournal(localJournalRow);
-  if (localJournal && !keepJournal && (!remoteJournal || remoteJournal.releaseSha256 !== localJournal.releaseSha256 ||
+  if (localJournal && !keepJournal && (localJournal.teachingBank || !remoteJournal || remoteJournal.releaseSha256 !== localJournal.releaseSha256 ||
       (localJournal.active && !remoteJournal.active))) {
     // The short digests and schema numbers identify the versions without
     // disclosing any teacher text or Dropbox credentials.
@@ -757,6 +815,12 @@ export function syncTargetRows(data, before) {
       version(localJournal) + '; Dropbox: ' + version(remoteJournal) +
       '. No se ha sustituido el espacio. Comprueba que Scrinium está actualizado en ambos dispositivos.');
   }
+  return keepJournal;
+}
+
+export function syncTargetRows(data, before) {
+  data = validateSyncData(data);
+  const keepJournal = assertSyncJournalCompatible(data, before);
   const exams = new Map(before[archiveName].exams);
   const combined = new Map(data.usages.map(([id, row]) => {
     const local = exams.get(id);
@@ -770,13 +834,27 @@ export function syncTargetRows(data, before) {
     if (!combined.has(id) && !local.usageOnly)
       combined.set(id, [id, { ...local, syncSuppressed: true }]);
   }
-  const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => [name, restorePauJournal(
-    restorePauRows(data.editor[name], before[name], {
+  const editor = Object.fromEntries(syncNames.slice(0, 2).map(name => {
+    const installed = before[name];
+    const restored = restorePauJournal(restorePauRows(data.editor[name], installed, {
       validate: validateCorpus, equal,
       // Old linked PAU sources must retain an exact historical snapshot, not
       // block the pull merely because the installed grammatical tags changed.
       ...(keepJournal && {preserveHistory: reconcilePauCorpus})
-    }),before[name])]));
+    }), installed);
+    if (restored.meta) {
+      const meta = new Map(restored.meta);
+      const previous = new Map(installed.meta);
+      const legacy = 'migration-legacy-v1';
+      if (previous.has(legacy)) meta.set(legacy, previous.get(legacy));
+      else meta.delete(legacy);
+      const revision = 'workspace-revision';
+      if ((previous.get(revision)?.value ?? 0) > (meta.get(revision)?.value ?? 0))
+        meta.set(revision, previous.get(revision));
+      restored.meta = [...meta].sort(([a], [b]) => a.localeCompare(b, 'en'));
+    }
+    return [name, restored];
+  }));
   return { ...editor, teacher: data.teacher ?? before.teacher ?? [], bankReviews: data.bankReviews ?? [], templates: data.templates ?? [], pauProgress: data.pauProgress ?? [], [archiveName]: {
     exams: [...combined.values()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   } };
@@ -845,11 +923,7 @@ export async function applySyncData(data, before) {
   } catch (error) {
     const reverted = await Promise.allSettled([
       ...committed.reverse().map(name => replaceDatabase(name, after[name], before[name])),
-      ...savedPreferences.reverse().map(async ([key, original, value]) => {
-        if (localStorage.getItem(key) !== value) throw Error('Cambió una preferencia durante la reversión.');
-        if (original === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, original);
-      })
+      ...savedPreferences.reverse().map(([key, original, value]) => revertPreference(key, original, value))
     ]);
     if (reverted.some(result => result.status === 'rejected'))
       throw new Error('Otra pestaña modificó los datos durante la sincronización. Revisa el estado local antes de repetirla.');
@@ -1121,11 +1195,9 @@ export async function restorePartial(envelope, expected, options) {
   } catch (error) {
     const reverted = await Promise.allSettled([
       ...committed.reverse().map(name => replaceDatabase(name, next.banks[name].after, next.banks[name].before)),
-      ...saved.reverse().map(async key => {
+      ...saved.reverse().map(key => {
         const { before, after } = next.preferences[key];
-        if (localStorage.getItem(key) !== after) throw Error('Cambió una preferencia durante la reversión.');
-        if (before === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, before);
+        return revertPreference(key, before, after);
       })
     ]);
     if (reverted.some(result => result.status === 'rejected'))
