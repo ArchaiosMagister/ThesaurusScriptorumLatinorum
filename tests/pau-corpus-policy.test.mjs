@@ -79,3 +79,30 @@ test('R29 excluye las copias PAU del diario de Dropbox y restaura el diario loca
  other.meta[0][1].value.releaseSha256='b'.repeat(64);
  assert.throws(()=>restorePauJournal(projected,other),/Incorpora primero/);
 });
+
+test('Dropbox admite las mismas etiquetas antiguas con los campos JSON en otro orden',()=>{
+  const definition={id:tag.id,label:'Nominativo',kind:'catalogue',parentId:parent.id};
+  const ancestor={id:parent.id,label:'Gramática',kind:'catalogue',parentId:null};
+  const local=stores({...corpus,tags:[definition,ancestor,custom]});
+  const oldTag={parentId:definition.parentId,kind:definition.kind,label:definition.label,id:definition.id};
+  const oldParent={parentId:null,kind:ancestor.kind,label:ancestor.label,id:ancestor.id};
+  const own={id:'doc.personal',latin:'Roma magna.',tagIds:[definition.id]};
+  const incoming=stores({...projectPauCorpus(get(local)),texts:[imported,own],tags:[oldTag,oldParent,custom]});
+  const original=structuredClone(incoming);
+  assert.notEqual(JSON.stringify(oldTag),JSON.stringify(definition));
+  // Exercise both the older restore path and the protected teaching-bank path.
+  for(const preserveHistory of [undefined,reconcilePauCorpus]){
+    const restored=restorePauRows(incoming,local,{validate,preserveHistory});
+    assert.deepEqual(get(restored).texts.find(row=>row.id===own.id),own);
+    assert.deepEqual(get(restored).texts.find(row=>row.id===factory.id),factory);
+    assert.deepEqual(get(restored).tags.find(row=>row.id===definition.id),definition);
+    assert.deepEqual(get(restored).tags.find(row=>row.id===ancestor.id),ancestor);
+    assert.deepEqual(restorePauRows(incoming,restored,{validate,preserveHistory}),restored);
+  }
+  assert.deepEqual(incoming,original);
+  for(const changed of [{label:'Otra categoría'},{kind:'custom'},{parentId:null}]){
+    const incompatible=stores({...get(incoming),tags:[{...oldTag,...changed},oldParent,custom]});
+    for(const preserveHistory of [undefined,reconcilePauCorpus])
+      assert.throws(()=>restorePauRows(incompatible,local,{validate,preserveHistory}),/incompatible/i);
+  }
+});
