@@ -1,3 +1,7 @@
+import { fillLexicalCard } from '../../shared/scrinium-lexico/reading-controls.mjs';
+import { examLexicalId, literatureLexicalId, readLexicalRevision, updateLexicalRevisions,
+  validateLexicalRevisions } from '../../shared/scrinium-lexico/vocabulary-projection.mjs';
+export { examVocabularyRows, lexicalGloss } from '../../shared/scrinium-lexico/vocabulary-projection.mjs';
 import { examAcademic, reanchorExamExercises, validateExamExercises } from './atl-exam-context-academic.js';
 import { bindLatinContext, createContextHistory, showLatinField } from '../../shared/latin-context-menu.js';
 import { changeUnderlines, fullWords, mapRange, normalizeUnderlines, overlaps, readRange, span, unmarkedRanges } from '../../shared/latin-context-edit.js';
@@ -23,7 +27,7 @@ function clearPrev(entry) {
 function read(state, literature) {
   if (literature) return { texto: state.texto, subr: state.subr ?? [], atlSpelling: state.atlSpelling ?? [] };
   return {
-    texto: state.texto, subr: state.subr, atlSpelling: state.atlSpelling ?? [],
+    scriniumLexical: state.scriniumLexical, texto: state.texto, subr: state.subr, atlSpelling: state.atlSpelling ?? [],
     atlContextPending: state.atlContextPending ?? null, textAnalyzed: state.textAnalyzed,
     tokens: state.tokens, vocabItems: state.vocabItems, prev: state.prev, evol: state.evol, pref: state.pref, latin: state.latin,
     atlQuestionAnchors: state.atlQuestionAnchors ?? [], atlSyntax: state.atlSyntax ?? null
@@ -31,7 +35,7 @@ function read(state, literature) {
 }
 
 function key(snapshot) {
-  return JSON.stringify([snapshot.texto, snapshot.atlSpelling, snapshot.subr.map(mark => mark.toks.length ?
+  return JSON.stringify([snapshot.scriniumLexical, snapshot.texto, snapshot.atlSpelling, snapshot.subr.map(mark => mark.toks.length ?
     [mark.cat, tokenMark(mark, snapshot), mark.manual, mark.lemmaId, mark.analysis] : mark.anchor),
     snapshot.prev?.map(entry => [entry.txt, entry.n, entry.lplain]), snapshot.evol, snapshot.pref, snapshot.latin, snapshot.atlQuestionAnchors, snapshot.atlSyntax,
     snapshot.vocabItems?.filter(item => item.manual || item.eHead || item.eTrad || item.eNote)]);
@@ -236,6 +240,9 @@ export function examTextRuns(state, legacy) {
 }
 
 export function validateExamContext(state) {
+  validateLexicalRevisions(state.scriniumLexical, examLexicalId);
+  validateLexicalRevisions(state.textoB?.scriniumLexical, examLexicalId);
+  validateLexicalRevisions(state.literatura?.scriniumLexical, literatureLexicalId);
   validateExamExercises(state);
   for (const item of [state, state.literatura].filter(Boolean)) {
     const text = item.texto ?? '';
@@ -254,4 +261,40 @@ export function bindExamPreview(sheet, exam) {
     bindLatinContext(field, { text: () => field.textContent, report: callbacks.report,
       academic: (range, point) => examAcademic(field, exam, field.classList.contains('litLatin'), callbacks, range, point) });
   }
+}
+
+export function addExamLexicalControls(card, hit, exam, section, analysis, current, layout) {
+  const latin = section.texto;
+  const sectionName = hit.literature ? 'literatura' : section === exam.textoB ? 'textoB' : null;
+  const activeTokens = section.tokens;
+  const valid = () => current() && section.tokens === activeTokens;
+  function save(snapshot, previous) {
+    if (!valid()) throw new Error('El texto o el análisis del examen ha cambiado.');
+    const stored = window.M.store.get('current', null);
+    const persistedSection = sectionName ? stored?.[sectionName] : stored;
+    if (persistedSection?.texto === latin && stored.atlArchiveId === exam.atlArchiveId &&
+        stored.titulo === exam.titulo &&
+        JSON.stringify(readLexicalRevision(persistedSection, latin)) !== JSON.stringify(previous))
+      throw new Error('Las decisiones del examen han cambiado en otra pestaña. Abre de nuevo el examen.');
+    const before = section.scriniumLexical;
+    section.scriniumLexical = updateLexicalRevisions(section, snapshot, previous);
+    if (!window.M.persistNow()) {
+      if (before === undefined) delete section.scriniumLexical;
+      else section.scriniumLexical = before;
+      throw new Error('No se pudo guardar la decisión léxica.');
+    }
+    window.M.preview();
+  }
+  const tokens = analysis.tokens.map(token => token.atlManualReading === true
+    ? { ...token, manualReading: true } : token);
+  return fillLexicalCard(card, hit, {
+    latin, analysisLatin: analysis.analysisLatin, tokens,
+    documentId: hit.literature ? literatureLexicalId : examLexicalId,
+    groupIndexContract: tokens.every((token, index) => token.i === index) ? 'token-index' : 'unknown',
+    saved: readLexicalRevision(section, latin), hasOtherRevisions: section.scriniumLexical?.length > 0,
+    flattenPreview: !hit.manual || !(hit.paragraph instanceof HTMLTextAreaElement),
+    save: !hit.literature && (hit.saveLexical ? (snapshot, previous) =>
+      hit.saveLexical(() => save(snapshot, previous)) : save),
+    current: valid, layout, requested: hit.requestGaffiot,
+  });
 }

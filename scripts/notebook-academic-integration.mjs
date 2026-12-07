@@ -39,7 +39,8 @@ export function integrateBankContextAcademic(source) {
                 consultLatin(field, range, point) {
                     const latin = field.textContent;
                     return academicActions(field, latin, range, point, { current: () => field.isConnected,
-                        report: M.toast, consult: () => consultNotebookSelection(field, analyzeLatin, latin, range, point) });
+                        report: M.toast, consult: () => consultNotebookSelection(field, analyzeLatin, latin, range, point),
+                        lexical: requested => consultNotebookSelection(field, analyzeLatin, latin, range, point, undefined, undefined, requested) });
                 },`],
     ["    onAnalyzeVocabulary: (latin, quantity) => collatinusVocabulary(latin, quantity),",
       "    grammarCatalogue: () => allGrammarTags(corpus),\n    onAnalyzeVocabulary: collatinusVocabulary,"],
@@ -140,7 +141,10 @@ import { applyNotebookSnapshot`],
                                 updateNotebookWords?.();
                             }
                             return saved;
-                        })),
+                        }, notebookLexicalContext(current.id))),
+                    lexical: options.onAnalyzeMorphology && (requested => consultNotebookSelection(field,
+                        text => text === latin ? analyzeNotebookPlacement(current) : options.onAnalyzeMorphology(text),
+                        latin, range, point, undefined, notebookLexicalContext(current.id), requested)),
                     propose: options.onAnalyzeVocabulary && options.onAnalyzeMorphology && (() =>
                         notebookVocabulary(latin, range, () => analyzeNotebookPlacement(placement()),
                             options.onAnalyzeVocabulary, placement().vocabularyQuantityMode)),
@@ -199,7 +203,9 @@ import { applyNotebookSnapshot`],
                     academic(range, point) {
                         const latin = field.textContent;
                         return academicActions(field, latin, range, point, { current: () => field.isConnected,
-                            report: setMessage, consult: () => consultNotebookSelection(field, options.onAnalyzeMorphology, latin, range, point) });
+                            report: setMessage, consult: () => consultNotebookSelection(field, options.onAnalyzeMorphology, latin, range, point),
+                            lexical: requested => consultNotebookSelection(field, options.onAnalyzeMorphology, latin, range, point, undefined,
+                                notebookLexicalContext(field.dataset.placementId), requested) });
                     } });
             }
         }`],

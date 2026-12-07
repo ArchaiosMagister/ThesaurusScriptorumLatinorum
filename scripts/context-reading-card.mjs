@@ -4,6 +4,7 @@ export function integrateNotebookContextCard(source) {
   return patches(source, [
     ['export function attachLatinReadingCards(root, analyze, underline = null) {',
       `import { selectedTokens } from '../../shared/latin-context-academic.js';
+import { fillLexicalCard } from '../../shared/scrinium-lexico/reading-controls.mjs';
 let contextReader;
 let contextField;
 export function dismissNotebookConsultation(field) {
@@ -11,13 +12,14 @@ export function dismissNotebookConsultation(field) {
     contextReader?.();
     contextReader = contextField = undefined;
 }
-export function consultNotebookSelection(field, analyze, latin, range, point, saveReading) {
+export function consultNotebookSelection(field, analyze, latin, range, point, saveReading, lexical, requestGaffiot = false) {
     contextReader?.();
     const reader = attachLatinReadingCards(field, analyze, null, false);
     contextReader = reader;
     contextField = field;
     reader.consult({ paragraph: field, ...range, latin, word: latin.slice(range.start, range.end),
-        rect: new DOMRect(point.x, point.y, 0, 0), restoreFocus: point.anchor, manual: true, saveReading });
+        rect: new DOMRect(point.x, point.y, 0, 0), restoreFocus: point.anchor, manual: true, saveReading,
+        lexical, requestGaffiot });
 }
 export function attachLatinReadingCards(root, analyze, underline = null, interactive = true) {`],
     ["        const latin = hit.paragraph.textContent ?? '';", "        const latin = hit.latin ?? hit.paragraph.textContent ?? '';"],
@@ -83,7 +85,16 @@ export function attachLatinReadingCards(root, analyze, underline = null, interac
             } else {
                 const token = result.find(t => t.s === hit.start && t.e === hit.end && t.w === hit.word) ?? null;
                 fill(card, token, hit.rect);
-            }`],
+            }
+            const extension = hit.lexical ?? (hit.paragraph.dataset.placementId ?
+                underline?.lexical?.(hit.paragraph.dataset.placementId) : undefined);
+            void fillLexicalCard(card, hit, {
+                latin, ...extension, analysisLatin: latin, tokens: result,
+                requested: hit.requestGaffiot,
+                current: () => req === latest && (hit.paragraph.value ?? hit.paragraph.textContent) === latin &&
+                    (!extension?.current || extension.current()),
+                layout: () => position(card, hit.rect)
+            }).catch(() => {});`],
     ["    root.addEventListener('pointermove', move);", "    if (interactive) {\n    root.addEventListener('pointermove', move);"],
     ["    document.addEventListener('pointerdown', outside);", "    }\n    document.addEventListener('pointerdown', outside);"],
     ["    return () => {\n        cancelHover();", "    const dispose = () => {\n        cancelHover();"],
@@ -96,15 +107,17 @@ export function integrateExamContextCard(source) {
     "(hit.literature ? 'literatura' : hit.paragraph.dataset.textOption || 'texto') + ':' +");
   return patches(prepared, [
     ["  function tokenAt(tokens, hit) {", `  const passageFor = field => field.dataset.textOption === 'B' ? M.S.textoB : M.S;
-  async function tokensForSelection(field, latin, range, literature) {
+  async function selectionAnalysis(field, latin, range, literature) {
     const exam = passageFor(field);
     const raw = literature ? exam.literatura?.texto : exam.texto;
     const tokens = !literature && raw === exam.textAnalyzed ? exam.tokens : await analyzed(raw);
     if (field instanceof HTMLTextAreaElement)
-      return tokens.filter(token => token.s >= range.start && token.e <= range.end &&
-        latin.slice(token.s, token.e) === token.w);
-    return wordList(latin).map((word, ordinal) => ({ ...word, ordinal })).filter(word => word.start >= range.start && word.end <= range.end)
+      return { selected: tokens.filter(token => token.s >= range.start && token.e <= range.end &&
+        latin.slice(token.s, token.e) === token.w), tokens, analysisLatin: raw };
+    const selected = wordList(latin).map((word, ordinal) => ({ ...word, ordinal }))
+      .filter(word => word.start >= range.start && word.end <= range.end)
       .map(word => tokenAt(tokens, word)).filter(Boolean);
+    return { selected, tokens, analysisLatin: raw };
   }
   function tokenAt(tokens, hit) {`],
     ["  function render(card, token, hit) {\n    card.querySelector('.ex-latin-card-body')?.remove();",
@@ -115,17 +128,26 @@ export function integrateExamContextCard(source) {
       "    const passage = passageFor(hit.paragraph);\n    const source = hit.literature ? exam.literatura?.texto : passage?.texto;"],
     ["source !== (hit.literature ? exam.literatura?.texto : exam.texto)",
       "source !== (hit.literature ? exam.literatura?.texto : passageFor(hit.paragraph)?.texto)"],
-    ["      const token = await tokenFor(hit, exam);", `      let tokens = hit.manual ? await tokensForSelection(hit.paragraph, hit.latin, hit, hit.literature) :
-        [await tokenFor(hit, passage)];
+    ["      const { token } = await tokenFor(hit, exam);", `      const analysis = hit.manual ?
+        await selectionAnalysis(hit.paragraph, hit.latin, hit, hit.literature) : await tokenFor(hit, passage);
+      let tokens = hit.manual ? analysis.selected : [analysis.token];
       if (hit.manual && !tokens.length && hit.word.trim() !== hit.latin.trim()) tokens = await analyzed(hit.word);`],
     ["          !sheet.contains(hit.paragraph) || hit.paragraph.textContent !== hit.latin ||",
       "          !hit.paragraph.isConnected || (hit.paragraph.value ?? hit.paragraph.textContent) !== hit.latin ||"],
     ["      render(card, token, hit);",
-      "      card.querySelector('.ex-latin-card-body')?.remove();\n      if (tokens.length > 1) tokens.forEach(token => render(card, token, hit, true));\n      else render(card, tokens[0], hit);"],
-    ["  M.LatinReader = { reset };", `  M.LatinReader = { reset, tokensForSelection,
-    consult(field, latin, range, point, literature) {
+      `      card.querySelector('.ex-latin-card-body')?.remove();
+      if (tokens.length > 1) tokens.forEach(token => render(card, token, hit, true));
+      else render(card, tokens[0], hit);
+      const section = hit.literature ? exam.literatura : passage;
+      void M.atlLatinContext?.addExamLexicalControls(card, hit, exam, section, analysis, () =>
+        current === request && M.S === exam && section === (hit.literature ? exam.literatura : passageFor(hit.paragraph)) &&
+        section.texto === source && (hit.paragraph.value ?? hit.paragraph.textContent) === hit.latin,
+      () => locate(card, hit.rect)).catch(() => {});`],
+    ["  M.LatinReader = { reset };", `  M.LatinReader = { reset,
+    async tokensForSelection(...args) { return (await selectionAnalysis(...args)).selected; },
+    consult(field, latin, range, point, literature, requestGaffiot = false, saveLexical) {
       return show({ paragraph: field, latin, ...range, word: latin.slice(range.start, range.end),
-        rect: new DOMRect(point.x, point.y, 0, 0), literature, manual: true });
+        rect: new DOMRect(point.x, point.y, 0, 0), literature, manual: true, requestGaffiot, saveLexical });
     }
   };`]
   ], 'Consulta contextual de Collatinus en Examinator');

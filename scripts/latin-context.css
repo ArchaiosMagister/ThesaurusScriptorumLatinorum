@@ -88,3 +88,9 @@
   display: block;
   width: 100%;
 }
+
+.scrinium-lexical-extension { padding: .5rem .75rem; overflow-wrap: anywhere; }
+.scrinium-lexical-extension details { margin-block: .4rem; }
+.scrinium-lexical-extension input { max-width: 100%; }
+.scrinium-lexical-extension .scrinium-lexical-action { margin: .2rem .3rem .2rem 0; }
+.scrinium-lexical-match { margin-block: .35rem; }

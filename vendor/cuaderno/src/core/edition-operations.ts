@@ -185,7 +185,7 @@ export function editVocabulary(e:NotebookEditionV1,placementId:string,vocabulary
   return replacePlacement(e,placementId,p=>{
     if(!p.vocabulary.some(w=>w.id===vocabularyId))fail('Entrada de vocabulario inexistente');
     return {...p,vocabulary:p.vocabulary.map(w=>w.id===vocabularyId
-      ? field==='included'?{...w,included:Boolean(value)}
+      ? field==='included'?{...w,included:Boolean(value),explicitSelection:true}
       : {...w,[field]:value,origin:'manual' as const,locked:true,reviewState:'manual' as const}:w)};
   },at);
 }

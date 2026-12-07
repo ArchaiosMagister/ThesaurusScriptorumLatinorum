@@ -126,6 +126,9 @@ export interface VocabularyEntryV1 {
   glossesSeparated?: boolean;
   /** Etiqueta de procedencia; no implica verificación filológica individual. */
   collatinusSource?: boolean;
+  collatinusLid?: number;
+  collatinusPreferred?: boolean;
+  explicitSelection?: boolean;
   collatinusProper?: boolean;
 }
 
@@ -169,12 +172,25 @@ export type GrammarReviewDecisionV1 = GrammarAnchorV1 & (
   {kind:'rejected';tagId:string} | {kind:'reading';lid:number;morpho:string}
 );
 
+export interface LexicalRevisionV1 {
+  version: 1;
+  documentId: string;
+  state: {
+    version: 2;
+    latin: string;
+    accepted: unknown[];
+    excluded: string[];
+    separatedRanges: unknown[];
+  };
+}
+
 export interface TextPlacementV1 {
   id: EntityId;
   source: SourceLinkV1;
   text: EditableTextV1;
   questions: QuestionV1[];
   vocabulary: VocabularyEntryV1[];
+  scriniumLexical?: LexicalRevisionV1[];
   /** Las opciones antiguas se interpretan como «elegir» y «modelo». */
   vocabularySelectionMode?: 'elegir' | 'todo';
   vocabularyQuantityMode?: 'modelo' | 'todas' | 'largas' | 'ninguna';

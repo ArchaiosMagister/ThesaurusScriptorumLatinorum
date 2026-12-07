@@ -124,9 +124,10 @@
     const source = hit.literature ? exam.literatura?.texto || '' : exam.texto || '';
     if (!hit.literature && source === exam.textAnalyzed) {
       const existing = tokenAt(exam.tokens, hit);
-      if (existing) return existing; // Reutilizar correcciones docentes y análisis en memoria.
+      if (existing) return { token: existing, tokens: exam.tokens, analysisLatin: source };
     }
-    return tokenAt(await analyzed(source), hit);
+    const tokens = await analyzed(source);
+    return { token: tokenAt(tokens, hit), tokens, analysisLatin: source };
   }
 
   function node(tag, className, content) {
@@ -213,7 +214,7 @@
     if (!exam) return;
     const id = (hit.literature ? 'literatura' : 'texto') + ':' +
       hit.start + ':' + hit.end + ':' + hit.word;
-    if (opened === id && popup) return;
+    if (opened === id && popup && !hit.manual) return;
     dismiss();
     opened = id;
     const current = ++request;
@@ -234,7 +235,7 @@
     popup = card;
     locate(card, hit.rect);
     try {
-      const token = await tokenFor(hit, exam);
+      const { token } = await tokenFor(hit, exam);
       if (current !== request || M.S !== exam ||
           !sheet.contains(hit.paragraph) || hit.paragraph.textContent !== hit.latin ||
           source !== (hit.literature ? exam.literatura?.texto : exam.texto)) return;
@@ -254,7 +255,7 @@
     if (!hit) return;
     const id = (hit.literature ? 'literatura' : 'texto') + ':' +
       hit.start + ':' + hit.end + ':' + hit.word;
-    if (opened === id && popup) return;
+    if (opened === id && popup && !hit.manual) return;
     hoverTimer = window.setTimeout(() => { void show(hit); }, 450);
   });
   sheet.addEventListener('pointerleave', cancelHover);

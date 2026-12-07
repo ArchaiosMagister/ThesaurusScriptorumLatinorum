@@ -1,7 +1,7 @@
 /** Ficha de lectura local, fuera de la hoja exportable. Safari/iPad: tap; escritorio: hover. */
 import type {CollatinusGrammarToken,CollatinusGrammarCandidate} from '../core/collatinus-grammar.js';
 type RichCandidate=CollatinusGrammarCandidate & {trad?:string};
-type RichToken=Omit<CollatinusGrammarToken,'cands'> & {cands?:RichCandidate[]};
+export type ReadingCardToken=Omit<CollatinusGrammarToken,'cands'> & {cands?:RichCandidate[]};
 interface Hit {paragraph:HTMLElement;start:number;end:number;word:string;rect:DOMRect}
 const WORD=/[\p{L}][\p{L}\p{M}]*/gu;
 export function latinWordAtOffset(latin:string,offset:number):{start:number;end:number;word:string}|null{
@@ -118,7 +118,7 @@ export function attachLatinReadingCards(
     top.append(form,x);card.append(top);
     position(card,rect);
   }
-  function fill(card:HTMLElement,token:RichToken|null,rect:DOMRect){
+  function fill(card:HTMLElement,token:ReadingCardToken|null,rect:DOMRect){
     card.querySelector('.edition-lexical-card-body')?.remove();
     const body=el('div','edition-lexical-card-body');
     if(!token?.cands?.length){
@@ -164,8 +164,8 @@ export function attachLatinReadingCards(
     card.append(el('div','edition-lexical-card-body','Consultando Collatinus…'));
     document.body.append(card);pop=card;position(card,hit.rect);
     try{
-      const result=await analyze(latin) as RichToken[];
-      if(req!==latest||!card.isConnected)return;
+      const result=await analyze(latin) as ReadingCardToken[];
+      if(req!==latest||!card.isConnected||!hit.paragraph.isConnected)return;
       const token=result.find(t=>t.s===hit.start&&t.e===hit.end&&t.w===hit.word)??null;
       fill(card,token,hit.rect);
     }catch{

@@ -10,8 +10,8 @@ export function integratePeriodValidation(source) {
     throw Error('Revisar la validación de curso excluido del cuaderno.');
   source = source.replace(editionDateCheck, match =>
     "if(d.excludedCourse!==undefined)e.excludedCourse=choice(d.excludedCourse,'edition.excludedCourse',['1bach','2bach']);\n  " + match);
-  source = required(source, "['grammaticalSpans', 'grammarReview', 'vocabularySelectionMode', 'vocabularyQuantityMode']);",
-    "['grammaticalSpans', 'grammarReview', 'vocabularySelectionMode', 'vocabularyQuantityMode', 'period', 'pauCv', 'literaryForm', 'curriculumBlock', 'pauSource']);");
+  source = required(source, "['grammaticalSpans', 'grammarReview', 'vocabularySelectionMode', 'vocabularyQuantityMode', 'scriniumLexical']);",
+    "['grammaticalSpans', 'grammarReview', 'vocabularySelectionMode', 'vocabularyQuantityMode', 'scriniumLexical', 'period', 'pauCv', 'literaryForm', 'curriculumBlock', 'pauSource']);");
   source = source.replace(editionDateCheck, match =>
     "if(d.notebookCourse!==undefined)e.notebookCourse=str(d.notebookCourse,'edition.notebookCourse',100,true);\n  if(d.academicYear!==undefined)e.academicYear=str(d.academicYear,'edition.academicYear',20,true);\n  if(d.academicEvaluation!==undefined)e.academicEvaluation=choice(d.academicEvaluation,'edition.academicEvaluation',['1','2','3']);\n  if(d.academicStatus!==undefined)e.academicStatus=choice(d.academicStatus,'edition.academicStatus',['draft','delivered','archived']);\n  if(d.allowPoetry!==undefined)e.allowPoetry=flag(d.allowPoetry,'edition.allowPoetry');\n  if(d.curriculumProgram!==undefined)e.curriculumProgram=str(d.curriculumProgram,'edition.curriculumProgram',262144);\n  " + match);
   return required(source, "text: sourceText,\n        questions: array(d.questions", `text: sourceText,

@@ -83,10 +83,10 @@ export function organizeNotebookEditor(source) {
   replace("'Buscar otras formas con Collatinus (actualizar)'", "'Actualizar con Collatinus'");
   replace("                if (key === 'todo')\n                    void refreshCollatinusVocabulary(p);",
     "                void completeVocabularyForSelection();");
-  replace("...x, vocabularySelectionMode: 'todo',\n                    vocabulary: x.vocabulary.map(v => ({ ...v, included: true }))",
-    "...x, vocabulary: x.vocabulary.map(v => ({ ...v, included: true }))");
-  replace("...x, vocabularySelectionMode: 'elegir',\n                    vocabulary: x.vocabulary.map(v => ({ ...v, included: false }))",
-    "...x, vocabulary: x.vocabulary.map(v => ({ ...v, included: false }))");
+  replace("...x, vocabularySelectionMode: 'todo',\n                    vocabulary: x.vocabulary.map(v => ({ ...v, included: true, explicitSelection: true }))",
+    "...x, vocabulary: x.vocabulary.map(v => ({ ...v, included: true, explicitSelection: true }))");
+  replace("...x, vocabularySelectionMode: 'elegir',\n                    vocabulary: x.vocabulary.map(v => ({ ...v, included: false, explicitSelection: true }))",
+    "...x, vocabulary: x.vocabulary.map(v => ({ ...v, included: false, explicitSelection: true }))");
   source = replaceBlock(source, '        const chosen = items.filter(v => v.included).length;', '        let preferred = [];',
     `        const count = node('p', 'hint');
         const updateCount = () => {

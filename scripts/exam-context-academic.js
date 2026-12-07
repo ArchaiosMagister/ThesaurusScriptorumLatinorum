@@ -150,7 +150,10 @@ export function examAcademic(field, exam, literature, callbacks, range, point, r
   const menu = academicActions(field, latin, range, point, {
     current,
     report: (message, error) => callbacks.report(message, error ? 6500 : 5000),
-    consult: () => M.LatinReader.consult(field, latin, range, point, literature),
+    consult: () => M.LatinReader.consult(field, latin, range, point, literature, false,
+      readOnly ? undefined : record),
+    lexical: requested => M.LatinReader.consult(field, latin, range, point, literature, requested,
+      readOnly ? undefined : record),
     ...(!literature && !readOnly ? { propose, saveVocabulary, exercises } : {})
   });
   if (!literature && !readOnly && completeLatinSelection(latin,range)) {

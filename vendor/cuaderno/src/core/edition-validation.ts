@@ -6,7 +6,7 @@ import {
   type NotebookCoverV1, type PageFormatV1, type QuestionKindV1, type QuestionStyleV1,
   type QuestionV1, type QuestionWordSlotV1, type ReviewFlagV1,
   type SourceLinkV1, type TextMarkV1, type TextPlacementV1,
-  type VocabularyEntryV1, type GrammarSpanV1, type GrammarAnchorV1, type GrammarReviewDecisionV1,
+  type LexicalRevisionV1, type VocabularyEntryV1, type GrammarSpanV1, type GrammarAnchorV1, type GrammarReviewDecisionV1,
 } from './edition-model.js';
 
 export class InvalidEditionError extends Error {
@@ -187,7 +187,7 @@ function question(input: unknown,path: string):QuestionV1 {
     options:array(d.options,`${path}.options`,4).map((v,i)=>option(v,`${path}.options[${i}]`))};
 }
 export function validateVocabularyEntry(input: unknown,path: string):VocabularyEntryV1 {
-  const d=object(input,path,['id','lemma','headword','meaning','note','included','order','provenance','reviewState','origin','locked'],['glossesSeparated','collatinusSource','collatinusProper']);
+  const d=object(input,path,['id','lemma','headword','meaning','note','included','order','provenance','reviewState','origin','locked'],['glossesSeparated','collatinusSource','collatinusProper','collatinusLid','collatinusPreferred','explicitSelection']);
   const provenance=evidence(d.provenance,`${path}.provenance`);
   const reviewState=choice(d.reviewState,`${path}.reviewState`,['verified','needs-review','manual']);
   const origin=choice(d.origin,`${path}.origin`,['generated','manual']);
@@ -200,6 +200,9 @@ export function validateVocabularyEntry(input: unknown,path: string):VocabularyE
     reviewState,origin,locked:flag(d.locked,`${path}.locked`),
     ...(Object.hasOwn(d,'glossesSeparated')?{glossesSeparated:flag(d.glossesSeparated,`${path}.glossesSeparated`)}:{}),
     ...(Object.hasOwn(d,'collatinusSource')?{collatinusSource:flag(d.collatinusSource,`${path}.collatinusSource`)}:{}),
+    ...(Object.hasOwn(d,'collatinusLid')?{collatinusLid:integer(d.collatinusLid,`${path}.collatinusLid`,0)}:{}),
+    ...(Object.hasOwn(d,'collatinusPreferred')?{collatinusPreferred:flag(d.collatinusPreferred,`${path}.collatinusPreferred`)}:{}),
+    ...(Object.hasOwn(d,'explicitSelection')?{explicitSelection:flag(d.explicitSelection,`${path}.explicitSelection`)}:{}),
     ...(Object.hasOwn(d,'collatinusProper')?{collatinusProper:flag(d.collatinusProper,`${path}.collatinusProper`)}:{})};
 }
 function source(input:unknown,path:string):SourceLinkV1 {
@@ -263,13 +266,33 @@ function grammarSpan(input:unknown,path:string,latin:string):GrammarSpanV1{
   }
   return result;
 }
+function lexicalRevisions(input:unknown,path:string):LexicalRevisionV1[] {
+  const revisions=new Set<string>();
+  return array(input,path,32).map((value,index)=>{
+    const at=`${path}[${index}]`;
+    const envelope=object(value,at,['version','documentId','state']);
+    if(envelope.version!==1||envelope.documentId!=='cuaderno:pasaje')
+      fail(at,'identidad léxica inválida');
+    const state=object(envelope.state,at+'.state',['version','latin','accepted','excluded','separatedRanges']);
+    if(state.version!==2||JSON.stringify(envelope).length>500_000)fail(at,'revisión léxica inválida');
+    const latin=str(state.latin,at+'.state.latin',200_000,true);
+    if(revisions.has(latin))fail(at,'texto léxico duplicado');
+    revisions.add(latin);
+    return {version:1,documentId:envelope.documentId,state:{version:2,latin,
+      accepted:structuredClone(array(state.accepted,at+'.state.accepted',4000)),
+      excluded:array(state.excluded,at+'.state.excluded',4000).map(id=>str(id,at+'.state.excluded',500)),
+      separatedRanges:structuredClone(array(state.separatedRanges,at+'.state.separatedRanges',4000))}};
+  });
+}
+
 function placement(input:unknown,path:string):TextPlacementV1 {
   const d=object(input,path,['id','source','text','questions','vocabulary','grammaticalTagIds','reviewFlags'],
-    ['grammaticalSpans','grammarReview','vocabularySelectionMode','vocabularyQuantityMode']);
+    ['grammaticalSpans','grammarReview','vocabularySelectionMode','vocabularyQuantityMode','scriniumLexical']);
   const sourceText=text(d.text,`${path}.text`);
   return {id:id(d.id,`${path}.id`),source:source(d.source,`${path}.source`),text:sourceText,
     questions:array(d.questions,`${path}.questions`,20).map((v,i)=>question(v,`${path}.questions[${i}]`)),
     vocabulary:array(d.vocabulary,`${path}.vocabulary`,4000).map((v,i)=>validateVocabularyEntry(v,`${path}.vocabulary[${i}]`)),
+    ...(Object.hasOwn(d,'scriniumLexical')?{scriniumLexical:lexicalRevisions(d.scriniumLexical,path+'.scriniumLexical')}:{}),
     ...(Object.hasOwn(d,'vocabularySelectionMode')?{
       vocabularySelectionMode:choice(d.vocabularySelectionMode,`${path}.vocabularySelectionMode`,['elegir','todo'])}:{}),
     ...(Object.hasOwn(d,'vocabularyQuantityMode')?{

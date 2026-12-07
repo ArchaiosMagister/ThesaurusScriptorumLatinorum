@@ -78,6 +78,7 @@
   };
 
   E.vocabGlosses = (v) => {
+    if (v.lexicalKind) return M.atlLatinContext.lexicalGloss(v);
     const trad = String(v.trad || '');
     return v.glosasSeparadas
       ? trad.split('|').map((g) => g.trim()).filter(Boolean).map((g) => '‘' + g + '’').join(' ')
@@ -93,7 +94,7 @@
     // Æ/Œ son variantes tipográficas de ae/oe; conservar su posición
     // alfabética (sin perder el primer carácter por el filtro [a-z]).
     const sortKey = (head) => M.fold(head).replace(/æ/g, 'ae').replace(/œ/g, 'oe').replace(/^[^a-z]+/, '');
-    return out.slice().sort((a, b) => coll.compare(sortKey(a.head), sortKey(b.head)));
+    return (M.atlLatinContext?.examVocabularyRows(S, out) ?? out).sort((a, b) => coll.compare(sortKey(a.head), sortKey(b.head)));
   };
   const listY = (arr) => { const a = arr.filter((x) => x && x.trim()); return a.length <= 1 ? a : [a.slice(0, -1), a[a.length - 1]]; };
   // Frases de la pregunta 4: [{ t, i }]

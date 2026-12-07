@@ -243,7 +243,7 @@
     for (const lid of lids) {
       if (old.has(lid)) { items.push(old.get(lid)); continue; }
       const e = fm.get(lid); if (!e) continue;
-      items.push({ lid, head: e.head, trad: e.trad, note: e.note, proper: e.proper, preferred: !!e.preferred, glosasSeparadas: e.glosasSeparadas === true, on: S.vocMode === 'todo' || !!e.proper });
+      items.push({ lid, head: e.head, trad: e.trad, note: e.note, proper: e.proper, preferred: !!e.preferred, glosasSeparadas: e.glosasSeparadas === true, explicitSelection: false, on: S.vocMode === 'todo' || !!e.proper });
     }
     for (const v of S.vocabItems || []) if (v.manual) items.push(v);
     const unknown = new Set();
@@ -460,7 +460,7 @@
         input.scrollIntoView({ block: 'nearest' });
       }
     }
-    if (act === 'vall' || act === 'vnone') { for (const v of S.vocabItems) v.on = act === 'vall'; renderVocab(); renderWords(); changed(); }
+    if (act === 'vall' || act === 'vnone') { for (const v of S.vocabItems) { v.on = act === 'vall'; v.explicitSelection = true; } renderVocab(); renderWords(); changed(); }
     if (act === 'vdel') { const k = +b.dataset.k; S.vocabItems.splice(k, 1); renderVocab(); changed(); }
     if (act === 'vsave') {
       const v = S.vocabItems[+b.dataset.k];
@@ -541,7 +541,7 @@
     setTimeout(() => document.addEventListener('mousedown', outside, true), 0);
     pop.addEventListener('change', async (e) => {
       if (e.target.name === 'lem') { closePop(); await setLemma(t, +e.target.value); }
-      if (e.target.classList.contains('inv') && item) { item.on = e.target.checked; renderVocab(); renderWords(); changed(); }
+      if (e.target.classList.contains('inv') && item) { item.on = e.target.checked; item.explicitSelection = true; renderVocab(); renderWords(); changed(); }
     });
     pop.addEventListener('click', (e) => {
       const b = e.target.closest('[data-u]'); if (!b) return;
@@ -753,7 +753,7 @@
       }
       if (!e.target.classList.contains('von')) return;
       const row = e.target.closest('.vrow'); const v = S.vocabItems[+row.dataset.k];
-      v.on = e.target.checked; row.classList.toggle('off', !v.on);
+      v.on = e.target.checked; v.explicitSelection = true; row.classList.toggle('off', !v.on);
       renderWords(); changed();
       updateHint();
     };

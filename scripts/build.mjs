@@ -99,6 +99,13 @@ for (const file of ['latin-context-edit.js', 'latin-context-menu.js', 'latin-con
 await cp(join(root, 'scripts', 'text-usage.js'), join(shared, 'text-usage.js'));
 await cp(join(root, 'scripts', 'personal-academic.js'), join(shared, 'personal-academic.js'));
 await cp(join(root, 'scripts', 'latin-library.js'), join(shared, 'latin-library.js'));
+const lexical = join(shared, 'scrinium-lexico');
+await mkdir(lexical);
+for (const file of ['recognizer.mjs', 'selection.mjs', 'integration.mjs', 'vocabulary-format.mjs',
+  'scrinium-bridge.mjs', 'reading-controls.mjs', 'vocabulary-projection.mjs', 'gaffiot.mjs',
+  'gaffiot-store.mjs', 'gaffiot-worker.mjs', 'gaffiot-worker-client.mjs', 'phrases.json', 'names.json']) {
+  await cp(join(root, 'scripts', 'scrinium-lexico', file), join(lexical, file));
+}
 await prepareLibrary(notebook, exam, shared);
 await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRevision, ratifiedTest, Boolean(releaseSource) || teaching, teaching);
 if (teaching) await packageTeachingBank(join(root, 'data/pau/bank.json'), join(notebook, 'ui'));

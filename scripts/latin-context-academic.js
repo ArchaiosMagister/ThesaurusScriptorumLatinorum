@@ -45,6 +45,10 @@ export function academicActions(field, text, range, point, config) {
       throw new Error('El texto ha cambiado. Vuelve a seleccionar el fragmento.');
   };
   if (config.consult) menu.push(['Consultar Collatinus', () => config.consult(range, point)]);
+  if (config.lexical) {
+    menu.push(['Reconocer expresiones y nombres', () => { check(); return config.lexical(false); }]);
+    menu.push(['Consultar Gaffiot', () => { check(); return config.lexical(true); }]);
+  }
   if (single && config.propose && config.saveVocabulary) menu.push([config.vocabularyLabel || 'Añadir al vocabulario', async () => {
     const panel = openContextPanel(field, range, point, config.vocabularyLabel || 'Añadir al vocabulario');
     const pending = element('p', 'Consultando el vocabulario local…');

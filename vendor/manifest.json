@@ -430,15 +430,15 @@
       },
       {
         "path": "src/core/edition-model.ts",
-        "sha256": "bf032adde53554200583f063bca90c4eea926deb93d565bfc088849de39c6d4e"
+        "sha256": "4bcb1eb5e5e26b7002223a3a09ca9f6ea70dfca66ef2b3aaeae950c5bbb8c30a"
       },
       {
         "path": "src/core/edition-operations.ts",
-        "sha256": "031deb062daf74b12f8992683525c86849e36e100867dc096db308699a471980"
+        "sha256": "b8cabdcb10cbc21fe6cce8600f55511cd30d6f6ec6288f1fbad29c0fefa5c7ac"
       },
       {
         "path": "src/core/edition-validation.ts",
-        "sha256": "0649fde4a68ff8ade85ad9a61c33fa1b05b492208854533cb2b089e396398083"
+        "sha256": "7cd01aedcfbc92d166f90e24cf6ed75ee35690461d3ccab1a49b1fefd879c076"
       },
       {
         "path": "src/core/edition-vocabulary-parity.test.ts",
@@ -694,11 +694,11 @@
       },
       {
         "path": "src/ui/edition-app.ts",
-        "sha256": "e50625da2a31350ee1ca962ce6efeb61a18f3840db22c6e047fe9ade238926ec"
+        "sha256": "6fd60ae9ca0cb46be4fde59cef18d9981052b152e116b07dc4dd564c0eae254b"
       },
       {
         "path": "src/ui/examinator-notebook-app.ts",
-        "sha256": "8a9df90cdc2369d695e4e9c1dfc74ec3ebe9e46fec3a3f0f12c08a962023ff32"
+        "sha256": "d4c6f6bbde7629c80aff2428a5410070cf6c4e18949aaa75d19fafa75afe187a"
       },
       {
         "path": "src/ui/examinator-notebook-bridge.css",
@@ -714,7 +714,7 @@
       },
       {
         "path": "src/ui/latin-reading-card.ts",
-        "sha256": "c9bd266358957d9f912b30ceda91518caf421c5198e0e7c32336b6e36a244e33"
+        "sha256": "6b7a7c165cfb0261917ddf204537fdbe53787ee85fc7b2466068ce6025e9320c"
       },
       {
         "path": "src/ui/library-app.ts",
@@ -1080,7 +1080,7 @@
       },
       {
         "path": "js/exam.js",
-        "sha256": "eb63eda3aeca390f396bf6148e9fb7f9b58973737879fdb528ee3407c5a73383"
+        "sha256": "2fe19dc5709e16d07b888ce2af11fd93db5cfcaefb418d7064f55436197ec9e0"
       },
       {
         "path": "js/incluidos.js",
@@ -1088,7 +1088,7 @@
       },
       {
         "path": "js/latin-reading-card.js",
-        "sha256": "bdf5f2a1d81e6b4a0ce51dddbc82f4053aad992bec7ad3166bce0c4dd992419c"
+        "sha256": "c68ab152b21b2285616d4e11117730af847f1ddad61a808fa7c3905035f6d03c"
       },
       {
         "path": "js/lexico-bancos-datos.js",
@@ -1128,7 +1128,7 @@
       },
       {
         "path": "js/render.js",
-        "sha256": "84125b4f737199fe561490e3fafd083c0ccb6e98fdef932e7b15e2fe205d2eb3"
+        "sha256": "905c46440d4da45d0180bd66a1330813a66f255bbdd68b683395e3cdbf86ba5c"
       },
       {
         "path": "js/shim.js",
