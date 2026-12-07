@@ -10,7 +10,8 @@ export function integrateQuarterlyEntry(source) {
   const old = source.slice(start, end);
   let shared = old.replace('    if (!administration && ratifiedJournal?.active) {\n        const ratifiedButton = button("Programación ratificada", () => showRatifiedPlanner({', `function quarterlyEntry(primary = false) {
     const ratifiedButton = button('Crear cuaderno por trimestres', async () => {
-        if (ratifiedButton.disabled) return;
+        if (quarterlyOpening || document.querySelector('.quarterly-dialog')) return;
+        quarterlyOpening = true;
         ratifiedButton.disabled = true;
         try {
             await writeSource(async () => {
@@ -19,36 +20,35 @@ export function integrateQuarterlyEntry(source) {
                     currentJournal.releaseSha256 !== ratifiedJournal.releaseSha256) {
                     M.toast('Preparando el banco de textos incluido…', 3000);
                     await activateRatified(true);
+                    document.body.dataset.scriniumBank = 'ready';
                 }
                 await reload();
             });
-        } catch (error) {
-            M.toast('No se pudo preparar el banco de textos: ' + error.message + '. Tus datos se conservan. Vuelve a intentarlo.', 11000);
-            return;
-        } finally {
-            ratifiedButton.disabled = false;
-        }
-        let usageLookup;
-        try {
-            usageLookup = teacherUsageIndex(await loadUsageIndex());
-        } catch (error) {
-            M.toast('No se pudo consultar el historial docente: ' + error.message, 7000);
-        }
-        const reserved = reservationMatcher();
-        showRatifiedPlanner({`);
+            let usageLookup;
+            const refreshUsage = async () => {
+                usageLookup = teacherUsageIndex(await loadUsageIndex());
+            };
+            const reserved = reservationMatcher();
+            showRatifiedPlanner({`);
   shared = requiredPatch(shared, 'returnFocus: () => ratifiedButton.focus({ preventScroll: true }),', `returnFocus: () => {
                 if (ratifiedButton.isConnected && !ratifiedButton.closest('[hidden]')) ratifiedButton.focus({ preventScroll: true });
                 else document.getElementById('btnNew')?.focus({ preventScroll: true });
             },`, 'Foco trimestral');
   shared = requiredPatch(shared, '                    render();', `                    render();
                     window.parent.document.getElementById('tab-cuadernos')?.click();`, 'Abrir cuaderno generado');
-  shared = requiredPatch(shared, "        }), 'hbtn');\n        bankActions.append(ratifiedButton);\n    }", `        });
+  shared = requiredPatch(shared, "        }), 'hbtn');\n        bankActions.append(ratifiedButton);\n    }", `            });
+        } catch (error) {
+            M.toast('No se pudo abrir el creador trimestral. ' + error.message, 11000);
+        } finally {
+            quarterlyOpening = false;
+            ratifiedButton.disabled = false;
+        }
     }, primary ? 'hbtn primary' : 'hbtn');
     return ratifiedButton;
 }`, 'Acceso trimestral común');
   if (shared === old || !shared.startsWith('function quarterlyEntry(')) throw Error('No se pudo extraer el acceso trimestral.');
   source = source.slice(0, start) + '    if (!administration) bankActions.append(quarterlyEntry());' + source.slice(end);
-  source = requiredPatch(source, 'function renderHome() {', shared + '\nfunction renderHome() {', 'Acceso en Cuadernos');
+  source = requiredPatch(source, 'function renderHome() {', 'let quarterlyOpening = false;\n' + shared + '\nfunction renderHome() {', 'Acceso en Cuadernos');
   source = requiredPatch(source, "    const actions = el('div', 'cuaderno-home-actions');\n    // Reutilizar", "    const actions = el('div', 'cuaderno-home-actions');\n    actions.append(quarterlyEntry(true));\n    // Reutilizar", 'Botón principal trimestral');
   return source;
 }

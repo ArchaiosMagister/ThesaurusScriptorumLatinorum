@@ -113,6 +113,7 @@
   }
 
   function openApplication() {
+    try { sessionStorage.setItem('atl-v1:app-updated', '1'); } catch { /* Optional display state. */ }
     if (recovery) location.replace(base.href);
     else location.reload();
   }
@@ -142,7 +143,8 @@
         return;
       }
       // A current worker can recover evicted resources from the same deployment.
-      openApplication();
+      if (recovery) location.replace(base.href);
+      else location.reload();
     } catch (error) {
       show(error.message || 'No se pudo actualizar Scrinium.', !recovery);
     } finally { busy = false; }

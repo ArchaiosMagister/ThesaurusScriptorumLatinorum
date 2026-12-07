@@ -274,35 +274,54 @@ type LatinLemma={lid:number;head:string;trad:string;note:string;proper:boolean};
 type CollatinusMethod = 'analyze' | 'vocabEntries' | 'warm';
 let collatinusWorker: Worker | null = null;
 let requestId = 0;
-const requests = new Map<number, { resolve: (result: unknown) => void; reject: (error: Error) => void }>();
+const requests = new Map<number, {
+  resolve: (result: unknown) => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}>();
 let collatinusWarmTask:Promise<void>|null=null;
+
+function resetCollatinus(worker: Worker, error: Error): void {
+  if (collatinusWorker !== worker) return;
+  worker.terminate();
+  collatinusWorker = null;
+  collatinusWarmTask = null;
+  for (const request of requests.values()) {
+    clearTimeout(request.timer);
+    request.reject(error);
+  }
+  requests.clear();
+}
 
 function callCollatinus(method: CollatinusMethod, args: Record<string, unknown>): Promise<unknown> {
   if (!collatinusWorker) {
     const worker = new Worker(new URL('./collatinus/worker.js', document.baseURI));
     collatinusWorker = worker;
     worker.addEventListener('message', ({ data }) => {
-      const pending = requests.get(data.id);
+      if (collatinusWorker !== worker) return;
+      const pending = requests.get(data?.id);
       if (!pending) return;
       requests.delete(data.id);
+      clearTimeout(pending.timer);
       if (data.error) pending.reject(new Error(data.error));
       else pending.resolve(data.result);
     });
-    worker.addEventListener('error', event => {
-      worker.terminate();
-      collatinusWorker = null;
-      collatinusWarmTask = null;
-      for (const request of requests.values()) request.reject(new Error(event.message || 'Collatinus no se pudo iniciar.'));
-      requests.clear();
-    });
+    worker.addEventListener('error', event =>
+      resetCollatinus(worker, new Error(event.message || 'Collatinus no se pudo iniciar.')));
+    worker.addEventListener('messageerror', () =>
+      resetCollatinus(worker, new Error('Collatinus devolvió una respuesta ilegible. Vuelve a intentarlo.')));
   }
   const worker = collatinusWorker;
   return new Promise((resolve, reject) => {
     const id = ++requestId;
-    requests.set(id, { resolve, reject });
+    const timer = setTimeout(() => {
+      if (requests.has(id)) resetCollatinus(worker, new Error('Collatinus no ha respondido a tiempo. Vuelve a intentarlo.'));
+    }, 45000);
+    requests.set(id, { resolve, reject, timer });
     try {
       worker.postMessage({ id, method, args });
     } catch (error) {
+      clearTimeout(timer);
       requests.delete(id);
       reject(error);
     }

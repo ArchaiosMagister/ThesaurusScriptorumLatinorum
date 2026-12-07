@@ -101,11 +101,20 @@ test('el creador trimestral abre con el banco incorporado',async({page})=>{
  await page.goto(root);
  const frame=frameOf(page);
  await page.getByRole('tab',{name:'Cuadernos'}).click();
- await frame.getByRole('button',{name:'Crear cuaderno por trimestres',exact:true}).click();
+ const entry = frame.getByRole('button',{name:'Crear cuaderno por trimestres',exact:true});
+ if (teaching) await entry.evaluate(button => {
+   localStorage.setItem('atl-v1:programacion:12345678-1234-1234-1234-123456789abc',
+     JSON.stringify({revision:1,program:{title:'Programación anterior',version:99}}));
+   button.click();
+   button.click();
+ });
+ else await entry.click();
  const panel=frame.locator('.quarterly-dialog');
  await expect(panel.getByRole('heading',{name:'Configuración'})).toBeVisible({timeout:90000});
  expect((await state(frame)).count).toBe(expected);
  if (teaching) {
+   await panel.getByText('Programaciones guardadas incompatibles (1)').click();
+   await expect(panel.getByText(/Programación anterior/)).toBeVisible();
    await panel.getByLabel('Periodo', {exact:true}).selectOption('1');
    await panel.getByText('Preferencias de selección', {exact:true}).click();
    await expect(panel.getByLabel(/Excluir textos reservados para examen/)).toBeChecked();
@@ -116,6 +125,7 @@ test('el creador trimestral abre con el banco incorporado',async({page})=>{
    await panel.getByLabel('Dificultad progresiva').check();
    await panel.getByRole('button', {name:'Siguiente', exact:true}).click();
    await expect(panel.locator('.quarterly-selected').first()).toBeVisible({timeout:45000});
+   await expect(panel).toHaveCount(1);
  }
 });
 test('migración real desde R16 conserva las fichas y cuadernos históricos',async({page,context})=>{

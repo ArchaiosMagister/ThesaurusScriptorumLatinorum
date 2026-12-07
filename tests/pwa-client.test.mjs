@@ -26,6 +26,20 @@ test('preparación sin conexión: éxito, respuesta inválida y fallo síncrono 
   await assert.rejects(requestOfflinePreparation({ active: { postMessage() {} } }, undefined, 20), /descarga sigue/);
 });
 
+test('el progreso offline se anuncia sin resolver la preparación antes del resultado verificado', async () => {
+  const updates = [];
+  let sendCompletion;
+  const worker = { postMessage(_, [port]) {
+    port.postMessage({ progress: true, downloaded: 2, reused: 1, total: 4 });
+    sendCompletion = () => { port.postMessage({ ok: true, downloaded: 3, reused: 1, total: 4 }); port.close(); };
+  } };
+  const pending = requestOfflinePreparation({ active: worker }, undefined, 1000, data => {
+    updates.push(data);
+    sendCompletion();
+  });
+  assert.deepEqual(await pending, { ok: true, downloaded: 3, reused: 1, total: 4 });
+  assert.deepEqual(updates, [{ progress: true, downloaded: 2, reused: 1, total: 4 }]);
+});
 test('el primer clic sin conexión espera el registro que está iniciando la navegación', async () => {
   const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   let release, registrations = 0, installs = 0;

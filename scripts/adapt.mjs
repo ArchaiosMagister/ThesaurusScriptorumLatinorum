@@ -83,8 +83,8 @@ function projectPauBankView(source) {
   view = requiredReplaceAll(view, 'corpus.texts', 'bankTexts', 'Catálogo PAU visible');
   // Navigation closures outlive a render: after save/reload use the current
   // objects, not the snapshot captured when the original card was created.
-  view = requiredPatch(view, 'return bankTexts.filter(t => {',
-    'return pauGroups.active.filter(t => {', 'Navegación PAU y etiquetas actualizadas');
+  view = requiredPatch(view, 'const filtered = bankTexts.filter(t => {',
+    'const filtered = pauGroups.active.filter(t => {', 'Navegación PAU y etiquetas actualizadas');
   return source.slice(0,start)+view+source.slice(end);
 }
 function composeNotebookSource(source) {
@@ -455,8 +455,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         bankTexts.filter(text => bankProvenance(text) === 'supplement') : bankTexts;`, 'Alcance por procedencia');
       integrated = requiredPatch(integrated, '    const examTexts = bankTexts.filter(text => selectividadMetadata(text) && !isPauModel(text));',
         "    const examTexts = bankTexts.filter(text => bankProvenance(text) === 'selectividad' && !isPauModel(text));", 'Censo PAU');
-      integrated = requiredPatch(integrated, '        return pauGroups.active.filter(t => {\n            const author',
-        "        return pauGroups.active.filter(t => {\n            if (supplementSection && bankProvenance(t) !== 'supplement') return false;\n            const author", 'Filtro por procedencia');
+      integrated = requiredPatch(integrated, '        const filtered = pauGroups.active.filter(t => {\n            const author',
+        "        const filtered = pauGroups.active.filter(t => {\n            if (supplementSection && bankProvenance(t) !== 'supplement') return false;\n            const author", 'Filtro por procedencia');
       integrated = requiredPatch(integrated,
         `            appendBankSection('Textos elegidos', matching.filter(text => !selectividadMetadata(text)));
             appendBankSection('Selectividad', matching.filter(text => selectividadMetadata(text)));`,
@@ -476,10 +476,13 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       const seedEnd = integrated.indexOf('    wireButtons();', seedStart);
       if (seedStart < 0 || seedEnd < 0) throw Error('No se localiza la semilla anterior.');
       integrated = integrated.slice(0, seedStart) + `    try {
+        document.body.dataset.scriniumBank = 'loading';
         await activateRatified();
         await reload();
+        document.body.dataset.scriniumBank = 'ready';
         if (ratifiedJournal.conflicts?.length) M.toast(ratifiedJournal.conflicts.length + ' fichas locales con latín distinto se han conservado sin cambios.', 7000);
     } catch (error) {
+        document.body.dataset.scriniumBank = 'failed';
         M.toast('No se pudo incorporar el banco ratificado: ' + error.message, 7000);
     }
 ` + integrated.slice(seedEnd);

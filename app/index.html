@@ -22,7 +22,9 @@
         </select>
       </label>
       <button type="button" id="app-academic" data-startup-control disabled>Listas académicas</button>
-      <button type="button" id="app-update">Actualizar</button>
+      <button type="button" id="app-update" aria-label="Actualizar" aria-describedby="app-version">
+        Actualizar <small id="app-version" hidden></small>
+      </button>
       <button type="button" id="app-backup" data-startup-control disabled>Copias de seguridad</button>
       <button type="button" id="app-offline" data-startup-control disabled>Preparar sin conexión</button>
       <button type="button" id="app-install" data-startup-control disabled>Instalar</button>
@@ -44,7 +46,9 @@
     <div id="startup-recovery" hidden>
       <p>No se ha podido iniciar Scrinium. Puedes intentar actualizar o <a href="./recuperar.html">recuperar el arranque</a> sin borrar tus datos.</p>
     </div>
-    <section id="panel-cuaderno" role="tabpanel" aria-labelledby="tab-banco" data-src="./modulos/cuaderno-integrado/examinator-cuadernos/atl-repertorios.html"></section>
+    <section id="panel-cuaderno" role="tabpanel" aria-labelledby="tab-banco" data-src="./modulos/cuaderno-integrado/examinator-cuadernos/atl-repertorios.html">
+      <p id="app-bank-status" role="status" hidden></p>
+    </section>
     <section id="panel-examinator" role="tabpanel" aria-labelledby="tab-examinator" data-src="./modulos/examinator/index.html" hidden></section>
   </main>
   <dialog id="backup-dialog" aria-labelledby="backup-title">
