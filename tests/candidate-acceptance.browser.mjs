@@ -526,6 +526,8 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
     };
     const inspectCopy = async () => {
       await page.locator('#app-backup').click();
+      await expect(page.locator('#backup-exact')).toBeHidden();
+      await expect(page.locator('#backup-exact')).toBeDisabled();
       await page.locator('#backup-file').setInputFiles({
         name:'copia.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.full ?? fixture.envelope))
       });
@@ -547,6 +549,8 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
       await page.getByRole('button', { name: 'Actualizar banco docente', exact: true }).waitFor();
       await expect(page.locator('#backup-preview')).toContainText('Actualiza primero el banco docente');
       await expect(page.locator('#backup-restore')).toHaveText('Actualizar banco docente');
+      await expect(page.locator('#backup-exact')).toBeHidden();
+      await expect(page.locator('#backup-exact')).toBeDisabled();
       await clickAndReload(page, '#backup-restore');
     }
     await expect.poll(async()=>{try{return await schema()}catch{return null}},{timeout:90000}).toBe(3);
@@ -586,11 +590,35 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
       await inspectCopy();
       if (method === 'copia integral') {
         const exact = page.locator('#backup-exact');
+        const apply = page.locator('#backup-restore');
+        const preview = page.locator('#backup-preview');
+        // Wait for the verified plan, not for an accidentally visible label.
         await exact.waitFor();
+        await expect(exact).toBeEnabled();
+        await expect(exact).not.toBeChecked();
+        await expect(page.locator('#backup-file')).toBeEnabled();
+        const regularDisabled = await apply.isDisabled();
+        const regularPreview = await preview.textContent();
         if (hasTouch) await exact.tap();
         else await exact.check();
         await expect(exact).toBeChecked();
-        await expect(page.locator('#backup-restore')).toHaveText('Sustituir espacio local');
+        await expect(apply).toHaveText('Sustituir espacio local');
+        await expect(apply).toBeEnabled();
+        await expect(preview).toContainText('Se guardará una copia de recuperación');
+        // Reversible choice: removing the check restores the regular preview,
+        // including its original enabled/disabled state, without writing data.
+        if (hasTouch) await exact.tap();
+        else await exact.uncheck();
+        await expect(exact).not.toBeChecked();
+        await expect(apply).toHaveText('Recuperar copia');
+        if (regularDisabled) await expect(apply).toBeDisabled();
+        else await expect(apply).toBeEnabled();
+        await expect(preview).toHaveText(regularPreview);
+        if (hasTouch) await exact.tap();
+        else await exact.check();
+        await expect(exact).toBeChecked();
+        await expect(apply).toHaveText('Sustituir espacio local');
+        await expect(apply).toBeEnabled();
       } else await expect(page.locator('#backup-restore')).toHaveText('Recuperar copia de Dropbox');
       await clickAndReload(page, '#backup-restore');
       await expect(page.locator('#app-status')).toHaveText(method === 'copia integral'

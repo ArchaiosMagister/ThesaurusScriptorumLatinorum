@@ -252,10 +252,10 @@ export function setupBackup(prepare, status, pauseAutosave) {
   });
 
   function showExactChoice() {
-    if (restoring || !exactBaseline) return;
+    if (restoring || !exactBaseline || select.disabled || exact.disabled) return;
     const text = exact.checked ? 'Sustituir espacio local' : 'Recuperar copia';
-    if (apply.textContent === text) return;
     apply.disabled = exact.checked ? false : regularDisabled;
+    if (apply.textContent === text) return;
     apply.textContent = text;
     summary(exact.checked
       ? 'Se guardará una copia de recuperación y después se sustituirán el banco, los cuadernos, los exámenes y las preferencias incluidos en la copia integral.'
@@ -272,6 +272,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
   async function inspectFile(file) {
     if (restoring || select.disabled) return;
     exact.checked = false;
+    exact.disabled = true;
     exactLabel.hidden = true;
     exactBaseline = dropboxData = dropboxPreview = undefined;
     apply.disabled = true;
@@ -345,6 +346,9 @@ export function setupBackup(prepare, status, pauseAutosave) {
     } finally {
       regularPreview = preview.textContent;
       regularDisabled = apply.disabled;
+      // Do not carry a replacement choice into a newly verified file.
+      exact.checked = false;
+      exact.disabled = !exactBaseline;
       exactLabel.hidden = !exactBaseline;
       select.disabled = false;
     }
@@ -405,7 +409,8 @@ export function setupBackup(prepare, status, pauseAutosave) {
       pauseAutosave(false);
       restoring = false;
       summary(error.message);
-      select.disabled = exact.disabled = false;
+      select.disabled = false;
+      exact.disabled = true;
       for (const [control, disabled] of controls) control.disabled = disabled;
       // Require a fresh preview before repeating a failed operation.
       exact.checked = false;

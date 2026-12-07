@@ -88,6 +88,10 @@ La candidata docente conserva la identidad de instalación y la URL de Scrinium.
 - En Chromium con entrada táctil, la casilla de sustitución integral quedaba marcada y el botón seguía deshabilitado. La selección actualiza el botón al activar la casilla y el flujo sigue pidiendo confirmación antes de sustituir datos. La aceptación acciona la casilla con entrada táctil en los perfiles de iPad e iPhone.
 - La migración local con las versiones históricas disponibles conservó un cuaderno de prueba y una edición personal en ambos motores. Los archivos y las evidencias privadas quedan fuera de GitHub. Las pruebas de CI utilizan escenarios históricos controlados.
 
+### Corrección posterior a la validación de RC1
+
+El trabajo de GitHub Actions 47870554495 falló en los tres perfiles de WebKit al seleccionar la sustitución integral después de migrar R29. La regla de presentación de etiquetas del diálogo de copias podía anular `hidden` y permitir seleccionar la casilla antes de finalizar la verificación. Se corrige la visibilidad y se deshabilita la casilla hasta obtener la huella local de una copia integral compatible; también se reinicia su estado al cambiar de archivo o fallar una restauración. La regresión comprueba que la opción no está disponible antes de la migración ni durante la verificación, que se puede activar y desactivar después y que la recuperación final conserva las aserciones de integridad. Pendiente de la nueva ejecución de CI. No se modifican los formatos de copia ni el banco PAU.
+
 ### Comprobaciones externas pendientes
 
 | Entorno | Comprobaciones |
