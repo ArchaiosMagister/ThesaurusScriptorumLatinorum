@@ -1,9 +1,10 @@
 import { makeRecognizer, tokenize, isWordGap } from './recognizer.mjs';
 import { adaptCollatinus, createReadingCardBridge, editorialProtectedRanges, mapPreviewHit } from './scrinium-bridge.mjs';
-import { attribution } from './gaffiot.mjs';
+import { attribution, downloadOriginalGaffiot } from './gaffiot.mjs';
 import { createGaffiotWorkerClient } from './gaffiot-worker-client.mjs';
 
 let enginePromise;
+let dictionaryMutationPending = false;
 const dictionary = createGaffiotWorkerClient();
 
 export function lexicalEngine() {
@@ -67,36 +68,58 @@ function attributionNotice(parent) {
   link(line, 'CC BY-NC-ND 4.0', attribution.licenseUrl);
 }
 
-function dictionarySettings(parent, status, current) {
+function dictionarySettings(parent, status, current, layout) {
   const controls = element('details', '', parent);
   element('summary', 'Diccionario Gaffiot local', controls);
   attributionNotice(controls);
+  const download = action(controls, 'Descargar e instalar Gaffiot');
+  element('p', 'Descarga única de 26,7 MB. Después, disponible sin conexión.', controls);
   const input = element('input', '', controls);
   input.type = 'file';
   input.accept = '.json,application/json';
   input.setAttribute('aria-label', 'JSON original de Gaffiot');
-  function run(button, operation, done) {
+  const install = action(controls, 'Importar JSON');
+  const remove = action(controls, 'Borrar diccionario local');
+  const buttons = [download, input, install, remove];
+  function report(message) {
+    if (current()) {
+      status.textContent = message;
+      layout();
+    }
+  }
+  function run(operation, start, done) {
     return async () => {
-      button.disabled = true;
-      status.textContent = 'Procesando Gaffiot…';
+      if (dictionaryMutationPending) {
+        report('Ya hay una operación de Gaffiot en curso.');
+        return;
+      }
+      dictionaryMutationPending = true;
+      for (const button of buttons) button.disabled = true;
       try {
+        report(start);
         await operation();
-        if (current()) status.textContent = done;
+        report(done);
       } catch (error) {
-        if (current()) status.textContent = error.message;
+        report(error.message);
       } finally {
-        button.disabled = false;
+        dictionaryMutationPending = false;
+        for (const button of buttons) button.disabled = false;
       }
     };
   }
-  const install = action(controls, 'Importar JSON');
-  install.onclick = run(install, async () => {
+  const installed = 'Gaffiot importado en este dispositivo.';
+  download.onclick = run(async () => {
+    const file = await downloadOriginalGaffiot({ requested: true });
+    report('Importando Gaffiot…');
+    await dictionary.importOriginal({ requested: true, file });
+    input.value = '';
+  }, 'Descargando Gaffiot (26,7 MB)…', installed);
+  install.onclick = run(async () => {
     await dictionary.importOriginal({ requested: true, file: input.files[0] });
     input.value = '';
-  }, 'Gaffiot importado en este dispositivo.');
-  const remove = action(controls, 'Borrar diccionario local');
-  remove.onclick = run(remove, () => dictionary.remove({ requested: true }),
-    'Gaffiot borrado de este dispositivo.');
+  }, 'Importando Gaffiot…', installed);
+  remove.onclick = run(() => dictionary.remove({ requested: true }),
+    'Procesando Gaffiot…', 'Gaffiot borrado de este dispositivo.');
   return controls;
 }
 
@@ -162,7 +185,7 @@ export async function fillLexicalCard(card, hit, {
     }
     if (active()) layout();
   }
-  dictionaryControls = dictionarySettings(area, status, active);
+  dictionaryControls = dictionarySettings(area, status, active, layout);
   try {
     engine = await lexicalEngine();
     if (!active()) return;
