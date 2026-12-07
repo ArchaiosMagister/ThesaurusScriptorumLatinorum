@@ -45,6 +45,35 @@ async function openWord(frame, word, index, info) {
   return button;
 }
 
+test('el teclado táctil ajusta el espacio editorial y los diálogos sin alterar el zoom', async ({ page }) => {
+  await page.goto(path + '#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const field = frame.locator('textarea[data-k="texto"]');
+  await field.fill('Caesar in Galliam venit.');
+  const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+  const visual = (height, scale = 1) => page.evaluate(({ height, scale }) => {
+    Object.defineProperties(visualViewport, {
+      height: { configurable: true, value: height },
+      scale: { configurable: true, value: scale },
+    });
+    visualViewport.dispatchEvent(new Event('resize'));
+  }, { height, scale });
+  const panel = page.locator('#panel-examinator');
+  const bottom = () => panel.evaluate(control => control.getBoundingClientRect().bottom);
+  const originalBottom = await bottom();
+  await visual(430);
+  expect(await bottom()).toBe(touch ? 430 : originalBottom);
+  await expect(field).toBeFocused();
+  await page.locator('#app-backup').click();
+  const dialog = page.locator('#backup-dialog');
+  await expect(dialog).toBeVisible();
+  if (touch) expect(await dialog.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(430);
+  await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await visual(365, 1.5);
+  expect(await bottom()).toBe(originalBottom);
+  await expect(field).toHaveValue('Caesar in Galliam venit.');
+});
+
 test('Cuadernos conserva lecturas, vocabulario manual y anclajes al editar y cambiar de pasaje', async ({ page }, info) => {
   const frame = await setup(page);
   const nav = frame.getByRole('navigation', { name: 'Navegación de textos del cuaderno' });

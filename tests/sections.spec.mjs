@@ -4,7 +4,7 @@ import { expect, test, isolateBank } from './isolated-bank.mjs';
 
 const path = '/ThesaurusScriptorumLatinorum/';
 
-test('la cabecera deja espacio para Safari y reparte los controles sin desbordar', async ({ page }) => {
+test('la cabecera usa el margen seguro y reparte los controles sin desbordar', async ({ page }) => {
   await page.goto(path);
   for (const [width, actionColumns] of [[360, 3], [820, 7], [1440, 7]]) {
     await page.setViewportSize({ width, height: 900 });
@@ -15,11 +15,13 @@ test('la cabecera deja espacio para Safari y reparte los controles sin desbordar
       });
       return {
         top: header.getBoundingClientRect().top,
+        safeTop: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-safe-top')),
+        touch: matchMedia('(pointer: coarse)').matches,
         tabs: measure('nav button'),
         actions: measure('.app-actions > :is(button, label)'),
       };
     });
-    expect(layout.top).toBeGreaterThanOrEqual(44);
+    expect(layout.top).toBe(layout.safeTop);
     expect(new Set(layout.tabs.map(tab => tab.top)).size).toBe(1);
     for (const [index, tab] of layout.tabs.slice(1).entries()) {
       expect(tab.left - layout.tabs[index].right).toBeGreaterThanOrEqual(10);
@@ -27,8 +29,8 @@ test('la cabecera deja espacio para Safari y reparte los controles sin desbordar
     expect(new Set(layout.actions.map(action => action.left)).size).toBe(actionColumns);
     for (const group of [layout.tabs, layout.actions]) {
       for (const control of group) {
-        expect(control.height).toBeGreaterThanOrEqual(34);
-        expect(control.height).toBeLessThan(44);
+        expect(control.height).toBeGreaterThanOrEqual(layout.touch ? 44 : 34);
+        expect(control.height).toBeLessThanOrEqual(layout.touch ? 48 : 43);
         expect(control.left).toBeGreaterThanOrEqual(0);
         expect(control.right).toBeLessThanOrEqual(width);
         expect(Math.abs(control.width - group[0].width)).toBeLessThan(1);
