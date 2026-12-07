@@ -22,7 +22,7 @@ function frames(page) {
 async function seed(page) {
   await page.goto(path);
   const { notebook, bank, exam } = frames(page);
-  await expect(bank.getByRole('searchbox')).toBeVisible();
+  await bank.getByRole('searchbox').waitFor();
   await notebook.locator('html').evaluate(async (_, { id, latin, partial, other }) => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     const { upsertText } = await import('../core/editor-operations.js');
@@ -47,7 +47,7 @@ async function seed(page) {
     await repo.save(corpus, revision);
   }, { id, latin, partial, other });
   await page.reload();
-  await expect(card(bank, 'Pasaje PAU')).toBeVisible();
+  await card(bank, 'Pasaje PAU').waitFor();
   return { notebook, bank, exam };
 }
 
@@ -337,7 +337,7 @@ async function connectTestDropbox(context, files, revision) {
   });
 }
 
-test('el filtro de usos del banco se actualiza al archivar un examen en otra vista', async ({ page }) => {
+test('el filtro de usos del banco se actualiza al archivar un examen en otra vista', { tag: '@banco-docente' }, async ({ page }) => {
   const { bank } = await seed(page);
   await openBankFilters(bank, 'origin');
   await bank.getByRole('combobox', { name: 'Filtrar textos por uso' }).selectOption('used');

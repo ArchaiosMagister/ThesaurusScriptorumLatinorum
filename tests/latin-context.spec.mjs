@@ -47,10 +47,11 @@ async function bankFixture(page, annotate = false) {
 }
 
 test('Banco protege Selectividad, persiste subrayados y Cuaderno edita una copia', async ({ page }) => {
-  const { frame, card, dialog, field } = await bankFixture(page, true);
+  const { frame, bank, card, dialog } = await bankFixture(page, true);
   const save = dialog.getByRole('button', { name: 'Guardar cambios' });
   await dialog.getByRole('checkbox', { name: 'Selectividad', exact: true }).check();
   await save.click();
+  await bank.getByRole('searchbox').fill('Fuente contextual');
   await card.click();
   await expect(dialog.locator('.atl-reader-latin')).toContainText(original);
   await expect(dialog.locator('.atl-reader-latin u')).toContainText('cognito consilio');
@@ -182,7 +183,8 @@ test('Banco consulta Collatinus, guarda vocabulario revisado y filtra una etique
   await grammar.getByRole('combobox', { name: 'Etiqueta gramatical' }).selectOption('gram.ablativo.absoluto');
   await grammar.getByRole('button', { name: 'Asignar al fragmento' }).click();
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
-  const chip = bank.getByRole('button', { name: 'Filtrar por etiqueta «Ablativo absoluto»' });
+  const chip = card.locator('xpath=ancestor::article[1]')
+    .getByRole('button', { name: 'Filtrar por etiqueta «Ablativo absoluto»' });
   await expect(chip).toBeVisible();
   await chip.click();
   await expect(card).toBeVisible();

@@ -184,6 +184,7 @@ test('Examinator conserva las opciones y exporta el vocabulario en dos columnas'
   expect(JSON.parse(saved).textoB.texto).toBe(passages[1].text);
 
   await page.reload();
+  await field.waitFor();
   await expect(field).toHaveValue(passages[0].text);
   await click('Texto B');
   await expect(field).toHaveValue(passages[1].text);

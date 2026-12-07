@@ -4,7 +4,7 @@ import { expect, test, isolateBank } from './isolated-bank.mjs';
 
 const path = '/ThesaurusScriptorumLatinorum/';
 
-test('la cabecera usa el margen seguro y reparte los controles sin desbordar', async ({ page }) => {
+test('la cabecera usa el margen seguro y reparte los controles sin desbordar', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path);
   for (const [width, actionColumns] of [[360, 3], [820, 7], [1440, 7]]) {
     await page.setViewportSize({ width, height: 900 });
@@ -1107,7 +1107,7 @@ test('Examinator no descarga el motor PDF hasta su primera utilización', async 
   expect(fetched).toHaveLength(1);
 });
 
-test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', async ({ page }) => {
+test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', { tag: '@banco-docente' }, async ({ page }) => {
   const { createServer } = await import('node:http');
   const { once } = await import('node:events');
   const source = test.info().project.use.baseURL;
@@ -1148,6 +1148,9 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
   await once(server, 'listening');
   try {
     await page.goto('http://127.0.0.1:' + server.address().port + path);
+    const notebook = page.frameLocator('#panel-cuaderno iframe');
+    const search = notebook.getByRole('searchbox', { name: /Buscar en banco/ });
+    await search.waitFor();
     await page.getByRole('button', { name: 'Preparar sin conexión' }).click();
     await expect(page.locator('#app-status')).toHaveText(/tres pestañas están preparadas/, { timeout: 60000 });
     expect(expensiveRequests).toBeGreaterThan(0);
@@ -1160,15 +1163,15 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     offline = true;
     await page.reload();
-    const notebook = page.frameLocator('#panel-cuaderno iframe');
-    await expect(notebook.getByRole('searchbox', { name: /Buscar en banco/ })).toBeVisible();
+    await search.waitFor();
     await openBankAdd(notebook);
     await notebook.getByRole('button', { name: 'Pegar texto' }).click();
     const paste = notebook.locator('.modal').last();
     await paste.getByRole('textbox', { name: 'Título' }).fill('Análisis sin red');
     await paste.getByRole('textbox', { name: 'Texto latino' }).fill('Suas copias.');
     await paste.getByRole('button', { name: 'Guardar en el banco' }).click();
-    await expect(notebook.getByText('Posesivos · Automática', { exact: true })).toBeVisible();
+    const card = notebook.locator('article').filter({ hasText: 'Análisis sin red' });
+    await expect(card.getByText('Posesivos · Automática', { exact: true })).toBeVisible();
 
     await page.getByRole('tab', { name: 'Cuadernos' }).click();
     await expect(notebook.getByRole('heading', { name: 'Mis cuadernos', exact: true })).toBeVisible();
@@ -1516,7 +1519,7 @@ test('Examinator usa el banco fonético multietiqueta de Cuadernos', async ({ pa
   expect(pools.after.slice(1)).toEqual(pools.before.slice(1));
 });
 
-test('el selector común de tema está visible en Examinator y sincroniza las tres pestañas', async ({ page }) => {
+test('el selector común de tema está visible en Examinator y sincroniza las tres pestañas', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path + '#examinator');
   const theme = page.getByRole('combobox', { name: 'Tema' });
   await expect(theme).toBeVisible();
@@ -1527,7 +1530,7 @@ test('el selector común de tema está visible en Examinator y sincroniza las tr
   await expect(exam.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   const notebook = page.frameLocator('#panel-cuaderno iframe');
-  await expect(notebook.getByRole('searchbox', { name: /Buscar en banco/ })).toBeVisible();
+  await notebook.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
   await expect(notebook.locator('html')).toHaveAttribute('data-cuaderno-theme', 'dark');
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
   await theme.selectOption('oled');

@@ -74,3 +74,22 @@ Las estadísticas cuentan presencias confirmadas en las fichas PAU visibles. Las
 - Las superficies táctiles de la cabecera y los controles principales de los diálogos alcanzan 44 píxeles. La navegación por teclado mantiene un foco visible en controles y enlaces. Los avisos de la portada dejan pasar las pulsaciones a los controles que cubren.
 - Con el teclado táctil, la aplicación adapta el espacio de los editores y de los diálogos a la altura disponible. La prueba reproduce la reducción del área visible y comprueba la conservación del texto, el foco y el zoom. La validación del teclado y los márgenes en un iPad físico queda pendiente.
 - Se verificaron los tres temas y el fondo negro OLED de la portada. Las hojas conservan su apariencia de impresión. Pasaron 12 casos de ergonomía en Chromium y 12 en WebKit sobre la compilación histórica. Los mismos 12 pasaron en WebKit con la compilación docente.
+
+## Scrinium 1.0 RC1 · Certificación
+
+La candidata docente conserva la identidad de instalación y la URL de Scrinium. La revisión de la PWA es `c92988fcde668f0ed5f4`. La compilación verificó 1.194 textos PAU visibles, 89 conceptos y 23.370 evidencias. No hay diferencias respecto a `main` en los archivos canónicos de `data/pau` ni en el manifiesto.
+
+- Instalación con Node 22 y `npm ci`. Pasaron 433 pruebas unitarias (12 omitidas) y 23 de integración (dos omitidas por el corpus PDF externo). El inventario automatizado verifica que la partición de 331 pruebas de WebKit sea completa y sin duplicados. Las ejecuciones completas y su resultado se registran en GitHub Actions.
+- El flujo docente ejecuta la aceptación del banco real y los flujos editoriales, léxicos, táctiles y offline en Chromium y WebKit. Los escenarios comprueban tres tamaños de pantalla y mantienen separadas las pruebas que solo corresponden a una edición privada anterior o a la semilla sintética.
+- La prueba docente utiliza una ficha PAU oficial para crear un cuaderno y un examen. Verifica el aviso de uso anterior, la fuente del examen, las ligaduras de la vista previa y la correspondencia del Word y de la impresión con ella. Las verificaciones previas de formatos y paginación se reutilizan en el mismo código.
+- La referencia Gaffiot original de 72.163 entradas coincidió con su huella. Se validaron cinco expresiones o nombres compuestos, y se importó y consultó el JSON completo sin red en WebKit, Chromium y Brave. La candidata no incorpora el diccionario.
+
+### Comprobaciones externas pendientes
+
+| Entorno | Comprobaciones |
+| --- | --- |
+| iPad físico | Instalar o actualizar desde la pantalla de inicio sin perder datos. Cerrar y volver a abrir sin red. Revisar márgenes seguros en las dos orientaciones, selección nativa y acciones de guardado y exportación con el teclado visible. Revisar la paginación desde la hoja de impresión de iPadOS. |
+| Cuenta real de Dropbox en dos dispositivos | Vincular con OAuth, sincronizar en ambos sentidos, forzar un conflicto simultáneo y verificar la recuperación después de interrumpir una transferencia. Comprobar la sesión al reabrir la PWA y comparar cuadernos, reservas y registros al finalizar. |
+| Material histórico privado | Las pruebas con la semilla privada R16 y la auditoría privada R29 se restringen a sus compilaciones de origen. Se conserva la evidencia separada de las simulaciones históricas que sí se ejecutan sobre la candidata docente. |
+
+La revisión de recuperación conserva los riesgos documentados en 0.9.1 para el cierre abrupto durante una importación manual entre bases de datos y para la serialización entre ventanas en navegadores sin Web Locks. La publicación estable requiere completar las comprobaciones aplicables y obtener autorización expresa.

@@ -544,6 +544,7 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
       await clickAndReload(page, '#dropbox-restore-remote');
     } else {
       await inspectCopy();
+      await page.getByRole('button', { name: 'Actualizar banco docente', exact: true }).waitFor();
       await expect(page.locator('#backup-preview')).toContainText('Actualiza primero el banco docente');
       await expect(page.locator('#backup-restore')).toHaveText('Actualizar banco docente');
       await clickAndReload(page, '#backup-restore');
@@ -584,7 +585,7 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
     if (!online) {
       await inspectCopy();
       if (method === 'copia integral') {
-        await expect(page.locator('#backup-exact')).toBeVisible();
+        await page.locator('#backup-exact').waitFor();
         await page.locator('#backup-exact').check();
         await expect(page.locator('#backup-restore')).toHaveText('Sustituir espacio local');
       } else await expect(page.locator('#backup-restore')).toHaveText('Recuperar copia de Dropbox');
