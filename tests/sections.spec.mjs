@@ -6,7 +6,7 @@ const path = '/ThesaurusScriptorumLatinorum/';
 
 test('la cabecera usa el margen seguro y reparte los controles sin desbordar', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path);
-  for (const [width, actionColumns] of [[360, 3], [820, 7], [1440, 7]]) {
+  for (const [width, actionColumns] of [[320, 2], [340, 3], [360, 3], [390, 3], [760, 7], [820, 7], [1440, 7]]) {
     await page.setViewportSize({ width, height: 900 });
     const layouts = await page.locator('header').evaluate(header => {
       const measure = selector => [...header.querySelectorAll(selector)].map(control => {
@@ -21,6 +21,11 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
         touch: matchMedia('(pointer: coarse)').matches,
         tabs: measure('nav button'),
         actions: measure('.app-actions > :is(button, label)'),
+        syncIcon: measure('#app-dropbox-sync svg')[0],
+        syncLabelOverflow: (() => {
+          const label = header.querySelector('#app-dropbox-sync span');
+          return label.scrollWidth - label.clientWidth;
+        })(),
       });
       const before = measureLayout();
       // The service worker may announce its revision at any point in startup.
@@ -39,6 +44,13 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
         expect(tab.left - layout.tabs[index].right).toBeGreaterThanOrEqual(10);
       }
       expect(new Set(layout.actions.map(action => action.left)).size).toBe(actionColumns);
+      // The compact layout must not hide or crop the existing Dropbox affordance.
+      expect(layout.syncIcon.width, 'Icono Dropbox · ' + width + ' px').toBeGreaterThanOrEqual(12);
+      expect(layout.syncIcon.height).toBeGreaterThanOrEqual(12);
+      const sync = layout.actions.find(control => control.id === 'app-dropbox-sync');
+      expect(layout.syncIcon.left).toBeGreaterThanOrEqual(sync.left);
+      expect(layout.syncIcon.right).toBeLessThanOrEqual(sync.right);
+      expect(layout.syncLabelOverflow).toBeLessThanOrEqual(1);
       for (const group of [layout.tabs, layout.actions]) {
         for (const control of group) {
           expect(control.height).toBeGreaterThanOrEqual(layout.touch ? 44 : 34);
