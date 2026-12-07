@@ -197,6 +197,7 @@ const gaffiotPresentation = Object.freeze({
 export function parseGaffiotMarkup(value) {
   const source = String(value ?? '');
   let cursor = 0;
+  const command = /\\([A-Za-z]+)(\*)?/y;
   function scan(nested, depth) {
     const tokens = [];
     let plain = '';
@@ -213,7 +214,8 @@ export function parseGaffiotMarkup(value) {
       }
       if (char === '\\') {
         const start = cursor;
-        const match = /^\\([A-Za-z]+)(\*)?/.exec(source.slice(cursor));
+        command.lastIndex = cursor;
+        const match = command.exec(source);
         if (!match) {
           const escaped = source[cursor + 1];
           if (escaped === '\\') {
@@ -260,6 +262,11 @@ export function parseGaffiotMarkup(value) {
         continue;
       }
       if (char === '{' && nested) {
+        if (depth >= 24) {
+          plain += source.slice(cursor);
+          cursor = source.length;
+          break;
+        }
         // Preserve literal nested groups without mistaking their close for
         // the end of the command argument.
         cursor++;
