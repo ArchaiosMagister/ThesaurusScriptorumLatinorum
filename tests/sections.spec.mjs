@@ -4,36 +4,61 @@ import { expect, test, isolateBank } from './isolated-bank.mjs';
 
 const path = '/ThesaurusScriptorumLatinorum/';
 
-test('la cabecera usa el margen seguro y reparte los controles sin desbordar', async ({ page }) => {
+test('la cabecera usa el margen seguro y reparte los controles sin desbordar', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path);
-  for (const [width, actionColumns] of [[360, 3], [820, 7], [1440, 7]]) {
+  for (const [width, actionColumns] of [[320, 2], [340, 3], [360, 3], [390, 3], [760, 7], [820, 7], [1440, 7]]) {
     await page.setViewportSize({ width, height: 900 });
-    const layout = await page.locator('header').evaluate(header => {
+    const layouts = await page.locator('header').evaluate(header => {
       const measure = selector => [...header.querySelectorAll(selector)].map(control => {
         const { left, right, top, width, height } = control.getBoundingClientRect();
-        return { left, right, top, width, height };
+        return { id: control.id || control.className, left, right, top, width, height };
       });
-      return {
+      const version = header.querySelector('#app-version');
+      const previous = { text: version.textContent, hidden: version.hidden };
+      const measureLayout = () => ({
         top: header.getBoundingClientRect().top,
         safeTop: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-safe-top')),
         touch: matchMedia('(pointer: coarse)').matches,
         tabs: measure('nav button'),
         actions: measure('.app-actions > :is(button, label)'),
-      };
+        syncIcon: measure('#app-dropbox-sync svg')[0],
+        syncLabelOverflow: (() => {
+          const label = header.querySelector('#app-dropbox-sync span');
+          return label.scrollWidth - label.clientWidth;
+        })(),
+      });
+      const before = measureLayout();
+      // The service worker may announce its revision at any point in startup.
+      // Measure the exact same layout with the revision present, deterministically.
+      version.textContent = 'Versión ffffffff00';
+      version.hidden = false;
+      const withRevision = measureLayout();
+      version.textContent = previous.text;
+      version.hidden = previous.hidden;
+      return [before, withRevision];
     });
-    expect(layout.top).toBe(layout.safeTop);
-    expect(new Set(layout.tabs.map(tab => tab.top)).size).toBe(1);
-    for (const [index, tab] of layout.tabs.slice(1).entries()) {
-      expect(tab.left - layout.tabs[index].right).toBeGreaterThanOrEqual(10);
-    }
-    expect(new Set(layout.actions.map(action => action.left)).size).toBe(actionColumns);
-    for (const group of [layout.tabs, layout.actions]) {
-      for (const control of group) {
-        expect(control.height).toBeGreaterThanOrEqual(layout.touch ? 44 : 34);
-        expect(control.height).toBeLessThanOrEqual(layout.touch ? 48 : 43);
-        expect(control.left).toBeGreaterThanOrEqual(0);
-        expect(control.right).toBeLessThanOrEqual(width);
-        expect(Math.abs(control.width - group[0].width)).toBeLessThan(1);
+    for (const [state, layout] of layouts.entries()) {
+      expect(layout.top).toBe(layout.safeTop);
+      expect(new Set(layout.tabs.map(tab => tab.top)).size).toBe(1);
+      for (const [index, tab] of layout.tabs.slice(1).entries()) {
+        expect(tab.left - layout.tabs[index].right).toBeGreaterThanOrEqual(10);
+      }
+      expect(new Set(layout.actions.map(action => action.left)).size).toBe(actionColumns);
+      // The compact layout must not hide or crop the existing Dropbox affordance.
+      expect(layout.syncIcon.width, 'Icono Dropbox · ' + width + ' px').toBeGreaterThanOrEqual(12);
+      expect(layout.syncIcon.height).toBeGreaterThanOrEqual(12);
+      const sync = layout.actions.find(control => control.id === 'app-dropbox-sync');
+      expect(layout.syncIcon.left).toBeGreaterThanOrEqual(sync.left);
+      expect(layout.syncIcon.right).toBeLessThanOrEqual(sync.right);
+      expect(layout.syncLabelOverflow).toBeLessThanOrEqual(1);
+      for (const group of [layout.tabs, layout.actions]) {
+        for (const control of group) {
+          expect(control.height).toBeGreaterThanOrEqual(layout.touch ? 44 : 34);
+          expect(control.height, control.id + ' · ' + width + ' px · revisión ' + state).toBeLessThanOrEqual(layout.touch ? 48 : 43);
+          expect(control.left).toBeGreaterThanOrEqual(0);
+          expect(control.right).toBeLessThanOrEqual(width);
+          expect(Math.abs(control.width - group[0].width)).toBeLessThan(1);
+        }
       }
     }
   }
@@ -1107,7 +1132,7 @@ test('Examinator no descarga el motor PDF hasta su primera utilización', async 
   expect(fetched).toHaveLength(1);
 });
 
-test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', async ({ page }) => {
+test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', { tag: '@banco-docente' }, async ({ page }) => {
   const { createServer } = await import('node:http');
   const { once } = await import('node:events');
   const source = test.info().project.use.baseURL;
@@ -1148,6 +1173,9 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
   await once(server, 'listening');
   try {
     await page.goto('http://127.0.0.1:' + server.address().port + path);
+    const notebook = page.frameLocator('#panel-cuaderno iframe');
+    const search = notebook.getByRole('searchbox', { name: /Buscar en banco/ });
+    await search.waitFor();
     await page.getByRole('button', { name: 'Preparar sin conexión' }).click();
     await expect(page.locator('#app-status')).toHaveText(/tres pestañas están preparadas/, { timeout: 60000 });
     expect(expensiveRequests).toBeGreaterThan(0);
@@ -1160,20 +1188,21 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     offline = true;
     await page.reload();
-    const notebook = page.frameLocator('#panel-cuaderno iframe');
-    await expect(notebook.getByRole('searchbox', { name: /Buscar en banco/ })).toBeVisible();
+    await search.waitFor();
     await openBankAdd(notebook);
     await notebook.getByRole('button', { name: 'Pegar texto' }).click();
     const paste = notebook.locator('.modal').last();
     await paste.getByRole('textbox', { name: 'Título' }).fill('Análisis sin red');
     await paste.getByRole('textbox', { name: 'Texto latino' }).fill('Suas copias.');
     await paste.getByRole('button', { name: 'Guardar en el banco' }).click();
-    await expect(notebook.getByText('Posesivos · Automática', { exact: true })).toBeVisible();
+    const card = notebook.locator('article').filter({ hasText: 'Análisis sin red' });
+    await expect(card.getByText('Posesivos · Automática', { exact: true })).toBeVisible();
 
     await page.getByRole('tab', { name: 'Cuadernos' }).click();
     await expect(notebook.getByRole('heading', { name: 'Mis cuadernos', exact: true })).toBeVisible();
     await page.getByRole('tab', { name: 'Examinator' }).click();
     const exam = page.frameLocator('#panel-examinator iframe');
+    await exam.locator('html[data-atl-exam-ready="true"]').waitFor();
     await expect(exam.getByRole('button', { name: 'Banco de textos…' })).toBeVisible();
     const offlineLatin = exam.locator('textarea[data-k=texto]');
     await offlineLatin.fill('Suas copias.');
@@ -1200,7 +1229,9 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
     const reload = page.waitForEvent('load', { timeout: 45000 });
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
     await reload;
-    await expect(exam.locator('[data-k="titulo"]')).toHaveValue('Conservado al actualizar');
+    const restoredTitle = exam.locator('[data-k="titulo"]');
+    await restoredTitle.waitFor();
+    await expect(restoredTitle).toHaveValue('Conservado al actualizar');
     expect(expensiveRequests).toBe(firstDownload);
     const deployed = await page.evaluate(async () => (await (await fetch('./version.json', { cache: 'no-store' })).json()).revision);
     const confirmation = 'Scrinium actualizado · versión ' + deployed.slice(0, 10) + '.';
@@ -1516,7 +1547,7 @@ test('Examinator usa el banco fonético multietiqueta de Cuadernos', async ({ pa
   expect(pools.after.slice(1)).toEqual(pools.before.slice(1));
 });
 
-test('el selector común de tema está visible en Examinator y sincroniza las tres pestañas', async ({ page }) => {
+test('el selector común de tema está visible en Examinator y sincroniza las tres pestañas', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path + '#examinator');
   const theme = page.getByRole('combobox', { name: 'Tema' });
   await expect(theme).toBeVisible();
@@ -1527,7 +1558,7 @@ test('el selector común de tema está visible en Examinator y sincroniza las tr
   await expect(exam.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   const notebook = page.frameLocator('#panel-cuaderno iframe');
-  await expect(notebook.getByRole('searchbox', { name: /Buscar en banco/ })).toBeVisible();
+  await notebook.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
   await expect(notebook.locator('html')).toHaveAttribute('data-cuaderno-theme', 'dark');
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
   await theme.selectOption('oled');
@@ -2628,10 +2659,10 @@ test('la copia de Dropbox incluye las etiquetas automáticas además de las conf
 });
 
 test('el mensaje de Dropbox completado se oculta sin borrar otras notificaciones', async ({ page }) => {
-  await page.goto(path);
-  await expect(page.locator('#dropbox-dialog')).toHaveAttribute('data-connected', 'false');
-  await page.evaluate(() => sessionStorage.setItem('atl-v1:dropbox:completed', 'true'));
-  await page.reload({ waitUntil: 'commit' });
+  await page.addInitScript(() => {
+    if (window === window.top) sessionStorage.setItem('atl-v1:dropbox:completed', 'true');
+  });
+  await page.goto(path, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
   await expect(page.locator('#app-status')).toBeHidden({ timeout: 10000 });
 });

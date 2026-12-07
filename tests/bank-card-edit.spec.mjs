@@ -1,7 +1,7 @@
 import { closeBankFilters, editBankCard, openBankAdd, openBankFilters, openBankManagement, selectBankFilter } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 
-test('el margen superior coincide con la banda del título en los tres temas', async ({ page }) => {
+test('el margen superior coincide con la banda del título en los tres temas', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
   await page.evaluate(() => {
     const root = document.documentElement;

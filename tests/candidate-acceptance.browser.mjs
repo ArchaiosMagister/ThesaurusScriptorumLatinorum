@@ -461,7 +461,7 @@ test('Dropbox termina una escritura local interrumpida entre registros docentes'
 
 
 for (const method of ['sincronización', 'restauración directa', 'importación', 'copia integral']) {
-  test('Dropbox actualiza R29 desde Examinator mediante ' + method + ' y conserva sus datos', async ({page,context})=>{
+  test('Dropbox actualiza R29 desde Examinator mediante ' + method + ' y conserva sus datos', async ({page,context,hasTouch})=>{
     test.skip(!teaching,'Requiere el banco docente');
     await context.route('**/acceptance-blank', route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'}));
     await page.goto(root+'acceptance-blank');
@@ -526,11 +526,57 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
     };
     const inspectCopy = async () => {
       await page.locator('#app-backup').click();
-      await page.locator('#backup-file').setInputFiles({
-        name:'copia.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.full ?? fixture.envelope))
+      await expect(page.locator('#backup-exact')).toBeHidden();
+      await expect(page.locator('#backup-exact')).toBeDisabled();
+      // Hold the real file read so this assertion covers the transient
+      // verification state, not just the initial appearance of the dialog.
+      if (method === 'copia integral') await page.evaluate(() => {
+        const previous = Object.getOwnPropertyDescriptor(File.prototype, 'text');
+        const original = File.prototype.text;
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        window.scriniumBackupReadHeld = false;
+        window.scriniumReleaseBackupRead = () => {
+          if (previous) Object.defineProperty(File.prototype, 'text', previous);
+          else delete File.prototype.text;
+          delete window.scriniumReleaseBackupRead;
+          delete window.scriniumBackupReadHeld;
+          release();
+        };
+        Object.defineProperty(File.prototype, 'text', {
+          configurable: true, writable: true,
+          async value(...args) {
+            window.scriniumBackupReadHeld = true;
+            await gate;
+            return original.apply(this, args);
+          }
+        });
       });
+      try {
+        await page.locator('#backup-file').setInputFiles({
+          name:'copia.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.full ?? fixture.envelope))
+        });
+        if (method === 'copia integral') {
+          await expect.poll(() => page.evaluate(() => window.scriniumBackupReadHeld)).toBe(true);
+          await expect(page.locator('#backup-preview')).toHaveText('Verificando la copia…');
+          await expect(page.locator('#backup-exact')).toBeHidden();
+          await expect(page.locator('#backup-exact')).toBeDisabled();
+          await expect(page.locator('#backup-restore')).toBeDisabled();
+          await expect(page.locator('#backup-file')).toBeDisabled();
+        }
+      } finally {
+        if (method === 'copia integral') await page.evaluate(() => window.scriniumReleaseBackupRead?.());
+      }
     };
-    page.on('dialog', dialog => dialog.accept());
+    const confirmations = [];
+    let cancelReplacement = false;
+    page.on('dialog', async dialog => {
+      confirmations.push({type:dialog.type(), message:dialog.message()});
+      if (cancelReplacement) {
+        cancelReplacement = false;
+        await dialog.dismiss();
+      } else await dialog.accept();
+    });
     await page.goto(root+'#examinator');
     await expect(page.locator('#app-dropbox-sync')).toBeEnabled();
     const schema=async()=>page.evaluate(async modules=>{
@@ -544,8 +590,11 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
       await clickAndReload(page, '#dropbox-restore-remote');
     } else {
       await inspectCopy();
+      await page.getByRole('button', { name: 'Actualizar banco docente', exact: true }).waitFor();
       await expect(page.locator('#backup-preview')).toContainText('Actualiza primero el banco docente');
       await expect(page.locator('#backup-restore')).toHaveText('Actualizar banco docente');
+      await expect(page.locator('#backup-exact')).toBeHidden();
+      await expect(page.locator('#backup-exact')).toBeDisabled();
       await clickAndReload(page, '#backup-restore');
     }
     await expect.poll(async()=>{try{return await schema()}catch{return null}},{timeout:90000}).toBe(3);
@@ -584,11 +633,52 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
     if (!online) {
       await inspectCopy();
       if (method === 'copia integral') {
-        await expect(page.locator('#backup-exact')).toBeVisible();
-        await page.locator('#backup-exact').check();
-        await expect(page.locator('#backup-restore')).toHaveText('Sustituir espacio local');
+        const exact = page.locator('#backup-exact');
+        const apply = page.locator('#backup-restore');
+        const preview = page.locator('#backup-preview');
+        // Wait for the verified plan, not for an accidentally visible label.
+        await exact.waitFor();
+        await expect(exact).toBeEnabled();
+        await expect(exact).not.toBeChecked();
+        await expect(page.locator('#backup-file')).toBeEnabled();
+        const regularDisabled = await apply.isDisabled();
+        const regularPreview = await preview.textContent();
+        if (hasTouch) await exact.tap();
+        else await exact.check();
+        await expect(exact).toBeChecked();
+        await expect(apply).toHaveText('Sustituir espacio local');
+        await expect(apply).toBeEnabled();
+        await expect(preview).toContainText('Se guardará una copia de recuperación');
+        // Reversible choice: removing the check restores the regular preview,
+        // including its original enabled/disabled state, without writing data.
+        if (hasTouch) await exact.tap();
+        else await exact.uncheck();
+        await expect(exact).not.toBeChecked();
+        await expect(apply).toHaveText('Recuperar copia');
+        if (regularDisabled) await expect(apply).toBeDisabled();
+        else await expect(apply).toBeEnabled();
+        await expect(preview).toHaveText(regularPreview);
+        if (hasTouch) await exact.tap();
+        else await exact.check();
+        await expect(exact).toBeChecked();
+        await expect(apply).toHaveText('Sustituir espacio local');
+        await expect(apply).toBeEnabled();
+        // Cancel the destructive action once. The native confirmation is a
+        // required safety gate, not an incidental dialog accepted by the test.
+        cancelReplacement = true;
+        await apply.click();
+        expect(confirmations.at(-1)).toEqual({type:'confirm',message:'¿Sustituir el espacio local por esta copia integral? Se guardará primero una copia de recuperación.'});
+        await expect(exact).toBeChecked();
+        await expect(apply).toBeEnabled();
+        expect(await page.evaluate(async ({modules,id})=>{
+          const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+          return (await new WorkspaceRepository().loadCorpus()).corpus.texts.some(t=>t.id===id);
+        },{modules,id:fixture.remoteOnly.id})).toBe(false);
       } else await expect(page.locator('#backup-restore')).toHaveText('Recuperar copia de Dropbox');
       await clickAndReload(page, '#backup-restore');
+      if (method === 'copia integral') {
+        expect(confirmations.at(-1)).toEqual({type:'confirm',message:'¿Sustituir el espacio local por esta copia integral? Se guardará primero una copia de recuperación.'});
+      }
       await expect(page.locator('#app-status')).toHaveText(method === 'copia integral'
         ? 'Copia recuperada y verificada.' : 'Copia de Dropbox recuperada en este dispositivo.');
       expect(await page.evaluate(async ({modules, id}) => {
