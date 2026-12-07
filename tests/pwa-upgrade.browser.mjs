@@ -39,7 +39,7 @@ async function build(root, version) {
   for (const name of ['index.html', 'recuperar.html', 'startup.js'])
     await writeFile(join(root, name), await readFile(new URL('../app/' + name, import.meta.url)));
   for (const name of shell) await writeFile(join(root, name), name.endsWith('.webmanifest') ? '{}' : '');
-  for (const name of ['pwa.js', 'dropbox-plan.js'])
+  for (const name of ['pwa.js', 'dropbox-plan.js', 'ratified-journal.js'])
     await writeFile(join(root, name), await readFile(new URL('../app/' + name, import.meta.url)));
   await mkdir(dirname(join(root, dependency)), { recursive: true });
   await writeFile(join(root, dependency), 'export const version = ' + JSON.stringify(version) + ';');
