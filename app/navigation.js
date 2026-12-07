@@ -111,12 +111,15 @@ function openSection(section) {
   refreshBankStatus();
 }
 
+async function flushEditor(runtime) {
+  if (runtime?.atlNotebookFlush && !await runtime.atlNotebookFlush()) throw new Error('El cuaderno tiene cambios pendientes.');
+  if (runtime?.M?.S && !runtime.M.persistNow()) throw new Error('El examen tiene cambios pendientes.');
+}
+
 async function prepareReload() {
-  for (const frame of document.querySelectorAll('iframe')) {
-    const runtime = frame.contentWindow;
+  for (const { contentWindow: runtime } of document.querySelectorAll('iframe')) {
     if (runtime.document.querySelector('.modal-bg')) throw new Error('Cierra los formularios de los editores antes de continuar.');
-    if (runtime.atlNotebookFlush && !await runtime.atlNotebookFlush()) throw new Error('El cuaderno tiene cambios pendientes.');
-    if (runtime.M?.S && !runtime.M.persistNow()) throw new Error('El examen tiene cambios pendientes.');
+    await flushEditor(runtime);
   }
 }
 
@@ -149,15 +152,47 @@ function syncView(panel, frame) {
   frame.contentWindow.dispatchEvent(new Event('atl-view'));
 }
 
-function navigate(tab) {
+let navigationRequest = 0;
+let navigationFailure;
+const pendingSaves = new WeakMap();
+async function navigate(tab, push = true) {
+  const request = ++navigationRequest;
+  const previous = tabs.find(item => item.getAttribute('aria-selected') === 'true');
+  if (previous !== tab) {
+    const runtime = activePanel().querySelector('iframe')?.contentWindow;
+    try {
+      if (runtime) {
+        let saving = pendingSaves.get(runtime);
+        if (!saving) {
+          saving = flushEditor(runtime).finally(() => pendingSaves.delete(runtime));
+          pendingSaves.set(runtime, saving);
+        }
+        await saving;
+      }
+    } catch (error) {
+      if (request === navigationRequest) {
+        if (!push) history.replaceState(null, '', '#' + previous.dataset.section);
+        previous.focus({ preventScroll: true });
+        navigationFailure = error.message;
+        setStatus(navigationFailure);
+      }
+      return false;
+    }
+  }
+  if (request !== navigationRequest) return false;
+  if (previous !== tab && navigationFailure) {
+    if (status.textContent === navigationFailure) setStatus('');
+    navigationFailure = undefined;
+  }
   const hash = '#' + tab.dataset.section;
-  if (location.hash !== hash) history.pushState(null, '', hash);
+  if (push && location.hash !== hash) history.pushState(null, '', hash);
   openSection(tab.dataset.section);
+  return true;
 }
 
 async function openRuntime(section, ready) {
   const tab = tabs.find(item => item.dataset.section === section);
-  navigate(tab);
+  if (!await navigate(tab)) throw Error(status.textContent || 'La sección no está disponible todavía.');
   const frame = activePanel().querySelector('iframe');
   for (let attempt = 0; attempt < 120; attempt++) {
     const runtime = frame.contentWindow;
@@ -219,8 +254,12 @@ document.getElementById('app-academic').addEventListener('click', async () => {
   }
 });
 
-addEventListener('popstate', () => openSection(location.hash.slice(1)));
-addEventListener('hashchange', () => openSection(location.hash.slice(1)));
+function navigateFromHistory() {
+  const tab = tabs.find(item => item.dataset.section === location.hash.slice(1)) ?? tabs[0];
+  void navigate(tab, false);
+}
+addEventListener('popstate', navigateFromHistory);
+addEventListener('hashchange', navigateFromHistory);
 // Inicia la navegación antes de esperar a registrar el Service Worker.
 openSection(location.hash.slice(1));
 // Service Worker registration may be slow or fail; backup and recovery must

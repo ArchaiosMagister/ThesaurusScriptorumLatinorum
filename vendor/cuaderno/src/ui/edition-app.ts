@@ -1965,22 +1965,26 @@ export function createEditionPane(options:{
     window.print();
   }
   async function exportNotebook(kind:'word'|'pdf',approved=false):Promise<void>{
-    if(!await flush()||!current)return;
+    const requestedId=current?.edition.id;
+    if(!requestedId||!await flush()||current?.edition.id!==requestedId)return;
     try{
-      const edition=current.edition;
+      const edition=structuredClone(current.edition);
+      const baseline=JSON.stringify(edition);
       if(!edition.placements.length)throw new Error('Añade un texto antes de exportar.');
       const warnings=notebookExportWarnings(edition);
       if(warnings.length && (!approved||exportReview?.kind!==kind||
-          exportReview.baseline!==JSON.stringify(edition))){
-        exportReview={kind,warnings,baseline:JSON.stringify(edition)};
+          exportReview.baseline!==baseline)){
+        exportReview={kind,warnings,baseline};
         paint();return;
       }
       exportReview=null;
-      paint(); // El aviso no debe permanecer abierto tras exportar.
+      element.querySelector('.edition-export-review')?.remove();
       if(kind==='word'){
         const portable=edition.cover?{...edition,cover:{
           ...edition.cover,imageDataUrl:await prepareWordCoverImage(edition.cover),
         }}:edition;
+        if(current?.edition.id!==requestedId||JSON.stringify(draft)!==baseline)
+          throw new Error('El cuaderno ha cambiado durante la exportación. Vuelve a intentarlo.');
         exportBytes(createNotebookDocx(portable),docFilename(edition,warnings.length>0));
         setMessage('DOCX '+(warnings.length?'de borrador ':'')+'preparado. Comprueba su maquetación antes de imprimirlo.');
       }else{

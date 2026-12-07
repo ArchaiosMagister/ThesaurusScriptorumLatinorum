@@ -5,6 +5,91 @@ const passages = [
   { title: 'Aníbal en Roma', text: 'Hannibal Romam venit. Fabius ei se obiecit.', syntax: 'Fabius ei se obiecit.', word: 'urbs', meaning: 'ciudad' },
 ];
 
+test('Examinator conserva el vocabulario manual y el cursor durante un análisis tardío', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const field = frame.locator('textarea[data-k="texto"]');
+  const root = frame.locator('html');
+  await field.fill(passages[0].text);
+  await expect.poll(() => root.evaluate(() => M.S.textAnalyzed)).toBe(passages[0].text);
+  await frame.getByRole('button', { name: 'Añadir una entrada a mano', exact: true }).click();
+  const headword = frame.locator('.new-manual .vh');
+  const index = await headword.evaluate(input => input.closest('.vrow').dataset.k);
+  const meaning = frame.locator('.vrow[data-k="' + index + '"] .vt');
+  await headword.fill('pons');
+  await meaning.fill('puente');
+  await root.evaluate(() => {
+    const call = M.call;
+    M.call = async (method, args) => {
+      if (method === 'analyze') {
+        await new Promise(resolve => { window.releaseAnalysis = resolve; });
+        M.call = call;
+      }
+      return call(method, args);
+    };
+    window.delayedAnalysis = M.analyzeNow(true);
+  });
+  await expect.poll(() => root.evaluate(() => typeof window.releaseAnalysis)).toBe('function');
+  await meaning.fill('puente de piedra');
+  await meaning.evaluate(input => input.setSelectionRange(3, 10));
+  await root.evaluate(async () => { window.releaseAnalysis(); await window.delayedAnalysis; });
+  await expect(meaning).toBeFocused();
+  expect(await meaning.evaluate(input => [input.value, input.selectionStart, input.selectionEnd]))
+    .toEqual(['puente de piedra', 3, 10]);
+  expect(await root.evaluate(() => M.S.vocabItems.find(row => row.manual && row.head === 'pons')?.trad))
+    .toBe('puente de piedra');
+});
+
+test('Scrinium conserva la sección activa si el editor no puede guardar antes de salir', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true');
+  const exam = page.getByRole('tab', { name: 'Examinator' });
+  const notebooks = page.getByRole('tab', { name: 'Cuadernos' });
+  await root.evaluate(() => {
+    window.realPersist = M.persistNow;
+    M.persistNow = () => false;
+  });
+  await frame.locator('[data-k="titulo"]').fill('Guardado antes de navegar');
+  await notebooks.click();
+  await expect(page.locator('#app-status')).toHaveText('El examen tiene cambios pendientes.');
+  await expect(exam).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/#examinator$/);
+  await root.evaluate(() => { M.persistNow = window.realPersist; });
+  await notebooks.click();
+  await expect(notebooks).toHaveAttribute('aria-selected', 'true');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('atl-v1:examinator.current'))?.titulo))
+    .toBe('Guardado antes de navegar');
+});
+
+test('Examinator detiene la descarga Word si se modifica el examen durante la exportación', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  const field = frame.locator('textarea[data-k="texto"]');
+  await field.fill(passages[0].text);
+  await expect.poll(() => root.evaluate(() => M.S.textAnalyzed)).toBe(passages[0].text);
+  await frame.locator('[data-k="titulo"]').fill('Título original');
+  await root.evaluate(() => {
+    window.savedWord = [];
+    window.api.saveFile = async value => { window.savedWord.push(value); };
+    M.Exam.docx = async snapshot => {
+      window.exportedTitle = snapshot.titulo;
+      await new Promise(resolve => { window.releaseWord = resolve; });
+      return 'word';
+    };
+  });
+  const word = frame.locator('#btnDocx');
+  if (!await word.isVisible()) await frame.getByRole('button', { name: 'Abrir menú de acciones' }).click();
+  await word.click();
+  await expect.poll(() => root.evaluate(() => window.exportedTitle)).toBe('Título original');
+  await frame.locator('[data-k="titulo"]').fill('Título modificado');
+  await root.evaluate(() => window.releaseWord());
+  await expect(frame.getByText('El examen ha cambiado durante la exportación. Vuelve a intentarlo.')).toBeVisible();
+  expect(await root.evaluate(() => window.savedWord)).toEqual([]);
+});
+
 test('Examinator conserva las opciones y exporta el vocabulario en dos columnas', async ({ page, hasTouch }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
   const frame = page.frameLocator('#panel-examinator iframe');
