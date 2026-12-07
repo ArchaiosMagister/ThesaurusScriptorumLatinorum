@@ -532,7 +532,15 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
         name:'copia.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.full ?? fixture.envelope))
       });
     };
-    page.on('dialog', dialog => dialog.accept());
+    const confirmations = [];
+    let cancelReplacement = false;
+    page.on('dialog', async dialog => {
+      confirmations.push({type:dialog.type(), message:dialog.message()});
+      if (cancelReplacement) {
+        cancelReplacement = false;
+        await dialog.dismiss();
+      } else await dialog.accept();
+    });
     await page.goto(root+'#examinator');
     await expect(page.locator('#app-dropbox-sync')).toBeEnabled();
     const schema=async()=>page.evaluate(async modules=>{
@@ -619,8 +627,22 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
         await expect(exact).toBeChecked();
         await expect(apply).toHaveText('Sustituir espacio local');
         await expect(apply).toBeEnabled();
+        // Cancel the destructive action once. The native confirmation is a
+        // required safety gate, not an incidental dialog accepted by the test.
+        cancelReplacement = true;
+        await apply.click();
+        expect(confirmations.at(-1)).toEqual({type:'confirm',message:'¿Sustituir el espacio local por esta copia integral? Se guardará primero una copia de recuperación.'});
+        await expect(exact).toBeChecked();
+        await expect(apply).toBeEnabled();
+        expect(await page.evaluate(async ({modules,id})=>{
+          const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+          return (await new WorkspaceRepository().loadCorpus()).corpus.texts.some(t=>t.id===id);
+        },{modules,id:fixture.remoteOnly.id})).toBe(false);
       } else await expect(page.locator('#backup-restore')).toHaveText('Recuperar copia de Dropbox');
       await clickAndReload(page, '#backup-restore');
+      if (method === 'copia integral') {
+        expect(confirmations.at(-1)).toEqual({type:'confirm',message:'¿Sustituir el espacio local por esta copia integral? Se guardará primero una copia de recuperación.'});
+      }
       await expect(page.locator('#app-status')).toHaveText(method === 'copia integral'
         ? 'Copia recuperada y verificada.' : 'Copia de Dropbox recuperada en este dispositivo.');
       expect(await page.evaluate(async ({modules, id}) => {
