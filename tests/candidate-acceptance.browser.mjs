@@ -528,9 +528,45 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
       await page.locator('#app-backup').click();
       await expect(page.locator('#backup-exact')).toBeHidden();
       await expect(page.locator('#backup-exact')).toBeDisabled();
-      await page.locator('#backup-file').setInputFiles({
-        name:'copia.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.full ?? fixture.envelope))
+      // Hold the real file read so this assertion covers the transient
+      // verification state, not just the initial appearance of the dialog.
+      if (method === 'copia integral') await page.evaluate(() => {
+        const previous = Object.getOwnPropertyDescriptor(File.prototype, 'text');
+        const original = File.prototype.text;
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        window.scriniumBackupReadHeld = false;
+        window.scriniumReleaseBackupRead = () => {
+          if (previous) Object.defineProperty(File.prototype, 'text', previous);
+          else delete File.prototype.text;
+          delete window.scriniumReleaseBackupRead;
+          delete window.scriniumBackupReadHeld;
+          release();
+        };
+        Object.defineProperty(File.prototype, 'text', {
+          configurable: true, writable: true,
+          async value(...args) {
+            window.scriniumBackupReadHeld = true;
+            await gate;
+            return original.apply(this, args);
+          }
+        });
       });
+      try {
+        await page.locator('#backup-file').setInputFiles({
+          name:'copia.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.full ?? fixture.envelope))
+        });
+        if (method === 'copia integral') {
+          await expect.poll(() => page.evaluate(() => window.scriniumBackupReadHeld)).toBe(true);
+          await expect(page.locator('#backup-preview')).toHaveText('Verificando la copia…');
+          await expect(page.locator('#backup-exact')).toBeHidden();
+          await expect(page.locator('#backup-exact')).toBeDisabled();
+          await expect(page.locator('#backup-restore')).toBeDisabled();
+          await expect(page.locator('#backup-file')).toBeDisabled();
+        }
+      } finally {
+        if (method === 'copia integral') await page.evaluate(() => window.scriniumReleaseBackupRead?.());
+      }
     };
     const confirmations = [];
     let cancelReplacement = false;
