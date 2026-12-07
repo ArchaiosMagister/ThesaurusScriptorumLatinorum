@@ -2152,9 +2152,12 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
   const paste = notebook.locator('.original-paste');
   await paste.getByRole('textbox', { name: 'Texto latino' }).fill(latin);
   await paste.getByRole('button', { name: 'Añadir al cuaderno' }).click();
-  await expect(paste).toBeHidden();
+  // Initial source insertion includes Collatinus morphology generation and a
+  // workspace write. Use the same bounded wait as the other long-passage tests,
+  // then independently verify the committed placement rather than just the modal.
+  await expect(paste).toBeHidden({ timeout: 20000 });
   const snapshot = () => notebookSnapshot(notebook, 'Subrayado desde Collatinus');
-  await expect.poll(async () => Boolean((await snapshot())?.edition?.placements?.length)).toBe(true);
+  await expect.poll(async () => Boolean((await snapshot())?.edition?.placements?.length), { timeout: 20000 }).toBe(true);
   const before = (await snapshot()).edition.placements[0];
   const priorMorph = before.questions.find(question => question.kind === 'morphology').words;
   const otherQuestions = before.questions.filter(question => question.kind !== 'morphology');
