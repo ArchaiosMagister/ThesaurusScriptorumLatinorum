@@ -132,7 +132,11 @@ async function flushEditor(runtime) {
 }
 
 async function prepareReload() {
-  for (const { contentWindow: runtime } of document.querySelectorAll('iframe')) {
+  for (const frame of document.querySelectorAll('iframe')) {
+    const runtime = frame.parentElement.id === 'panel-examinator'
+      ? await waitForRuntime(frame, child => ['true', 'failed'].includes(child?.document.documentElement?.dataset.atlExamReady),
+        'Examinator está terminando de abrirse. Vuelve a intentarlo.')
+      : frame.contentWindow;
     if (runtime.document.querySelector('.modal-bg')) throw new Error('Cierra los formularios de los editores antes de continuar.');
     await flushEditor(runtime);
   }
@@ -208,14 +212,17 @@ async function navigate(tab, push = true) {
 async function openRuntime(section, ready) {
   const tab = tabs.find(item => item.dataset.section === section);
   if (!await navigate(tab)) throw Error(status.textContent || 'La sección no está disponible todavía.');
-  const frame = activePanel().querySelector('iframe');
+  return waitForRuntime(activePanel().querySelector('iframe'), ready, 'El editor relacionado todavía se está cargando.');
+}
+
+async function waitForRuntime(frame, ready, message) {
   for (let attempt = 0; attempt < 120; attempt++) {
     const runtime = frame.contentWindow;
     if (ready(runtime)) return runtime;
     await new Promise(resolve => setTimeout(resolve, 50));
   }
-  throw new Error('El editor relacionado todavía se está cargando.');
-};
+  throw new Error(message);
+}
 
 for (const tab of tabs) {
   tab.addEventListener('click', () => navigate(tab));

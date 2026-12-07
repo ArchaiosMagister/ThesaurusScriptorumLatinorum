@@ -3,6 +3,32 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { openActions } from './scrinium-ui.mjs';
 
+test.describe('Copias durante el arranque de Examinator', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('la copia integral espera a que Examinator termine de arrancar', async ({ page }) => {
+    const request = Promise.withResolvers();
+    const start = Promise.withResolvers();
+    await page.route('**/atl-exam-start.js', async route => {
+      request.resolve();
+      await start.promise;
+      await route.continue();
+    });
+    try {
+      await page.goto('/ThesaurusScriptorumLatinorum/#examinator', { waitUntil: 'domcontentloaded' });
+      await request.promise;
+      await page.locator('#app-backup').click();
+      const exportButton = page.getByRole('button', { name: 'Descargar copia integral', exact: true });
+      const exported = page.waitForEvent('download');
+      await exportButton.click();
+      await expect(exportButton).toBeDisabled();
+      start.resolve();
+      const copy = JSON.parse(await readFile(await (await exported).path(), 'utf8'));
+      expect(JSON.parse(copy.payload.preferences['atl-v1:examinator.current'])).toMatchObject({ texto: '', v: 1 });
+    } finally { start.resolve(); }
+  });
+});
+
 test('la ficha PAU docente se copia a ambos editores y conserva su texto al exportar', async ({ page }) => {
   const sourceTitle = 'CÉSAR LLEGA CON SU ESCOLTA';
   const editionTitle = 'Cuaderno de comprobación docente';
@@ -41,7 +67,11 @@ test('la ficha PAU docente se copia a ambos editores y conserva su texto al expo
   const downloaded = page.waitForEvent('download');
   await frame.locator('#btnDocx').click();
   const confirm = frame.getByRole('button', { name: 'Exportar borrador Word', exact: true });
-  if (await confirm.isVisible()) await confirm.click();
+  const needsConfirmation = await Promise.race([
+    downloaded.then(() => false),
+    confirm.waitFor().then(() => true),
+  ]);
+  if (needsConfirmation) await confirm.click();
   const word = await readFile(await (await downloaded).path(), 'utf8');
   expect(word).toContain(sourceTitle);
   expect(word).toContain('Palatino Linotype');

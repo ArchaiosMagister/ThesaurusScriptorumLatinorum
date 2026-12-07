@@ -1177,6 +1177,7 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', { 
     await expect(notebook.getByRole('heading', { name: 'Mis cuadernos', exact: true })).toBeVisible();
     await page.getByRole('tab', { name: 'Examinator' }).click();
     const exam = page.frameLocator('#panel-examinator iframe');
+    await exam.locator('html[data-atl-exam-ready="true"]').waitFor();
     await expect(exam.getByRole('button', { name: 'Banco de textos…' })).toBeVisible();
     const offlineLatin = exam.locator('textarea[data-k=texto]');
     await offlineLatin.fill('Suas copias.');
