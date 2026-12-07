@@ -41,7 +41,11 @@ async function bankFixture(page, annotate = false) {
   await latin.fill(original);
   if (annotate) await action(frame, latin, 'cognito consilio', 'Subrayar');
   await dialog.getByRole('button', { name: 'Guardar en el banco' }).click();
-  const card = bank.locator('.atl-bank-card').filter({ hasText: 'Fuente contextual' });
+  // The dialog stays open during the transaction and the subsequent reload.
+  // Wait for that user-visible completion before interacting with the bank.
+  await expect(dialog).toBeHidden();
+  const card = bank.getByRole('button', { name: 'Abrir ficha de «Fuente contextual»', exact: true });
+  await expect(card).toBeVisible();
   await editBankCard(card);
   return { frame, bank, card, dialog, field: dialog.getByRole('textbox', { name: 'Texto latino', exact: true }) };
 }
@@ -49,9 +53,34 @@ async function bankFixture(page, annotate = false) {
 test('Banco protege Selectividad, persiste subrayados y Cuaderno edita una copia', async ({ page }) => {
   const { frame, bank, card, dialog } = await bankFixture(page, true);
   const save = dialog.getByRole('button', { name: 'Guardar cambios' });
+  const sourceId = await card.getAttribute('data-source-id');
+  expect(sourceId).toBeTruthy();
+  const readStoredSource = () => frame.locator('body').evaluate(async (_, id) => {
+    const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
+    const { WorkspaceRepository } = await import('../storage/workspace-repository.js');
+    const saved = await Promise.all([new IndexedDbCorpusRepository().load(), new WorkspaceRepository().loadCorpus()]);
+    return saved.flatMap(item => item.corpus.texts).find(item => item.id === id);
+  }, sourceId);
+  const before = await readStoredSource();
+  expect(before.latin).toBe(original);
+  expect(before.editorialUnderlines?.length).toBeGreaterThan(0);
   await dialog.getByRole('checkbox', { name: 'Selectividad', exact: true }).check();
   await save.click();
-  await bank.getByRole('searchbox').fill('Fuente contextual');
+  // fill() can target the previous search input behind a saving modal. With
+  // the real PAU catalogue, a lost query leaves this newly classified source
+  // outside the first page. Assert the commit and close before searching.
+  await expect(frame.locator('.atl-bank-editor-modal')).toBeHidden();
+  const stored = await readStoredSource();
+  expect(stored.id).toBe(sourceId);
+  expect(stored.selectividad).toBeTruthy();
+  expect(stored.latin).toBe(original);
+  expect(stored.editorialUnderlines).toEqual(before.editorialUnderlines);
+  const search = bank.getByRole('searchbox');
+  await search.click();
+  await search.fill('Fuente contextual');
+  await expect(search).toHaveValue('Fuente contextual');
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute('data-source-id', sourceId);
   await card.click();
   await expect(dialog.locator('.atl-reader-latin')).toContainText(original);
   await expect(dialog.locator('.atl-reader-latin u')).toContainText('cognito consilio');
@@ -72,8 +101,12 @@ test('Banco protege Selectividad, persiste subrayados y Cuaderno edita una copia
   await action(frame, copy, 'cognito consilio', 'Rehacer');
   await expect(copy).toHaveValue('Cæsar, […] hostium, legiones suas in castra reduxit.');
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
+  await expect(search).toHaveValue('Fuente contextual');
+  await expect(card).toHaveAttribute('data-source-id', sourceId);
   await card.click();
   await expect(dialog.locator('.atl-reader-latin')).toContainText(original);
+  await expect(dialog.locator('.atl-reader-latin u')).toContainText('cognito consilio');
+  expect((await readStoredSource()).editorialUnderlines).toEqual(before.editorialUnderlines);
 });
 
 test('Examinator opera sobre una aparición exacta y exporta Word y HTML de impresión', async ({ page }, info) => {
