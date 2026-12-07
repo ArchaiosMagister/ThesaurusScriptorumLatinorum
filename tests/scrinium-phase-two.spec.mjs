@@ -407,7 +407,8 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
       .find(([key]) => key === profileKey)[1].note).toBe('Modificación remota');
     await sync(page);
     await expect(page.locator('#dropbox-conflict')).toBeVisible();
-    await expect(page.locator('#dropbox-conflict-detail')).toContainText('Un registro docente');
+    await expect(page.locator('#dropbox-conflict-detail')).toHaveText(
+      'El registro docente «Pasaje PAU» cambió o se eliminó en ambos dispositivos.');
     await syncAndReload(page, () => page.locator('#dropbox-keep-remote').click());
     await synced(page);
     await expect(frames(page).bank.getByRole('searchbox')).toBeVisible();
