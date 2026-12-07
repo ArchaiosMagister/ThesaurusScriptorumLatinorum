@@ -2629,8 +2629,9 @@ test('la copia de Dropbox incluye las etiquetas automáticas además de las conf
 
 test('el mensaje de Dropbox completado se oculta sin borrar otras notificaciones', async ({ page }) => {
   await page.goto(path);
+  await expect(page.locator('#dropbox-dialog')).toHaveAttribute('data-connected', 'false');
   await page.evaluate(() => sessionStorage.setItem('atl-v1:dropbox:completed', 'true'));
-  await page.reload();
+  await page.reload({ waitUntil: 'commit' });
   await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
   await expect(page.locator('#app-status')).toBeHidden({ timeout: 10000 });
 });
