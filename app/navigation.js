@@ -16,6 +16,21 @@ const themeControl = document.getElementById('app-theme');
 const themeKey = 'atl-v1:examinator.theme';
 const themes = new Set(['light', 'dark', 'oled']);
 
+// Safari shrinks the visual viewport for its keyboard, leaving iframe layout
+// at its original height. Leave pinch zoom to the browser.
+const viewport = window.visualViewport;
+const touchPointer = matchMedia('(pointer: coarse)');
+function sizeForKeyboard() {
+  const root = document.documentElement;
+  const keyboard = viewport && touchPointer.matches && viewport.scale === 1 &&
+    root.clientHeight - viewport.height > 120;
+  root.toggleAttribute('data-app-keyboard', Boolean(keyboard));
+  if (keyboard) root.style.setProperty('--app-viewport-height', Math.floor(viewport.height) + 'px');
+  else root.style.removeProperty('--app-viewport-height');
+}
+viewport?.addEventListener('resize', sizeForKeyboard);
+window.addEventListener('resize', sizeForKeyboard);
+
 function initialTheme() {
   try {
     const examTheme = JSON.parse(localStorage.getItem(themeKey));
