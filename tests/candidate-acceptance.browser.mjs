@@ -269,7 +269,10 @@ test('Dropbox recupera datos anteriores al nuevo banco docente sin perder su dia
    const earlier=stores.meta.find(([id])=>id===key)[1].value;
    earlier.releaseSha256='a'.repeat(64);
    const corpus=stores.corpus[0][1].corpus;
-   corpus.tags=structuredClone(local.tags);
+   // Simulate a verified historical export with a different property order
+   // (the catalogue definitions and every tag ID are unchanged).
+   corpus.tags=local.tags.map(({id,label,kind,parentId})=>({parentId,kind,label,id}));
+   if(JSON.stringify(corpus.tags)===JSON.stringify(local.tags))throw Error('La prueba no reprodujo el orden histórico de las etiquetas.');
    const personal={id:'fixture.dropbox.personal',title:'Texto personal de Dropbox',latin:'Roma est.',
      source:{author:null,work:null,reference:null},tagIds:[],origin:{kind:'own'},bankProvenance:'personal',
      createdAt:'2026-11-29T00:00:00.000Z',updatedAt:'2026-11-29T00:00:00.000Z',literaryForm:'prose'};
@@ -280,6 +283,11 @@ test('Dropbox recupera datos anteriores al nuevo banco docente sin perder su dia
    const missing=structuredClone(old);
    missing.editor[name].meta=missing.editor[name].meta.filter(([id])=>id!==key);
    const planned=syncTargetRows(old,before.rows);
+   const incompatible=structuredClone(old);
+   const usedTag=incompatible.editor[name].corpus[0][1].corpus.tags.find(t=>t.id===official.tagIds[0]);
+   usedTag.label='Definición realmente distinta';
+   let differentTagRefused=false;
+   try{syncTargetRows(incompatible,before.rows)}catch(error){differentTagRefused=/etiqueta PAU incompatible|incompatible de etiqueta PAU/.test(error.message)}
    const plannedMissing=syncTargetRows(missing,before.rows);
    const identical=await syncFingerprint(planned)===await syncFingerprint(plannedMissing);
    const historicalR29=structuredClone(old);
@@ -307,12 +315,12 @@ test('Dropbox recupera datos anteriores al nuevo banco docente sin perder su dia
    const saved=after.rows[name].corpus[0][1].corpus;
    const book=saved.notebooks.find(b=>b.id==='historic.dropbox');
    const revision=saved.textRevisions.find(r=>r.id===book.retainedTexts.find(t=>t.textId===official.id).revisionId);
-   return {identical,historicCompatible,refused,unchanged,
+   return {identical,historicCompatible,refused,unchanged,differentTagRefused,
      journal:await syncFingerprint(after.rows[name].meta.find(([id])=>id===key)[1].value)===await syncFingerprint(journal),
      personal:saved.texts.find(t=>t.id===personal.id)?.latin===personal.latin,
      official:await syncFingerprint(saved.texts.find(t=>t.id===official.id))===await syncFingerprint(official),
      historical:await syncFingerprint(revision.text)===await syncFingerprint(historical),
      idempotent:await syncFingerprint(syncTargetRows(old,after.rows))===await syncFingerprint(after.rows)};
  },{root});
- expect(result).toEqual({identical:true,historicCompatible:true,refused:true,unchanged:true,journal:true,personal:true,official:true,historical:true,idempotent:true});
+ expect(result).toEqual({identical:true,historicCompatible:true,refused:true,unchanged:true,differentTagRefused:true,journal:true,personal:true,official:true,historical:true,idempotent:true});
 });
