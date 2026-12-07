@@ -38,7 +38,7 @@ test('la ficha PAU docente se copia a ambos editores y conserva su texto al expo
   if (!await reader.isVisible()) await card.click();
   await reader.getByRole('button', { name: 'Usar como examen', exact: true }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await expect(exam.getByRole('heading', { name: 'Usos anteriores del pasaje' })).toBeVisible();
+  await exam.getByRole('heading', { name: 'Usos anteriores del pasaje' }).waitFor();
   await expect(exam.getByText('Coincidencia exacta · cuaderno «' + editionTitle + '» · texto 1 · En preparación')).toBeVisible();
   await exam.getByRole('button', { name: 'Usar de todos modos', exact: true }).click();
   const field = exam.locator('[data-k="texto"]');

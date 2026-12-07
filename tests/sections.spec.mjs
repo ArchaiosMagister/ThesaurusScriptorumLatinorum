@@ -1203,7 +1203,9 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', { 
     const reload = page.waitForEvent('load', { timeout: 45000 });
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
     await reload;
-    await expect(exam.locator('[data-k="titulo"]')).toHaveValue('Conservado al actualizar');
+    const restoredTitle = exam.locator('[data-k="titulo"]');
+    await restoredTitle.waitFor();
+    await expect(restoredTitle).toHaveValue('Conservado al actualizar');
     expect(expensiveRequests).toBe(firstDownload);
     const deployed = await page.evaluate(async () => (await (await fetch('./version.json', { cache: 'no-store' })).json()).revision);
     const confirmation = 'Scrinium actualizado · versión ' + deployed.slice(0, 10) + '.';
