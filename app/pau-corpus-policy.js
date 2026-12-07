@@ -13,6 +13,12 @@ export const isPauModel = text => text?.selectividad?.model === 'Modelo orientat
 
 const versions = ['pauCvSeedVersion', 'pauNationalSeedVersion'];
 
+// A validated legacy backup can serialize these four fields in any order.
+// Tag identity is semantic, not the insertion order of its JSON properties.
+// Do not accept changes of label, kind or parent as a compatible definition.
+const sameTagDefinition = (a, b) => a.id === b.id && a.label === b.label &&
+  a.kind === b.kind && a.parentId === b.parentId;
+
 function collectTagIds(text) {
   return [...(text.tagIds ?? []), ...(text.grammaticalSpans ?? []).flatMap(span => span.tagIds ?? [])];
 }
@@ -176,7 +182,7 @@ export function restorePauRows(incoming, local, { validate, retainImported = fal
       return;
     }
     const previous = tags.get(id);
-    if (previous && !equal(previous, definition)) throw Error('Definición incompatible de etiqueta PAU: ' + id);
+    if (previous && !sameTagDefinition(previous, definition)) throw Error('Definición incompatible de etiqueta PAU: ' + id);
     if (!previous) tags.set(id, definition);
     if (definition.parentId) register(definition.parentId);
   }
