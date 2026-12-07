@@ -54,3 +54,15 @@ Las estadísticas cuentan presencias confirmadas en las fichas PAU visibles. Las
 - El banco docente, las estadísticas y el creador trimestral pasaron nueve casos en WebKit y tres en cada navegador de escritorio, Chromium y Brave.
 - Las pruebas de navegación offline, recarga tras actualización y aviso de versión pasaron en Chromium y WebKit. En Chromium también pasaron los cuatro casos del perfil persistente. El lanzador WebKit de macOS no proporcionó un contexto predeterminado para esa suite persistente. Queda por comprobar su resultado en GitHub Actions y en el dispositivo físico.
 - La actualización del historial tras archivar un examen se verificó en los perfiles de escritorio, iPad y iPhone emulados de ambos motores. La consulta léxica, el funcionamiento offline de Gaffiot y la cancelación del borrado se verificaron en WebKit.
+
+## 0.9.3 · Fiabilidad editorial
+
+| Fallo reproducido sobre la compilación docente 0.9.2 | Corrección |
+| --- | --- |
+| La navegación ocultaba Examinator aunque el guardado devolviera un error. | El cambio de sección espera el guardado del editor activo. Cuando falla, permanecen visibles el editor y el motivo del bloqueo. |
+| Un análisis tardío de Collatinus repintaba el vocabulario de Examinator y desplazaba el cursor de una entrada manual. | El editor conserva las correcciones y restaura el foco, la selección y el desplazamiento de la entrada. Si cambian las decisiones durante el análisis, reevalúa la propuesta. |
+| Word podía descargarse con el contenido anterior y el nombre del examen ya modificado. | Word y PDF preparan una copia editorial coherente, comprueban los cambios antes de entregar el resultado y toman el nombre de esa copia. |
+
+- Cuadernos comprueba el borrador después de preparar las lecturas y la portada para exportar. Si cambia, conserva el borrador y permite volver a exportarlo. El análisis contextual para completar la pregunta de morfología comprueba la revisión guardada antes de aplicar sus propuestas.
+- Examinator mantiene por separado el análisis, el vocabulario y la actualización de preguntas de A y B. La generación de B no repinta la cuarta pregunta de A.
+- Las comprobaciones editoriales cubren anclajes exactos, reordenación de pasajes, vocabulario manual, aislamiento de ejercicios, dos columnas de vocabulario, estilos de impresión, comillas latinas de traducción y persistencia del interlineado. Los cambios se limitan a los controles de edición, guardado y exportación. Se siguen usando las plantillas docentes existentes.

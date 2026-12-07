@@ -690,11 +690,11 @@
       },
       {
         "path": "src/ui/academic-controls.ts",
-        "sha256": "d58d6892a38bd5c167db17dc46cf23ed7383da31d8cd8ee876c22897f0774d6b"
+        "sha256": "c64a8b606c3e0e231b5164173e83a797011e88938a06ac305e6d0920d8ed6b46"
       },
       {
         "path": "src/ui/edition-app.ts",
-        "sha256": "6fd60ae9ca0cb46be4fde59cef18d9981052b152e116b07dc4dd564c0eae254b"
+        "sha256": "0d4d298ad932dae2ba6e574011597067eb66dea6d081cd985da1f11179c89135"
       },
       {
         "path": "src/ui/examinator-notebook-app.ts",

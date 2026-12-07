@@ -25,6 +25,22 @@ export function optionEditor(source) {
   fix('  M.analyzeNow = async function (force) {\n    const S = M.S;', '  M.analyzeNow = async function (force, S = M.editPassage()) {\n    if (!belongsToExam(S)) return;\n    clearTimeout(timers.get(S));');
   fix('    const my = ++anaSeq;', '    const my = Symbol();\n    analyses.set(S, my);');
   fix('my === anaSeq && M.S === S', 'analyses.get(S) === my && belongsToExam(S)');
+  fix(`    const oldTokens = Array.isArray(S.tokens) ? S.tokens : [];
+    const oldSubr = Array.isArray(S.subr) ? S.subr : [];
+    const oldPrev = Array.isArray(S.prev) ? S.prev : [];
+`, '');
+  fix('      const context = M.atlLatinContext;', `      const oldTokens = Array.isArray(S.tokens) ? S.tokens : [];
+      const oldSubr = Array.isArray(S.subr) ? S.subr : [];
+      const oldPrev = Array.isArray(S.prev) ? S.prev : [];
+      const choices = () => JSON.stringify([S.tokens?.map(token => [token.sel, token.atlManualReading]),
+        S.subr, S.prev, S.vocabItems, S.qty, S.vocMode, S.atlQuestionAnchors, S.atlContextPending]);
+      const baseline = choices();
+      const context = M.atlLatinContext;`);
+  fix('      if (!current() || !items) return;', `      if (!current() || !items) return;
+      if (choices() !== baseline) {
+        analyzeSoon(S, true);
+        return;
+      }`);
   fix("    $('#busy').classList.remove('hidden');", '    syncBusy();');
   fix(`      if (current()) $('#busy').classList.add('hidden');
     }
@@ -34,7 +50,7 @@ export function optionEditor(source) {
       syncBusy();
       if (applied) {
         if (S === M.editPassage()) { renderWords(); renderVocab(); renderSubr(); }
-        renderQ4();
+        if (S === M.S) renderQ4();
         changed();
       }
     }`);
@@ -53,15 +69,59 @@ export function optionEditor(source) {
     [exam, exam.textoB].filter(Boolean)
     .every(passage => passage.texto === passage.textAnalyzed && passage.atlContextPending !== passage.texto);
   const timers = new WeakMap();
-  function analyzeSoon(passage) {
+  function analyzeSoon(passage, force = false) {
     clearTimeout(timers.get(passage));
     timers.set(passage, setTimeout(() => {
       timers.delete(passage);
-      void M.analyzeNow(false, passage);
+      void M.analyzeNow(force, passage);
     }, 700));
   }`);
   fix('if (!force && text === S.textAnalyzed) return;', 'if (!force && text === S.textAnalyzed && S.atlContextPending !== text) return;');
   fix('if (M.S !== S || S.tokens !== priorTokens)', 'if (!belongsToExam(S) || S.tokens !== priorTokens)');
+  fix('    if (tokens === S.tokens) S.vocabItems = items;', '    if (!fromText && tokens === S.tokens) S.vocabItems = items;');
+  fix(`    const S = M.editPassage();
+    const fresh = await M.vocabEntries({ lids: textLids(S), mode: S.qty });
+    if (M.editPassage() !== S) return;`, `    const S = M.editPassage();
+    const { tokens, texto, qty } = S;
+    const fresh = await M.vocabEntries({ lids: textLids(S), mode: qty });
+    if (!belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty) return;`);
+  fix('    S.vocabItems = S.vocabItems.filter((v) => !v.customWord);',
+    '    S.vocabItems = S.vocabItems.filter((v) => !v.customWord || v.manual || v.eHead || v.eTrad || v.eNote || v.explicitSelection);');
+  fix('      if (v.manual || v.eHead || v.eTrad || v.eNote) items.push({ ...v, manual: true });',
+    '      if (v.manual) items.push(v);\n      else if (v.eHead || v.eTrad || v.eNote) items.push({ ...v, manual: true });');
+  fix('  function renderVocab() {', `  const vocabularyRows = new WeakMap();
+  let vocabularyRowId = 0;
+  function vocabularyRowKey(item) {
+    if (!vocabularyRows.has(item)) vocabularyRows.set(item, ++vocabularyRowId);
+    return vocabularyRows.get(item);
+  }
+  function renderVocab() {`);
+  fix("    const box = $('.vlist', ed);", `    const box = $('.vlist', ed);
+    const focused = document.activeElement;
+    const inputClass = box.contains(focused) && ['vh', 'vt', 'vn'].find(name => focused.classList.contains(name));
+    const focus = inputClass ? {
+      key: focused.closest('.vrow')?.dataset.vocabKey,
+      field: inputClass, start: focused.selectionStart, end: focused.selectionEnd, direction: focused.selectionDirection
+    } : null;
+    const scrollTop = ed.scrollTop;`);
+  fix('    box.innerHTML = order.map(([v, k]) => `<div class="vrow ${v.on ? \'\' : \'off\'}" data-k="${k}">',
+    '    box.innerHTML = order.map(([v, k]) => `<div class="vrow ${v.on ? \'\' : \'off\'}" data-k="${k}" data-vocab-key="${vocabularyRowKey(v)}">');
+  fix("    box.oninput = (e) => {\n      if (!e.target.matches('.vh, .vt, .vn')) return;", `    if (focus?.key) {
+      const input = box.querySelector('[data-vocab-key="' + focus.key + '"] .' + focus.field);
+      if (input) {
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(focus.start, focus.end, focus.direction);
+        ed.scrollTop = scrollTop;
+      }
+    }
+    box.oninput = (e) => {
+      if (!e.target.matches('.vh, .vt, .vn')) return;`);
+  fix(`    await rebuildVocab(false, S);
+    if (M.editPassage() !== S) return;
+    renderVocab(); renderWords(); changed();`, `    await rebuildVocab(false, S);
+    if (!belongsToExam(S)) return;
+    if (M.editPassage() === S) { renderVocab(); renderWords(); }
+    changed();`);
   fix('M.renderEditor = function () {\n    const S = M.S;', 'M.renderEditor = function () {\n    const S = M.S, passage = M.editPassage();');
   fix('        <h3>Texto</h3>', `        <h3>Texto\${S.textoB ? (editingB ? ' B' : ' A') : ''}</h3>
         <div class="row" style="margin-bottom:8px">
@@ -152,18 +212,28 @@ export function optionStart(source) {
   fix("    if (saved.tokens && saved.tokens.some", `    const tokenTextLength = Math.max(saved.texto.length, saved.textAnalyzed?.length ?? 0);
     if (saved.tokens && saved.tokens.some`);
   fix("t.e > saved.texto.length", "t.e > tokenTextLength");
-  fix("  async function exportDocx() {", `  function exportTextIsCurrent(exam, snapshot) {
-    return M.canExportExam(exam) && exam.texto === snapshot.texto &&
-      exam.textoB?.texto === snapshot.textoB?.texto;
+  fix("  async function exportDocx() {", `  function assertExportIsCurrent(exam, baseline) {
+    if (!M.canExportExam(exam) || JSON.stringify(exam) !== baseline)
+      throw new Error('El examen ha cambiado durante la exportación. Vuelve a intentarlo.');
   }
   async function exportDocx() {`);
-  fix("      const data = await M.Exam.docx(exam);\n      if (M.S !== exam || exam.texto !== exam.textAnalyzed)", `      const snapshot = structuredClone(exam);
+  fix(`      const data = await M.Exam.docx(exam);
+      if (M.S !== exam || exam.texto !== exam.textAnalyzed) {
+        throw new Error('El texto ha cambiado durante la exportación. Inténtalo de nuevo.');
+      }`, `      const snapshot = structuredClone(exam);
+      const baseline = JSON.stringify(snapshot);
       const data = await M.Exam.docx(snapshot);
-      if (!exportTextIsCurrent(exam, snapshot))`);
-  fix("      await M.Exam.prepareLiterature(exam);\n      if (M.S !== exam) return;\n      if (exam.texto !== exam.textAnalyzed)", `      const snapshot = structuredClone(exam);
-      await M.Exam.prepareLiterature(snapshot);
+      assertExportIsCurrent(exam, baseline);`);
+  fix(`      await M.Exam.prepareLiterature(exam);
       if (M.S !== exam) return;
-      if (!exportTextIsCurrent(exam, snapshot))`);
+      if (exam.texto !== exam.textAnalyzed) {
+        throw new Error('El texto ha cambiado durante la exportación. Inténtalo de nuevo.');
+      }`, `      const snapshot = structuredClone(exam);
+      const baseline = JSON.stringify(snapshot);
+      await M.Exam.prepareLiterature(snapshot);
+      assertExportIsCurrent(exam, baseline);`);
+  fix("baseName(exam) + '.docx'", "baseName(snapshot) + '.docx'");
+  fix("baseName(exam) + '.pdf'", "baseName(snapshot) + '.pdf'");
   fix("html: M.Exam.printDoc(exam)", "html: M.Exam.printDoc(snapshot)");
   fix('    const omitted = (S.vocabItems || []).filter', '    const omitted = [...(S.vocabItems || []), ...(S.textoB?.vocabItems || [])].filter');
   return source;
