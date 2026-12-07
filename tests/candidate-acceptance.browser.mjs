@@ -461,7 +461,7 @@ test('Dropbox termina una escritura local interrumpida entre registros docentes'
 
 
 for (const method of ['sincronización', 'restauración directa', 'importación', 'copia integral']) {
-  test('Dropbox actualiza R29 desde Examinator mediante ' + method + ' y conserva sus datos', async ({page,context})=>{
+  test('Dropbox actualiza R29 desde Examinator mediante ' + method + ' y conserva sus datos', async ({page,context,hasTouch})=>{
     test.skip(!teaching,'Requiere el banco docente');
     await context.route('**/acceptance-blank', route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'}));
     await page.goto(root+'acceptance-blank');
@@ -585,8 +585,11 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
     if (!online) {
       await inspectCopy();
       if (method === 'copia integral') {
-        await page.locator('#backup-exact').waitFor();
-        await page.locator('#backup-exact').check();
+        const exact = page.locator('#backup-exact');
+        await exact.waitFor();
+        if (hasTouch) await exact.tap();
+        else await exact.check();
+        await expect(exact).toBeChecked();
         await expect(page.locator('#backup-restore')).toHaveText('Sustituir espacio local');
       } else await expect(page.locator('#backup-restore')).toHaveText('Recuperar copia de Dropbox');
       await clickAndReload(page, '#backup-restore');

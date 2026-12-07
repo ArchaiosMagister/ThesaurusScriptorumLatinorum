@@ -251,14 +251,17 @@ export function setupBackup(prepare, status, pauseAutosave) {
     } catch (error) { historyList.replaceChildren(element('li', error.message)); }
   });
 
-  exact.addEventListener('change', () => {
+  function showExactChoice() {
     if (restoring || !exactBaseline) return;
+    const text = exact.checked ? 'Sustituir espacio local' : 'Recuperar copia';
+    if (apply.textContent === text) return;
     apply.disabled = exact.checked ? false : regularDisabled;
-    apply.textContent = exact.checked ? 'Sustituir espacio local' : 'Recuperar copia';
+    apply.textContent = text;
     summary(exact.checked
       ? 'Se guardará una copia de recuperación y después se sustituirán el banco, los cuadernos, los exámenes y las preferencias incluidos en la copia integral.'
       : regularPreview);
-  });
+  }
+  for (const event of ['click', 'input', 'change']) exact.addEventListener(event, showExactChoice);
 
   select.addEventListener('change', () => {
     const file = select.files[0];
