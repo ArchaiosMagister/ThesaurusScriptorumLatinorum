@@ -6,7 +6,7 @@ import { absent, present, uncertain, validateRatifiedPackage } from '../scripts/
 import { bankProvenance, planLocalSeed, prepareLocalSeed, rollbackLocalSeed, bindLocalRatifiedTexts, assertQuarterlySourceCurrent } from '../scripts/ratified-bank.js';
 import { checkQuarterlyProgram, compileQuarterlyProgram, defaultQuarterlyProgram, excludeQuarterlyReservations,
   loadQuarterlyPrograms, quarterlyPositions } from '../scripts/quarterly-program.js';
-import { quarterlyAvailability, quarterlySelectionConflict, solveQuarterly, quarterlySolverInput, quarterlyRescueReasons, summarizeQuarterly, validatedQuarterlyReply } from '../scripts/quarterly-selection.js';
+import { quarterlyAvailability, quarterlySelectionConflict, solveQuarterly, quarterlySolverInput, quarterlyRescueReasons, summarizeQuarterly, validatedQuarterlyReply, preserveManualQuarterlyChoices } from '../scripts/quarterly-selection.js';
 
 const solver = highs();
 const actualFile = process.env.THESAURUS_STAGED_BANK;
@@ -121,6 +121,17 @@ test('un texto no computa en otro trimestre y los pares se excluyen en edición 
   assert.match(quarterlySelectionConflict(runtime, [], 'two', [1, 1], false), /anticipa/);
 });
 
+test('el recálculo conserva cambios manuales compatibles, incluidos los descartes', () => {
+  const data = sample();
+  const config = defaultQuarterlyProgram(data);
+  config.terms[0].count = 2;
+  const compiled = compileQuarterlyProgram(data, config);
+  const choices = new Map([['one', [1,1]], ['poem', [1,2]], ['doubt', null]]);
+  const automatic = [{ id:'doubt',position:[1,2] }, { id:'three',position:[1,2] }];
+  const result = preserveManualQuarterlyChoices(compiled, automatic, choices, false);
+  assert.deepEqual(result, { entries:[{id:'one',position:[1,1]}, {id:'three',position:[1,2]}], rejected:['poem'] });
+});
+
 test('las copias guardadas conservan la programación original y detectan revisiones concurrentes', () => {
   const data = sample();
   const storage = Object.create({ getItem(key) { return this[key] ?? null; }, setItem(key, value) { this[key] = value; } });
@@ -141,6 +152,7 @@ test('las copias guardadas conservan la programación original y detectan revisi
   assert.equal(repository.list()[0].id, id);
   storage[key] = JSON.stringify({ ...raw, revision: '2' });
   assert.deepEqual(repository.list(), []);
+  assert.deepEqual(repository.incompatible(), [{ id, title:'Una copia', error:'Revisión de programación inválida.' }]);
   assert.throws(() => repository.save(custom, record, () => id), /Revisión/);
   assert.throws(() => repository.save(custom, undefined, () => 'no-es-uuid'), /Identificador/);
 });

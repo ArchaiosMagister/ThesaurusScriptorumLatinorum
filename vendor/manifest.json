@@ -698,7 +698,7 @@
       },
       {
         "path": "src/ui/examinator-notebook-app.ts",
-        "sha256": "d4c6f6bbde7629c80aff2428a5410070cf6c4e18949aaa75d19fafa75afe187a"
+        "sha256": "eef9160473052ffa096edfe9f745bcc95f8a9448f7d71a329c3a6533b9f891a9"
       },
       {
         "path": "src/ui/examinator-notebook-bridge.css",

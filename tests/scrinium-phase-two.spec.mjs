@@ -337,6 +337,21 @@ async function connectTestDropbox(context, files, revision) {
   });
 }
 
+test('el filtro de usos del banco se actualiza al archivar un examen en otra vista', async ({ page }) => {
+  const { bank } = await seed(page);
+  await openBankFilters(bank, 'origin');
+  await bank.getByRole('combobox', { name: 'Filtrar textos por uso' }).selectOption('used');
+  await closeBankFilters(bank);
+  await expect(bank.locator('.cuaderno-bank-result-count')).toContainText('Mostrando 0');
+  await page.evaluate(async ({ id, latin }) => {
+    const { recordExam } = await import('./modulos/shared/text-usage.js');
+    await recordExam('fixture.exam.live', 'Examen archivado', {
+      texto: latin, atlBankSource: { id }
+    });
+  }, { id, latin });
+  await expect(card(bank, 'Pasaje PAU')).toBeVisible();
+});
+
 test('los registros viajan por Dropbox entre dos perfiles y se restauran desde una copia integral', async ({ context, page, browser }) => {
   const files = new Map(), revision = { value: 0 };
   await connectTestDropbox(context, files, revision);

@@ -206,6 +206,32 @@ export function manualQuarterlyConflict(data, rest, id, position, allowPoetry, b
   }
 }
 
+export function preserveManualQuarterlyChoices(data, automatic, choices, allowPoetry) {
+  if (!choices.size) return { entries: automatic, rejected: [] };
+  const entries = [];
+  const rejected = [];
+  for (const [id, position] of choices) {
+    if (!position) continue;
+    if (quarterlySelectionConflict(data, entries, id, position, allowPoetry)) rejected.push(id);
+    else entries.push({ id, position });
+  }
+  const rejectedIds = new Set(rejected);
+  for (const { id, position } of automatic) {
+    if (choices.has(id) && !rejectedIds.has(id)) continue;
+    if (!quarterlySelectionConflict(data, entries, id, position, allowPoetry)) entries.push({ id, position });
+  }
+  let redundant;
+  while ((redundant = [...quarterlyRescueReasons(data, entries)].find(([, reasons]) => !reasons.length))) {
+    const [id] = redundant;
+    entries.splice(entries.findIndex(item => item.id === id), 1);
+    if (choices.has(id) && !rejectedIds.has(id)) {
+      rejected.push(id);
+      rejectedIds.add(id);
+    }
+  }
+  return { entries, rejected };
+}
+
 // Explain each exceptional rescue against the remaining selection, not merely its PAU origin.
 export function quarterlyRescueReasons(data, entries) {
   const reasons = new Map();

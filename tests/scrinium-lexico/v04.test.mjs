@@ -93,6 +93,22 @@ test('Worker diferido, respuestas fuera de orden, error y cierre',async()=>{
  assert.deepEqual(await b,{installed:true});await assert.rejects(a,{name:'QuotaExceededError',message:'cuota'});
  const p=c.status();c.close();await assert.rejects(p,/cerrado/);assert.equal(w.terminated,true);await assert.rejects(()=>c.status(),/cerrado/);
 });
+test('Un worker de Gaffiot bloqueado se libera y la consulta puede reintentarse', async () => {
+ const workers = [];
+ const client = createGaffiotWorkerClient({
+   createWorker() { const worker = new FakeWorker(); workers.push(worker); return worker; },
+   timeout: () => 10
+ });
+ const failedLookup = client.consult({requested:true, surface:'lux'});
+ const failedStatus = client.status();
+ await Promise.all([assert.rejects(failedLookup,/no ha respondido a tiempo/), assert.rejects(failedStatus,/no ha respondido a tiempo/)]);
+ assert.equal(workers[0].terminated,true);
+ const recovered = client.status();
+ workers[0].emit({id:workers[1].messages[0].id,ok:true,value:{installed:false}});
+ workers[1].emit({id:workers[1].messages[0].id,ok:true,value:{installed:true}});
+ assert.deepEqual(await recovered,{installed:true});
+ client.close();
+});
 test('Una lectura confirmada sobrevive a un repertorio revisado sin perder edición',()=>{
  const text='Prima luce';const s=createSelectionSession(engine,text);s.accept(s.detect().automatic[0].occurrenceId,{meaning:'al alba'});const state=s.snapshot();
  const newer=createSelectionSession(makeRecognizer([],[]),text);newer.restore(state);assert.equal(newer.plan().groups[0].meaning,'al alba');assert.equal(newer.plan().groups[0].detached,true);assert.equal(newer.plan().groups[0].id,'phrase:prima-luce');

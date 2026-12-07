@@ -208,13 +208,25 @@ export function loadQuarterlyPrograms(storage, catalogue) {
     if (!Number.isSafeInteger(record?.revision) || record.revision < 1) throw Error('Revisión de programación inválida.');
     return { revision: record.revision, program: checkQuarterlyProgram(record.program, catalogue, false) };
   }
+  function records() {
+    return Object.keys(storage).filter(key => key.startsWith(prefix) && validId(key.slice(prefix.length))).map(key => {
+      const id = key.slice(prefix.length), raw = storage.getItem(key);
+      try { return { ...decode(raw), id }; }
+      catch (error) {
+        let title = id;
+        try {
+          const label = JSON.parse(raw)?.program?.title;
+          if (typeof label === 'string' && label.trim()) title = label.slice(0, 140);
+        } catch { /* Use the stable identifier if the JSON is unreadable. */ }
+        return { id, title, error: error.message };
+      }
+    });
+  }
   return {
     list() {
-      return Object.keys(storage).filter(key => key.startsWith(prefix) && validId(key.slice(prefix.length))).flatMap(key => {
-        try { return [{ ...decode(storage.getItem(key)), id: key.slice(prefix.length) }]; }
-        catch { return []; }
-      }).sort((a, b) => a.program.title.localeCompare(b.program.title, 'es'));
+      return records().filter(record => !record.error).sort((a, b) => a.program.title.localeCompare(b.program.title, 'es'));
     },
+    incompatible() { return records().filter(record => record.error); },
     save(program, old, createId) {
       program = checkQuarterlyProgram(program, catalogue, false);
       serializeQuarterlyProgram(program, catalogue);

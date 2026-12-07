@@ -1,6 +1,6 @@
 import { setupDropbox } from './dropbox-sync.js';
 import { setupBackup } from './backup-ui.js';
-import { installApplication, prepareOffline, startApplicationWorker, updateApplication } from './pwa.js';
+import { installApplication, prepareOffline, runningRevision, startApplicationWorker, updateApplication } from './pwa.js';
 
 // A slow module graph can finish after the independent recovery action began.
 // Do not create an editing runtime in that case.
@@ -11,6 +11,7 @@ const tabs = [...document.querySelectorAll('[role="tab"]')];
 const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
 const update = document.getElementById('app-update');
 const status = document.getElementById('app-status');
+const bankStatus = document.getElementById('app-bank-status');
 const themeControl = document.getElementById('app-theme');
 const themeKey = 'atl-v1:examinator.theme';
 const themes = new Set(['light', 'dark', 'oled']);
@@ -67,6 +68,14 @@ function setStatus(message) {
   }
 }
 
+function refreshBankStatus() {
+  const panel = bankStatus.parentElement;
+  const state = panel.querySelector('iframe')?.contentDocument?.body?.dataset.scriniumBank;
+  bankStatus.hidden = panel.hidden || panel.dataset.view !== 'banco' || !['loading', 'failed'].includes(state);
+  if (!bankStatus.hidden) bankStatus.textContent = state === 'loading' ? 'Preparando el banco docente…'
+    : 'No se pudo preparar el banco docente. Puedes usar tus datos locales y volver a intentarlo con Actualizar.';
+}
+
 function openSection(section) {
   const match = tabs.findIndex(tab => tab.dataset.section === section);
   const active = match === -1 ? 0 : match;
@@ -80,13 +89,17 @@ function openSection(section) {
   });
   panel.setAttribute('aria-labelledby', tab.id);
   panel.dataset.view = tab.dataset.section;
-  setStatus('');
   let frame = panel.querySelector('iframe');
   if (!frame) {
     frame = document.createElement('iframe');
     frame.addEventListener('load', () => {
       syncTheme(frame);
       syncView(panel, frame);
+      const body = frame.contentDocument?.body;
+      if (panel.id === 'panel-cuaderno' && body) {
+        refreshBankStatus();
+        new MutationObserver(refreshBankStatus).observe(body, { attributeFilter: ['data-scrinium-bank'] });
+      }
     });
     frame.src = panel.id === 'panel-cuaderno'
       ? panel.dataset.src + '#' + panel.dataset.view
@@ -95,6 +108,7 @@ function openSection(section) {
   }
   frame.title = tab.textContent;
   syncView(panel, frame);
+  refreshBankStatus();
 }
 
 async function prepareReload() {
@@ -119,7 +133,8 @@ function headerAction(button, pending, run) {
 headerAction(update, 'Comprobando actualizaciones…', () => updateApplication(prepareReload, setStatus));
 headerAction(document.getElementById('app-install'), '', installApplication);
 headerAction(document.getElementById('app-offline'), 'Descargando recursos de las tres pestañas…', async () => {
-  const summary = await prepareOffline();
+  const summary = await prepareOffline(({ downloaded, reused, total }) =>
+    setStatus('Preparando el modo sin conexión · ' + (downloaded + reused) + ' de ' + total + ' recursos verificados…'));
   const detail = Number.isInteger(summary?.downloaded)
     ? ' (' + summary.downloaded + ' recursos descargados; ' + summary.reused + ' reutilizados).'
     : '.';
@@ -214,6 +229,25 @@ if (location.hostname === '127.0.0.1' && location.pathname.startsWith('/Thesauru
   for (const id of ['app-update', 'app-install', 'app-offline']) document.getElementById(id).hidden = true;
 } else {
   void startApplicationWorker().catch(error => setStatus('No se pudo preparar el modo sin conexión: ' + error.message));
+  // Only the newly loaded document consumes the result. The old document can
+  // still receive controllerchange just before its reload.
+  let showUpdateResult = false;
+  try { showUpdateResult = sessionStorage.getItem('atl-v1:app-updated') === '1'; }
+  catch { /* Version information is independent of sessionStorage. */ }
+  async function showVersion() {
+    const controller = navigator.serviceWorker?.controller;
+    const revision = await runningRevision(controller);
+    if (!revision || controller !== navigator.serviceWorker?.controller) return;
+    const version = document.getElementById('app-version');
+    version.textContent = 'Versión ' + revision.slice(0, 10);
+    version.hidden = false;
+    if (!showUpdateResult) return;
+    showUpdateResult = false;
+    try { sessionStorage.removeItem('atl-v1:app-updated'); } catch { /* The result stays visible. */ }
+    setStatus('Scrinium actualizado · versión ' + revision.slice(0, 10) + '.');
+  }
+  void showVersion();
+  navigator.serviceWorker?.addEventListener('controllerchange', showVersion);
 }
 function pauseAutosave(paused) {
   const exam = document.querySelector('#panel-examinator iframe')?.contentWindow.M;

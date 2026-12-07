@@ -37,3 +37,20 @@ La fase 0.9.1 parte de `17bfec2726e193f4040a2d0f6ec8ca5f9c1c6654` (`main`, despu
 - La aceptación docente en WebKit superó 33 casos en escritorio, iPad y iPhone emulados y omitió nueve casos fuera del alcance docente. Al repetir los flujos de persistencia, una comprobación alcanzó la recarga antes de leer IndexedDB. El test ahora espera la navegación y mantiene las aserciones de integridad. La repetición de los 15 casos de reanudación y migración pasó en los tres perfiles.
 - Los ocho casos de Dropbox pasaron con la compilación docente en Chromium y Brave de escritorio. La regresión enfocada sobre la compilación histórica superó 30 casos en Chromium.
 - El inventario reproduce la partición de 316 pruebas de WebKit de GitHub Actions. La cobertura de inventario no equivale a la ejecución de todas esas pruebas.
+
+## 0.9.2 · Robustez y rendimiento
+
+| Hallazgo | Corrección |
+| --- | --- |
+| En una actualización o preparación offline, cambiar de pestaña podía borrar el aviso en curso. | La cabecera conserva el aviso, muestra la revisión activa y recupera el resultado después de recargar. El trabajador comunica el avance de los recursos verificados y el banco docente publica su estado por separado. |
+| El banco calculaba los recuentos gramaticales aunque el panel de filtros estuviera cerrado. También preparaba el historial de todas las fichas para mostrar una parte del listado. | La gramática se calcula al abrir los filtros y sus recuentos recorren una lista sin ordenación. Los usos se consultan por ficha y se reutilizan durante el mismo ciclo de carga. |
+| Un examen archivado desde otra vista podía tardar en aparecer como uso en el banco. Un fallo de lectura dejaba el listado sin indicador. | El archivo avisa tras confirmar la transacción y el banco vuelve a consultar. Cuando el historial falla se muestra su indisponibilidad. |
+| Las pulsaciones repetidas podían iniciar más de un creador mientras se preparaban sus datos. Los programas incompatibles se omitían y editar la configuración invalidaba toda la selección manual. | El acceso comparte un bloqueo hasta que termina de abrirse. Los programas incompatibles quedan visibles y guardados. Se conservan las elecciones que superan las restricciones del programa nuevo. Antes de guardar se vuelven a consultar reservas y, si está activada esa preferencia, los usos. |
+| Un worker de Gaffiot o Collatinus podía dejar una consulta pendiente indefinidamente. El borrado de Gaffiot no pedía confirmación y sus ajustes no informaban del estado de instalación. | Los clientes reinician el worker bloqueado y permiten reintentar. Los módulos de una ventana comparten Gaffiot, las escrituras se coordinan entre ventanas compatibles y los ajustes muestran el estado local. Borrar requiere confirmación. |
+
+Las estadísticas cuentan presencias confirmadas en las fichas PAU visibles. Las opciones comunes se cuentan una vez y el indicador «Hecho» utiliza el mismo conjunto visible. El banco canónico, sus evidencias y la programación acordada siguen protegidos por las validaciones del repositorio.
+
+- Con Node 22 se superaron 433 pruebas unitarias (12 omitidas) y 23 de integración (dos omitidas). Se compilaron las ediciones docente e histórica.
+- El banco docente, las estadísticas y el creador trimestral pasaron nueve casos en WebKit y tres en cada navegador de escritorio, Chromium y Brave.
+- Las pruebas de navegación offline, recarga tras actualización y aviso de versión pasaron en Chromium y WebKit. En Chromium también pasaron los cuatro casos del perfil persistente. El lanzador WebKit de macOS no proporcionó un contexto predeterminado para esa suite persistente. Queda por comprobar su resultado en GitHub Actions y en el dispositivo físico.
+- La actualización del historial tras archivar un examen se verificó en los perfiles de escritorio, iPad y iPhone emulados de ambos motores. La consulta léxica, el funcionamiento offline de Gaffiot y la cancelación del borrado se verificaron en WebKit.

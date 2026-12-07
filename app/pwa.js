@@ -49,7 +49,7 @@ export async function startApplicationWorker() {
 
 // The deadline includes waiting for the first worker to become active. A failed
 // installation must not leave the action disabled for the rest of the session.
-export function requestOfflinePreparation(current, ready, limit = 120000) {
+export function requestOfflinePreparation(current, ready, limit = 120000, report = () => {}) {
   return new Promise((resolve, reject) => {
     let channel, finished = false, sent = false;
     const timeout = setTimeout(() => finish(new Error(sent
@@ -70,8 +70,13 @@ export function requestOfflinePreparation(current, ready, limit = 120000) {
         if (finished) return;
         if (!worker) throw Error('No hay un trabajador activo para preparar los recursos.');
         channel = new MessageChannel();
-        channel.port1.onmessage = ({ data }) => finish(data?.ok === true ? null :
-          new Error(data?.message || 'No se pudieron descargar los recursos.'), data);
+        channel.port1.onmessage = ({ data }) => {
+          if (data?.progress === true) {
+            report(data);
+            return;
+          }
+          finish(data?.ok === true ? null : new Error(data?.message || 'No se pudieron descargar los recursos.'), data);
+        };
         channel.port1.onmessageerror = () => finish(new Error('No se pudo recibir el resultado de la descarga.'));
         worker.postMessage('prepare-offline', [channel.port2]);
         sent = true;
@@ -80,10 +85,10 @@ export function requestOfflinePreparation(current, ready, limit = 120000) {
   });
 }
 
-export async function prepareOffline() {
+export async function prepareOffline(report) {
   const current = await startApplicationWorker();
   if (!current) throw new Error('El modo sin conexión no está disponible en este navegador.');
-  return requestOfflinePreparation(current, navigator.serviceWorker.ready);
+  return requestOfflinePreparation(current, navigator.serviceWorker.ready, undefined, report);
 }
 
 export async function installApplication() {
@@ -115,7 +120,7 @@ export function waitForWorkerInstallation(worker, limit = 90000) {
   });
 }
 
-function runningRevision(worker, limit = 3000) {
+export function runningRevision(worker, limit = 3000) {
   if (!worker) return Promise.resolve(null);
   return new Promise(resolve => {
     const channel = new MessageChannel();
@@ -131,6 +136,11 @@ function runningRevision(worker, limit = 3000) {
     try { worker.postMessage('revision', [channel.port2]); }
     catch { finish(null); }
   });
+}
+
+function reloadUpdatedApplication() {
+  try { sessionStorage.setItem('atl-v1:app-updated', '1'); } catch { /* Optional display state. */ }
+  location.reload();
 }
 
 async function confirmPublishedRevision() {
@@ -180,7 +190,7 @@ export async function updateApplication(prepareReload, report = () => {}) {
     if (initialController && navigator.serviceWorker.controller !== initialController)
       return withWorkspaceLock(async () => {
         await prepareReload();
-        location.reload();
+        reloadUpdatedApplication();
         return 'Recargando Scrinium…';
       });
     return confirmPublishedRevision();
@@ -195,7 +205,7 @@ export async function updateApplication(prepareReload, report = () => {}) {
       await prepareReload();
       const waiting = registration.waiting;
       if (!waiting) {
-        location.reload();
+        reloadUpdatedApplication();
         return 'Recargando Scrinium…';
       }
       const channel = new MessageChannel();
@@ -204,7 +214,7 @@ export async function updateApplication(prepareReload, report = () => {}) {
         const timeout = setTimeout(() => finish(new Error('No se pudo confirmar la actualización. Vuelve a intentarlo.')), 30000);
         const changed = () => {
           finish(null, 'Aplicando actualización…');
-          location.reload();
+          reloadUpdatedApplication();
         };
         function finish(error, message) {
           clearTimeout(timeout);
@@ -216,6 +226,7 @@ export async function updateApplication(prepareReload, report = () => {}) {
         channel.port1.onmessage = ({ data }) => {
           if (!data?.ok) finish(new Error(data?.message || 'No se pudo activar la actualización.'));
         };
+        channel.port1.onmessageerror = () => finish(new Error('No se pudo recibir el resultado de la actualización.'));
         try { waiting.postMessage('activate', [channel.port2]); }
         catch (error) { finish(error); }
       });

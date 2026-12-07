@@ -5,7 +5,7 @@ import { bankProvenance, ratifiedTag } from './ratified-bank.js';
 import { guideMarkdown, ratifiedGuide } from './ratified-plan.js';
 import { compileQuarterlyProgram, excludeQuarterlyReservations, defaultQuarterlyProgram, loadQuarterlyPrograms,
   maxBlocks, maxTexts, maxQuarterlyFileBytes, serializeQuarterlyProgram, checkQuarterlyProgram, permittedRoles, quarterlyGuide, quarterlyPositions, relativeSubjunctive } from './quarterly-program.js';
-import { quarterlyAuthorAvailability, quarterlyAvailability, quarterlySelectionConflict, manualQuarterlyConflict, summarizeQuarterly, quarterlyRescueReasons, recoverQuarterlyNotebook, quarterlySolverInput, validatedQuarterlyReply, introduces } from './quarterly-selection.js';
+import { quarterlyAuthorAvailability, quarterlyAvailability, quarterlySelectionConflict, manualQuarterlyConflict, summarizeQuarterly, quarterlyRescueReasons, recoverQuarterlyNotebook, quarterlySolverInput, validatedQuarterlyReply, preserveManualQuarterlyChoices, introduces } from './quarterly-selection.js';
 import { selectividadLabel } from './atl-bank-curriculum.js';
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 
@@ -119,7 +119,8 @@ function downloadGuide(data, selection) {
   download(markdown.slice(0, headingEnd + 1) + notice + markdown.slice(headingEnd + 1), 'text/markdown;charset=utf-8', 'guia-del-alumnado.md');
 }
 
-export function showQuarterlyWizard({ initialData, modal, create, returnFocus, savedNotebooks = [], reserved = () => false, used = () => false }) {
+export function showQuarterlyWizard({ initialData, modal, create, returnFocus, savedNotebooks = [], reserved = () => false,
+  used = () => false, refreshUsage = async () => {} }) {
   const withReservations = excludeQuarterlyReservations(initialData, reserved);
   const reservedCount = withReservations.reservedIds.size;
   function compileProgram(data, configuration) {
@@ -159,7 +160,8 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   let advancedOpen = false, acceptedPartial = false, managementOpen = false;
   const advancedSections = new Set();
   let notebookTitle = suggestedTitle(0), titleDirty = false, closed = false, importGeneration = 0;
-  let recoveryOmissions = [], manualChanged = false;
+  let recoveryOmissions = [], manualChanged = false, calculationEpoch = 0, configurationWarning = '';
+  const manualChoices = new Map();
   try {
     const last = JSON.parse(localStorage.getItem(lastConfigurationKey));
     if (last?.program) {
@@ -172,7 +174,9 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       authorTerm = blockTerm = program.scope ? program.scope - 1 : 0;
       notebookTitle = suggestedTitle(program.scope);
     }
-  } catch { /* The installed bank or stored configuration may have changed. */ }
+  } catch {
+    configurationWarning = 'La última programación no es compatible con el banco actual. Se conserva guardada y se ha abierto la plantilla Latín II.';
+  }
   function rememberConfiguration() {
     try {
       localStorage.setItem(lastConfigurationKey, JSON.stringify({ program, templateId: stored?.id, allowPoetry }));
@@ -186,28 +190,29 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     feedback.textContent = status;
   }
   function cancelCalculation() {
+    calculationEpoch++;
     clearTimeout(calculationTimer);
     calculationTimer = undefined;
     worker?.terminate();
     worker = undefined;
     busy = false;
   }
-  function resetResult() {
+  function resetResult(keepChoices = false) {
     acceptedPartial = false;
     cancelCalculation();
     compiled = availability = solved = edit = authorCounts = undefined;
     selection = [];
-    manualChanged = false;
+    if (!keepChoices) manualChoices.clear();
+    manualChanged = manualChoices.size > 0;
     tell('');
   }
   function changed() {
-    const discarded = manualChanged;
     dirty = true;
     importGeneration++;
-    resetResult();
+    resetResult(true);
     rememberConfiguration();
     refreshAuthorCounts();
-    if (discarded) tell('La programación ha cambiado; la selección manual anterior se ha invalidado. Vuelve a calcular.');
+    if (manualChanged) tell('Vuelve a calcular para conservar las elecciones manuales que sigan siendo compatibles.');
   }
   function moveStep(index) {
     if (saving || index === step) return;
@@ -220,17 +225,18 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   }
   function load(next, record) {
     if (closed || saving) return;
-    if (!confirmDiscard('Hay cambios sin guardar en la programación o selección. ¿Cargar otra programación?')) return;
+    if (!confirmDiscard('¿Cargar otra programación? Se conservarán las elecciones manuales compatibles.')) return;
     importGeneration++;
     program = structuredClone(checkQuarterlyProgram(next, catalogue, false));
     stored = record;
+    configurationWarning = '';
     authorTerm = blockTerm = next.scope ? next.scope - 1 : 0;
     dirty = false;
     allowPoetry = false;
     recoveryOmissions = [];
     notebookTitle = suggestedTitle(next.scope);
     titleDirty = false;
-    resetResult();
+    resetResult(true);
     step = 0;
     rememberConfiguration();
     render();
@@ -257,6 +263,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     const heading = element('h2', steps[step], 'quarterly-step-heading');
     heading.tabIndex = -1;
     screen.append(heading);
+    if (step === 0 && configurationWarning) screen.append(element('p', configurationWarning));
     footer.replaceChildren();
     if (step > 0) footer.append(button('Atrás', () => moveStep(step - 1)));
     if (step === 0) footer.append(button('Siguiente', () => attempt(() => {
@@ -282,7 +289,16 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       }
       if (picker.isConnected) picker.value = current;
     });
-    return field('Programación elegida', picker);
+    const control = field('Programación elegida', picker);
+    const incompatible = templates.incompatible();
+    if (!incompatible.length) return control;
+    const region = element('div');
+    region.append(control);
+    const group = element('details');
+    group.append(element('summary', 'Programaciones guardadas incompatibles (' + incompatible.length + ')'));
+    for (const { title, error } of incompatible) group.append(element('p', title + ' · ' + error));
+    region.append(group);
+    return region;
   }
 
   function general() {
@@ -370,6 +386,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         compiled = recovered.data;
         availability = nextAvailability;
         selection = nextReport.selected;
+        for (const { id, position } of selection) manualChoices.set(id, position);
         recoveryOmissions = recovered.omitted;
         notebookTitle = book.title;
         titleDirty = false;
@@ -793,8 +810,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       })));
     }
     section.append(field('Permitir textos en verso para este cuaderno', checkbox(allowPoetry, value => {
-      if (manualChanged && !window.confirm('Cambiar el permiso de verso invalidará la selección manual. ¿Continuar?')) { render(); return; }
-      allowPoetry = value; resetResult(); rememberConfiguration(); render();
+      allowPoetry = value; changed(); render();
     })), element('p', 'La poesía exige permiso por cuaderno. Las indeterminaciones se conservan y D26 permanece pendiente.'));
     screen.append(section);
     attempt(() => {
@@ -830,12 +846,19 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     });
   }
 
-  function calculate() {
-    if (saving || busy || (manualChanged && !window.confirm('El cálculo reemplazará los cambios manuales de la selección. ¿Continuar?'))) return;
-    attempt(() => {
+  async function calculate() {
+    if (saving || busy) return;
+    cancelCalculation();
+    const epoch = calculationEpoch;
+    try {
       const data = compile();
-      cancelCalculation();
       busy = true;
+      if (data.configuration.preferUnused) {
+        tell('Comprobando el historial docente…');
+        render();
+        await refreshUsage();
+        if (closed || epoch !== calculationEpoch) return;
+      }
       tell('Buscando textos…');
       try { worker = new Worker(new URL('./ratified-plan-worker.js', import.meta.url), { type: 'module' }); }
       catch (error) { cancelCalculation(); tell('No se pudo iniciar el cálculo: ' + error.message); render(); return; }
@@ -847,12 +870,16 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         else {
           try {
             const result = validatedQuarterlyReply(data, reply, allowPoetry);
-            solved = result.plan;
+            const choices = preserveManualQuarterlyChoices(data, result.plan.selected, manualChoices, allowPoetry);
+            for (const id of choices.rejected) manualChoices.delete(id);
+            solved = manualChoices.size || choices.rejected.length ? summarizeQuarterly(data, choices.entries) : result.plan;
             selection = solved.selected;
             acceptedPartial = false;
-            manualChanged = false;
+            manualChanged = manualChoices.size > 0;
             edit = undefined;
-            tell('');
+            tell(choices.rejected.length
+              ? 'Se han dejado fuera ' + textCount(choices.rejected.length) + ' de la selección manual por incompatibilidad con la programación.'
+              : '');
           } catch (error) { tell(error.message); }
         }
         render();
@@ -866,7 +893,12 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         return;
       }
       render();
-    });
+    } catch (error) {
+      if (closed || epoch !== calculationEpoch) return;
+      cancelCalculation();
+      tell(error.message + ' Puedes volver a buscar textos.');
+      render();
+    }
   }
 
   function positionLabel(position) {
@@ -875,6 +907,10 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
   }
 
   function setSelection(entries) {
+    const before = new Map(selection.map(item => [item.id, item.position]));
+    const after = new Map(entries.map(item => [item.id, item.position]));
+    for (const id of before.keys()) if (!after.has(id)) manualChoices.set(id, null);
+    for (const [id, position] of after) if (String(before.get(id)) !== String(position)) manualChoices.set(id, position);
     acceptedPartial = false;
     solved = summarizeQuarterly(compile(), entries);
     selection = solved.selected;

@@ -1201,8 +1201,13 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', as
     await expect(exam.locator('[data-k="titulo"]')).toHaveValue('Conservado al actualizar');
     expect(expensiveRequests).toBe(firstDownload);
     const deployed = await page.evaluate(async () => (await (await fetch('./version.json', { cache: 'no-store' })).json()).revision);
+    const confirmation = 'Scrinium actualizado · versión ' + deployed.slice(0, 10) + '.';
+    await expect(page.locator('#app-version')).toHaveText('Versión ' + deployed.slice(0, 10));
+    await expect(page.locator('#app-status')).toHaveText(confirmation);
+    await page.getByRole('tab', { name: 'Cuadernos' }).click();
+    await expect(page.locator('#app-status')).toHaveText(confirmation);
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
-    await expect(page.locator('#app-status')).toHaveText('Scrinium actualizado · versión ' + deployed.slice(0, 10) + '.');
+    await expect(page.locator('#app-status')).toHaveText(confirmation);
   } finally {
     server.close();
     server.closeAllConnections();
