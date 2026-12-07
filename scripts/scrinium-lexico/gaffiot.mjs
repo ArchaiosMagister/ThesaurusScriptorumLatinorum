@@ -16,6 +16,37 @@ export const attribution=Object.freeze({
   authors:Object.freeze(['Gérard Gréco','Mark De Wilde','Bernard Maréchal','Katsuhiko Ôkubo']),
   license:'CC BY-NC-ND 4.0',licenseUrl:'https://creativecommons.org/licenses/by-nc-nd/4.0/'
 });
+// The original audited Git blob, fetched directly from its publisher only on request.
+export const originalGaffiot=Object.freeze({
+  url:'https://raw.githubusercontent.com/Gaffiot/digital-gaffiot-json/f88dc7480d44e6f3713e46770ef2c473fee77694/gaffiot.json',
+  bytes:26712708,
+  blobSha:'3d83c5cb082d1d3ee64c32a939857f784461d336'
+});
+
+/** Download without changing the original bytes or writing anything on failure.
+ * The existing local worker performs the import and atomic IndexedDB replacement.
+ */
+export async function downloadOriginalGaffiot({requested=false,fetcher=globalThis.fetch,source=originalGaffiot}={}){
+  if(requested!==true)throw Error('La descarga requiere acción expresa.');
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),120000);
+  let file;
+  try{
+    const response=await fetcher(source.url,{
+      mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal
+    });
+    if(!response.ok)throw Error('HTTP '+response.status);
+    file=await response.blob();
+  }catch{
+    throw Error('No se pudo descargar Gaffiot. Compruebe la conexión o use Importar JSON.');
+  }finally{clearTimeout(timeout);}
+  if(file.size!==source.bytes)throw Error('La descarga de Gaffiot está incompleta o no corresponde a la edición original.');
+  const gitBlob=new Blob(['blob '+file.size+'\0',file]);
+  const digest=await globalThis.crypto.subtle.digest('SHA-1',await gitBlob.arrayBuffer());
+  const sha=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  if(sha!==source.blobSha)throw Error('La huella del archivo Gaffiot no coincide con la edición original.');
+  return file;
+}
 export function inspectGaffiot(records){
   if(!Array.isArray(records)||!records.length)throw Error('Se espera el JSON original del Gaffiot.');
   const ids=new Set(),duplicateIds=new Set();
