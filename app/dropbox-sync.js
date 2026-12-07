@@ -1,5 +1,5 @@
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
-import { applySyncData, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncFingerprint, syncTargetRows, validateSyncData } from './backup-store.js';
+import { applySyncData, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncFingerprint, syncTargetRows, validateSyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
 import { fingerprintEditorParts, isRecoverableSync, mergeEditorParts, mergeUsages, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock } from './dropbox-plan.js';
 
 const key = 'atl-v1:dropbox';
@@ -208,7 +208,7 @@ async function archiveRemote(session, remote) {
   if (copy?.hash !== remote.hash) throw Error('No se pudo verificar la copia anterior de Dropbox.');
 }
 
-async function synchronize(session, prepareReload, report, resolution, restoreFromCloud = false, lockLocal = () => {}, automatic = false) {
+async function synchronize(session, prepareReload, report, resolution, restoreFromCloud = false, lockLocal = () => {}, automatic = false, lockMigration = lockLocal) {
   const scope = session.appKey + ':' + session.account;
   const checkpointKey = 'checkpoint:' + scope;
   const pendingKey = 'checkpoint-pending:' + scope;
@@ -225,6 +225,23 @@ async function synchronize(session, prepareReload, report, resolution, restoreFr
     }
   }
   const remote = await readRemote(session);
+  if (remote && needsTeachingBankForDropbox(remote.data, local.rows) && !pending) {
+    // Migrate before comparing or publishing either editorial snapshot. Do
+    // not invalidate an interrupted synchronization's recovery journal.
+    lockMigration();
+    await prepareReload();
+    report('Actualizando el banco docente de este dispositivo…');
+    try { await migrateTeachingBankForDropbox(remote.data, local.rows); }
+    catch (error) {
+      throw Error('No se pudo actualizar el banco docente local: ' + error.message +
+        ' No se ha modificado Dropbox.', {cause:error});
+    }
+    // Existing editor frames may still hold the R29 corpus in memory.
+    // Reload after this local-only transaction; never reuse those snapshots.
+    save(sessionStorage, 'bankMigrated', true);
+    location.reload();
+    return;
+  }
   if (!remote && checkpoint) throw new Error('El archivo de sincronización ya no está en Dropbox. Recupéralo desde Dropbox antes de continuar.');
   const names = Object.keys(local.rows);
   const fingerprints = async rows => Object.fromEntries(await Promise.all(
@@ -506,8 +523,8 @@ export async function setupDropbox(prepareReload, setStatus) {
       }
     }
   }
-  function lockForAutomaticApply() {
-    if (!safeToSync() || !autoEnabled()) throw new AutoDeferred();
+  function lockForApply(automatic = true) {
+    if (automatic && (!safeToSync() || !autoEnabled())) throw new AutoDeferred();
     const roots = [document.body, ...[...document.querySelectorAll('iframe')]
       .map(frame => frame.contentDocument?.documentElement).filter(Boolean)];
     const states = roots.map(root => [root, root.inert]);
@@ -631,7 +648,7 @@ export async function setupDropbox(prepareReload, setStatus) {
         }
       };
       const work = () => synchronize(current, prepare, notify, resolution, restoreFromCloud,
-        automatic ? lockForAutomaticApply : undefined, automatic);
+        automatic ? lockForApply : undefined, automatic, () => lockForApply(automatic));
       await withWorkspaceLock(work);
     }, automatic).finally(() => { if (!automatic) scheduleAuto(autoInterval); });
   }
@@ -655,6 +672,12 @@ export async function setupDropbox(prepareReload, setStatus) {
       scheduleAuto();
     }
   });
+  if (read(sessionStorage, 'bankMigrated')) {
+    remove(sessionStorage, 'bankMigrated');
+    report(autoEnabled()
+      ? 'Banco docente actualizado. Dropbox volverá a comparar los datos automáticamente.'
+      : 'Banco docente actualizado. Pulsa «Sincronizar ahora» de nuevo. No se ha modificado Dropbox.');
+  }
   if (read(sessionStorage, 'completed')) {
     remove(sessionStorage, 'completed');
     lastSuccess = 'Última sincronización: ' + new Date().toLocaleString('es-ES');

@@ -674,6 +674,44 @@ export async function readDropboxBackup(contents) {
   return data;
 }
 
+// The cloud carries personal records, not authority to install its bank. A
+// device opened directly in Examinator may still have the R29 local journal.
+export function needsTeachingBankForDropbox(data, before) {
+  const incoming = workspaceJournal({databases:data.editor})?.[1].value;
+  const installed = workspaceJournal({databases:before})?.[1].value;
+  return incoming?.active === true && incoming.teachingBank === true &&
+    incoming.provenanceSchema === r30JournalSchema &&
+    !(installed?.active === true && installed.teachingBank === true &&
+      installed.provenanceSchema === r30JournalSchema);
+}
+
+export async function migrateTeachingBankForDropbox(data, before) {
+  if (!needsTeachingBankForDropbox(data, before)) return false;
+  const remote = validateRatifiedJournal(workspaceJournal({databases:data.editor})[1]);
+  // Use only the bundled, locally verified release. Do not copy the remote
+  // journal, tags or official rows into the local installation.
+  let installer;
+  try { installer = await import('./modulos/cuaderno-integrado/ui/ratified-install.js'); }
+  catch (error) {
+    throw Error('Esta versión de Scrinium no contiene el instalador del banco docente. Pulsa Actualizar. Tus datos se conservan.', {cause:error});
+  }
+  const release = await installer.loadRatifiedRelease();
+  const ids = new Set(release.seed.texts.filter(t=>t.bankProvenance==='selectividad').map(t=>t.id));
+  if (release.data.teachingBank !== true || release.releaseSha256 !== remote.releaseSha256 ||
+      remote.factoryPauIds.length !== ids.size || !remote.factoryPauIds.every(id=>ids.has(id)))
+    throw Error('Dropbox contiene un banco docente distinto de la versión distribuida con Scrinium. Actualiza la aplicación en ambos dispositivos. Tus datos se conservan.');
+  const {WorkspaceRepository} = await import('./modulos/cuaderno-integrado/storage/workspace-repository.js');
+  const {IndexedDbCorpusRepository} = await import('./modulos/cuaderno-integrado/storage/indexeddb-corpus-repository.js');
+  const workspace = new WorkspaceRepository();
+  const {corpus:historical} = await new IndexedDbCorpusRepository().load();
+  const journal = await installer.installRatifiedSeed(workspace, historical, release.seed, true,
+    {release, protect:protectLocal});
+  if (journal?.active !== true || journal.teachingBank !== true ||
+      journal.provenanceSchema !== r30JournalSchema || journal.releaseSha256 !== release.releaseSha256)
+    throw Error('No se pudo confirmar la migración del banco docente local. Tus datos se conservan.');
+  return true;
+}
+
 export async function previewDropboxRestore(data) {
   const local = await readSyncData();
   syncTargetRows(data, local.rows);

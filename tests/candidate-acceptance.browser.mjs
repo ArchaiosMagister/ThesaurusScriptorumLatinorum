@@ -269,7 +269,10 @@ test('Dropbox recupera datos anteriores al nuevo banco docente sin perder su dia
    const earlier=stores.meta.find(([id])=>id===key)[1].value;
    earlier.releaseSha256='a'.repeat(64);
    const corpus=stores.corpus[0][1].corpus;
-   corpus.tags=structuredClone(local.tags);
+   // Simulate a verified historical export with a different property order
+   // (the catalogue definitions and every tag ID are unchanged).
+   corpus.tags=local.tags.map(({id,label,kind,parentId})=>({parentId,kind,label,id}));
+   if(JSON.stringify(corpus.tags)===JSON.stringify(local.tags))throw Error('La prueba no reprodujo el orden histórico de las etiquetas.');
    const personal={id:'fixture.dropbox.personal',title:'Texto personal de Dropbox',latin:'Roma est.',
      source:{author:null,work:null,reference:null},tagIds:[],origin:{kind:'own'},bankProvenance:'personal',
      createdAt:'2026-11-29T00:00:00.000Z',updatedAt:'2026-11-29T00:00:00.000Z',literaryForm:'prose'};
@@ -280,6 +283,11 @@ test('Dropbox recupera datos anteriores al nuevo banco docente sin perder su dia
    const missing=structuredClone(old);
    missing.editor[name].meta=missing.editor[name].meta.filter(([id])=>id!==key);
    const planned=syncTargetRows(old,before.rows);
+   const incompatible=structuredClone(old);
+   const usedTag=incompatible.editor[name].corpus[0][1].corpus.tags.find(t=>t.id===official.tagIds[0]);
+   usedTag.label='Definición realmente distinta';
+   let differentTagRefused=false;
+   try{syncTargetRows(incompatible,before.rows)}catch(error){differentTagRefused=/etiqueta PAU incompatible|incompatible de etiqueta PAU/.test(error.message)}
    const plannedMissing=syncTargetRows(missing,before.rows);
    const identical=await syncFingerprint(planned)===await syncFingerprint(plannedMissing);
    const historicalR29=structuredClone(old);
@@ -307,12 +315,104 @@ test('Dropbox recupera datos anteriores al nuevo banco docente sin perder su dia
    const saved=after.rows[name].corpus[0][1].corpus;
    const book=saved.notebooks.find(b=>b.id==='historic.dropbox');
    const revision=saved.textRevisions.find(r=>r.id===book.retainedTexts.find(t=>t.textId===official.id).revisionId);
-   return {identical,historicCompatible,refused,unchanged,
+   return {identical,historicCompatible,refused,unchanged,differentTagRefused,
      journal:await syncFingerprint(after.rows[name].meta.find(([id])=>id===key)[1].value)===await syncFingerprint(journal),
      personal:saved.texts.find(t=>t.id===personal.id)?.latin===personal.latin,
      official:await syncFingerprint(saved.texts.find(t=>t.id===official.id))===await syncFingerprint(official),
      historical:await syncFingerprint(revision.text)===await syncFingerprint(historical),
      idempotent:await syncFingerprint(syncTargetRows(old,after.rows))===await syncFingerprint(after.rows)};
  },{root});
- expect(result).toEqual({identical:true,historicCompatible:true,refused:true,unchanged:true,journal:true,personal:true,official:true,historical:true,idempotent:true});
+ expect(result).toEqual({identical:true,historicCompatible:true,refused:true,unchanged:true,differentTagRefused:true,journal:true,personal:true,official:true,historical:true,idempotent:true});
+});
+
+
+test('Dropbox actualiza primero el dispositivo R29 histórico abierto en Examinator sin sustituir sus datos', async ({page,context})=>{
+  test.skip(!teaching,'Requiere el banco docente');
+  await context.route('**/acceptance-blank', route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'}));
+  await page.goto(root+'acceptance-blank');
+  const fixture = await page.evaluate(async ({root,modules})=>{
+    const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+    const {loadRatifiedRelease}=await import(modules+'ui/ratified-install.js');
+    const {readSyncData,syncFingerprint,needsTeachingBankForDropbox,migrateTeachingBankForDropbox}=await import(root+'backup-store.js');
+    const release=await loadRatifiedRelease();
+    const {seed}=release;
+    const degree=id=>id.startsWith('gram.ratified.grado.');
+    const tags=seed.tags.filter(t=>!degree(t.id));
+    const prior=seed.texts.slice(0,814).map(t=>({...t,tagIds:t.tagIds.filter(id=>!degree(id))}));
+    const ids=prior.map(t=>t.id);
+    const personal={id:'fixture.r29.local',title:'Mi texto personal',latin:'Roma est.',
+      source:{author:null,work:null,reference:null},tagIds:[],origin:{kind:'own'},bankProvenance:'personal',
+      createdAt:'2026-11-29T00:00:00.000Z',updatedAt:'2026-11-29T00:00:00.000Z',literaryForm:'prose'};
+    const notebooks=[{id:'historic.r29.sync',title:'Cuaderno R29',textIds:[personal.id,prior[0].id]}];
+    const repo=new WorkspaceRepository(), current=await repo.loadCorpus();
+    await repo.saveCorpus({...seed,tags,texts:[...prior,personal],notebooks},current.revision,{previous:undefined,
+      journal:{active:true,provenanceSchema:2,releaseSha256:'1957edaaf1ad18564b59d6063b7aed080030e057dbe4f7adef157b01ea408097',
+        seedIds:ids,retained:ids.length,conflicts:[],classified:[],additions:[],tags}});
+    const name='atl-v1:cuaderno-textos-latinos-workspace', key='migration-ratified-v1';
+    const before=await readSyncData();
+    const remote=structuredClone(before.data);
+    const factory=seed.texts.filter(t=>t.bankProvenance==='selectividad').map(t=>t.id);
+    remote.editor[name].meta.find(([id])=>id===key)[1].value={
+      active:true,provenanceSchema:3,teachingBank:true,releaseSha256:release.releaseSha256,
+      seedIds:factory,factoryPauIds:factory,retained:factory.length,conflicts:[],classified:[],additions:[],tags:seed.tags};
+    remote.editor[name].corpus[0][1].corpus={...seed,tags,texts:[prior[0],personal],notebooks};
+    const incompatible=structuredClone(remote);
+    incompatible.editor[name].meta.find(([id])=>id===key)[1].value.releaseSha256='f'.repeat(64);
+    if(!needsTeachingBankForDropbox(remote,before.rows))throw Error('La precondición histórica no se reconoció.');
+    let rejected=false;
+    try{await migrateTeachingBankForDropbox(incompatible,before.rows)}catch(error){rejected=/banco docente distinto/.test(error.message)}
+    if(!rejected||await syncFingerprint((await readSyncData()).rows)!==await syncFingerprint(before.rows))
+      throw Error('Se aceptó un banco ajeno o se modificó el almacenamiento antes de verificarlo.');
+    localStorage.setItem('atl-v1:dropbox:connection',JSON.stringify({id:'migration-fixture',account:'fixture-account',appKey:'fixture-app',refresh:'fixture-refresh'}));
+    localStorage.setItem('atl-v1:dropbox:auto','false');
+    return {envelope:{format:'thesaurus-dropbox-v1',data:remote,hash:await syncFingerprint(remote)},personal,notebooks,digest:release.releaseSha256};
+  },{root,modules});
+  let downloads=0,uploads=0;
+  await context.exposeBinding('migrationDropbox',(_,url)=>{
+    if(url.endsWith('/oauth2/token'))return {status:200,json:{access_token:'fixture-token',expires_in:3600}};
+    if(url.endsWith('/download')){
+      downloads++;
+      return {status:200,headers:{'Dropbox-API-Result':JSON.stringify({rev:'fixture-revision'})},json:fixture.envelope};
+    }
+    if(url.endsWith('/upload'))uploads++;
+    return {status:500,json:{}};
+  });
+  await context.addInitScript(()=>{
+    const native=window.fetch.bind(window);
+    window.fetch=async (url,options)=>{
+      if(typeof url!=='string'||!/^https:\/\/(?:api|content)\.dropboxapi\.com\//.test(url))return native(url,options);
+      const result=await window.migrationDropbox(url);
+      return new Response(JSON.stringify(result.json),{status:result.status,headers:result.headers});
+    };
+  });
+  await page.goto(root+'#examinator');
+  await expect(page.locator('#app-dropbox-sync')).toBeEnabled();
+  const schema=async()=>page.evaluate(async modules=>{
+    const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+    return (await new WorkspaceRepository().readRatifiedSeed())?.provenanceSchema;
+  },modules);
+  expect(await schema()).toBe(2);
+  await page.locator('#app-dropbox-sync').click();
+  await expect.poll(async()=>{try{return await schema()}catch{return null}},{timeout:90000}).toBe(3);
+  await expect(page.locator('#app-status')).toContainText('Banco docente actualizado. Pulsa «Sincronizar ahora» de nuevo.',{timeout:30000});
+  expect(downloads).toBe(1);
+  expect(uploads).toBe(0);
+  const result=await page.evaluate(async ({root,modules,fixture})=>{
+    const {WorkspaceRepository}=await import(modules+'storage/workspace-repository.js');
+    const {readSyncData,syncTargetRows,needsTeachingBankForDropbox,syncFingerprint}=await import(root+'backup-store.js');
+    const {listRecoveryCopies}=await import(root+'recovery-history.js');
+    const repo=new WorkspaceRepository(), journal=await repo.readRatifiedSeed();
+    const {corpus}=await repo.loadCorpus();
+    const before=await readSyncData();
+    const planned=syncTargetRows(fixture.envelope.data,before.rows);
+    const name='atl-v1:cuaderno-textos-latinos-workspace';
+    return {journal:{active:journal.active,teachingBank:journal.teachingBank,digest:journal.releaseSha256},
+      count:corpus.texts.length,personal:corpus.texts.find(t=>t.id===fixture.personal.id),notebooks:corpus.notebooks,
+      canRestore:planned[name].corpus[0][1].corpus.texts.some(t=>t.id===fixture.personal.id),
+      noSecondMigration:!needsTeachingBankForDropbox(fixture.envelope.data,before.rows),
+      protected:(await listRecoveryCopies()).some(copy=>copy.reason==='Antes de actualizar el banco ratificado'),
+      unchanged:await syncFingerprint((await readSyncData()).rows)===await syncFingerprint(before.rows)};
+  },{root,modules,fixture});
+  expect(result).toEqual({journal:{active:true,teachingBank:true,digest:fixture.digest},count:expected+1,
+    personal:fixture.personal,notebooks:fixture.notebooks,canRestore:true,noSecondMigration:true,protected:true,unchanged:true});
 });
