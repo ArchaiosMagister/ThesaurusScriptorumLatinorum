@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {makeRecognizer,tokenize,isWordGap} from '../../scripts/scrinium-lexico/recognizer.mjs';
 import {createSelectionSession} from '../../scripts/scrinium-lexico/selection.mjs';
-import {indexGaffiot,inspectGaffiot,createGaffiotLookup,createContextualGaffiot} from '../../scripts/scrinium-lexico/gaffiot.mjs';
+import {indexGaffiot,inspectGaffiot,createGaffiotLookup,createContextualGaffiot,downloadOriginalGaffiot,originalGaffiot} from '../../scripts/scrinium-lexico/gaffiot.mjs';
 import {createDictionaryStore} from '../../scripts/scrinium-lexico/gaffiot-store.mjs';
 import {createLexicalDocument,projectVocabularyGroups} from '../../scripts/scrinium-lexico/integration.mjs';
 const json=name=>JSON.parse(readFileSync(new URL('../../scripts/scrinium-lexico/'+name,import.meta.url),'utf8'));
@@ -130,4 +130,30 @@ test('Cola de auditoría deduplica solo textos exactos, conserva fichas y huella
  assert.equal(report.cards,3);assert.equal(report.uniqueExactTexts,2);assert.equal(report.duplicateCards,1);assert.equal(report.counts.automatic,2);assert.equal(report.weightedCounts.automatic,3);assert.equal(report.review.length,2);assert.ok(report.review.every(r=>r.decision==='pending'));assert.deepEqual(report.review.find(r=>r.cardIds.length===2).cardIds,['a','b']);assert.equal(report.certified,false);assert.equal(report.textCoverage.length,2);assert.ok(report.textCoverage.every(x=>x.candidateCount===1));assert.equal(report.fingerprints.bank,createHash('sha256').update(raw).digest('hex'));assert.equal(readFileSync(path,'utf8'),raw);assert.equal(run().stdout,result.stdout);
  writeFileSync(path,JSON.stringify({annotations:[{id:'missing',PAU:true}],bank:{payload:{corpus:{texts}}}}));assert.notEqual(run().status,0);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Descarga voluntaria: edición fijada, bytes originales y huella de blob verificada', async () => {
+ const bytes=Buffer.from(JSON.stringify(fixture),'utf8');
+ const blobSha=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+ const source={url:'https://example.invalid/gaffiot.json',bytes:bytes.length,blobSha};
+ let requests=0;
+ const fetcher=async (url,options)=>{
+   requests++;assert.equal(url,source.url);assert.equal(options.credentials,'omit');
+   assert.equal(options.cache,'no-store');assert.equal(options.mode,'cors');
+   return new Response(bytes);
+ };
+ await assert.rejects(downloadOriginalGaffiot({fetcher,source}),/expresa/);
+ assert.equal(requests,0);
+ const file=await downloadOriginalGaffiot({requested:true,fetcher,source});
+ assert.deepEqual(Buffer.from(await file.arrayBuffer()),bytes);
+ assert.equal(requests,1);
+ const audited=json('gaffiot-observations-v05.json');
+ assert.equal(originalGaffiot.blobSha,audited.blobSha);
+ assert.equal(originalGaffiot.bytes,26712708);
+ assert.match(originalGaffiot.url,/\/f88dc7480d44e6f3713e46770ef2c473fee77694\/gaffiot\.json$/);
+ await assert.rejects(downloadOriginalGaffiot({requested:true,source,fetcher:async()=>new Response('error',{status:503})}),/Importar JSON/);
+ await assert.rejects(downloadOriginalGaffiot({requested:true,source,fetcher:async()=>{throw Error('offline');}}),/Importar JSON/);
+ await assert.rejects(downloadOriginalGaffiot({requested:true,source,fetcher:async()=>new Response(bytes.subarray(0,-1))}),/incompleta/);
+ const corrupted=Buffer.from(bytes);corrupted[0]^=1;
+ await assert.rejects(downloadOriginalGaffiot({requested:true,source,fetcher:async()=>new Response(corrupted)}),/huella/);
 });
