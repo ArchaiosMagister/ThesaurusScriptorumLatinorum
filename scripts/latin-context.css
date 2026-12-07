@@ -89,8 +89,238 @@
   width: 100%;
 }
 
-.scrinium-lexical-extension { padding: .5rem .75rem; overflow-wrap: anywhere; }
-.scrinium-lexical-extension details { margin-block: .4rem; }
-.scrinium-lexical-extension input { max-width: 100%; }
-.scrinium-lexical-extension .scrinium-lexical-action { margin: .2rem .3rem .2rem 0; }
-.scrinium-lexical-match { margin-block: .35rem; }
+
+/* One screen-only reading card for both hosts. Respect the application theme
+   and its already bundled Gentium Book Plus fonts; never style the printable sheet. */
+@media screen {
+  html:root :is(.edition-lexical-card, .ex-latin-card) {
+    box-sizing: border-box;
+    background: var(--panel, var(--surface, Canvas));
+    color: var(--ink, CanvasText);
+    border: 1px solid var(--rule, var(--edge, GrayText));
+    border-radius: var(--atl-dialog-radius, 14px);
+    box-shadow: var(--atl-dialog-shadow, 0 16px 48px rgb(0 0 0 / 24%));
+    font: 16px/1.48 var(--atl-display-font, Georgia, serif);
+    max-height: min(70vh, 560px);
+    max-height: min(70dvh, 560px);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+    text-align: start;
+  }
+  html:root :is(.edition-lexical-card-head, .ex-latin-card-head) {
+    padding: .6rem .8rem;
+    background: var(--panel, var(--surface, Canvas));
+    color: var(--ink, CanvasText);
+    border-color: var(--rule, var(--edge, GrayText));
+    border-top: 3px solid var(--accent);
+    gap: .65rem;
+    z-index: 2;
+  }
+  :is(.edition-lexical-card-head, .ex-latin-card-head) strong {
+    min-width: 0;
+    font: italic 700 1.4rem/1.2 var(--atl-display-font, Georgia, serif);
+    color: var(--accent);
+  }
+  html:root :is(.edition-lexical-close, .ex-latin-close) {
+    flex: none;
+    color: var(--ink, CanvasText);
+    background: transparent;
+    border: 1px solid var(--rule, var(--edge, GrayText));
+    border-radius: var(--atl-control-radius, 8px);
+    min-width: 36px;
+    min-height: 36px;
+    font: 1.4rem/1 var(--atl-ui-font, system-ui, sans-serif);
+  }
+  html:root :is(.edition-lexical-close, .ex-latin-close):hover {
+    background: var(--paper-2, var(--surface, Canvas));
+  }
+  :is(.edition-lexical-card, .ex-latin-card)
+  :is(button, input, select, summary, a):focus-visible {
+    outline: var(--atl-focus, 2px solid currentColor);
+    outline-offset: 2px;
+  }
+  :is(.edition-lexical-card-body, .ex-latin-card-body) { padding: .25rem .8rem .7rem; }
+  .scrinium-consultation-title {
+    margin: 0;
+    color: var(--ink-2, var(--subtle, CanvasText));
+    font: 700 .76rem/1.35 var(--atl-ui-font, system-ui, sans-serif);
+    letter-spacing: .075em;
+    text-transform: uppercase;
+  }
+  .scrinium-collatinus-title { padding: .65rem .8rem .1rem; }
+  html:root :is(.edition-lexical-lemma, .ex-latin-lemma) {
+    border-color: var(--rule, var(--edge, GrayText));
+    padding-block: .6rem;
+  }
+  html:root .edition-lexical-lemma + .edition-lexical-lemma {
+    border-color: var(--rule, var(--edge, GrayText));
+  }
+  html:root :is(.edition-lexical-lemma-name, .ex-latin-lemma-title strong) {
+    color: var(--accent);
+    font: italic 700 1.15rem/1.28 var(--atl-display-font, Georgia, serif);
+  }
+  html:root :is(.edition-lexical-indication, .ex-latin-indication) {
+    color: var(--ink-2, var(--subtle, CanvasText));
+    font: 400 .86rem/1.35 var(--atl-display-font, Georgia, serif);
+  }
+  :is(.edition-lexical-gloss, .ex-latin-translation) { font: inherit; margin: .2rem 0 .45rem; }
+  html:root :is(.edition-lexical-analyses, .ex-latin-morphs) {
+    display: grid;
+    gap: .2rem;
+    margin: .3rem 0 0;
+    padding: 0;
+    list-style: none;
+    font: 400 .94rem/1.35 var(--atl-display-font, Georgia, serif);
+  }
+  html:root :is(.edition-lexical-analyses, .ex-latin-morphs) li {
+    padding: .3rem .5rem;
+    margin: 0;
+    border-radius: 6px;
+    background: var(--paper, var(--surface, Canvas));
+    color: var(--ink, CanvasText);
+  }
+  html:root .edition-lexical-analyses .edition-lexical-preferred,
+  html:root .ex-latin-morphs .ex-latin-selected {
+    color: var(--ink, CanvasText);
+    background: var(--accent-soft, var(--paper-2, Canvas));
+    border-inline-start: 3px solid var(--accent);
+  }
+  html:root .ex-latin-chosen {
+    background: var(--paper, var(--surface, Canvas));
+    border-radius: 8px;
+    padding: .6rem;
+    margin-inline: 0;
+  }
+  html:root :is(.edition-lexical-preferred-label, .ex-latin-preferred) {
+    color: var(--accent);
+    font: 650 .77rem/1.4 var(--atl-ui-font, system-ui, sans-serif);
+  }
+  html:root :is(.edition-lexical-more, .edition-lexical-caveat, .edition-lexical-empty,
+    .ex-latin-extra, .ex-latin-caveat, .ex-latin-empty) {
+    color: var(--ink-2, var(--subtle, CanvasText));
+    font: 400 .8rem/1.4 var(--atl-ui-font, system-ui, sans-serif);
+  }
+
+  .scrinium-lexical-extension {
+    padding: .7rem .8rem .8rem;
+    border-top: 1px solid var(--rule, var(--edge, GrayText));
+    overflow-wrap: anywhere;
+  }
+  .scrinium-lexical-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .scrinium-lexical-status {
+    color: var(--ink-2, var(--subtle, CanvasText));
+    font: .85rem/1.4 var(--atl-ui-font, system-ui, sans-serif);
+    margin: .35rem 0;
+  }
+  :is(.scrinium-lexical-status, .scrinium-gaffiot-results, .scrinium-lexical-matches):empty {
+    display: none;
+  }
+  .scrinium-lexical-extension .scrinium-lexical-action,
+  :is(.edition-lexical-card, .ex-latin-card) :is(.edition-lexical-underline, .edition-lexical-choice + button) {
+    white-space: normal;
+    min-height: 36px;
+    max-width: 100%;
+    margin: .2rem .25rem .2rem 0;
+    padding: .4rem .65rem;
+    border: 1px solid var(--rule, var(--edge, GrayText));
+    border-radius: var(--atl-control-radius, 8px);
+    background: var(--paper, var(--surface, Canvas));
+    color: var(--ink, CanvasText);
+    font: 600 .84rem/1.35 var(--atl-ui-font, system-ui, sans-serif);
+  }
+  .scrinium-lexical-actions .scrinium-lexical-action {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .scrinium-lexical-extension .scrinium-lexical-action:not(:disabled):hover {
+    background: var(--paper-2, var(--surface, Canvas));
+  }
+  .scrinium-lexical-extension .scrinium-lexical-action:disabled { opacity: .55; cursor: default; }
+  .scrinium-lexical-extension input,
+  :is(.edition-lexical-card, .ex-latin-card) select {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--ink, CanvasText);
+    background: var(--control, var(--paper, Canvas));
+    border: 1px solid var(--rule, var(--edge, GrayText));
+    border-radius: var(--atl-control-radius, 8px);
+    font: inherit;
+    padding: .35rem .45rem;
+  }
+  .scrinium-lexical-match { margin-block: .4rem; }
+  .scrinium-lexical-match input:not([type="file"]) { display: block; width: 100%; margin: .3rem 0; }
+  .scrinium-gaffiot-results { margin-top: .65rem; }
+  .scrinium-gaffiot-section { margin: .6rem 0; min-width: 0; }
+  .scrinium-gaffiot-surface {
+    margin: .1rem 0 .35rem;
+    color: var(--ink-2, var(--subtle, CanvasText));
+    font: italic 600 1rem/1.3 var(--atl-display-font, Georgia, serif);
+  }
+  .scrinium-gaffiot-entry {
+    padding: .65rem .7rem;
+    background: var(--paper, var(--surface, Canvas));
+    border: 1px solid var(--rule, var(--edge, GrayText));
+    border-radius: var(--atl-panel-radius, 10px);
+    margin-bottom: .45rem;
+    min-width: 0;
+  }
+  .scrinium-gaffiot-headword {
+    margin: 0 0 .3rem;
+    color: var(--accent);
+    font: italic 700 1.18rem/1.25 var(--atl-display-font, Georgia, serif);
+  }
+  .scrinium-gaffiot-definition { font: inherit; white-space: normal; }
+  .scrinium-gaffiot-definition [lang="la"] { font-style: italic; }
+  .scrinium-gaffiot-definition [lang="el"] { font-style: normal; }
+  .scrinium-gaffiot-definition :is(.scrinium-gaffiot-rub, .scrinium-gaffiot-pp, .scrinium-gaffiot-qq) {
+    color: var(--accent);
+    font-weight: 700;
+    margin-inline-end: .12em;
+  }
+  .scrinium-gaffiot-definition :is(.scrinium-gaffiot-aut, .scrinium-gaffiot-autz, .scrinium-gaffiot-autp,
+    .scrinium-gaffiot-pca, .scrinium-gaffiot-pc) { font-variant-caps: small-caps; font-weight: 600; }
+  .scrinium-gaffiot-definition :is(.scrinium-gaffiot-gen, .scrinium-gaffiot-refch, .scrinium-gaffiot-refchp,
+    .scrinium-gaffiot-comm, .scrinium-gaffiot-marker, .scrinium-gaffiot-separator) {
+    color: var(--ink-2, var(--subtle, CanvasText));
+  }
+  .scrinium-gaffiot-gen { font-style: normal; }
+  .scrinium-gaffiot-comm { font-size: .9em; }
+  .scrinium-gaffiot-definition sup { line-height: 0; }
+  .scrinium-gaffiot-attribution, .scrinium-gaffiot-note {
+    margin: .4rem 0;
+    color: var(--ink-2, var(--subtle, CanvasText));
+    font: 400 .75rem/1.45 var(--atl-ui-font, system-ui, sans-serif);
+  }
+  .scrinium-gaffiot-attribution a { color: var(--accent); text-decoration: underline; }
+  .scrinium-gaffiot-settings {
+    margin-top: .65rem;
+    border-top: 1px solid var(--rule, var(--edge, GrayText));
+    padding-top: .55rem;
+  }
+  .scrinium-gaffiot-settings summary {
+    cursor: pointer;
+    color: var(--ink-2, var(--subtle, CanvasText));
+    font: 600 .83rem/1.4 var(--atl-ui-font, system-ui, sans-serif);
+  }
+  .scrinium-gaffiot-settings > p:not(.scrinium-gaffiot-attribution) {
+    font: 400 .83rem/1.4 var(--atl-ui-font, system-ui, sans-serif);
+    margin: .5rem 0;
+  }
+  .scrinium-gaffiot-settings input[type="file"] { display: block; width: 100%; }
+  @media (max-width: 600px) {
+    html:root :is(.edition-lexical-card, .ex-latin-card) {
+      max-height: 60vh;
+      max-height: 60dvh;
+    }
+    :is(.edition-lexical-card, .ex-latin-card) :is(input, select) { font-size: 16px; }
+  }
+  @media (pointer: coarse) {
+    :is(.edition-lexical-card, .ex-latin-card) :is(button, summary) { min-height: 44px; touch-action: manipulation; }
+    html:root :is(.edition-lexical-close, .ex-latin-close) { min-width: 44px; min-height: 44px; }
+  }
+}
+@media print {
+  .edition-lexical-card, .ex-latin-card, .scrinium-lexical-extension { display: none !important; }
+}
