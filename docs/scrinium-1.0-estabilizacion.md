@@ -94,6 +94,10 @@ El trabajo de GitHub Actions 47870554495 falló en los tres perfiles de WebKit a
 
 La PR acumulativa #92 reúne las fases #87–#91 contra `main` sin publicaciones intermedias. Las PR originales se conservan para trazabilidad. No se declara certificada la candidata corregida hasta comprobar los workflows de su HEAD exacto.
 
+### Correcciones de la validación acumulativa
+
+Los workflows 47915397347 y 47915345000 no reprodujeron el fallo contextual de la ficha recién reclasificada, pero detectaron una altura excesiva de la cabecera en los tres perfiles. El workflow integrado 47915397934 detectó una sustitución intermitente de la tarjeta al marcar un favorito. Se ajustan los controles de cabecera para mantener las etiquetas completas y dos líneas compactas en anchuras estrechas (el icono decorativo de Dropbox se oculta solo donde no cabe); la prueba de geometría mide tanto el estado inicial como el estado con la revisión de la PWA visible y mantiene los límites anteriores. El refresco de análisis omite cambios sin efecto visible, compara también eliminaciones de etiquetas y aplaza reconstrucciones mientras haya una interacción o ficha modal abierta. No se altera el banco, el guardado ni el alcance de las comprobaciones. Pendiente de la nueva ejecución.
+
 ### Comprobaciones externas pendientes
 
 | Entorno | Comprobaciones |

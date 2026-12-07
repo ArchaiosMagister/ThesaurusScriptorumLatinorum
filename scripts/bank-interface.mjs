@@ -6,7 +6,8 @@ export function guardBankRefresh(source) {
   const replace = (before, after) => {
     source = requiredPatch(source, before, () => after, 'Protección de interacción del banco');
   };
-  replace('    const refreshResults = () => {', `    let refreshAfterActions = false;
+  replace('    const refreshResults = () => {', `    const analysisPresentation = result => JSON.stringify([result?.automatic ?? [], result?.pending ?? []]);
+    let refreshAfterActions = false;
     bank.addEventListener('toggle', event => {
         if (!refreshAfterActions || !event.target.matches('.atl-actions') || bank.querySelector('.atl-actions[open]')) return;
         refreshAfterActions = false;
@@ -17,8 +18,16 @@ export function guardBankRefresh(source) {
                 refreshAfterActions = true;
                 return;
             }
-            if (interactionPending()) { refreshResults(); return; }`);
-  replace('        if (interactionPending()) refreshResults(); else populate();', '        refreshResults();');
+            if (interactionPending()) { refreshResults(); return; }
+            if (document.querySelector('.modal-bg')) { refreshResults(); return; }`);
+  // Only actual changes in visible analysis justify rebuilding cards. The
+  // current flag affects analysis scheduling, not labels, filters or difficulty.
+  replace('        analysisIndex.clear();', '        const previousAnalysis = new Map(analysisIndex);\\n        analysisIndex.clear();');
+  replace('        if (interactionPending()) refreshResults(); else populate();', `        const changed = [...new Set([...previousAnalysis.keys(), ...analysisIndex.keys()])].some(id =>
+            analysisPresentation(previousAnalysis.get(id)) !== analysisPresentation(analysisIndex.get(id)));
+        if (changed) refreshResults();`);
+  replace('            if (JSON.stringify(previous) !== JSON.stringify(next) && (previous || next.automatic.length || next.pending.length))',
+    '            if (analysisPresentation(previous) !== analysisPresentation(next))');
   replace('    refreshBankUses = () => { if (bank.isConnected && bankState.usage) populate(); };',
     '    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };');
   return source;

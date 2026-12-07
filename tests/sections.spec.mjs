@@ -8,19 +8,31 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
   await page.goto(path);
   for (const [width, actionColumns] of [[360, 3], [820, 7], [1440, 7]]) {
     await page.setViewportSize({ width, height: 900 });
-    const layout = await page.locator('header').evaluate(header => {
+    const layouts = await page.locator('header').evaluate(header => {
       const measure = selector => [...header.querySelectorAll(selector)].map(control => {
         const { left, right, top, width, height } = control.getBoundingClientRect();
-        return { left, right, top, width, height };
+        return { id: control.id || control.className, left, right, top, width, height };
       });
-      return {
+      const version = header.querySelector('#app-version');
+      const previous = { text: version.textContent, hidden: version.hidden };
+      const measureLayout = () => ({
         top: header.getBoundingClientRect().top,
         safeTop: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-safe-top')),
         touch: matchMedia('(pointer: coarse)').matches,
         tabs: measure('nav button'),
         actions: measure('.app-actions > :is(button, label)'),
-      };
+      });
+      const before = measureLayout();
+      // The service worker may announce its revision at any point in startup.
+      // Measure the exact same layout with the revision present, deterministically.
+      version.textContent = 'Versión ffffffff00';
+      version.hidden = false;
+      const withRevision = measureLayout();
+      version.textContent = previous.text;
+      version.hidden = previous.hidden;
+      return [before, withRevision];
     });
+    for (const [state, layout] of layouts.entries()) {
     expect(layout.top).toBe(layout.safeTop);
     expect(new Set(layout.tabs.map(tab => tab.top)).size).toBe(1);
     for (const [index, tab] of layout.tabs.slice(1).entries()) {
@@ -30,11 +42,12 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
     for (const group of [layout.tabs, layout.actions]) {
       for (const control of group) {
         expect(control.height).toBeGreaterThanOrEqual(layout.touch ? 44 : 34);
-        expect(control.height).toBeLessThanOrEqual(layout.touch ? 48 : 43);
+        expect(control.height, control.id + ' · ' + width + ' px · revisión ' + state).toBeLessThanOrEqual(layout.touch ? 48 : 43);
         expect(control.left).toBeGreaterThanOrEqual(0);
         expect(control.right).toBeLessThanOrEqual(width);
         expect(Math.abs(control.width - group[0].width)).toBeLessThan(1);
       }
+    }
     }
   }
   const tabs = page.getByRole('tablist').getByRole('tab');

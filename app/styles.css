@@ -66,7 +66,8 @@ nav button, .app-actions button {
   appearance: none;
   border: 1px solid var(--rule);
   border-radius: var(--atl-control-radius);
-  padding: .25rem .5rem;
+  padding: .2rem .25rem;
+  min-inline-size: 0;
   min-height: 34px;
   background: var(--panel);
   color: var(--accent);
@@ -165,8 +166,9 @@ main {
   background: var(--paper);
 }
 iframe { display: block; width: 100%; height: 100%; border: 0; }
-#app-update { display: grid; align-content: center; justify-items: center; gap: .1rem; }
-#app-version:not([hidden]) { display: block; font-size: .625rem; line-height: 1.15; white-space: nowrap; }
+/* Reserve only two compact lines for the update action and its revision. */
+#app-update { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .1rem; white-space: nowrap; }
+#app-version:not([hidden]) { display: block; max-inline-size: 100%; font-size: .625rem; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #panel-cuaderno { position: relative; }
 #app-bank-status:not([hidden]) {
   position: absolute;
@@ -313,6 +315,14 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 }
 .app-actions .dropbox-primary:hover:not(:disabled) { background: #004ed0; }
 .app-actions .dropbox-primary svg { flex: none; }
+.app-actions > button.dropbox-primary { padding-block: .2rem; }
+.app-actions .dropbox-primary span { min-inline-size: 0; overflow-wrap: normal; }
+/* At the narrowest three- and seven-column layouts, keep the full action
+   labels instead of making the Dropbox icon force a third line of text. */
+@media (max-width: 430px), (min-width: 760px) and (max-width: 960px) {
+  .app-actions > button { font-size: .75rem; }
+  .app-actions .dropbox-primary svg { display: none; }
+}
 @media (min-width: 340px) and (max-width: 759px) {
   #app-dropbox-sync { grid-column: 2; }
 }

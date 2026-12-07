@@ -301,6 +301,7 @@ if (location.hostname === '127.0.0.1' && location.pathname.startsWith('/Thesauru
     if (!revision || controller !== navigator.serviceWorker?.controller) return;
     const version = document.getElementById('app-version');
     version.textContent = 'Versión ' + revision.slice(0, 10);
+    version.title = 'Versión ' + revision;
     version.hidden = false;
     if (!showUpdateResult) return;
     showUpdateResult = false;
