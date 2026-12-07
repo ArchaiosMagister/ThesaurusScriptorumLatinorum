@@ -180,14 +180,16 @@ export function createContextualGaffiot(lookup,{resolve}={}){
 // The original JSON, search keys and worker replies remain byte-for-byte unchanged.
 const gaffiotPresentation = Object.freeze({
   lat: ['i','la'], latv: ['i','la'], latc: ['i','la'], latpf: ['i','la'],
-  latdim: ['i','la'], cl: ['i','la'], des: ['i','la'], desv: ['i','la'],
+  latdim: ['i','la'], latp: ['i','la'], latpl: ['i','la'], freq: ['i','la'],
+  cl: ['i','la'], des: ['i','la'], desv: ['i','la'],
   el: ['i','la'], es: ['strong','la'], etyml: ['i','la'],
   grec: ['span','el'], etymgr: ['span',''], gen: ['span',''],
   aut: ['span',''], autz: ['span',''], autp: ['span',''],
   pca: ['span',''], pc: ['span',''], oeuv: ['i',''], refch: ['span',''],
   refchp: ['span',''], comm: ['span',''],
   ital: ['i',''], gras: ['strong',''], up: ['sup',''],
-  rub: ['strong',''], pp: ['strong',''], qq: ['strong','']
+  rub: ['strong',''], pp: ['strong',''], qq: ['strong',''], kkz: ['strong',''],
+  romain: ['span',''], S: ['span','']
 });
 
 /** Read balanced arguments, including nested commands. Unrecognized bare
@@ -254,6 +256,10 @@ export function parseGaffiotMarkup(value) {
           // Original editorial marker; retain the F without a TeX backslash.
           flush();
           tokens.push({ type: 'marker', value: 'F' });
+        } else if (name === 'S') {
+          plain += '§';
+        } else if (['endtriplecolumns','vfill','eject','begintriplecolumns','douzerm'].includes(name)) {
+          // Page layout and font-size switches have no textual content.
         } else if (name === 'quad' || name === 'qquad') {
           plain += '\u00a0';
         } else {
@@ -327,11 +333,12 @@ export function appendGaffiotMarkup(parent, value) {
       } else {
         const known = Object.hasOwn(gaffiotPresentation, token.name);
         const [tag, lang] = known ? gaffiotPresentation[token.name] : ['span',''];
-        if (['rub','pp','qq'].includes(token.name)) line(container);
+        if (['rub','pp','qq','kkz'].includes(token.name)) line(container);
         const node = doc.createElement(tag);
         node.className = known ? 'scrinium-gaffiot-' + token.name : 'scrinium-gaffiot-editorial';
         if (lang) node.lang = lang;
         if (!known) node.title = 'Marca editorial: \\' + token.name;
+        if (token.name === 'S') node.append(doc.createTextNode('§'));
         append(node, token.children);
         container.append(node);
       }
