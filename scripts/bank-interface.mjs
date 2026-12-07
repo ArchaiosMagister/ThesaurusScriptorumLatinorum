@@ -22,7 +22,8 @@ export function guardBankRefresh(source) {
             if (document.querySelector('.modal-bg')) { refreshResults(); return; }`);
   // Only actual changes in visible analysis justify rebuilding cards. The
   // current flag affects analysis scheduling, not labels, filters or difficulty.
-  replace('        analysisIndex.clear();', '        const previousAnalysis = new Map(analysisIndex);\\n        analysisIndex.clear();');
+  replace('        analysisIndex.clear();', `        const previousAnalysis = new Map(analysisIndex);
+        analysisIndex.clear();`);
   replace('        if (interactionPending()) refreshResults(); else populate();', `        const changed = [...new Set([...previousAnalysis.keys(), ...analysisIndex.keys()])].some(id =>
             analysisPresentation(previousAnalysis.get(id)) !== analysisPresentation(analysisIndex.get(id)));
         if (changed) refreshResults();`);

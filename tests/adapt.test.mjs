@@ -152,7 +152,7 @@ test('la protección de los clics del banco conserva los anclajes reales de la i
   assert.match(guarded, /let refreshAfterActions = false;/);
   assert.match(guarded, /bank\.querySelector\('\.atl-actions\[open\]'\)/);
   assert.doesNotMatch(guarded, /if \(interactionPending\(\)\) refreshResults\(\); else populate\(\);/);
-  assert.match(guarded, /previousAnalysis = new Map\(analysisIndex\)/);
+  assert.match(guarded, /previousAnalysis = new Map\(analysisIndex\);\n        analysisIndex.clear\(\);/);
   assert.match(guarded, /if \(changed\) refreshResults\(\);/);
   assert.match(guarded, /analysisPresentation\(previous\) !== analysisPresentation\(next\)/);
   assert.match(guarded, /document\.querySelector\('\.modal-bg'\)/);
