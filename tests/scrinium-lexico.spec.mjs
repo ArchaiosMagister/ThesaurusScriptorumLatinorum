@@ -64,6 +64,20 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   await page.reload();
   await openContext(frame, field, 'posterō', 'Consultar Gaffiot');
   await expect(card.locator('.scrinium-lexical-status')).toHaveText('Importe primero el Gaffiot original.');
+  // No network access before an explicit download, and manual import stays
+  // available when the original publisher cannot be reached.
+  const sourceUrl = 'https://raw.githubusercontent.com/Gaffiot/digital-gaffiot-json/**';
+  let downloadRequests = 0;
+  await page.route(sourceUrl, async route => { downloadRequests++; await route.abort('failed'); });
+  const download = card.getByRole('button', { name: 'Descargar e instalar Gaffiot' });
+  await expect(download).toBeVisible();
+  expect(downloadRequests).toBe(0);
+  await download.click();
+  await expect(card.locator('.scrinium-lexical-status')).toContainText('No se pudo descargar Gaffiot');
+  expect(downloadRequests).toBe(1);
+  await expect(download).toBeEnabled();
+  await expect(card.getByRole('button', { name: 'Importar JSON' })).toBeEnabled();
+  await page.unroute(sourceUrl);
   const source = [{ id: 1, latin_raw: '1 posterus', latin: 'posterus', french: 'suivant' },
     { id: 2, latin_raw: '2 posterus', latin: 'posterus', french: 'qui vient après' }];
   await card.getByLabel('JSON original de Gaffiot').setInputFiles({
