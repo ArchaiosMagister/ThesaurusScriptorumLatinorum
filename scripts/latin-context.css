@@ -285,7 +285,11 @@
     .scrinium-gaffiot-comm, .scrinium-gaffiot-marker, .scrinium-gaffiot-separator) {
     color: var(--ink-2, var(--subtle, CanvasText));
   }
-  .scrinium-gaffiot-gen { font-style: normal; }
+  .scrinium-gaffiot-definition :is(.scrinium-gaffiot-gen, .scrinium-gaffiot-romain,
+    .scrinium-gaffiot-refch, .scrinium-gaffiot-refchp, .scrinium-gaffiot-aut,
+    .scrinium-gaffiot-autz, .scrinium-gaffiot-autp, .scrinium-gaffiot-pca, .scrinium-gaffiot-pc) {
+    font-style: normal;
+  }
   .scrinium-gaffiot-comm { font-size: .9em; }
   .scrinium-gaffiot-definition sup { line-height: 0; }
   .scrinium-gaffiot-attribution, .scrinium-gaffiot-note {
