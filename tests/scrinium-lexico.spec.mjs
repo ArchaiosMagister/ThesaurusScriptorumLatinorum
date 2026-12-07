@@ -117,7 +117,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   await expect(card.locator('.scrinium-gaffiot-definition strong')).toHaveText('suivant');
   await expect(card.locator('.scrinium-gaffiot-definition i[lang="la"]')).toHaveText('posterus');
   await expect(card.locator('.scrinium-gaffiot-refch')).toHaveText('1');
-  await expect(card.locator('.scrinium-gaffiot-definition')).toHaveCSS('font-family', /Gentium Book Plus/);
+  await expect(card.locator('.scrinium-gaffiot-definition').first()).toHaveCSS('font-family', /Gentium Book Plus/);
   const oled = await card.evaluate(element => {
     const html = element.ownerDocument.documentElement;
     const original = html.getAttribute('data-theme');
