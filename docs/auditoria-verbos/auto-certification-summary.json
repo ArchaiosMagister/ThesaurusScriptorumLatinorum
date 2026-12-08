@@ -1,0 +1,282 @@
+{
+  "status": "rule-certified-audit-only",
+  "rule_version": 1,
+  "lexical_identities": 9673,
+  "manual_preserved": 579,
+  "new_auto": 1886,
+  "pending": 7208,
+  "rules": {
+    "all-four": 1193,
+    "gaffiot-collatinus-prinparlat": 688,
+    "gaffiot-collatinus-ls": 5
+  },
+  "pending_reasons": {
+    "screening-review": 2445,
+    "identity-or-restricted": 553,
+    "screening-infinitive-only-candidate": 3350,
+    "no-independent-complete-corroboration": 201,
+    "screening-partial-gaffiot-candidate": 517,
+    "perfect-quantity-or-expansion": 14,
+    "special-model": 108,
+    "screening-gaffiot-preferred-candidate": 9,
+    "supine-quantity-or-expansion": 3,
+    "motor-form-not-unique": 7,
+    "source-disagreement": 1
+  },
+  "holdout": {
+    "eligible": 403,
+    "same_plain": 403,
+    "same_quantified": 403,
+    "differences": []
+  },
+  "pau": {
+    "identities": 1632,
+    "manual_identities": 570,
+    "auto_identities": 466,
+    "unique_total": 7382,
+    "unique_manual": 6337,
+    "unique_auto": 348
+  },
+  "top_pending": [
+    {
+      "key": "coepio",
+      "reason": "screening-review",
+      "unique": 66,
+      "possible": 67
+    },
+    {
+      "key": "aio",
+      "reason": "special-model",
+      "unique": 10,
+      "possible": 10
+    },
+    {
+      "key": "sequo",
+      "reason": "screening-infinitive-only-candidate",
+      "unique": 9,
+      "possible": 9
+    },
+    {
+      "key": "adsum",
+      "reason": "special-model",
+      "unique": 8,
+      "possible": 11
+    },
+    {
+      "key": "appropinquo",
+      "reason": "screening-review",
+      "unique": 8,
+      "possible": 8
+    },
+    {
+      "key": "persuadeo",
+      "reason": "motor-form-not-unique",
+      "unique": 7,
+      "possible": 7
+    },
+    {
+      "key": "proicio",
+      "reason": "screening-review",
+      "unique": 7,
+      "possible": 7
+    },
+    {
+      "key": "tumeo",
+      "reason": "screening-infinitive-only-candidate",
+      "unique": 7,
+      "possible": 7
+    },
+    {
+      "key": "aspicio",
+      "reason": "screening-review",
+      "unique": 6,
+      "possible": 9
+    },
+    {
+      "key": "deicio",
+      "reason": "screening-review",
+      "unique": 6,
+      "possible": 8
+    },
+    {
+      "key": "includo",
+      "reason": "supine-quantity-or-expansion",
+      "unique": 6,
+      "possible": 6
+    },
+    {
+      "key": "adpeto",
+      "reason": "screening-review",
+      "unique": 5,
+      "possible": 7
+    },
+    {
+      "key": "cogito",
+      "reason": "identity-or-restricted",
+      "unique": 5,
+      "possible": 6
+    },
+    {
+      "key": "adsequor",
+      "reason": "screening-review",
+      "unique": 5,
+      "possible": 5
+    },
+    {
+      "key": "adtingo",
+      "reason": "screening-review",
+      "unique": 5,
+      "possible": 5
+    },
+    {
+      "key": "existimo",
+      "reason": "screening-review",
+      "unique": 5,
+      "possible": 5
+    },
+    {
+      "key": "obeo",
+      "reason": "special-model",
+      "unique": 5,
+      "possible": 5
+    },
+    {
+      "key": "studeo",
+      "reason": "screening-partial-gaffiot-candidate",
+      "unique": 5,
+      "possible": 5
+    },
+    {
+      "key": "tingo",
+      "reason": "screening-review",
+      "unique": 5,
+      "possible": 5
+    },
+    {
+      "key": "conicio",
+      "reason": "screening-infinitive-only-candidate",
+      "unique": 4,
+      "possible": 17
+    },
+    {
+      "key": "abicio",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 11
+    },
+    {
+      "key": "claudo",
+      "reason": "identity-or-restricted",
+      "unique": 4,
+      "possible": 11
+    },
+    {
+      "key": "subicio",
+      "reason": "screening-infinitive-only-candidate",
+      "unique": 4,
+      "possible": 9
+    },
+    {
+      "key": "circumeo",
+      "reason": "special-model",
+      "unique": 4,
+      "possible": 7
+    },
+    {
+      "key": "curro",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 7
+    },
+    {
+      "key": "commodo",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 6
+    },
+    {
+      "key": "careo",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 5
+    },
+    {
+      "key": "deformo",
+      "reason": "identity-or-restricted",
+      "unique": 4,
+      "possible": 5
+    },
+    {
+      "key": "aboleo",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "acquiro",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "adiaceo",
+      "reason": "screening-partial-gaffiot-candidate",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "admitto",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "adsuesco",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "adtribuo",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "appono",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "attero",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "auerto",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "compello",
+      "reason": "identity-or-restricted",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "compesco",
+      "reason": "screening-partial-gaffiot-candidate",
+      "unique": 4,
+      "possible": 4
+    },
+    {
+      "key": "deprendo",
+      "reason": "screening-review",
+      "unique": 4,
+      "possible": 4
+    }
+  ]
+}
