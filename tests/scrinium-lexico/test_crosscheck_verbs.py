@@ -113,7 +113,7 @@ class Audit(unittest.TestCase):
         result=self.extended(r,[ent],pp)
         self.assertEqual(result["candidate"]["perfect"],"ausus sum")
     def test_no_accidental_suffix(self):
-        self.assertEqual(a.expand("avi",{"xavi","amavi"},2,"amo"),{"amavi"})
+        self.assertEqual(a.expand("avi",{"xaui","amaui"},2,"amo"),{"amaui"})
 
 if __name__=="__main__":
     unittest.main()
