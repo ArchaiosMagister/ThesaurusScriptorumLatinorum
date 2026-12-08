@@ -67,3 +67,19 @@ export function bindShellSettings() {
   setOpen(false);
   return () => setOpen(false);
 }
+
+
+// The bank reader displays a stored text, not an unsaved draft. All other
+// dialogs are conservatively protected unless they are the bank's own
+// native filter drawer (which syncBankView already closes on navigation).
+export function findBlockingEditorDialog(doc, { visibleOnly = false, navigating = false } = {}) {
+  if (!doc) return null;
+  const dialogs = [...doc.querySelectorAll('.modal-bg, dialog[open]')].reverse();
+  return dialogs.find(dialog => {
+    if (visibleOnly && !dialog.getClientRects().length) return false;
+    if (navigating && dialog.matches('.atl-filter-drawer') && !dialog.querySelector('[aria-busy="true"]')) return false;
+    const reader = dialog.querySelector(':scope > .modal > .mb > .atl-bank-reader');
+    const editable = 'input,select,textarea,[contenteditable]:not([contenteditable=false]),[aria-busy="true"]';
+    return !(reader && !dialog.querySelector(editable));
+  }) ?? null;
+}
