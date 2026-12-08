@@ -34,7 +34,7 @@ export function reviewBatch(queue, rows, dictionary, reviewed, limit=40, complet
   const pending=queue.filter(q=>q.category!=='reviewed-formattable'&&!Object.hasOwn(reviewed,q.key));
   const select=category=>pending.filter(q=>(q.category==='complete-candidate')===category).slice(0,category?completeLimit:limit);
   // Revisit a bounded set of previously reviewed but non-formattable records.
-  const incomplete=Object.values(reviewed).filter(r=>Object.values(r.parts??{}).some(p=>p.state==='unknown')||r.parts?.present?.state==='absent');
+  const incomplete=Object.values(reviewed).filter(r=>Object.values(r.parts??{}).some(p=>p.state==='unknown')||r.parts?.present?.state==='absent'&&r.kind!=='perfect-only');
   const queued=new Map(queue.map(q=>[q.key,q]));
   const partial=incomplete.map(r=>{
     const row=byKey.get(r.key);
@@ -60,7 +60,7 @@ async function main(){
   if(!reviewPath)throw Error('Usage: review-verb-batch.mjs QUEUE RECORDS GAFFIOT REVIEWED');
   const read=p=>readFile(p,'utf8');
   const lines=async p=>(await read(p)).split('\n').filter(Boolean).map(JSON.parse);
-  const batch=reviewBatch(await lines(queuePath),await lines(recordsPath),JSON.parse(await read(dictPath)),JSON.parse(await read(reviewPath)).records,40,120);
+  const batch=reviewBatch(await lines(queuePath),await lines(recordsPath),JSON.parse(await read(dictPath)),JSON.parse(await read(reviewPath)).records,40,240);
   for(const row of batch)console.log('VERB_REVIEW '+JSON.stringify(row));
   console.log('VERB_REVIEW_COUNT '+batch.length);
 }
