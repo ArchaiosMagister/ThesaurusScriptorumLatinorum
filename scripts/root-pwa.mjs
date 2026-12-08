@@ -62,7 +62,7 @@ async function embedStartup(root) {
 export async function buildRootWorker(root) {
   await embedStartup(root);
   let files = await list(root, 'modulos/');
-  const shell = ['./', './index.html', './manifest.webmanifest', './navigation.js', './styles.css', './ui-tokens.css', './pwa.js',
+  const shell = ['./', './index.html', './manifest.webmanifest', './navigation.js', './shell-ui.js', './styles.css', './ui-tokens.css', './pwa.js',
     './backup-ui.js', './recovery-history.js', './backup-store.js', './ratified-journal.js', './dropbox-sync.js', './dropbox-plan.js', './curriculum-templates.js', './partial-backup.js', './pau-progress.js', './pau-corpus-policy.js', './pau-storage.js', './teacher-records.js'];
   files = await includeStaticImports(root, shell, files);
   const template = await readFile(new URL('./root-worker.js', import.meta.url), 'utf8');

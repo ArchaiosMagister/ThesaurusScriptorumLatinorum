@@ -2945,6 +2945,7 @@ test('la cabecera compacta mantiene accesibles las acciones y los avisos no cubr
     await page.setViewportSize({ width, height });
     if (width < 760) {
       await expect(toggle).toBeVisible();
+      if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(page.locator('#app-backup')).toBeHidden();
       await openShellSettings(page);

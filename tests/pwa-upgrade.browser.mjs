@@ -30,7 +30,7 @@ const test = base.extend({
 
 const path = '/ThesaurusScriptorumLatinorum/';
 const dependency = 'modulos/cuaderno-integrado/ui/boot-dependency.js';
-const shell = ['manifest.webmanifest', 'styles.css', 'ui-tokens.css', 'pwa.js',
+const shell = ['manifest.webmanifest', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
   'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'ratified-journal.js', 'dropbox-sync.js',
   'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js',
   'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js'];
