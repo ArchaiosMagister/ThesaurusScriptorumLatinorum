@@ -2325,3 +2325,53 @@
   html #editor .edition-menu-content.edition-menu-questions .vrow :is(.vh,.vt,.vn),
   html #editor .edition-menu-content.edition-menu-questions .qrow .it { font-size: max(16px,1em); }
 }
+
+/* Bank heading and actions are independent grid items. The action group's
+   intrinsic width must never consume the heading's track on a small screen. */
+@media screen {
+  #editor .atl-bank .cuaderno-home-bank[data-phase-one] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #editor .atl-bank [data-phase-one] > .cuaderno-home-bank-heading {
+    min-width: 0;
+    justify-self: stretch;
+  }
+  #editor .atl-bank [data-phase-one] .cuaderno-bank-heading-copy {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions {
+    min-width: 0;
+    max-width: 100%;
+    justify-self: stretch;
+    justify-content: start;
+    align-content: start;
+  }
+  #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions > :is(button, .atl-bank-action-group) {
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+  }
+  #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions > button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions .atl-bank-action-group > details {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+  #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions .atl-bank-action-group > details > summary {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  @media (any-pointer: coarse) {
+    #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions :is(button, summary) { min-height: 44px; }
+  }
+}
+@media screen and (min-width: 960px) {
+  #editor .atl-bank .cuaderno-home-bank[data-phase-one] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  }
+  #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions { justify-content: end; }
+}
