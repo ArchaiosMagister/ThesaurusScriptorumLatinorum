@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import { openBankAdd } from './scrinium-ui.mjs';
 import { expect,test } from './isolated-bank.mjs';
 test('copias y formularios comparten controles legibles en los tres temas',async({page})=>{
@@ -5,7 +6,9 @@ test('copias y formularios comparten controles legibles en los tres temas',async
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  for(const theme of ['light','dark','oled']){
+  await openShellSettings(page);
   await page.locator('#app-theme').selectOption(theme);
+  await openShellSettings(page);
   await page.locator('#app-backup').click();
   const dialog=page.locator('#backup-dialog');
   await expect(dialog.getByRole('heading',{name:'Exportar',exact:true})).toBeVisible();

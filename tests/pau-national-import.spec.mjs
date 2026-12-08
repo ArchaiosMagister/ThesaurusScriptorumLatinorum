@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import { openBankAdd } from './scrinium-ui.mjs';
 import { expect,test } from './isolated-bank.mjs';
 import { examPdf } from './fixtures/pau-national-pdf.mjs';
@@ -149,6 +150,7 @@ test('el importador nacional lee el primer PDF después de preparar la PWA sin r
   await once(server,'listening');
   try {
     await page.goto('http://127.0.0.1:'+server.address().port+'/ThesaurusScriptorumLatinorum/');
+    await openShellSettings(page);
     await page.getByRole('button',{name:'Preparar sin conexión'}).click();
     await expect(page.locator('#app-status')).toHaveText(/tres pestañas están preparadas/,{timeout:60000});
     await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);

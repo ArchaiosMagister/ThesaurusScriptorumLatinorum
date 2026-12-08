@@ -1,4 +1,5 @@
 import { setupDropbox } from './dropbox-sync.js';
+import { createTransientStatus, bindShellSettings } from './shell-ui.js';
 import { setupBackup } from './backup-ui.js';
 import { installApplication, prepareOffline, runningRevision, startApplicationWorker, updateApplication } from './pwa.js';
 
@@ -71,24 +72,24 @@ function activePanel() {
   return panels[tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true')];
 }
 
-let statusTimer;
-function setStatus(message) {
-  clearTimeout(statusTimer);
-  status.textContent = message;
-  status.hidden = !message;
-  if (message === 'La aplicación está actualizada.') {
-    statusTimer = setTimeout(() => {
-      if (status.textContent === message) setStatus('');
-    }, 5000);
-  }
+const showStatus = createTransientStatus(status);
+function setStatus(message, options = {}) {
+  const duration = options.duration ?? (options.pending ? 180000
+    : message === 'La aplicación está actualizada.' || message === 'Sincronización con Dropbox completada.' ? 5000 : 12000);
+  showStatus(message, { ...options, duration });
 }
-
+const closeSettings = bindShellSettings();
+const showBankStatus = createTransientStatus(bankStatus);
+let lastBankState;
 function refreshBankStatus() {
   const panel = bankStatus.parentElement;
-  const state = panel.querySelector('iframe')?.contentDocument?.body?.dataset.scriniumBank;
-  bankStatus.hidden = panel.hidden || panel.dataset.view !== 'banco' || !['loading', 'failed'].includes(state);
-  if (!bankStatus.hidden) bankStatus.textContent = state === 'loading' ? 'Preparando el banco docente…'
-    : 'No se pudo preparar el banco docente. Puedes usar tus datos locales y volver a intentarlo con Actualizar.';
+  const state = panel.hidden || panel.dataset.view !== 'banco' ? '' :
+    panel.querySelector('iframe')?.contentDocument?.body?.dataset.scriniumBank;
+  if (lastBankState === state) return;
+  lastBankState = state;
+  if (state === 'loading') showBankStatus('Preparando el banco docente…', { pending: true });
+  else if (state === 'failed') showBankStatus('No se pudo preparar el banco docente. Puedes usar tus datos locales y volver a intentarlo con Actualizar.', { duration: 12000 });
+  else showBankStatus('');
 }
 
 function openSection(section) {
@@ -145,18 +146,18 @@ async function prepareReload() {
 function headerAction(button, pending, run) {
   button.addEventListener('click', async () => {
     button.disabled = true;
-    setStatus(pending);
+    setStatus(pending, { pending: true });
     try { setStatus(await run()); }
     catch (error) { setStatus(error.message); }
     finally { button.disabled = false; }
   });
 }
 
-headerAction(update, 'Comprobando actualizaciones…', () => updateApplication(prepareReload, setStatus));
+headerAction(update, 'Comprobando actualizaciones…', () => updateApplication(prepareReload, message => setStatus(message, { pending: true })));
 headerAction(document.getElementById('app-install'), '', installApplication);
 headerAction(document.getElementById('app-offline'), 'Descargando recursos de las tres pestañas…', async () => {
   const summary = await prepareOffline(({ downloaded, reused, total }) =>
-    setStatus('Preparando el modo sin conexión · ' + (downloaded + reused) + ' de ' + total + ' recursos verificados…'));
+    setStatus('Preparando el modo sin conexión · ' + (downloaded + reused) + ' de ' + total + ' recursos verificados…', { pending: true }));
   const detail = Number.isInteger(summary?.downloaded)
     ? ' (' + summary.downloaded + ' recursos descargados; ' + summary.reused + ' reutilizados).'
     : '.';
@@ -203,6 +204,7 @@ async function navigate(tab, push = true) {
     if (status.textContent === navigationFailure) setStatus('');
     navigationFailure = undefined;
   }
+  closeSettings();
   const hash = '#' + tab.dataset.section;
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   openSection(tab.dataset.section);

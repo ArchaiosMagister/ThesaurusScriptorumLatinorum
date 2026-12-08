@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import { openBankAdd } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 
@@ -26,6 +27,7 @@ async function mockDropbox(page, enabled) {
   await expect(page.frameLocator('#panel-cuaderno iframe').getByRole('region', { name: 'Banco de textos propios' })).toBeVisible();
 }
 async function settings(page) {
+  await openShellSettings(page);
   await page.locator('#app-backup').click();
   await page.locator('#app-dropbox').click();
   return page.locator('#dropbox-dialog');

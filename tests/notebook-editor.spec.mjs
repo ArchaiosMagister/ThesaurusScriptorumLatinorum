@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 import { openNotebookAdd } from './scrinium-ui.mjs';
 
@@ -64,6 +65,7 @@ test('el teclado táctil ajusta el espacio editorial y los diálogos sin alterar
   await visual(430);
   expect(await bottom()).toBe(touch ? 430 : originalBottom);
   await expect(field).toBeFocused();
+  await openShellSettings(page);
   await page.locator('#app-backup').click();
   const dialog = page.locator('#backup-dialog');
   await expect(dialog).toBeVisible();

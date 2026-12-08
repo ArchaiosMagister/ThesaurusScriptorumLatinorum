@@ -11,10 +11,19 @@
   const startupControls = [...document.querySelectorAll('[data-startup-control]')];
   let busy = false;
 
-  function show(message, failed = false) {
+  let noticeTimer;
+  function show(message, failed = false, pending = false) {
+    clearTimeout(noticeTimer);
     status.textContent = message;
     status.hidden = !message;
     if (help) help.hidden = !failed;
+    // The independent recovery page keeps its actionable error in flow.
+    // On the main shell the recovery link remains even after the notice ends.
+    if (message && !(recovery && !pending)) noticeTimer = setTimeout(() => {
+      if (status.textContent !== message) return;
+      status.textContent = '';
+      status.hidden = true;
+    }, pending ? 180000 : 12000);
   }
 
   // A slow connection, a failed installation or blocked SW support must not
@@ -123,12 +132,12 @@
     if (!recovery && document.querySelector('iframe')) return;
     busy = true;
     root.dataset.scriniumStartup = 'recovering';
-    show('Comprobando la versión de Scrinium…', !recovery);
+    show('Comprobando la versión de Scrinium…', !recovery, true);
     try {
       const item = await registration();
       const worker = await check(item, true);
       if (worker) {
-        show('Aplicando actualización…');
+        show('Aplicando actualización…', false, true);
         const result = await activate(item, worker);
         if (!result.ok) throw new Error(result.message || 'Cierra las otras ventanas de Scrinium.');
         openApplication();
@@ -162,15 +171,15 @@
   async function start() {
     busy = true;
     root.dataset.scriniumStartup = 'checking';
-    show('Abriendo Scrinium…');
+    show('Abriendo Scrinium…', false, true);
     let item = null;
     try { item = await registration(); }
     catch { /* The current application may still work without SW support. */ }
     if (item?.active) {
-      show('Comprobando actualizaciones…');
+      show('Comprobando actualizaciones…', false, true);
       const waiting = await check(item, false);
       if (waiting) {
-        show('Aplicando actualización…');
+        show('Aplicando actualización…', false, true);
         try {
           const result = await activate(item, waiting);
           if (result.ok) { openApplication(); return; }
@@ -185,7 +194,7 @@
     }
     busy = false;
     root.dataset.scriniumStartup = 'loading';
-    show('Abriendo Scrinium…');
+    show('Abriendo Scrinium…', false, true);
     const watchdog = setTimeout(() => {
       if (root.dataset.scriniumStartup === 'loading' && !document.querySelector('iframe'))
         show('El arranque está tardando demasiado. Puedes pulsar Actualizar.', true);

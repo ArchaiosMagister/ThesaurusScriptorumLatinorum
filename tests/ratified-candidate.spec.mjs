@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import { openActions, openBankManagement } from './scrinium-ui.mjs';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
@@ -295,6 +296,7 @@ test('temas, teclado, anchura de las dos pantallas y copia integral', async ({ p
   await page.goto(root);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   for (const theme of ['light', 'dark', 'oled']) {
+    await openShellSettings(page);
     await page.locator('#app-theme').selectOption(theme);
     const entry = frame.getByRole('button', { name: 'Crear cuaderno por trimestres', exact: true });
     await entry.click();
@@ -324,6 +326,7 @@ test('temas, teclado, anchura de las dos pantallas y copia integral', async ({ p
     await expect(dialog).toHaveCount(0);
     await expect(entry).toBeFocused();
   }
+  await openShellSettings(page);
   await page.locator('#app-backup').click();
   const dialog = page.locator('#backup-dialog');
   const control = dialog.getByRole('button', { name: 'Descargar copia integral', exact: true });

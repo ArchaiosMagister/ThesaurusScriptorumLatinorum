@@ -561,23 +561,29 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
       pauseAutosave(false);
       releaseLocal = null;
     };
-    report('Aplicando cambios de Dropbox…');
+    report('Aplicando cambios de Dropbox…', { pending: true });
     for (const [root] of states) root.inert = true;
     await prepareReload();
     pauseAutosave(true);
   }
   let completionTimer = null;
-  function report(text) {
-    if (completionTimer !== null) clearTimeout(completionTimer);
+  let pendingReport = false;
+  function clearDialogReport() {
+    clearTimeout(completionTimer);
     completionTimer = null;
+    message.textContent = '';
+  }
+  function report(text, { pending = false, retain = false } = {}) {
+    clearDialogReport();
+    pendingReport = pending;
     message.textContent = text;
-    setStatus(text);
-    if (text === 'Sincronización con Dropbox completada.') {
+    setStatus(text, { pending });
+    // Actionable errors and migration instructions remain in the dialog,
+    // not in a permanent banner over the editor. Ordinary notices expire.
+    if (!pending && !retain) {
       completionTimer = setTimeout(() => {
-        completionTimer = null;
-        if (message.textContent === text) message.textContent = '';
-        if (document.getElementById('app-status')?.textContent === text) setStatus('');
-      }, 5000);
+        if (message.textContent === text) clearDialogReport();
+      }, text === 'Sincronización con Dropbox completada.' ? 5000 : 12000);
     }
   }
   function paint() {
@@ -607,7 +613,7 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     try { await work(); }
     catch (error) {
       if (error instanceof AutoDeferred || (automatic && error instanceof RevisionConflict)) { scheduleAuto(); return; }
-      if (!automatic || lastAutoError !== error.message) report(error.message);
+      if (!automatic || lastAutoError !== error.message) report(error.message, { retain: true });
       if (automatic) lastAutoError = error.message;
       if (error instanceof SyncConflict && error.comparison) {
         autoPaused = true;
@@ -617,7 +623,15 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
         if (dialog.open) document.getElementById('dropbox-conflict-title').focus();
       }
     }
-    finally { releaseLocal?.(); busy = false; paint(); }
+    finally {
+      releaseLocal?.(); busy = false;
+      if (pendingReport) {
+        pendingReport = false;
+        if (document.getElementById('app-status')?.textContent === message.textContent) setStatus('');
+        clearDialogReport();
+      }
+      paint();
+    }
   }
   appKey.value = read(localStorage, 'appKey') ?? '';
   function openDialog() {
@@ -626,7 +640,11 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     dialog.showModal();
   }
   open.addEventListener('click', openDialog);
-  dialog.addEventListener('close', () => { comparison = undefined; paint(); scheduleAuto(); });
+  dialog.addEventListener('close', () => {
+    comparison = undefined;
+    if (!busy) clearDialogReport();
+    paint(); scheduleAuto();
+  });
   autoToggle.addEventListener('change', () => {
     save(localStorage, 'auto', autoToggle.checked);
     autoPaused = false;
@@ -666,13 +684,13 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     return run(async () => {
       const current = read(localStorage, 'connection');
       if (!current) throw new Error('Vuelve a vincular la cuenta de Dropbox.');
-      if (!automatic) report(restoreFromCloud ? 'Verificando la copia de Dropbox…' : 'Comparando los datos con Dropbox…');
+      if (!automatic) report(restoreFromCloud ? 'Verificando la copia de Dropbox…' : 'Comparando los datos con Dropbox…', { pending: true });
       const prepare = async () => {
         if (automatic && !releaseLocal && (!safeToSync() || !autoEnabled())) throw new AutoDeferred();
         await prepareReload();
       };
       const notify = (text, changed = true) => {
-        if (!automatic || changed) report(text);
+        if (!automatic || changed) report(text, { pending: text.endsWith('…') });
         if (text === 'Sincronización con Dropbox completada.') {
           lastAutoError = '';
           lastSuccess = 'Última sincronización: ' + new Date().toLocaleString('es-ES');
@@ -710,10 +728,10 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     remove(sessionStorage, 'bankMigrated');
     if (migration === 'restore') {
       autoPaused = true;
-      report('Banco docente actualizado. Vuelve a pulsar «Sustituir este dispositivo por Dropbox».');
+      report('Banco docente actualizado. Vuelve a pulsar «Sustituir este dispositivo por Dropbox».', { retain: true });
     } else report(autoEnabled()
       ? 'Banco docente actualizado. Dropbox volverá a comparar los datos automáticamente.'
-      : 'Banco docente actualizado. Pulsa «Sincronizar ahora» de nuevo. No se ha modificado Dropbox.');
+      : 'Banco docente actualizado. Pulsa «Sincronizar ahora» de nuevo. No se ha modificado Dropbox.', { retain: true });
   }
   if (read(sessionStorage, 'completed')) {
     remove(sessionStorage, 'completed');
@@ -722,10 +740,10 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
   }
   try {
     if (await authorizeCallback()) {
-      report(autoEnabled() ? 'Dropbox vinculado. La sincronización automática comenzará al cerrar este menú.' : 'Dropbox vinculado. Pulsa «Sincronizar ahora» para comparar los datos.');
+      report(autoEnabled() ? 'Dropbox vinculado. La sincronización automática comenzará al cerrar este menú.' : 'Dropbox vinculado. Pulsa «Sincronizar ahora» para comparar los datos.', { retain: true });
       dialog.showModal();
     }
-  } catch (error) { report(error.message); }
+  } catch (error) { report(error.message, { retain: true }); }
   observeFrames();
   new MutationObserver(observeFrames).observe(document.body, { childList: true, subtree: true });
   addEventListener('online', () => { paint(); scheduleAuto(0); });

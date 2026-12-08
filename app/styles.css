@@ -387,3 +387,108 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
   body[data-quarterly-open="true"] { grid-template-rows: minmax(0, 1fr); }
   body[data-quarterly-open="true"] > header { display: none; }
 }
+
+
+/* Compact shell: controls keep their existing IDs and behaviour.
+   Notices and disclosures participate in layout, never cover the iframe. */
+@media screen {
+  header {
+    align-content: start;
+    max-block-size: max(0px, calc(var(--app-viewport-height, 100dvh) - var(--app-safe-top) - var(--app-safe-bottom) - 96px));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  header > [hidden], .app-actions > [hidden] { display: none !important; }
+  #app-settings-toggle { display: none; }
+  #app-status:not([hidden]) {
+    position: static;
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(42rem, calc(100% - 1rem));
+    max-width: 100%;
+    max-height: 5.5rem;
+    overflow: auto;
+    z-index: auto;
+    margin: .25rem .5rem;
+    padding: .4rem .65rem;
+    pointer-events: auto;
+    font-size: .85rem;
+    line-height: 1.4;
+    border-inline-start: 3px solid var(--accent);
+  }
+  main { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+  main > [hidden] { display: none !important; }
+  #startup-recovery { grid-row: 1; padding-inline: .75rem; overflow: auto; max-height: 7rem; }
+  main > section { grid-row: 2; }
+  #panel-cuaderno:not([hidden]) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #app-bank-status:not([hidden]) {
+    position: static;
+    grid-row: 1;
+    z-index: auto;
+    max-inline-size: calc(100% - 1rem);
+    max-height: 5rem;
+    overflow: auto;
+    margin: .25rem .5rem;
+    font-size: .85rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    pointer-events: auto;
+  }
+  #panel-cuaderno > iframe { grid-row: 2; min-height: 0; }
+  :is(#backup-dialog, #dropbox-dialog)[open] {
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+    overflow: hidden;
+    max-height: max(0px, calc(var(--app-viewport-height, 100dvh) - 1.5rem - var(--app-safe-top) - var(--app-safe-bottom)));
+  }
+  .shell-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: .5rem;
+    padding: 2px;
+    overflow-wrap: anywhere;
+  }
+  :is(#backup-dialog, #dropbox-dialog) :is(.backup-footer,.dropbox-footer) {
+    flex: 0 0 auto;
+    margin-top: 0;
+    background: var(--panel);
+  }
+  #dropbox-conflict { height: auto; }
+  #backup-dialog .backup-group { min-width: 0; }
+  #backup-dialog :is(fieldset, select, input[type="file"]) { min-width: 0; max-width: 100%; }
+  #backup-dialog :is(.backup-primary, .dropbox-primary) { max-width: 100%; overflow-wrap: anywhere; }
+  @media (max-width: 759px) {
+    .app-actions { grid-template-columns: repeat(3,minmax(0,8.5rem)); }
+    #app-dropbox-sync { grid-column: auto; }
+    #app-settings-toggle { display: block; background: var(--panel); color: var(--accent); border-color: var(--rule); font-weight: 650; }
+    #app-settings-toggle[aria-expanded="true"] { background: var(--accent); color: var(--panel); }
+    .app-actions:not([data-settings-open]) > [data-shell-setting] { display: none; }
+    .app-actions > [data-shell-setting] { min-width: 0; }
+    .app-theme { flex-wrap: wrap; gap: .15rem; }
+    .app-theme select { max-width: 100%; }
+    .app-actions > button { font-size: .8125rem; }
+    #app-dropbox-sync { font-size: .75rem; }
+  }
+  @media (min-width: 540px) and (max-width: 759px) {
+    header { grid-template-columns: minmax(0,1fr) minmax(0,3fr); gap: 0; }
+    header > h1 { grid-column: 1; grid-row: 1; display: grid; place-items: center; }
+    .app-actions { grid-column: 2; grid-row: 1; }
+    header > nav { grid-column: 1 / -1; }
+  }
+  :root[data-app-keyboard] header > h1 { display: none; }
+  :root[data-app-keyboard] .app-actions { grid-column: 1 / -1; }
+  @media (pointer: coarse) {
+    :is(#backup-dialog,#dropbox-dialog) :is(button,select,input[type="text"]) { min-height: 44px; }
+    #backup-file::file-selector-button { min-height: 44px; }
+    .app-theme select { font-size: 16px; }
+    #backup-dialog :is(label,summary) { overflow-wrap: anywhere; }
+    #backup-dialog summary { padding-block: .45rem; }
+  }
+}

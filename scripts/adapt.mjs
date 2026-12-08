@@ -21,6 +21,7 @@ import { integrateNotebookEditorWorkspace, alignNotebookWorkspaceHeader } from '
 import { organizeNotebookEditor, completeNotebookVocabulary } from './notebook-editor.mjs';
 import { varyPreverbControls, varyPreverbSelection } from './preverb-regeneration.mjs';
 import { groupLibraryAuthors, integrateNotebookLibrary, libraryStyles } from './library-integration.mjs';
+import { integrateScreenNotices } from './screen-notice.mjs';
 import { integrateMorphologyControls, integrateMorphologyEdition, integrateManualNotebookUnderline } from './notebook-morphology.mjs';
 import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -678,7 +679,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("    M.toast('Fragmento copiado al examen. Escribe el título del texto.');", ''));
     await writeFile(libraryFile, library);
     const utilitiesFile = join(directory, notebookPage, 'js', 'util.js');
-    const utilities = (await readFile(utilitiesFile, 'utf8'))
+    const utilities = integrateScreenNotices(await readFile(utilitiesFile, 'utf8'))
       .replace("  const m = M.el('div', { class: 'modal' });",
         "  bg.dataset.atlBankOverlay = document.body.dataset.atlBank || 'false';\n  const m = M.el('div', { class: 'modal' });")
       .replace("if (e.key === 'Escape') close();", "if (e.key === 'Escape' && bg.getClientRects().length) close();")
@@ -704,6 +705,9 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .digest('hex').slice(0, 12);
   } else {
     // Conservar el generador PDF en caché, pero no ejecutarlo hasta su uso en iOS.
+    const utilitiesFile = join(directory, 'js', 'util.js');
+    const utilities = integrateScreenNotices(await readFile(utilitiesFile, 'utf8'));
+    await writeFile(utilitiesFile, utilities);
     const shimPath = join(directory, 'js', 'shim.js');
     const shim = await readFile(shimPath, 'utf8');
     const pdfCall = '        const blob = await window.EXPdf.generate(html);';
@@ -1048,7 +1052,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await writeFile(motorPath, editorialMotor(await readFile(motorPath, 'utf8')));
     await writeFile(vocabularyPath, editorialVocabulary(await readFile(vocabularyPath, 'utf8')));
     examRevision = createHash('sha256').update(editor).update(morphology).update(bankScript).update(start).update(usage).update(lists).update(library)
-      .update(filters).update(proposals).update(optionRendering)
+      .update(filters).update(proposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
       .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
       .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI)

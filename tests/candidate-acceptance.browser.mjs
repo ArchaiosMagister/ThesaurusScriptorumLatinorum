@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import {expect,test} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {isolateAnalysis} from './isolated-analysis.mjs';
@@ -521,10 +522,12 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
     const direct = method === 'restauración directa';
     const online = direct || method === 'sincronización';
     const openDropbox = async () => {
+      await openShellSettings(page);
       await page.locator('#app-backup').click();
       await page.locator('#app-dropbox').click();
     };
     const inspectCopy = async () => {
+      await openShellSettings(page);
       await page.locator('#app-backup').click();
       await expect(page.locator('#backup-exact')).toBeHidden();
       await expect(page.locator('#backup-exact')).toBeDisabled();
