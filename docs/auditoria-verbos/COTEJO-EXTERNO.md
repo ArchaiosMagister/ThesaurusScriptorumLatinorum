@@ -46,3 +46,7 @@ Siguientes pasos: adaptar cabeceras abreviadas de dos partes y alternativas,
 contrastar Lewis & Short para discrepancias y ausencias, deponentes,
 semideponentes e impersonales, y solo después ratificar paradigmas y conectar
 los editores. No es una autorización de publicación.
+
+## Ampliación del cotejo
+
+La fase inicial comprobó 9.673 registros: 2.006 candidatos concordantes, 7 propuestas favorables a Gaffiot y 7.660 pendientes (ejecución 48080483608). El intérprete ampliado conserva la diferencia entre coincidencia completa, coincidencia parcial, confirmación sin PrinParLat y revisión. Interpreta grupos `des` consecutivos con alternativas, enunciados de una y dos partes y perfectos perifrásticos de deponentes y semideponentes. Solo une las formas que pertenecen al mismo flexema; un prefijo omitido debe pertenecer también a la cabecera léxica. Las variantes deben estar todas justificadas, y un homógrafo nominal explícito no bloquea la única entrada verbal. Los casos con supino omitido no reciben guion. Los resultados siguen siendo candidatos, no certificación, y no se modifica el banco manual ni los editores. Se incluyen en el resumen las claves Collatinus de discrepancias para facilitar la revisión, sin reproducir paradigmas de los recursos externos.

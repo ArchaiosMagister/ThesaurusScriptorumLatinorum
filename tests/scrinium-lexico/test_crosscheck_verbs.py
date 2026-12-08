@@ -32,7 +32,7 @@ class Audit(unittest.TestCase):
         self.assertEqual(result["candidate"]["perfect"],"amaui")
         self.assertEqual(result["collatinus_disagreement_fields"],["perfect"])
     def test_abbreviation_ambiguity(self):
-        self.assertEqual(check(row(perfect="amivavi"))["reason"],"gaffiot-abbreviation-supports-alternatives")
+        self.assertEqual(check(row(perfect="aavi"))["reason"],"gaffiot-abbreviation-supports-alternatives")
     def test_no_supine(self):
         self.assertEqual(check(entry=g(r"\des{āvī, āre,} tr."))["state"],"review")
     def test_alternatives(self):
@@ -61,6 +61,59 @@ class Audit(unittest.TestCase):
             self.assertEqual(result[("a","a_2")]["prs.act.inf"],{"amare"})
     def test_unknown_not_absent(self):
         self.assertEqual(check(paradigms=p(supine=""))["state"],"review")
+
+    def extended(self,r,entries,paradigms):
+        h=a.lemma(r["head"])
+        gi={h:entries}
+        pi={h:paradigms}
+        count=Counter({h:1})
+        return a.advanced_assess(r,gi,pi,count,a.assess(r,gi,pi,count))
+    def test_partial_not_absence(self):
+        result=self.extended(row(),[g(r"\des{āvī, āre,} tr.")],p())
+        self.assertEqual(result["state"],"partial-gaffiot-candidate")
+        self.assertEqual(result["supine_state"],"unknown")
+        self.assertNotIn("supine",result["candidate"])
+    def test_infinitive_only_not_full_paradigm(self):
+        result=self.extended(row(),[g(r"\des{āre,} tr.")],p())
+        self.assertEqual(result["state"],"infinitive-only-candidate")
+        self.assertNotIn("perfect",result["candidate"])
+    def test_no_prinparlat(self):
+        self.assertEqual(self.extended(row(),[g()],{})["state"],"two-source-gaffiot-candidate")
+    def test_numbered_noun_not_a_verb_homograph(self):
+        noun={"id":2,"latin_raw":"2 amo","french":r"\des{ōnis,} \gen{m.}"}
+        self.assertEqual(self.extended(row(),[g(),noun],p())["state"],"three-source-candidate")
+    def test_unidentified_homograph_remains_pending(self):
+        other={"id":2,"latin_raw":"2 amo","french":"See elsewhere"}
+        self.assertEqual(self.extended(row(),[g(),other],p())["state"],"review")
+    def test_alternative_perfects(self):
+        r=row("audio","audio","audire","audiui","auditum")
+        r["forms"]["139"].append("audii")
+        ent={"id":3,"latin_raw":"audio","french":r"\des{īvī} et \des{ĭī, ītum, īre} tr."}
+        pp={("a","a_1"):dict(zip(a.CELLS,({"audire"},{"audiui"},{"auditum"}))),
+            ("a","a_2"):dict(zip(a.CELLS,({"audire"},{"audii"},{"auditum"})))}
+        result=self.extended(r,[ent],pp)
+        self.assertEqual(result["state"],"three-source-candidate")
+        self.assertEqual(result["perfect_variants"],["audiui","audii"])
+    def test_deponent(self):
+        r=row("proficiscor","sequor","proficisci","", "")
+        r["flags"]=["deponent-model"]
+        r["forms"]["375"]=["profectus"]
+        ent={"id":4,"latin_raw":"proficiscor","french":r"\des{fectus sum, ī} intr."}
+        pp={("a","a_1"):{a.PASSIVE_INF:{"proficisci"},a.CELLS[2]:{"profectum"}}}
+        result=self.extended(r,[ent],pp)
+        self.assertEqual(result["state"],"three-source-candidate")
+        self.assertEqual(result["candidate"]["perfect"],"profectus sum")
+        self.assertNotIn("supine",result["candidate"])
+    def test_semideponent(self):
+        r=row("audeo","moneo","audere","", "")
+        r["flags"]=["periphrastic-source"]
+        r["forms"]["303"]=["ausus"]
+        ent={"id":4,"latin_raw":"audeo","french":r"\des{ausus sum, audēre,} tr."}
+        pp={("a","a_1"):{a.CELLS[0]:{"audere"},a.CELLS[2]:{"ausum"}}}
+        result=self.extended(r,[ent],pp)
+        self.assertEqual(result["candidate"]["perfect"],"ausus sum")
+    def test_no_accidental_suffix(self):
+        self.assertEqual(a.expand("avi",{"xavi","amavi"},2,"amo"),{"amavi"})
 
 if __name__=="__main__":
     unittest.main()
