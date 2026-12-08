@@ -37,13 +37,16 @@ def read_index(directory):
         for r in csv.DictReader(f):
             if r["lexeme"] not in lexemes or r["cell"] not in CELLS:
                 continue
-            if r["flexeme"] not in flexemes:
-                raise ValueError("Unknown flexeme: "+r["flexeme"])
-            h = lemma(lexemes[r["lexeme"]]["label"])
-            k = (r["lexeme"],r["flexeme"])
-            item = index[h].setdefault(k, {c:set() for c in CELLS})
-            if word(r["orth_form"]):
-                item[r["cell"]].add(norm(r["orth_form"]))
+            # Paralex allows a single form to be shared by several flexemes.
+            # Register the attestation in each explicitly referenced flexeme.
+            for flexeme in r["flexeme"].split(";"):
+                if flexeme not in flexemes:
+                    raise ValueError("Unknown flexeme: "+flexeme)
+                h = lemma(lexemes[r["lexeme"]]["label"])
+                k = (r["lexeme"],flexeme)
+                item = index[h].setdefault(k, {c:set() for c in CELLS})
+                if word(r["orth_form"]):
+                    item[r["cell"]].add(norm(r["orth_form"]))
     return index
 
 def gaffiot_index(entries):

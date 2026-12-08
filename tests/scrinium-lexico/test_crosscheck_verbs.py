@@ -1,6 +1,7 @@
 import importlib.util
 import pathlib
 import unittest
+import tempfile
 from collections import Counter
 
 path=pathlib.Path(__file__).resolve().parents[2]/"scripts"/"scrinium-lexico"/"crosscheck_verbs.py"
@@ -48,6 +49,16 @@ class Audit(unittest.TestCase):
         r=row()
         r["flags"]=["impersonal"]
         self.assertEqual(check(r)["reason"],"special-or-identity")
+    def test_shared_flexeme_form(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            (root/"lexemes.csv").write_text("lexeme_id,label,POS\na,amo,verb\n")
+            (root/"flexemes.csv").write_text("flexeme_id,inflection_class\na_1,1\na_2,2\n")
+            (root/"forms.csv").write_text("form_id,lexeme,cell,orth_form,analysed_orth_form,flexeme\n0,a,prs.act.inf,amare,,a_1;a_2\n")
+            result=a.read_index(root)["amo"]
+            self.assertEqual(len(result),2)
+            self.assertEqual(result[("a","a_1")]["prs.act.inf"],{"amare"})
+            self.assertEqual(result[("a","a_2")]["prs.act.inf"],{"amare"})
     def test_unknown_not_absent(self):
         self.assertEqual(check(paradigms=p(supine=""))["state"],"review")
 
