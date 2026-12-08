@@ -139,7 +139,7 @@ test('una importación TXT en escritura no permite cierre ni duplicación por do
   });
   try {
     const review=frame.locator('.word-review');
-    const dialog=frame.locator('.modal').filter({has:review});
+    const dialog=frame.locator('.modal:has(> .mb > .word-review)');
     await dialog.getByRole('button',{name:'Guardar en el banco',exact:true}).click();
     await expect.poll(()=>doc.evaluate(()=>window.testImportWrites)).toBe(1);
     await expect(dialog).toHaveAttribute('aria-busy','true');
@@ -151,6 +151,7 @@ test('una importación TXT en escritura no permite cierre ni duplicación por do
     // Dispatch to the real overlay handler rather than relying on a
     // click in a particular pixel of the device's backdrop.
     await dialog.locator('xpath=..').dispatchEvent('mousedown');
+    await dialog.locator('.mf .primary').dispatchEvent('click');
     await expect(review).toBeVisible();
     expect(await doc.evaluate(()=>window.testImportWrites)).toBe(1);
     await doc.evaluate(()=>window.testFinishImport());

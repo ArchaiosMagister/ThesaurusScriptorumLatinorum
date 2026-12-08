@@ -3097,8 +3097,8 @@ test('Escape cierra solo la ventana superior y los avisos siguen la ventana acti
       M.toast('Aviso de prueba',12000);
       window.testChildDialog=M.modal('Ficha secundaria','Contenido',[{label:'Volver'}],{noFocus:true});
     });
-    const child=frame.locator('.modal').filter({has:frame.getByRole('heading',{name:'Ficha secundaria',exact:true})});
-    const parent=frame.locator('.modal').filter({has:frame.getByRole('heading',{name:'Revisión de prueba',exact:true})});
+    const child=frame.locator('.modal').filter({hasText:'Ficha secundaria'});
+    const parent=frame.locator('.modal').filter({hasText:'Revisión de prueba'});
     await expect(child.locator('.atl-toast-inline')).toHaveText('Aviso de prueba');
     await child.locator('.mh .xbtn').press('Escape');
     await expect(child).toBeHidden();
@@ -3108,7 +3108,7 @@ test('Escape cierra solo la ventana superior y los avisos siguen la ventana acti
     await parent.locator('.mh .xbtn').press('Escape');
     await expect(parent).toBeHidden();
     await expect(frame.locator('body > .atl-toast-rail')).toHaveText('Aviso de prueba');
-    await doc.evaluate(()=>window.M.toast(''));
+    await doc.evaluate(()=>atlClearNotice());
   }
 });
 
