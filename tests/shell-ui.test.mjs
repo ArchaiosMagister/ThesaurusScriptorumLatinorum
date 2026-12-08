@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTransientStatus } from '../app/shell-ui.js';
-import { integrateScreenNotices, integrateDialogEscape } from '../scripts/screen-notice.mjs';
+import { integrateScreenNotices, integrateDialogEscape, integrateDialogFocus } from '../scripts/screen-notice.mjs';
 import { readFile } from 'node:fs/promises';
 
 test('los avisos se eliminan al expirar y no borran un aviso posterior', () => {
@@ -61,6 +61,21 @@ test('la adaptación de Escape solo instala un manejador de captura con retirada
     assert.ok(adapted.includes('e.stopImmediatePropagation()'));
     assert.ok(!adapted.includes("if (e.key === 'Escape') close();"));
     assert.throws(() => integrateDialogEscape(adapted), /Escape en la ventana superior/);
+    new Function(adapted);
+  }
+});
+
+
+test('la gestión del foco se integra en ambos util.js y conserva el cierre protegido',async()=>{
+  for (const name of ['vendor/examinator/js/util.js','vendor/cuaderno/reference/examinator2/js/util.js']) {
+    const original=await readFile(new URL('../'+name,import.meta.url),'utf8');
+    const adapted=integrateDialogFocus(integrateDialogEscape(integrateScreenNotices(original)));
+    assert.ok(adapted.includes('opts.beforeClose && !opts.beforeClose()'));
+    for(const [event,listener] of [['keydown','onTab'],['focusin','onFocus']]){
+      assert.ok(adapted.includes("document.addEventListener('"+event+"', "+listener+", true);"));
+      assert.ok(adapted.includes("document.removeEventListener('"+event+"', "+listener+", true);"));
+    }
+    assert.throws(()=>integrateDialogFocus(adapted),/Foco y cierre protegido/);
     new Function(adapted);
   }
 });

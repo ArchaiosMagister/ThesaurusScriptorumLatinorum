@@ -203,7 +203,7 @@ async function navigate(tab, push = true) {
     try {
       if (runtime) {
         if (findBlockingEditorDialog(runtime.document, { visibleOnly: true, navigating: true }))
-          throw Error('Cierra el formulario abierto antes de cambiar de sección. Se conserva su contenido.');
+          throw Error('Espera a que termine el guardado antes de cambiar de sección.');
         let saving = pendingSaves.get(runtime);
         if (!saving) {
           saving = flushEditor(runtime).finally(() => pendingSaves.delete(runtime));
@@ -211,7 +211,7 @@ async function navigate(tab, push = true) {
         }
         await saving;
         if (findBlockingEditorDialog(runtime.document, { visibleOnly: true, navigating: true }))
-          throw Error('Cierra el formulario abierto antes de cambiar de sección. Se conserva su contenido.');
+          throw Error('Espera a que termine el guardado antes de cambiar de sección.');
       }
     } catch (error) {
       if (request === navigationRequest) {

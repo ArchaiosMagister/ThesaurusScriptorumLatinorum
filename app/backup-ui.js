@@ -132,10 +132,12 @@ export function setupBackup(prepare, status, pauseAutosave) {
     const ticket = revision;
     download.disabled = true;
     try {
-      await prepare();
       const { captureBackup, capturePartial, maxBackupSize } = await import('./backup-store.js');
       let trackingFailed = false;
-      const data = type === 'full' ? await captureBackup({onTrackingFailure: () => { trackingFailed = true; }}) : await capturePartial(type, selection, ids);
+      const data = await withWorkspaceLock(async () => {
+        await prepare();
+        return type === 'full' ? captureBackup({onTrackingFailure: () => { trackingFailed = true; }}) : capturePartial(type, selection, ids);
+      });
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
       if (blob.size > maxBackupSize) throw new Error('La copia supera el tamaño máximo de 128 MiB.');
       const url = URL.createObjectURL(blob);

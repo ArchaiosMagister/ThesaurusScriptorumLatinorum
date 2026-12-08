@@ -682,8 +682,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const utilitiesFile = join(directory, notebookPage, 'js', 'util.js');
     const utilities = integrateDialogFocus(integrateDialogEscape(integrateScreenNotices(await readFile(utilitiesFile, 'utf8'))))
       .replace("  const m = M.el('div', { class: 'modal' });",
-        "  bg.dataset.atlBankOverlay = document.body.dataset.atlBank || 'false';\n  const m = M.el('div', { class: 'modal' });")
-      ;
+        "  bg.dataset.atlBankOverlay = document.body.dataset.atlBank || 'false';\n  const m = M.el('div', { class: 'modal' });");
     await writeFile(utilitiesFile, utilities);
     const pwaFile = join(directory, 'ui', 'pwa-controls.js');
     const pwa = (await readFile(pwaFile, 'utf8'))

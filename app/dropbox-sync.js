@@ -593,7 +593,9 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     autoSettings.hidden = !connected;
     autoToggle.checked = autoEnabled();
     autoToggle.disabled = busy || !connected;
-    autoStatus.textContent = !autoEnabled() ? 'Desactivada' : autoPaused ? 'Requiere revisión manual' : !navigator.onLine ? 'Sin conexión; se reanudará automáticamente' : lastAutoError || lastSuccess || 'Activada';
+    const pendingDialog = [...document.querySelectorAll('iframe')].some(frame => findBlockingEditorDialog(frame.contentDocument));
+    autoStatus.textContent = !autoEnabled() ? 'Desactivada' : autoPaused ? 'Requiere revisión manual' : !navigator.onLine ? 'Sin conexión; se reanudará automáticamente' :
+      pendingDialog ? 'En espera: hay un formulario abierto en uno de los editores. Se conserva su contenido.' : lastAutoError || lastSuccess || 'Activada';
     dialog.dataset.connected = String(connected);
     connection.textContent = connected ? 'Vinculado' : 'Sin vincular';
     setup.hidden = connectButton.hidden = connected;
