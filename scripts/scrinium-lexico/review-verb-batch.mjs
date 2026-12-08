@@ -16,8 +16,9 @@ export function grammaticalHeader(text) {
 }
 export function reviewBatch(queue, rows, dictionary, reviewed, limit=40){
   const byKey=new Map(rows.map(r=>[r.key,r]));
-  const byId=new Map(dictionary.map(g=>[g.id,g]));
-  if(byKey.size!==rows.length||byId.size!==dictionary.length)throw Error('Nonunique source identity');
+  const byId=new Map();
+  for(const g of dictionary){const entries=byId.get(g.id)??[];entries.push(g);byId.set(g.id,entries);}
+  if(byKey.size!==rows.length)throw Error('Nonunique Collatinus identity');
   const pending=queue.filter(q=>q.category!=='reviewed-formattable'&&!Object.hasOwn(reviewed,q.key));
   const select=category=>pending.filter(q=>(q.category==='complete-candidate')===category).slice(0,limit);
   return [...select(false),...select(true)].map(q=>{
@@ -27,10 +28,10 @@ export function reviewBatch(queue, rows, dictionary, reviewed, limit=40){
       unique:q.unique,possible:q.possible,head:row.head,
       forms:Object.fromEntries([121,123,139,141,187,188,265,303,375].map(c=>[c,row.forms[c]??[]])),
       explicitStems:row.source.slice(2,4),flags:row.flags,
-      entries:(q.gaffiotIds??[]).map(id=>{
-        const entry=byId.get(id);
-        if(!entry)throw Error('Missing dictionary ID: '+id);
-        return {id,head:entry.latin_raw,...grammaticalHeader(entry.french)};
+      entries:[...new Set(q.gaffiotIds??[])].flatMap(id=>{
+        const entries=byId.get(id);
+        if(!entries)throw Error('Missing dictionary ID: '+id);
+        return entries.map(entry=>({id,duplicateId:entries.length>1,head:entry.latin_raw,...grammaticalHeader(entry.french)}));
       })};
   });
 }

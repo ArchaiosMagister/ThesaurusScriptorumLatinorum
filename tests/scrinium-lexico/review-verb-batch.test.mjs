@@ -15,3 +15,11 @@ test('review queue is identity-bound, bounded and ignores reviewed rows',()=>{
  assert.throws(()=>reviewBatch([q],[row],[],{}));
  assert.equal(reviewBatch([q],[row],[g],{},0).length,0);
 });
+
+test('duplicate Gaffiot IDs are retained and explicitly marked, never overwritten',()=>{
+ const row={key:'x',uid:1,line:2,model:'amo',head:'x',source:['x','amo','',''],forms:{},flags:[]};
+ const q={key:'x',uid:1,sourceLine:2,model:'amo',category:'unresolved',gaffiotIds:[3,3]};
+ const g={id:3,latin_raw:'x',french:''};
+ const out=reviewBatch([q],[row],[g,{...g,latin_raw:'y'}],{})[0];
+ assert.equal(out.entries.length,2);assert.ok(out.entries.every(x=>x.duplicateId));
+});
