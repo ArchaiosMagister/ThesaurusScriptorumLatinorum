@@ -10,6 +10,7 @@ on:
       - 'tests/scrinium-lexico/test_crosscheck_lewis_short.py'
       - 'scripts/scrinium-lexico/pau-verb-priority.mjs'
       - 'scripts/scrinium-lexico/review-verb-batch.mjs'
+      - 'scripts/scrinium-lexico/verbal-paradigm.mjs'
       - 'scripts/scrinium-lexico/review_ls_headers.py'
       - 'tests/scrinium-lexico/review-verb-batch.test.mjs'
       - 'tests/scrinium-lexico/pau-verb-priority.test.mjs'

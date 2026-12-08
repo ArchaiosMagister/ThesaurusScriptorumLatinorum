@@ -16,7 +16,7 @@ def main():
         raise SystemExit("Usage: review_ls_headers.py BATCH_LOG LEWIS_SHORT_XML")
     lines=pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
     rows=[json.loads(line.removeprefix("VERB_REVIEW ")) for line in lines if line.startswith("VERB_REVIEW ")]
-    if not rows or len(rows)>100 or len({r["key"] for r in rows})!=len(rows):
+    if not rows or len(rows)>250 or len({r["key"] for r in rows})!=len(rows):
         raise ValueError("Invalid manual review queue")
     index=load_ls(sys.argv[2],{lemma(r["head"]).replace("-","") for r in rows})
     for row in review_ls_headers(rows,index):

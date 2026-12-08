@@ -36,9 +36,10 @@ export function resolveVerbalParadigm(row,reviewed={}){
  return {key:row.key,model:row.model,uid:row.uid,conjugation:MODEL_CONJUGATIONS[row.model],kind,parts:{present,perfect,supine},reviewed:false};
 }
 export function canFormatVerbalParadigm(p){
- if(!p?.reviewed||!Object.values(MODEL_CONJUGATIONS).includes(p.conjugation)||!["active","impersonal","periphrastic"].includes(p.kind))return false;
+ if(!p?.reviewed||!Object.values(MODEL_CONJUGATIONS).includes(p.conjugation)||!["active","impersonal","periphrastic","perfect-only"].includes(p.kind))return false;
  const {present,perfect,supine}=p.parts||{};
  const validForm=x=>x?.state==="verified"&&typeof x.form==="string"&&x.form.trim().length>0;
+ if(p.kind==="perfect-only")return p.conjugation==="irr."&&present?.state==="absent"&&validForm(perfect)&&supine?.state==="absent";
  if(!validForm(present)||!validForm(perfect))return false;
  return p.kind==="periphrastic"?supine?.state==="not-applicable":validForm(supine)||supine?.state==="absent";
 }
@@ -50,8 +51,8 @@ export function formatVerbalParadigm(p,renderWord=word=>word){
    if(separator)add(separator,false);
    add(part.form.split(" ").map(renderWord).join(" "),true);
  };
- addForm(p.parts.present);
- addForm(p.parts.perfect,", ");
+ if(p.kind==="perfect-only")addForm(p.parts.perfect);
+ else {addForm(p.parts.present);addForm(p.parts.perfect,", ");}
  if(p.kind!=="periphrastic"){
    if(p.parts.supine.state==="absent")add(" –",false);
    else addForm(p.parts.supine,", ");
