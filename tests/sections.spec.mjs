@@ -3090,6 +3090,8 @@ test('Escape cierra solo la ventana superior y los avisos siguen la ventana acti
     const frame=page.frameLocator(section==='Examinator'?'#panel-examinator iframe':'#panel-cuaderno iframe');
     const doc=frame.locator('html');
     await expect.poll(()=>doc.evaluate(()=>typeof window.M?.modal)).toBe('function');
+    if(section==='Examinator') await expect(doc).toHaveAttribute('data-atl-exam-ready','true');
+    else await expect(frame.locator('#editor')).toHaveAttribute('data-atl-ready','true');
     await doc.evaluate(()=>{
       window.testParentDialog=M.modal('Revisión de prueba','<input aria-label="Borrador de prueba">',[{label:'Cancelar'}],{noFocus:true});
       const field=window.testParentDialog.body.querySelector('input');
@@ -3138,7 +3140,7 @@ test('una ficha léxica de Cuadernos permanece accesible al girar y estrechar la
     const reader=M.modal('Ficha de comprobación','<p class="edition-latin">Caesar venit.</p>',[{label:'Volver'}],{noFocus:true});
     const paragraph=reader.body.querySelector('p');
     window.disposeTestReader=attachLatinReadingCards(paragraph,async()=>[]);
-    await window.disposeTestReader.consult({paragraph,start:0,end:6,word:'Caesar',rect:new DOMRect(750,100,30,25)});
+    await window.disposeTestReader.consult({paragraph,start:0,end:6,word:'Caesar',rect:new DOMRect(750,480,30,25)});
   });
   const card=frame.locator('.edition-lexical-card');
   const close=card.getByRole('button',{name:'Cerrar ficha',exact:true});
@@ -3150,7 +3152,7 @@ test('una ficha léxica de Cuadernos permanece accesible al girar y estrechar la
       const c=el.querySelector('.edition-lexical-close').getBoundingClientRect();
       return r.left>=-1&&r.right<=innerWidth+1&&c.top>=-1&&c.bottom<=innerHeight+1;
     })).toBe(true);
-    await expect.poll(()=>card.evaluate(el=>el.classList.contains('edition-lexical-sheet'))).toBe(width<=560);
+    await expect.poll(()=>card.evaluate(el=>el.classList.contains('edition-lexical-sheet') === (innerWidth<=560))).toBe(true);
     await close.click({trial:true});
   }
   await close.press('Escape');
@@ -3207,6 +3209,8 @@ test('en ambos editores los diálogos cortos conservan sus acciones accesibles y
     const frame=page.frameLocator(section==='Examinator'?'#panel-examinator iframe':'#panel-cuaderno iframe');
     const doc=frame.locator('html');
     await expect.poll(()=>doc.evaluate(()=>typeof window.M?.modal)).toBe('function');
+    if(section==='Examinator') await expect(doc).toHaveAttribute('data-atl-exam-ready','true');
+    else await expect(frame.locator('#editor')).toHaveAttribute('data-atl-ready','true');
     for(const [width,height] of [[320,240],[390,300],[667,375],[820,481],[820,1180]]){
       await page.setViewportSize({width,height});
       await doc.evaluate(()=>{
@@ -3215,6 +3219,12 @@ test('en ambos editores los diálogos cortos conservan sus acciones accesibles y
         opener.id='audit-opener';
         document.body.append(opener);
         opener.focus({preventScroll:true});
+        // A word menu left open below the modal must not trap focus.
+        const lower=document.createElement('div');
+        lower.className='pop';
+        lower.id='audit-lower-pop';
+        lower.innerHTML='<button>Acción oculta</button>';
+        document.body.append(lower);
         window.auditModal=M.modal('Revisión de prueba con teclado',
           '<button id="audit-child">Abrir ficha</button>'+('<label>Campo de prueba<input type="text"></label><p>Texto latino y observaciones</p>').repeat(10),
           [{label:'Cancelar'},{label:'Guardar los documentos seleccionados en el banco'}],{noFocus:true});
@@ -3237,7 +3247,7 @@ test('en ambos editores los diálogos cortos conservan sus acciones accesibles y
       await close.press('Escape');
       await expect(modal).toBeHidden();
       await expect(frame.locator('#audit-opener')).toBeFocused();
-      await doc.evaluate(()=>{document.querySelector('#audit-opener')?.remove();atlClearNotice();});
+      await doc.evaluate(()=>{document.querySelector('#audit-opener')?.remove();document.querySelector('#audit-lower-pop')?.remove();atlClearNotice();});
     }
   }
 });
