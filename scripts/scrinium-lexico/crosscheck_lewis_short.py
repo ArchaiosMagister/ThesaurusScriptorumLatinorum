@@ -128,10 +128,11 @@ def contrast(row,base,ls,pp,multiplicity):
     e,parts=verbal[0]
     out["ls_id"]=e["id"]
     existing=base.get("candidate",{})
+    gaffiot_perfects=set(base.get("perfect_variants") or ([existing["perfect"]] if "perfect" in existing else []))
     # The complete Gaffiot result is never changed by Lewis & Short.
     if "perfect" in existing and "supine" in existing:
         checked=[f for f in ("perfect","supine") if parts[f]]
-        mismatches=[f for f in checked if not expand(parts[f],{existing[f]},2 if f=="perfect" else 3,h)]
+        mismatches=[f for f in checked if not expand(parts[f],gaffiot_perfects if f=="perfect" else {existing[f]},2 if f=="perfect" else 3,h)]
         return result("gaffiot-preserved-ls-differs" if mismatches else
                       "ls-confirms-complete" if len(checked)==2 else
                       "ls-confirms-partial" if checked else "ls-conjugation-only",
@@ -141,6 +142,8 @@ def contrast(row,base,ls,pp,multiplicity):
     if base["state"] not in {"infinitive-only-candidate","partial-gaffiot-candidate"} and base.get("gaffiot_ids"):
         return result("gaffiot-unresolved-no-override")
     if "perfect" in existing and parts["perfect"] and not expand(parts["perfect"],{existing["perfect"]},2,h):
+        if expand(parts["perfect"],gaffiot_perfects,2,h):
+            return result("ls-confirms-gaffiot-alternative-no-primary-supplement")
         return result("gaffiot-preserved-ls-differs",mismatch_fields=["perfect"])
     if not parts["perfect"] or not parts["supine"]:
         return result("ls-incomplete-no-absence-inference")

@@ -33,6 +33,16 @@ class LewisShort(unittest.TestCase):
         b=base("partial-gaffiot-candidate")
         b["candidate"]["perfect"]="amui"
         self.assertEqual(check(b=b)["state"],"gaffiot-preserved-ls-differs")
+    def test_gaffiot_alternative_not_discrepancy(self):
+        b=base("three-source-candidate")
+        b["candidate"].update(perfect="amui",supine="amatum")
+        b["perfect_variants"]=["amui","amaui"]
+        self.assertEqual(check(b=b)["state"],"ls-confirms-complete")
+    def test_alternative_does_not_replace_primary(self):
+        b=base("partial-gaffiot-candidate")
+        b["candidate"]["perfect"]="amui"
+        b["perfect_variants"]=["amui","amaui"]
+        self.assertEqual(check(b=b)["state"],"ls-confirms-gaffiot-alternative-no-primary-supplement")
     def test_no_override_unparsed_gaffiot(self):
         b=base("review")
         b.pop("candidate")

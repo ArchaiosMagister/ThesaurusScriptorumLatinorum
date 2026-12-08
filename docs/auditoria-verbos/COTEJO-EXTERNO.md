@@ -65,3 +65,5 @@ de PrinParLat; los resultados son candidatos y no certificación. Se distinguen
 la cobertura de una cabecera y la corroboración de un paradigma completo.
 No se infiere inexistencia de supino a partir de dos omisiones. Los homógrafos,
 variantes complejas y paradigmas especiales no se resuelven por fuerza.
+
+La segunda pasada (ejecución 48082208316, 20 pruebas correctas) obtuvo 2.314 candidatos de tres fuentes, 10 propuestas completas favorables a Gaffiot, 237 candidatos Gaffiot–Collatinus, 531 candidatos parciales, 3.350 con solo infinitivo y 3.231 pendientes. Las 22 claves con discrepancias de algún campo no equivalen a 22 errores confirmados. Lewis & Short contrasta todas las variantes Gaffiot registradas; no sustituye la forma principal por una secundaria para completar un paradigma.
