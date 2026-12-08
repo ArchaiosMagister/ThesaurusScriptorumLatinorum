@@ -113,3 +113,90 @@ test('la ficha PAU docente se copia a ambos editores y conserva su texto al expo
   expect(outputs.wordLatin).toContain(outputs.previewLatin);
   expect([outputs.printFont, outputs.wordFont]).toEqual([true, true]);
 });
+
+
+// The real PAU bank has TWO extra long actions, absent from the legacy
+// fixture. Measure the painted title text, not just its grid item's box:
+// a minmax(0,1fr) track can collapse while the text paints over its sibling.
+test('la cabecera del banco docente no solapa el título, sus acciones ni el buscador en iPhone e iPad', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.locator('.cuaderno-home-bank[data-phase-one]');
+  const heading = bank.getByRole('heading', { name: 'Banco general', exact: true });
+  const actions = bank.locator(':scope > .cuaderno-bank-main-actions');
+  const visibleControls = actions.locator(':scope > button, :scope > .atl-bank-action-group > details > summary');
+  await expect(heading).toBeVisible();
+  await expect(actions.getByRole('button', { name: 'Estadísticas gramaticales', exact: true })).toBeVisible();
+  await expect(actions.getByRole('button', { name: 'Crear cuaderno por trimestres', exact: true })).toBeVisible();
+  await expect(visibleControls).toHaveCount(4);
+  await frame.locator('html').evaluate(() => document.fonts.ready.then(() => undefined));
+  const sizes = [[320,568],[375,667],[390,844],[430,932],[507,800],[600,700],
+    [768,1024],[820,1180],[844,390],[960,600],[1180,820],[1440,900]];
+  for (const theme of ['light','dark','oled']) {
+    await openShellSettings(page);
+    await page.locator('#app-theme').selectOption(theme);
+    await expect(frame.locator('html')).toHaveAttribute('data-cuaderno-theme', theme);
+    const toggle = page.locator('#app-settings-toggle');
+    if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'true') await toggle.press('Escape');
+    for (const [width,height] of sizes) {
+      await page.setViewportSize({width,height});
+      // Rotating back to a compact window may preserve the focused setting.
+      if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'true') await toggle.press('Escape');
+      const failures = () => bank.evaluate(el => {
+        const heading = el.querySelector(':scope > .cuaderno-home-bank-heading h4');
+        const actions = el.querySelector(':scope > .cuaderno-bank-main-actions');
+        const search = el.querySelector(':scope > .atl-bank-search-panel');
+        const controls = [...actions.querySelectorAll(':scope > button, :scope > .atl-bank-action-group > details > summary')];
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const title = heading.getBoundingClientRect();
+        const text = [...range.getClientRects()];
+        const bankBox = el.getBoundingClientRect();
+        const actionBox = actions.getBoundingClientRect();
+        const searchBox = search.getBoundingClientRect();
+        const boxes = controls.map(control => control.getBoundingClientRect());
+        const intersect = (a,b) => Math.min(a.right,b.right)-Math.max(a.left,b.left) > 1
+          && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top) > 1;
+        const within = (a,b) => a.left >= b.left-1 && a.right <= b.right+1 && a.top >= b.top-1 && a.bottom <= b.bottom+1;
+        const errors = [];
+        if (!text.length || title.width <= 0) errors.push('Título sin espacio');
+        for (const line of text) {
+          if (line.left < title.left-1 || line.right > title.right+1) errors.push('Texto desbordado');
+          if (intersect(line,searchBox)) errors.push('Título y buscador');
+        }
+        boxes.forEach((box,i) => {
+          const label = controls[i].textContent.trim();
+          if (!box.width || !box.height || !within(box,actionBox) || !within(box,bankBox)) errors.push('Control fuera de su caja: '+label);
+          if (text.some(line => intersect(line,box)) || intersect(title,box)) errors.push('Título y '+label);
+          if (intersect(box,searchBox)) errors.push('Buscador y '+label);
+          if (boxes.slice(i+1).some(other => intersect(box,other))) errors.push('Controles superpuestos: '+label);
+          if (matchMedia('(any-pointer: coarse)').matches && box.height < 43.9) errors.push('Área táctil insuficiente: '+label);
+        });
+        return errors;
+      });
+      await expect.poll(failures, { message: theme+' · '+width+'×'+height }).toEqual([]);
+      // Verify hit-testing of each actual action without opening an editor,
+      // running the planner, or changing the corpus.
+      if (theme === 'oled') {
+        for (const control of await visibleControls.all()) await control.click({trial:true});
+        for (const name of ['atl-add-menu','atl-management']) {
+          const menu = actions.locator('details.'+name);
+          await menu.locator('summary').click();
+          const panel = menu.locator('.atl-actions-panel');
+          await expect(panel).toBeVisible();
+          await expect.poll(() => panel.evaluate(node => {
+            const rect = node.getBoundingClientRect();
+            const view = window.visualViewport;
+            const left = view?.offsetLeft ?? 0, top = view?.offsetTop ?? 0;
+            return rect.left >= left-1 && rect.top >= top-1
+              && rect.right <= left+(view?.width ?? innerWidth)+1
+              && rect.bottom <= top+(view?.height ?? innerHeight)+1;
+          })).toBe(true);
+          await menu.locator('summary').press('Escape');
+          await expect(panel).toBeHidden();
+        }
+      }
+    }
+  }
+});
