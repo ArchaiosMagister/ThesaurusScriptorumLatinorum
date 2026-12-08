@@ -1,0 +1,52 @@
+{
+  "status": "format-only-audit-not-release",
+  "identities": 9673,
+  "previous_certified": 3496,
+  "processed_pending": 6177,
+  "new_format_only": 2522,
+  "new_using_model_forms": 2447,
+  "new_with_explicit_parts": 75,
+  "new_other_existing_forms": 0,
+  "new_with_gaffiot_preference": 1,
+  "total_formattable": 6018,
+  "still_pending": 3655,
+  "by_model": {
+    "amo": 2050,
+    "lego": 51,
+    "imitor": 312,
+    "sequor": 34,
+    "uereor": 15,
+    "capio": 7,
+    "potior": 21,
+    "audio": 10,
+    "moneo": 7,
+    "patior": 11,
+    "facio": 4
+  },
+  "remaining_reasons": {
+    "special-model": 52,
+    "no-existing-supine": 1530,
+    "gaffiot-identity-or-header": 919,
+    "external-explicit-restriction": 512,
+    "same-model-homograph": 168,
+    "external-explicit-conflict": 12,
+    "gaffiot-perfect-unresolved": 71,
+    "gaffiot-future-not-supine": 1,
+    "gaffiot-restricted": 52,
+    "irregular-incomplete-header": 18,
+    "partial-homograph": 41,
+    "restricted-or-motor-identity": 256,
+    "infinitive-not-unique": 1,
+    "external-homograph": 9,
+    "unresolved-principal-part-variants": 2,
+    "no-gaffiot-class": 6,
+    "special-layout": 2,
+    "gaffiot-supine-unresolved": 3
+  },
+  "pau": {
+    "previous_certified_unique": 7030,
+    "new_format_only_unique": 8,
+    "total_formattable_unique": 7038,
+    "unique_total": 7382
+  }
+}
