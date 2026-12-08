@@ -63,16 +63,33 @@ test('el teclado táctil ajusta el espacio editorial y los diálogos sin alterar
   const bottom = () => panel.evaluate(control => control.getBoundingClientRect().bottom);
   const originalBottom = await bottom();
   await visual(430);
-  expect(await bottom()).toBe(touch ? 430 : originalBottom);
+  await expect.poll(bottom).toBe(touch ? 430 : originalBottom);
   await expect(field).toBeFocused();
+  if (touch) {
+    await expect(page.locator('header')).toBeHidden();
+    await expect(frame.locator('html')).toHaveAttribute('data-app-keyboard', '');
+    await expect(frame.locator('body > header')).toBeHidden();
+  }
+  // Closing the actual keyboard restores navigation; do not click a hidden toolbar.
+  await visual(originalBottom);
+  await expect.poll(bottom).toBe(originalBottom);
+  await expect(page.locator('header')).toBeVisible();
   await openShellSettings(page);
   await page.locator('#app-backup').click();
   const dialog = page.locator('#backup-dialog');
   await expect(dialog).toBeVisible();
-  if (touch) expect(await dialog.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(430);
+  if (touch) {
+    // Focus an editable control in the shell dialog, then simulate its keyboard.
+    const input = dialog.locator('input:not([type=hidden]):not([type=checkbox]):not([type=file])').first();
+    if (await input.count() && await input.isVisible()) {
+      await input.focus();
+      await visual(430);
+      await expect.poll(() => dialog.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(430);
+    }
+  }
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await visual(365, 1.5);
-  expect(await bottom()).toBe(originalBottom);
+  await expect.poll(bottom).toBe(originalBottom);
   await expect(field).toHaveValue('Caesar in Galliam venit.');
 });
 

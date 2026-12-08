@@ -39,18 +39,21 @@ function sizeForKeyboard() {
   const height = viewport?.height ?? window.innerHeight;
   const width = root.clientWidth;
   const focused = focusedEditor();
-  if (Math.abs(width - normalWidth) > 40) { normalWidth = width; normalHeight = height; }
-  if (!focused) normalHeight = Math.max(height, root.clientHeight);
-  else normalHeight = Math.max(normalHeight, height, root.clientHeight);
-  const keyboard = touchPointer.matches && Math.abs((viewport?.scale ?? 1) - 1) < .02 &&
-    !!focused && normalHeight - height > 100;
   const wasOpen = root.hasAttribute('data-app-keyboard');
+  const rotated = Math.abs(width - normalWidth) > 40;
+  if (rotated) { normalWidth = width; normalHeight = Math.max(height, root.clientHeight); }
+  if (!wasOpen && !focused) normalHeight = Math.max(height, root.clientHeight);
+  else normalHeight = Math.max(normalHeight, height, root.clientHeight);
+  // Keep the compact layout during blur/click until the actual keyboard closes.
+  const keyboard = touchPointer.matches && Math.abs((viewport?.scale ?? 1) - 1) < .02 &&
+    (!!focused || (wasOpen && !rotated)) && normalHeight - height > 100;
   root.toggleAttribute('data-app-keyboard', keyboard);
   if (keyboard) root.style.setProperty('--app-viewport-height', Math.floor(height) + 'px');
   else root.style.removeProperty('--app-viewport-height');
   for (const frame of document.querySelectorAll('iframe')) {
     const childRoot = frame.contentDocument?.documentElement;
-    childRoot?.toggleAttribute('data-app-keyboard', keyboard && focused?.ownerDocument === frame.contentDocument);
+    childRoot?.toggleAttribute('data-app-keyboard', keyboard && (focused?.ownerDocument === frame.contentDocument ||
+      (!focused && childRoot.hasAttribute('data-app-keyboard'))));
   }
   if (keyboard && !wasOpen && focused) requestAnimationFrame(() => {
     if (focusedEditor() === focused) focused.scrollIntoView({block:'nearest',inline:'nearest'});
