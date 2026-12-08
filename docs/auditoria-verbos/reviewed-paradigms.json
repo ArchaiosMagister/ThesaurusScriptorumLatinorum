@@ -4373,6 +4373,1459 @@
         }
       },
       "reviewNote": "Entrada verbal distinta del nombre Ceno; supino no establecido por la cabecera."
+    },
+    "nomino": {
+      "key": "nomino",
+      "model": "amo",
+      "sourceLine": 14615,
+      "uid": 14615,
+      "gaffiotId": 43850,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "nōmĭnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "nōmĭnāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "nōmĭnātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "expugno": {
+      "key": "expugno",
+      "model": "amo",
+      "sourceLine": 8160,
+      "uid": 8160,
+      "gaffiotId": 25671,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxpūgnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxpūgnāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxpūgnātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "rogo": {
+      "key": "rogo",
+      "model": "amo",
+      "sourceLine": 19327,
+      "uid": 19327,
+      "gaffiotId": 57613,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rŏgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rŏgāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rŏgātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "rapio": {
+      "key": "rapio",
+      "model": "capio",
+      "sourceLine": 18718,
+      "uid": 18718,
+      "gaffiotId": 55682,
+      "conjugation": "mx.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "răpĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "răpŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rāptŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "fugo": {
+      "key": "fugo",
+      "model": "amo",
+      "sourceLine": 9036,
+      "uid": 9036,
+      "gaffiotId": 27993,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "fŭgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "fŭgāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "fŭgātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Primera conjugación; no confundir con fugio, de paradigma distinto."
+    },
+    "instruo": {
+      "key": "instruo",
+      "model": "lego",
+      "sourceLine": 11321,
+      "uid": 11321,
+      "gaffiotId": 34610,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īnstrŭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īnstrūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īnstrūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "hiemo": {
+      "key": "hiemo",
+      "model": "amo",
+      "sourceLine": 9903,
+      "uid": 9903,
+      "gaffiotId": 30431,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "hĭĕmō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "hĭĕmāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "hĭĕmātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "triumpho": {
+      "key": "triumpho",
+      "model": "amo",
+      "sourceLine": 22716,
+      "uid": 22716,
+      "gaffiotId": 68453,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "trĭūmphō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "trĭūmphāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "trĭūmphātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "seruo": {
+      "key": "seruo",
+      "model": "amo",
+      "sourceLine": 20333,
+      "uid": 20333,
+      "gaffiotId": 60731,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sērvō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sērvāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sērvātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "sedeo": {
+      "key": "sedeo",
+      "model": "moneo",
+      "sourceLine": 20029,
+      "uid": 20029,
+      "gaffiotId": 59835,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sĕdĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sēdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sēssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "adduco": {
+      "key": "adduco",
+      "model": "dico",
+      "sourceLine": 337,
+      "uid": 337,
+      "gaffiotId": 1105,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āddūcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āddūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āddūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "traho": {
+      "key": "traho",
+      "model": "lego",
+      "sourceLine": 22470,
+      "uid": 22470,
+      "gaffiotId": 67702,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "trăhō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "trāxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "trāctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "amitto": {
+      "key": "amitto",
+      "model": "lego",
+      "sourceLine": 1267,
+      "uid": 1267,
+      "gaffiotId": 3693,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āmīttō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āmīsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āmīssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "reficio": {
+      "key": "reficio",
+      "model": "capio",
+      "sourceLine": 18896,
+      "uid": 18896,
+      "gaffiotId": 56211,
+      "conjugation": "mx.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕfĭcĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĕfēcī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĕfēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "creo": {
+      "key": "creo",
+      "model": "amo",
+      "sourceLine": 5583,
+      "uid": 5583,
+      "gaffiotId": 17334,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "crĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "crĕāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "crĕātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Entrada verbal frente al antropónimo Creo."
+    },
+    "impono": {
+      "key": "impono",
+      "model": "lego",
+      "sourceLine": 10486,
+      "uid": 10486,
+      "gaffiotId": 32265,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īmpōnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īmpŏsŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īmpŏsĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "procedo": {
+      "key": "procedo",
+      "model": "lego",
+      "sourceLine": 17816,
+      "uid": 17816,
+      "gaffiotId": 53218,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prōcēdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prōcēssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prōcēssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "recedo": {
+      "key": "recedo",
+      "model": "lego",
+      "sourceLine": 18773,
+      "uid": 18773,
+      "gaffiotId": 55874,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕcēdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĕcēssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĕcēssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "cogo": {
+      "key": "cogo",
+      "model": "lego",
+      "sourceLine": 4439,
+      "uid": 4439,
+      "gaffiotId": 13743,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cŏēgī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cŏāctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "incendo": {
+      "key": "incendo",
+      "model": "lego",
+      "sourceLine": 10608,
+      "uid": 10608,
+      "gaffiotId": 32640,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īncēndō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īncēndī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īncēnsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "ualeo": {
+      "key": "ualeo",
+      "model": "moneo",
+      "sourceLine": 23233,
+      "uid": 23233,
+      "gaffiotId": 69866,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "vălĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "vălŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "vălĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Supino valitum explícito en Gaffiot; no sustituir por el participio futuro valiturus."
+    },
+    "occupo": {
+      "key": "occupo",
+      "model": "amo",
+      "sourceLine": 15053,
+      "uid": 15053,
+      "gaffiotId": 45055,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōccŭpō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōccŭpāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōccŭpātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Primera entrada verbal; la segunda tiene genitivo nominal."
+    },
+    "aedifico": {
+      "key": "aedifico",
+      "model": "amo",
+      "sourceLine": 666,
+      "uid": 666,
+      "gaffiotId": 2125,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āedĭfĭcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āedĭfĭcāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āedĭfĭcātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "contineo": {
+      "key": "contineo",
+      "model": "moneo",
+      "sourceLine": 5224,
+      "uid": 5224,
+      "gaffiotId": 16267,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōntĭnĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōntĭnŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōntēntŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "deduco": {
+      "key": "deduco",
+      "model": "dico",
+      "sourceLine": 6129,
+      "uid": 6129,
+      "gaffiotId": 18968,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēdūcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēdūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēdūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "uasto": {
+      "key": "uasto",
+      "model": "amo",
+      "sourceLine": 23305,
+      "uid": 23305,
+      "gaffiotId": 70072,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "vāstō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "vāstāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "vāstātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "animaduerto": {
+      "key": "animaduerto",
+      "model": "lego",
+      "sourceLine": 1445,
+      "uid": 1445,
+      "gaffiotId": 4315,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ănĭmādvērtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ănĭmādvērtī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ănĭmādvērsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "uagor": {
+      "key": "uagor",
+      "model": "imitor",
+      "sourceLine": 23220,
+      "uid": 23220,
+      "gaffiotId": 69835,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "văgŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "văgātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Deponente de primera; no la entrada nominal de vagor."
+    },
+    "exerceo": {
+      "key": "exerceo",
+      "model": "moneo",
+      "sourceLine": 8003,
+      "uid": 8003,
+      "gaffiotId": 25230,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxērcĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxērcŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxērcĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "deleo": {
+      "key": "deleo",
+      "model": "moneo",
+      "sourceLine": 6227,
+      "uid": 6227,
+      "gaffiotId": 19338,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēlĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēlēvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēlētŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "consumo": {
+      "key": "consumo",
+      "model": "lego",
+      "sourceLine": 5171,
+      "uid": 5171,
+      "gaffiotId": 16110,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnsūmō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnsūmpsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōnsūmptŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "iuuo": {
+      "key": "iuuo",
+      "model": "amo",
+      "sourceLine": 11944,
+      "uid": 11944,
+      "gaffiotId": 36365,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "jŭvō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "jūvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "jūtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Primera conjugación con perfecto y supino no regulares; se conserva la grafía del motor y del diccionario."
+    },
+    "reparo": {
+      "key": "reparo",
+      "model": "amo",
+      "sourceLine": 19043,
+      "uid": 19043,
+      "gaffiotId": 56673,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕpărō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĕpărāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĕpărātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "subsequor": {
+      "key": "subsequor",
+      "model": "sequor",
+      "sourceLine": 21306,
+      "uid": 21306,
+      "gaffiotId": 63746,
+      "conjugation": "3ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sūbsĕquŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sūbsĕcūtŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Deponente; Gaffiot documenta explícitamente el perfecto perifrástico."
+    },
+    "perdo": {
+      "key": "perdo",
+      "model": "lego",
+      "sourceLine": 16209,
+      "uid": 16209,
+      "gaffiotId": 48584,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pērdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pērdĭdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "pērdĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "concito": {
+      "key": "concito",
+      "model": "amo",
+      "sourceLine": 4804,
+      "uid": 4804,
+      "gaffiotId": 14983,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōncĭtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōncĭtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōncĭtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "discedo": {
+      "key": "discedo",
+      "model": "lego",
+      "sourceLine": 6786,
+      "uid": 6786,
+      "gaffiotId": 21197,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dīscēdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dīscēssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dīscēssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "libero": {
+      "key": "libero",
+      "model": "amo",
+      "sourceLine": 12476,
+      "uid": 12476,
+      "gaffiotId": 37810,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "lībĕrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "lībĕrāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "lībĕrātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "premo": {
+      "key": "premo",
+      "model": "lego",
+      "sourceLine": 17722,
+      "uid": 17722,
+      "gaffiotId": 52990,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prĕmō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prēssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prēssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "addo": {
+      "key": "addo",
+      "model": "lego",
+      "sourceLine": 334,
+      "uid": 334,
+      "gaffiotId": 1097,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āddō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āddĭdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āddĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot cotejada individualmente; expansión de las abreviaturas y coincidencia de las formas explícitas con la identidad Collatinus."
+    },
+    "adfero": {
+      "key": "adfero",
+      "model": "fero",
+      "sourceLine": 357,
+      "uid": 357,
+      "gaffiotId": 1183,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādfĕrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādtŭlī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ā̆dlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Grafía no asimilada de las tres partes, según la cabecera; no se mezcla con affero, attuli, allatum."
+    },
+    "certo": {
+      "key": "certo",
+      "model": "amo",
+      "sourceLine": 3842,
+      "uid": 3842,
+      "gaffiotId": 11740,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cērtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cērtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cērtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Segunda entrada verbal, frente al adverbio certo."
+    },
+    "deligo2": {
+      "key": "deligo2",
+      "model": "lego",
+      "sourceLine": 6250,
+      "uid": 6250,
+      "gaffiotId": 19401,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēlĭgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēlēgī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēlēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad de tercera conjugación (escoger), segunda entrada Gaffiot."
+    },
+    "deligo": {
+      "key": "deligo",
+      "model": "amo",
+      "sourceLine": 6251,
+      "uid": 6251,
+      "gaffiotId": 19400,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēlĭgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēlĭgāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēlĭgātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad de primera conjugación (atar), primera entrada Gaffiot; la numeración del motor no decide."
+    },
+    "pario": {
+      "key": "pario",
+      "model": "capio",
+      "sourceLine": 15778,
+      "uid": 15778,
+      "gaffiotId": 47383,
+      "conjugation": "mx.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "părĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pĕpĕrī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "pārtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Segunda entrada, mixta. Partum se distingue del participio futuro pariturus."
+    },
+    "alo": {
+      "key": "alo",
+      "model": "lego",
+      "sourceLine": 1108,
+      "uid": 1108,
+      "gaffiotId": 3258,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ălō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ălŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āltŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot antepone altum a alitum, frente al orden del motor."
+    },
+    "orior": {
+      "key": "orior",
+      "model": "potior",
+      "sourceLine": 15422,
+      "uid": 15422,
+      "gaffiotId": 46156,
+      "conjugation": "4ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ŏrĭŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōrtŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cabecera Gaffiot con infinitivo īrī y perfecto ortus sum; conserva el modelo potior de cuarta, sin negar sus variantes de flexión."
+    },
+    "mereo": {
+      "key": "mereo",
+      "model": "moneo",
+      "sourceLine": 13591,
+      "uid": 13591,
+      "gaffiotId": 40856,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "mĕrĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "mĕrŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "mĕrĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad activa mereo, no el deponente mereor."
+    },
+    "fallo": {
+      "key": "fallo",
+      "model": "lego",
+      "sourceLine": 8381,
+      "uid": 8381,
+      "gaffiotId": 26286,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "fāllō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "fĕfēllī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "fālsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Supino falsum explícito en Gaffiot."
+    },
+    "intereo": {
+      "key": "intereo",
+      "model": "eo",
+      "sourceLine": 11419,
+      "uid": 11419,
+      "gaffiotId": 34874,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īntĕrĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īntĕrĭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īntĕrĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se selecciona ii de la cabecera Gaffiot; no ivi."
+    },
+    "praesto": {
+      "key": "praesto",
+      "model": "amo",
+      "sourceLine": 17630,
+      "uid": 17630,
+      "gaffiotId": 52707,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prāestō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prāestĭtī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prāestātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Segunda entrada verbal, no el adverbio praesto."
+    },
+    "sepelio": {
+      "key": "sepelio",
+      "model": "audio",
+      "sourceLine": 20215,
+      "uid": 20215,
+      "gaffiotId": 60393,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sĕpĕlĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sĕpĕlīvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sĕpūltŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot antepone pelivi a pelii y documenta pultum."
+    },
+    "prosequor": {
+      "key": "prosequor",
+      "model": "sequor",
+      "sourceLine": 18082,
+      "uid": 18082,
+      "gaffiotId": 53944,
+      "conjugation": "3ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prōsĕquŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prōsĕcūtŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cabecera con alternativa secundaria quutus; se selecciona cutus sum."
+    },
+    "confugio": {
+      "key": "confugio",
+      "model": "capio",
+      "sourceLine": 4944,
+      "uid": 4944,
+      "gaffiotId": 15461,
+      "conjugation": "mx.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnfŭgĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnfūgī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "unknown",
+          "evidence": "not-established"
+        }
+      },
+      "reviewNote": "Gaffiot confirma fugi y el infinitivo; supino no establecido."
     }
   }
 }
