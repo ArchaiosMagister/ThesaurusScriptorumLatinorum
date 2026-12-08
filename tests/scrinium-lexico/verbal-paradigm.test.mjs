@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {unpackCollatinus,readMotor,loadMotor} from '../../scripts/scrinium-lexico/verb-audit.mjs';
+import {MODEL_CONJUGATIONS,resolveVerbalParadigm,canFormatVerbalParadigm,formatVerbalParadigm} from '../../scripts/scrinium-lexico/verbal-paradigm.mjs';
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+const data=unpackCollatinus(read('vendor/examinator/js/datos.js'));
+const examSource=read('vendor/examinator/js/motor.js');
+const notebookSource=read('vendor/cuaderno/reference/examinator2/js/motor.js');
+const a=readMotor(examSource,data), b=readMotor(notebookSource,data);
+const reviewed=JSON.parse(read('docs/auditoria-verbos/reviewed-paradigms.json')).records;
+const X=loadMotor(examSource,data);
+X.lat('/app/data');
+const lookup=new Map(a.rows.map(r=>[r.key,r]));
+const resolve=key=>resolveVerbalParadigm(lookup.get(key),reviewed);
+const render=p=>formatVerbalParadigm(p,w=>X.qty(w,'ninguna'));
+test('real Collatinus: identical 9673 verbal identities, 28 models, 9682 source rows',()=>{
+ assert.equal(a.rawVerbs,9682);assert.equal(a.rows.length,9673);assert.equal(b.rows.length,9673);
+ assert.equal(Object.keys(MODEL_CONJUGATIONS).length,28);
+ for(let i=0;i<a.rows.length;i++){
+   assert.deepEqual(resolveVerbalParadigm(a.rows[i],reviewed),resolveVerbalParadigm(b.rows[i],reviewed));
+ }
+});
+test('reviewed headwords follow the requested exact convention',()=>{
+ const expected={"amo":"amo, amavi, amatum (1ª)","moneo":"moneo, monui, monitum (2ª)","mitto":"mitto, misi, missum (3ª)","audio":"audio, audivi, auditum (4ª)","capio":"capio, cepi, captum (mx.)","proficiscor":"proficiscor, profectus sum (3ª)","audeo":"audeo, ausus sum (2ª)","sum":"sum, fui – (irr.)","possum":"possum, potui – (irr.)","timeo":"timeo, timui – (2ª)","fero":"fero, tuli, latum (irr.)","fio":"fio, factus sum (irr.)","gaudeo":"gaudeo, gavisus sum (2ª)","soleo":"soleo, solitus sum (2ª)","fido":"fido, fisus sum (3ª)","confido":"confido, confisus sum (3ª)","diffido":"diffido, diffisus sum (3ª)","morior":"morior, mortuus sum (mx.)","commorior":"commorior, commortuus sum (mx.)","molo":"molo, molui, molitum (3ª)","neglego":"neglego, neglexi, neglectum (3ª)","misereor":"misereor, miseritus sum (2ª)","do":"do, dedi, datum (1ª)","facio":"facio, feci, factum (mx.)","potior":"potior, potitus sum (4ª)","patior":"patior, passus sum (mx.)","nolo":"nolo, nolui – (irr.)","malo":"malo, malui – (irr.)","scio":"scio, scivi, scitum (4ª)","incipio":"incipio, incepi, inceptum (mx.)","perfero":"perfero, pertuli, perlatum (irr.)","refero":"refero, retuli, relatum (irr.)","aufero":"aufero, abstuli, ablatum (irr.)","absum":"absum, afui – (irr.)","praesum":"praesum, praefui – (irr.)","eo":"eo, ii, itum (irr.)","queo":"queo, quivi, quitum (irr.)","nequeo":"nequeo, nequivi, nequitum (irr.)","edo":"edo, edi, esum (irr.)","edo2":"edo, edidi, editum (3ª)","uolo":"volo, volui – (irr.)","uolo2":"volo, volavi, volatum (1ª)","reor":"reor, ratus sum (2ª)","loquor":"loquor, locutus sum (3ª)","sequor":"sequor, secutus sum (3ª)"};
+ for(const [key,head] of Object.entries(expected))assert.equal(render(resolve(key)).text,head,key);
+});
+test('unknowns and undecided defective citation layout cannot be printed as absent',()=>{
+ for(const key of ["memini","commemini","rememini","odi","licet","piget","oporteo","luceo","sapio","abhorreo","commico","foetido","praeculco"])assert.equal(render(resolve(key)),null,key);
+ assert.equal(resolve('memini').parts.present.state,'absent');
+ assert.equal(resolve('memini').parts.perfect.state,'verified');
+ assert.equal(resolve('luceo').parts.perfect.state,'verified');
+ assert.equal(resolve('luceo').parts.supine.state,'unknown');
+ assert.equal(resolve('commico').parts.perfect.state,'unknown');
+});
+test('reviewed records are identity-bound and the formatter never mutates the input',()=>{
+ const row=lookup.get('uolo2');assert.throws(()=>resolveVerbalParadigm({...row,uid:row.uid+1},reviewed));
+ const p=resolve('sum'),copy=JSON.stringify(p);
+ const out=render(p);assert.equal(JSON.stringify(p),copy);
+ assert.deepEqual(out.runs,[{text:'sum',italic:true},{text:', ',italic:false},{text:'fui',italic:true},{text:' –',italic:false},{text:' (irr.)',italic:false}]);
+ assert.equal(render(resolve('audeo')).runs.filter(r=>r.italic).map(r=>r.text).join('|'),'audeo|ausus sum');
+ for(const mode of ['ninguna','modelo','largas','todas'])assert.ok(formatVerbalParadigm(resolve('praesum'),w=>X.qty(w,mode)));
+});

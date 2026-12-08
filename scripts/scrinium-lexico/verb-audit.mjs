@@ -114,4 +114,4 @@ function auditRecords(exam,notebook,gaffiot){
  return {summary:{records:all.length,physicalVerbRows:exam.rawVerbs,models:Object.keys(models).length,gaffiotEntries:gaffiot.length,counters,byModel:models},records:all};
 }
 
-export {unpackCollatinus,readMotor,auditRecords};
+export {unpackCollatinus,loadMotor,readMotor,auditRecords};
