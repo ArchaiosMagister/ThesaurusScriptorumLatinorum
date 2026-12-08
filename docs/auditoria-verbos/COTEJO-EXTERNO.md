@@ -1,0 +1,48 @@
+# Cotejo externo de paradigmas: fase 2 (no certificado)
+
+Gaffiot es la autoridad preferente, siempre que la identidad del lema y su
+enunciado sean inequívocos. PrinParLat v2 (Pellegrini, Passarotti, Mambrini y
+Moretti, 2025, generado a partir de LEMLAT 3.0) proporciona contraste estructurado.
+No es una segunda fuente lexicográfica independiente para todas las formas.
+
+Fuentes fijadas: Gaffiot f88dc7480d44e6f3713e46770ef2c473fee77694 y
+PrinParLat bf14f8315dc2a83f94036da6d74d03e21e0b4bcf. El workflow verifica los
+hashes Git de las cuatro entradas. El README de PrinParLat declara CC BY-NC-SA
+4.0, mientras que LICENSE declara CC BY-SA 4.0; hasta aclararlo, solo se
+procesa para auditoría y no se incorpora ni redistribuye el dataset o su
+resultado léxico derivado. El workflow publica únicamente estadísticas agregadas.
+
+## Primera fase automática
+
+- Une lexemas, flexemas y formas por sus IDs, no por una simple terminación.
+- Solo acepta una entrada Gaffiot inequívoca y la cabecera de tres partes
+  (perfecto, supino, infinitivo); verifica cantidad del infinitivo.
+- Expande abreviaturas solo contra formas completas preexistentes y no mezcla
+  variantes de diferentes flexemas. La terminación sola no certifica una forma.
+- Si Gaffiot permite la lectura de PrinParLat pero no la de Collatinus, la
+  marca como candidato preferente; si permite ambas, pasa a revisión.
+- El participio neutro perfecto de PrinParLat NO demuestra por sí solo el
+  supino. La posición del supino en la cabecera de Gaffiot sirve de evidencia
+  lexicográfica para el candidato, que todavía no se certifica.
+- Casos especiales, homógrafos, cabeceras alternativas, vacíos y discrepancias
+  no resueltas quedan pendientes. No se convierte la ausencia en guion.
+- Se conserva el registro manual, los dos motores, el banco PAU y los
+  exportadores intactos. La normalización v/u y cantidades es exclusivamente
+  para cotejo; los candidatos no son enunciados listos para mostrar.
+
+## Reproducción local
+
+Descargar los cuatro archivos de las revisiones fijadas indicadas en el
+workflow y comprobar sus huellas. Ejecutar:
+
+    node scripts/audit-verbal-paradigms.mjs /ruta/gaffiot.json /ruta/nueva-1
+    python3 scripts/scrinium-lexico/crosscheck_verbs.py /ruta/nueva-1/records.jsonl /ruta/gaffiot.json /ruta/prinparlat /ruta/nueva-2
+    python3 tests/scrinium-lexico/test_crosscheck_verbs.py
+
+La salida local conserva IDs de las fuentes, identidad Collatinus y campos
+discrepantes; no modificar reviewed-paradigms.json automáticamente.
+
+Siguientes pasos: adaptar cabeceras abreviadas de dos partes y alternativas,
+contrastar Lewis & Short para discrepancias y ausencias, deponentes,
+semideponentes e impersonales, y solo después ratificar paradigmas y conectar
+los editores. No es una autorización de publicación.

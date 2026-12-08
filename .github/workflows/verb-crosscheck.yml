@@ -1,0 +1,51 @@
+name: Cotejo verbal externo (solo auditoria)
+on:
+  push:
+    branches: ['audit/scrinium-verbos']
+    paths:
+      - '.github/workflows/verb-crosscheck.yml'
+      - 'scripts/scrinium-lexico/crosscheck_verbs.py'
+      - 'tests/scrinium-lexico/test_crosscheck_verbs.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crosscheck:
+    if: github.ref == 'refs/heads/audit/scrinium-verbos'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test de reglas conservadoras
+        run: python3 tests/scrinium-lexico/test_crosscheck_verbs.py
+      - name: Fuentes fijadas y verificacion de blobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/verb-sources/prinparlat"
+          cd "$RUNNER_TEMP/verb-sources"
+          curl -fL --retry 3 -o gaffiot.json https://raw.githubusercontent.com/Gaffiot/digital-gaffiot-json/f88dc7480d44e6f3713e46770ef2c473fee77694/gaffiot.json
+          test "$(git hash-object gaffiot.json)" = 3d83c5cb082d1d3ee64c32a939857f784461d336
+          base=https://raw.githubusercontent.com/CIRCSE/PrinParLat/bf14f8315dc2a83f94036da6d74d03e21e0b4bcf
+          for name in lexemes flexemes forms; do
+            curl -fL --retry 3 -o "prinparlat/$name.csv" "$base/$name.csv"
+          done
+          test "$(git hash-object prinparlat/lexemes.csv)" = 2bac4b552285f9ca380440f3bd47d073696844b0
+          test "$(git hash-object prinparlat/flexemes.csv)" = d100e5f7be0693f47cf786f3a7621d6fdae648fd
+          test "$(git hash-object prinparlat/forms.csv)" = e75f5b9806019d54cba68eb0dc6dac0deb81014a
+      - name: Auditoria completa sin modificar el lexico
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/audit-verbal-paradigms.mjs "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-first"
+          python3 scripts/scrinium-lexico/crosscheck_verbs.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-cross"
+          cat "$RUNNER_TEMP/verb-cross/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publicar solo estadisticas agregadas
+        uses: actions/upload-artifact@v4
+        with:
+          name: verb-crosscheck-summary
+          path: ${{ runner.temp }}/verb-cross/summary.json
+          retention-days: 7
