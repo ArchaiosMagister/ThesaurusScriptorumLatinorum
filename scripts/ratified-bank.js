@@ -128,6 +128,9 @@ export function assertRatifiedJournalCompatibility(previous, nextSha256) {
     throw Error('Hay una versión distinta del banco activa. Se requiere una migración verificada; tus datos no se han modificado.');
 }
 
+const sameRatifiedTag = (a,b) => a.id === b.id && a.label === b.label &&
+  a.kind === b.kind && a.parentId === b.parentId;
+
 export function planLocalSeed(current, historical, seed, append = true) {
   const existing = new Map([...current.texts, ...historical.texts].map(text => [text.id, text]));
   const conflicts = seed.texts.filter(text => existing.has(text.id) && existing.get(text.id).latin !== text.latin)
@@ -145,7 +148,7 @@ export function planLocalSeed(current, historical, seed, append = true) {
   // blocked rather than silently relabelling a historical notebook.
   const collisionTags = seed.tags.filter(tag => definitions.some(rows => {
     const old = rows.get(tag.id);
-    return old && (old.label !== tag.label || old.kind !== tag.kind || old.parentId !== tag.parentId);
+    return old && !sameRatifiedTag(old, tag);
   }));
   if (collisionTags.length) throw Error('Hay etiquetas locales que usan identificadores reservados de la programación: ' +
     collisionTags.slice(0,8).map(tag=>tag.id).join(', ') + (collisionTags.length>8?'…':''));
@@ -206,7 +209,8 @@ export function assertOfficialWitnesses(plan,seed,known=new Set()) {
 
 // Preserve the historical journal entries: rollback must not confuse prior
 // installations or teacher edits with rows introduced by the new release.
-export function planRatifiedUpgrade(current, historical, seed, previous, knownSeedIds, knownVariants) {
+export function planRatifiedUpgrade(current, historical, seed, previous, knownSeedIds, knownVariants,
+  { restoreOfficialTags = false } = {}) {
   if (!previous?.active) throw Error('No hay una incorporación anterior activa.');
   const known = knownSeedIds && new Set(knownSeedIds);
   const append = known ? new Set(seed.texts.filter(t=>!known.has(t.id)).map(t=>t.id)) : true;
@@ -217,10 +221,34 @@ export function planRatifiedUpgrade(current, historical, seed, previous, knownSe
   // rollback baseline or silently resurrect a teacher's deletion.
   if (plan.additions.some(text => priorAdditions.has(text.id)))
     throw Error('Hay fichas retiradas de la versión anterior; se requiere revisión antes de reintroducirlas.');
-  const priorTags = new Set(previous.tags.map(tag => tag.id));
-  if (plan.tags.some(tag => priorTags.has(tag.id)))
-    throw Error('Hay etiquetas retiradas de la versión anterior; se requiere revisión.');
+  const priorTags = new Map(previous.tags.map(tag => [tag.id, tag]));
+  const blocked = plan.tags.filter(tag => {
+    const old = priorTags.get(tag.id);
+    if (!old) return false;
+    // Portable Dropbox snapshots omit unused factory catalogue definitions
+    // but keep their historical migration journal. Only the locally verified
+    // teaching release may rehydrate matching official definitions.
+    return !(restoreOfficialTags && tag.id.startsWith('gram.ratified.') &&
+      tag.kind === 'catalogue' && tag.parentId === null && sameRatifiedTag(old, tag));
+  });
+  if (blocked.length)
+    throw Error('Hay etiquetas retiradas de la versión anterior; se requiere revisión: ' +
+      blocked.slice(0,8).map(tag=>tag.id).join(', ') + (blocked.length>8?'…':'') + '.');
   return plan;
+}
+
+// Keep one rollback baseline per ID; normalise a recovered definition to
+// the current validated object so comparisons ignore old JSON key order.
+export function mergeRatifiedTagJournal(previous, additions) {
+  const tags = new Map(previous.map(tag => [tag.id,tag]));
+  if (tags.size !== previous.length) throw Error('El diario anterior contiene etiquetas duplicadas.');
+  for (const tag of additions) {
+    const old = tags.get(tag.id);
+    if (old && !sameRatifiedTag(old,tag))
+      throw Error('Definición incompatible en el diario de etiquetas: ' + tag.id);
+    tags.set(tag.id,tag);
+  }
+  return [...tags.values()];
 }
 
 export function rollbackLocalSeed(corpus, journal, editions) {
