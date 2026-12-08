@@ -75,5 +75,35 @@ class FinalAudit(unittest.TestCase):
         self.assertEqual(state,"partial")
         self.assertIsNone(r["parts"]["supine"]["form"])
 
+    def test_two_dictionaries_document_missing_fourth_citation(self):
+        row=fixture("stŭdĕō","moneo","stŭdŭī",None,"stŭdērĕ",("stŭdŭ",""))
+        g={"id":1,"latin_raw":"studeo","french":r"\des{dŭī, ēre} intr."}
+        e={"id":"n1","head":"studeo","orth":["studeo"],"itype":["ŭī, 2"],"pos":["v. n."],"gen":[]}
+        state,r,_=run(row,[g],ls={"studeo":[e]})
+        self.assertEqual(state,"complete")
+        self.assertEqual(render(r),"stŭdĕō, stŭdŭī – (2ª)")
+        self.assertTrue(r["parts"]["supine"]["evidence"].startswith("citation-gap-gaffiot+"))
+    def test_no_citation_dash_if_words_has_fourth(self):
+        row=fixture("stŭdĕō","moneo","stŭdŭī",None,"stŭdērĕ",("stŭdŭ",""))
+        g={"id":1,"latin_raw":"studeo","french":r"\des{dŭī, ēre} intr."}
+        e={"id":"n1","head":"studeo","orth":["studeo"],"itype":["ŭī, 2"],"pos":["v. n."],"gen":[]}
+        ww={"studeo":[(1,"2","TRANS",("stud","stud","studu","studit"),"studere")]}
+        state,r,_=run(row,[g],ls={"studeo":[e]},ww=ww)
+        self.assertEqual(state,"partial")
+        self.assertEqual(r["parts"]["supine"]["state"],"unknown")
+    def test_shared_homograph_citation(self):
+        row=fixture("cōgĭtō","amo","cōgĭtāvī","cōgĭtātŭm","cōgĭtārĕ")
+        gs=[{"id":1,"latin_raw":"1 cogito","french":r"\des{āvī, ātum, āre} tr."},
+            {"id":2,"latin_raw":"2 cogito","french":r"\des{āre} intr."}]
+        state,r,_=run(row,gs,reason="same-model-homograph",extra=[dict(row,key="cogito2")])
+        self.assertEqual(state,"complete")
+        self.assertEqual(r["gaffiotCandidateIds"],[1])
+    def test_homograph_different_principal_parts_not_merged(self):
+        row=fixture("cōgĭtō","amo","cōgĭtāvī","cōgĭtātŭm","cōgĭtārĕ")
+        gs=[{"id":1,"latin_raw":"1 cogito","french":r"\des{āvī, ātum, āre} tr."},
+            {"id":2,"latin_raw":"2 cogito","french":r"\des{uī, ĭtum, āre} intr."}]
+        state,_,_=run(row,gs,reason="same-model-homograph",extra=[dict(row,key="cogito2")])
+        self.assertEqual(state,"blocked")
+
 if __name__=="__main__":
     unittest.main()

@@ -170,6 +170,101 @@ def explicit_no_supine(row, g, hd, perfect, ls, elementary):
             return label+":explicit-fourth-part-dash:"+str(es[0]["id"])
     return None
 
+def corroborated_citation_gap(row, g, hd, perfect, ww, ls, elementary, pp):
+    """Two dictionaries agree on the citation with no fourth part.
+
+    This documents the *lexicographic citation*, not the universal historical
+    nonexistence of a form. No dash if another source offers a fourth stem.
+    """
+    if not g or not hd or not perfect or not hd.get("perfect") or hd.get("supine") or hd.get("future"):
+        return None
+    if hd["kind"]!="active" or f(row,265) or not word(perfect):
+        return None
+    h=lemma(row["head"])
+    cls,dep=motor_classes(row)
+    if dep or cls not in CONJ:
+        return None
+    # Any documented fourth theme, even a participle, warrants caution.
+    if any(w[1]==cls and w[3][3]!="zzz" and word(w[3][3]) for w in ww.get(h,[])):
+        return None
+    if any(cells.get(CELLS[2]) for cells in pp.get(h,{}).values()):
+        return None
+    confirmations=[]
+    for label,index in (("ls",ls),("elementary",elementary)):
+        entries=source_entries(index,h)
+        if len(entries)>1:
+            return None
+        if not entries:
+            continue
+        e=entries[0]
+        if len(e["itype"])==0:
+            continue
+        full=source_parts(e,row["model"],False)
+        if full and not full.get("negative") and full.get("fourth"):
+            return None
+        parts=source_header(e,row["model"],False)
+        if not parts or parts.get("conflict"):
+            # A non-interpretable header is not a confirmation.
+            continue
+        if parts["supine"]:
+            return None
+        if parts["perfect"]:
+            if not any(exact_suffix(perfect,t,h,2,False) for t in parts["perfect"]):
+                return None
+            confirmations.append(label+":"+str(e["id"]))
+    return "citation-gap-gaffiot+"+"+".join(confirmations) if confirmations else None
+
+def common_motor_citation(row, gi, aliases, gids, heads):
+    """Homographic motor IDs stay separate; identical citations may be displayed.
+
+    Require at least one full Gaffiot header consistent with this motor tuple,
+    and no explicit conflicting principal part for any compatible head.
+    """
+    h=lemma(row["head"])
+    cls,dep=motor_classes(row)
+    if cls not in CONJ:
+        return None
+    p=existing(row,375 if dep else 139,3 if dep else 2,"us" if dep else "i",True)
+    s=part(state="not-applicable",evidence="periphrastic-layout") if dep else existing(row,265,3,"um",True)
+    if not p["form"] or not dep and not s["form"]:
+        return None
+    support=[]
+    for g in gi.get(h,[]) or aliases.get(h,[]):
+        if nonverbal(g):
+            continue
+        hd=parse_header(g)
+        if not hd or gids[g["id"]]!=1 or lexical_negative(g):
+            return None
+        def compatible(r):
+            return any(exact_suffix(x,hd["inf"],h,1,False) and header_class(hd,r,x) for x in f(r,187))
+        if not compatible(row):
+            if any(other["key"]!=row["key"] and compatible(other) for other in heads[h]):
+                continue
+            return None
+        if hd.get("future"):
+            return None
+        if hd.get("perfect") and not exact_suffix(p["form"],hd["perfect"][0],h,1 if not dep else 3,False):
+            return None
+        if not dep and hd.get("supine") and not exact_suffix(s["form"],hd["supine"],h,3,False):
+            return None
+        if hd.get("perfect") and (dep or hd.get("supine")):
+            # Keep Gaffiot's explicit vowel quantities.
+            pp=choose_token(row,hd["perfect"][0],375 if dep else 139)
+            ss=part(state="not-applicable",evidence="periphrastic-layout") if dep else choose_token(row,hd["supine"],265)
+            if not pp["form"] or not dep and not ss["form"]:
+                return None
+            support.append((g["id"],pp,ss))
+    if not support or len({(x[1]["form"],x[2]["form"]) for x in support})!=1:
+        return None
+    p,s=support[0][1:]
+    if dep:
+        p["form"]+=" sum"
+    return {"key":row["key"],"model":row["model"],"sourceLine":row["line"],"uid":row["uid"],
+            "kind":"periphrastic" if dep else "active","conjugation":MODELS[cls],
+            "parts":{"present":part(row["head"],evidence="collatinus-head"),"perfect":p,"supine":s},
+            "gaffiotId":None,"gaffiotCandidateIds":[x[0] for x in support],
+            "gaffiotConsensus":True,"reviewMethod":"format-only","externallyCertified":False}
+
 def disposition(row, reason, gi, aliases, gids, heads, ww, ls, elementary, pp):
     h = lemma(row["head"])
     cls, dep = motor_classes(row)
@@ -183,13 +278,19 @@ def disposition(row, reason, gi, aliases, gids, heads, ww, ls, elementary, pp):
     if not select_present(row):
         return "blocked", None, "present-not-unique"
     g, hd, inf, consensus = unanimous_header(row,gi,aliases,gids,heads)
-    if g is False:
+    ambiguous_gaffiot=g is False
+    if ambiguous_gaffiot:
         g=None
     unique = len(heads[h])==1
     ext = external_words(row,cls,dep,ww) if unique and cls in CONJ else None
     ep,es,en = ext or (None,None,None)
     present=part(row["head"],evidence="collatinus-head")
     # Ambiguity across same-model homographs is not solved by a guessed stem.
+    ambiguous_entries=[x for x in (gi.get(h,[]) or aliases.get(h,[])) if not nonverbal(x)] if ambiguous_gaffiot else []
+    # The format-only fallback may preserve existing regular forms, but never
+    # do so over an explicit restriction in an unparsed dictionary entry.
+    if any(lexical_negative(x) for x in ambiguous_entries):
+        reason="gaffiot-restricted"
     allow_defaults=unique and reason not in EXPLICIT_CONFLICTS | RESTRICTIONS | HOMOGRAPHS
     p=existing(row,375 if dep else 139,3 if dep else 2,"us" if dep else "i",allow_defaults)
     s=part(state="not-applicable",evidence="periphrastic-layout") if dep else existing(row,265,3,"um",allow_defaults)
@@ -208,6 +309,10 @@ def disposition(row, reason, gi, aliases, gids, heads, ww, ls, elementary, pp):
         if hd.get("future") and not g_s:
             s=part(evidence="gaffiot-future-is-not-a-supine")
     if not unique and not (g_p and (dep or g_s)):
+        shared=common_motor_citation(row,gi,aliases,gids,heads) if reason not in EXPLICIT_CONFLICTS | RESTRICTIONS else None
+        if shared:
+            shared["priorReason"]=reason
+            return "complete",shared,None
         return "blocked",None,"homograph-without-common-parts"
     # If Gaffiot was not parseable, retain existing explicit motor parts only
     # as a presentation decision. Do not claim that Gaffiot has been checked.
@@ -232,6 +337,8 @@ def disposition(row, reason, gi, aliases, gids, heads, ww, ls, elementary, pp):
         s=part(state="absent",evidence="structural-sum-family")
     if not dep and not s["form"] and s["state"]!="absent":
         missing=explicit_no_supine(row,g,hd,p["form"],ls,elementary)
+        if not missing and unique and g_p:
+            missing=corroborated_citation_gap(row,g,hd,p["form"],ww,ls,elementary,pp)
         if missing:
             s=part(state="absent",evidence=missing)
     if dep and p["form"]:
@@ -336,6 +443,8 @@ def main():
              "remaining_reasons":dict(reasons),"source_counts":dict(collections.Counter(
                  {k:v for k,v in evidence.items() if not k.startswith(("words:","ls:","elementary:"))})),
              "words_corroborated_parts":sum(v for k,v in evidence.items() if k.startswith("words:")),
+             "documented_citation_gaps":sum(v for k,v in evidence.items() if k.startswith("citation-gap-gaffiot+")),
+             "shared_homograph_citations":sum(bool(r.get("gaffiotCandidateIds")) for r in accepted.values()),
              "pau":{"certified":prior_pau,"complete_format_only":pau["complete"],
                     "partial":pau["partial"],"blocked":pau["blocked"],
                     "total":previous["pau"]["unique_total"]}}
