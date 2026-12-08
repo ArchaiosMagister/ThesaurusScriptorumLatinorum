@@ -10231,6 +10231,5383 @@
         }
       },
       "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "specto": {
+      "key": "specto",
+      "model": "amo",
+      "sourceLine": 20841,
+      "uid": 20841,
+      "gaffiotId": 62154,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "spēctō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "spēctāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "spēctātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "spero": {
+      "key": "spero",
+      "model": "amo",
+      "sourceLine": 20858,
+      "uid": 20858,
+      "gaffiotId": 62206,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "spērō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "spērāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "spērātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "strangulo": {
+      "key": "strangulo",
+      "model": "amo",
+      "sourceLine": 21096,
+      "uid": 21096,
+      "gaffiotId": 62903,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "strāngŭlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "strāngŭlāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "strāngŭlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "tolero": {
+      "key": "tolero",
+      "model": "amo",
+      "sourceLine": 22364,
+      "uid": 22364,
+      "gaffiotId": 67370,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "tŏlĕrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "tŏlĕrāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "tŏlĕrātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "transporto": {
+      "key": "transporto",
+      "model": "amo",
+      "sourceLine": 22544,
+      "uid": 22544,
+      "gaffiotId": 67904,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "trānspōrtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "trānspōrtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "trānspōrtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "uerbero": {
+      "key": "uerbero",
+      "model": "amo",
+      "sourceLine": 23470,
+      "uid": 23470,
+      "gaffiotId": 70481,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "vērbĕrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "vērbĕrāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "vērbĕrātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad verbal de Gaffiot seleccionada por la cabecera, no por el número del homógrafo; las otras entradas son nominales."
+    },
+    "sino": {
+      "key": "sino",
+      "model": "lego",
+      "sourceLine": 20565,
+      "uid": 20565,
+      "gaffiotId": 61418,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sĭnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sīvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "rego": {
+      "key": "rego",
+      "model": "lego",
+      "sourceLine": 18950,
+      "uid": 18950,
+      "gaffiotId": 56373,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rēxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "aduenio": {
+      "key": "aduenio",
+      "model": "audio",
+      "sourceLine": 627,
+      "uid": 627,
+      "gaffiotId": 2035,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādvĕnĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādvēnī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ādvēntŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "cresco": {
+      "key": "cresco",
+      "model": "lego",
+      "sourceLine": 5597,
+      "uid": 5597,
+      "gaffiotId": 17370,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "crēscō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "crēvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "crētŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "progredior": {
+      "key": "progredior",
+      "model": "patior",
+      "sourceLine": 17929,
+      "uid": 17929,
+      "gaffiotId": 53507,
+      "conjugation": "mx.",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prōgrĕdĭŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prōgrēssŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "conor": {
+      "key": "conor",
+      "model": "imitor",
+      "sourceLine": 5021,
+      "uid": 5021,
+      "gaffiotId": 15672,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "ingredior": {
+      "key": "ingredior",
+      "model": "patior",
+      "sourceLine": 11054,
+      "uid": 11054,
+      "gaffiotId": 33938,
+      "conjugation": "mx.",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īngrĕdĭŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īngrēssŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "ludo": {
+      "key": "ludo",
+      "model": "lego",
+      "sourceLine": 12807,
+      "uid": 12807,
+      "gaffiotId": 38693,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "lūdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "lūsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "lūsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "ordino": {
+      "key": "ordino",
+      "model": "amo",
+      "sourceLine": 15397,
+      "uid": 15397,
+      "gaffiotId": 46073,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōrdĭnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōrdĭnāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōrdĭnātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "remoueo": {
+      "key": "remoueo",
+      "model": "moneo",
+      "sourceLine": 19012,
+      "uid": 19012,
+      "gaffiotId": 56583,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕmŏvĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĕmōvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĕmōtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "stupro": {
+      "key": "stupro",
+      "model": "amo",
+      "sourceLine": 21163,
+      "uid": 21163,
+      "gaffiotId": 63100,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "stū̆prō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "stū̆prāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "stū̆prātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "dito": {
+      "key": "dito",
+      "model": "amo",
+      "sourceLine": 6952,
+      "uid": 6952,
+      "gaffiotId": 21681,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dītō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dītāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dītātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "fingo": {
+      "key": "fingo",
+      "model": "lego",
+      "sourceLine": 8661,
+      "uid": 8661,
+      "gaffiotId": 27035,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "fīngō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "fīnxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "fīctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "probo": {
+      "key": "probo",
+      "model": "amo",
+      "sourceLine": 17805,
+      "uid": 17805,
+      "gaffiotId": 53196,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prŏbō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prŏbāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prŏbātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "propono": {
+      "key": "propono",
+      "model": "lego",
+      "sourceLine": 18039,
+      "uid": 18039,
+      "gaffiotId": 53811,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prōpōnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prōpŏsŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prōpŏsĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "restituo": {
+      "key": "restituo",
+      "model": "lego",
+      "sourceLine": 19156,
+      "uid": 19156,
+      "gaffiotId": 57010,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rēstĭtŭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rēstĭtŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rēstĭtūtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "canto": {
+      "key": "canto",
+      "model": "amo",
+      "sourceLine": 3342,
+      "uid": 3342,
+      "gaffiotId": 10250,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cāntō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cāntāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cāntātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "cingo": {
+      "key": "cingo",
+      "model": "lego",
+      "sourceLine": 4032,
+      "uid": 4032,
+      "gaffiotId": 12477,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cīngō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cīnxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cīnctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "figo": {
+      "key": "figo",
+      "model": "lego",
+      "sourceLine": 8642,
+      "uid": 8642,
+      "gaffiotId": 26970,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "fīgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "fīxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "fīxŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se conserva la forma de la identidad principal; no se mezclan las variantes gráficas del motor."
+    },
+    "opto": {
+      "key": "opto",
+      "model": "amo",
+      "sourceLine": 15346,
+      "uid": 15346,
+      "gaffiotId": 45950,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōptō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōptāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōptātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "spargo": {
+      "key": "spargo",
+      "model": "lego",
+      "sourceLine": 20809,
+      "uid": 20809,
+      "gaffiotId": 62065,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "spārgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "spārsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "spārsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad verbal de Gaffiot seleccionada por la cabecera, no por el número del homógrafo; las otras entradas son nominales."
+    },
+    "adhibeo": {
+      "key": "adhibeo",
+      "model": "moneo",
+      "sourceLine": 394,
+      "uid": 394,
+      "gaffiotId": 1290,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ădhĭbĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ădhĭbŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ădhĭbĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "adipiscor": {
+      "key": "adipiscor",
+      "model": "sequor",
+      "sourceLine": 408,
+      "uid": 408,
+      "gaffiotId": 1346,
+      "conjugation": "3ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ădĭpīscŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ădēptŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "adoperio": {
+      "key": "adoperio",
+      "model": "audio",
+      "sourceLine": 496,
+      "uid": 496,
+      "gaffiotId": 1637,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ădŏpĕrĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ădŏpĕrŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ădŏpērtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "aduolo": {
+      "key": "aduolo",
+      "model": "amo",
+      "sourceLine": 647,
+      "uid": 647,
+      "gaffiotId": 2085,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādvŏlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādvŏlāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ādvŏlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "amplio": {
+      "key": "amplio",
+      "model": "amo",
+      "sourceLine": 1315,
+      "uid": 1315,
+      "gaffiotId": 3840,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āmplĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āmplĭāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āmplĭātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "arbitror": {
+      "key": "arbitror",
+      "model": "imitor",
+      "sourceLine": 1779,
+      "uid": 1779,
+      "gaffiotId": 5468,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ārbī̆trŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ārbī̆trātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "cohortor": {
+      "key": "cohortor",
+      "model": "imitor",
+      "sourceLine": 4447,
+      "uid": 4447,
+      "gaffiotId": 13775,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cŏhōrtŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cŏhōrtātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "congero": {
+      "key": "congero",
+      "model": "lego",
+      "sourceLine": 4956,
+      "uid": 4956,
+      "gaffiotId": 15514,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōngĕrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōngēssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōngēstŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "conseruo": {
+      "key": "conseruo",
+      "model": "amo",
+      "sourceLine": 5076,
+      "uid": 5076,
+      "gaffiotId": 15824,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnsērvō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnsērvāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōnsērvātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "contego": {
+      "key": "contego",
+      "model": "lego",
+      "sourceLine": 5185,
+      "uid": 5185,
+      "gaffiotId": 16157,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōntĕgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōntēxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōntēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "demonstro": {
+      "key": "demonstro",
+      "model": "amo",
+      "sourceLine": 6312,
+      "uid": 6312,
+      "gaffiotId": 19583,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēmōnstrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēmōnstrāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēmōnstrātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "deuenio": {
+      "key": "deuenio",
+      "model": "audio",
+      "sourceLine": 6561,
+      "uid": 6561,
+      "gaffiotId": 20353,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēvĕnĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēvēnī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēvēntŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "dispergo": {
+      "key": "dispergo",
+      "model": "lego",
+      "sourceLine": 6858,
+      "uid": 6858,
+      "gaffiotId": 21414,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dīspērgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dīspērsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dīspērsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "displiceo": {
+      "key": "displiceo",
+      "model": "moneo",
+      "sourceLine": 6865,
+      "uid": 6865,
+      "gaffiotId": 21436,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dīsplĭcĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dīsplĭcŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dīsplĭcĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "dubito": {
+      "key": "dubito",
+      "model": "amo",
+      "sourceLine": 7124,
+      "uid": 7124,
+      "gaffiotId": 22246,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dŭbĭtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dŭbĭtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dŭbĭtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "edoceo": {
+      "key": "edoceo",
+      "model": "moneo",
+      "sourceLine": 7280,
+      "uid": 7280,
+      "gaffiotId": 22741,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēdŏcĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēdŏcŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēdōctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "excedo": {
+      "key": "excedo",
+      "model": "lego",
+      "sourceLine": 7939,
+      "uid": 7939,
+      "gaffiotId": 25003,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxcēdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxcēssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxcēssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "excrucio": {
+      "key": "excrucio",
+      "model": "amo",
+      "sourceLine": 7975,
+      "uid": 7975,
+      "gaffiotId": 25141,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxcrŭcĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxcrŭcĭāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxcrŭcĭātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "exorno": {
+      "key": "exorno",
+      "model": "amo",
+      "sourceLine": 8071,
+      "uid": 8071,
+      "gaffiotId": 25444,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxōrnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxōrnāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxōrnātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "fatigo": {
+      "key": "fatigo",
+      "model": "amo",
+      "sourceLine": 8456,
+      "uid": 8456,
+      "gaffiotId": 26502,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "fătīgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "fătīgāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "fătīgātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "flecto": {
+      "key": "flecto",
+      "model": "lego",
+      "sourceLine": 8745,
+      "uid": 8745,
+      "gaffiotId": 27234,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "flēctō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "flēxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "flēxŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "miror": {
+      "key": "miror",
+      "model": "imitor",
+      "sourceLine": 13775,
+      "uid": 13775,
+      "gaffiotId": 41470,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "mīrŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "mīrātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "monstro": {
+      "key": "monstro",
+      "model": "amo",
+      "sourceLine": 13936,
+      "uid": 13936,
+      "gaffiotId": 41936,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "mōnstrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "mōnstrāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "mōnstrātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "oblecto": {
+      "key": "oblecto",
+      "model": "amo",
+      "sourceLine": 14859,
+      "uid": 14859,
+      "gaffiotId": 44527,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōblēctō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōblēctāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōblēctātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "penetro": {
+      "key": "penetro",
+      "model": "amo",
+      "sourceLine": 16090,
+      "uid": 16090,
+      "gaffiotId": 48231,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pĕnē̆trō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pĕnē̆trāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "pĕnē̆trātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "scando": {
+      "key": "scando",
+      "model": "lego",
+      "sourceLine": 19837,
+      "uid": 19837,
+      "gaffiotId": 59172,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "scāndō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "scāndī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "scānsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "subduco": {
+      "key": "subduco",
+      "model": "dico",
+      "sourceLine": 21213,
+      "uid": 21213,
+      "gaffiotId": 63347,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sūbdūcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sūbdūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sūbdūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "tracto": {
+      "key": "tracto",
+      "model": "amo",
+      "sourceLine": 22453,
+      "uid": 22453,
+      "gaffiotId": 67643,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "trāctō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "trāctāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "trāctātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "ululo": {
+      "key": "ululo",
+      "model": "amo",
+      "sourceLine": 22988,
+      "uid": 22988,
+      "gaffiotId": 69201,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ŭlŭlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ŭlŭlāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ŭlŭlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "armo": {
+      "key": "armo",
+      "model": "amo",
+      "sourceLine": 1978,
+      "uid": 1978,
+      "gaffiotId": 6016,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ārmō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ārmāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ārmātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "tego": {
+      "key": "tego",
+      "model": "lego",
+      "sourceLine": 21881,
+      "uid": 21881,
+      "gaffiotId": 65832,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "tĕgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "tēxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "tēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "doleo": {
+      "key": "doleo",
+      "model": "moneo",
+      "sourceLine": 7020,
+      "uid": 7020,
+      "gaffiotId": 21888,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dŏlĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dŏlŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dŏlĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "lugeo": {
+      "key": "lugeo",
+      "model": "moneo",
+      "sourceLine": 12813,
+      "uid": 12813,
+      "gaffiotId": 38701,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "lūgĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "lūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "lūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "delecto": {
+      "key": "delecto",
+      "model": "amo",
+      "sourceLine": 6220,
+      "uid": 6220,
+      "gaffiotId": 19319,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēlēctō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēlēctāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēlēctātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "clamo": {
+      "key": "clamo",
+      "model": "amo",
+      "sourceLine": 4215,
+      "uid": 4215,
+      "gaffiotId": 13046,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "clāmō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "clāmāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "clāmātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "praecipio": {
+      "key": "praecipio",
+      "model": "capio",
+      "sourceLine": 17397,
+      "uid": 17397,
+      "gaffiotId": 51974,
+      "conjugation": "mx.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prāecĭpĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prāecēpī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prāecēptŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "demitto": {
+      "key": "demitto",
+      "model": "lego",
+      "sourceLine": 6302,
+      "uid": 6302,
+      "gaffiotId": 19551,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēmīttō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēmīsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēmīssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "expedio": {
+      "key": "expedio",
+      "model": "audio",
+      "sourceLine": 8090,
+      "uid": 8090,
+      "gaffiotId": 25495,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxpĕdĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxpĕdīvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxpĕdītŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se selecciona la variante del perfecto indicada primero o de manera explícita por Gaffiot, no necesariamente la primera del motor."
+    },
+    "exploro": {
+      "key": "exploro",
+      "model": "amo",
+      "sourceLine": 8135,
+      "uid": 8135,
+      "gaffiotId": 25600,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxplōrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxplōrāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxplōrātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "aro": {
+      "key": "aro",
+      "model": "amo",
+      "sourceLine": 1982,
+      "uid": 1982,
+      "gaffiotId": 6034,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ărō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ărāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ărātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "improbo": {
+      "key": "improbo",
+      "model": "amo",
+      "sourceLine": 10506,
+      "uid": 10506,
+      "gaffiotId": 32332,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īmprŏbō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īmprŏbāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īmprŏbātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "pingo": {
+      "key": "pingo",
+      "model": "lego",
+      "sourceLine": 16875,
+      "uid": 16875,
+      "gaffiotId": 50554,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pīngō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pīnxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "pīctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "adgredior": {
+      "key": "adgredior",
+      "model": "patior",
+      "sourceLine": 387,
+      "uid": 387,
+      "gaffiotId": 1270,
+      "conjugation": "mx.",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādgrĕdĭŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādgrēssŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "complector": {
+      "key": "complector",
+      "model": "sequor",
+      "sourceLine": 4699,
+      "uid": 4699,
+      "gaffiotId": 14665,
+      "conjugation": "3ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōmplēctŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōmplēxŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "comprimo": {
+      "key": "comprimo",
+      "model": "lego",
+      "sourceLine": 4730,
+      "uid": 4730,
+      "gaffiotId": 14759,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōmprĭmō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōmprēssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōmprēssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "conquiro": {
+      "key": "conquiro",
+      "model": "lego",
+      "sourceLine": 5026,
+      "uid": 5026,
+      "gaffiotId": 15694,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnquīrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnquīsīvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōnquīsītŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "coorior": {
+      "key": "coorior",
+      "model": "potior",
+      "sourceLine": 5341,
+      "uid": 5341,
+      "gaffiotId": 16598,
+      "conjugation": "4ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cŏŏrĭŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cŏōrtŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "La cabecera Gaffiot confirma el infinitivo en -īrī y el perfecto perifrástico en -ortus sum."
+    },
+    "dissimulo": {
+      "key": "dissimulo",
+      "model": "amo",
+      "sourceLine": 6906,
+      "uid": 6906,
+      "gaffiotId": 21544,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dīssĭmŭlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dīssĭmŭlāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dīssĭmŭlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "excito": {
+      "key": "excito",
+      "model": "amo",
+      "sourceLine": 7964,
+      "uid": 7964,
+      "gaffiotId": 25069,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxcĭtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxcĭtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxcĭtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "iungo": {
+      "key": "iungo",
+      "model": "lego",
+      "sourceLine": 11884,
+      "uid": 11884,
+      "gaffiotId": 36223,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "jūngō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "jūnxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "jūnctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "orno": {
+      "key": "orno",
+      "model": "amo",
+      "sourceLine": 15431,
+      "uid": 15431,
+      "gaffiotId": 46200,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōrnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōrnāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōrnātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "regredior": {
+      "key": "regredior",
+      "model": "patior",
+      "sourceLine": 18951,
+      "uid": 18951,
+      "gaffiotId": 56378,
+      "conjugation": "mx.",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rē̆grĕdĭŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rē̆grēssŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "spolio": {
+      "key": "spolio",
+      "model": "amo",
+      "sourceLine": 20909,
+      "uid": 20909,
+      "gaffiotId": 62363,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "spŏlĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "spŏlĭāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "spŏlĭātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "statuo": {
+      "key": "statuo",
+      "model": "lego",
+      "sourceLine": 20996,
+      "uid": 20996,
+      "gaffiotId": 62621,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "stătŭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "stătŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "stătūtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "exanimo": {
+      "key": "exanimo",
+      "model": "amo",
+      "sourceLine": 7919,
+      "uid": 7919,
+      "gaffiotId": 24903,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxănĭmō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxănĭmāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxănĭmātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "noto": {
+      "key": "noto",
+      "model": "amo",
+      "sourceLine": 14669,
+      "uid": 14669,
+      "gaffiotId": 43975,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "nŏtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "nŏtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "nŏtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "occulto": {
+      "key": "occulto",
+      "model": "amo",
+      "sourceLine": 15046,
+      "uid": 15046,
+      "gaffiotId": 45044,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōccūltō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōccūltāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōccūltātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "pello": {
+      "key": "pello",
+      "model": "lego",
+      "sourceLine": 16053,
+      "uid": 16053,
+      "gaffiotId": 48154,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pēllō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pĕpŭlī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "pūlsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "saucio": {
+      "key": "saucio",
+      "model": "amo",
+      "sourceLine": 19794,
+      "uid": 19794,
+      "gaffiotId": 59016,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sāucĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sāucĭāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sāucĭātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "tardo": {
+      "key": "tardo",
+      "model": "amo",
+      "sourceLine": 21801,
+      "uid": 21801,
+      "gaffiotId": 65596,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "tārdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "tārdāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "tārdātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "adiuuo": {
+      "key": "adiuuo",
+      "model": "amo",
+      "sourceLine": 425,
+      "uid": 425,
+      "gaffiotId": 1406,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādjŭvō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādjūvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ādjūtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se selecciona la variante del perfecto indicada primero o de manera explícita por Gaffiot, no necesariamente la primera del motor."
+    },
+    "admiror": {
+      "key": "admiror",
+      "model": "imitor",
+      "sourceLine": 458,
+      "uid": 458,
+      "gaffiotId": 1527,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādmīrŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādmīrātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "antecedo": {
+      "key": "antecedo",
+      "model": "lego",
+      "sourceLine": 1499,
+      "uid": 1499,
+      "gaffiotId": 4467,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āntĕcēdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āntĕcēssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āntĕcēssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "commuto": {
+      "key": "commuto",
+      "model": "amo",
+      "sourceLine": 4654,
+      "uid": 4654,
+      "gaffiotId": 14502,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōmmūtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōmmūtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōmmūtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "comperio": {
+      "key": "comperio",
+      "model": "audio",
+      "sourceLine": 4684,
+      "uid": 4684,
+      "gaffiotId": 14613,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōmpĕrĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōmpĕrī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōmpērtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "conflo": {
+      "key": "conflo",
+      "model": "amo",
+      "sourceLine": 4931,
+      "uid": 4931,
+      "gaffiotId": 15389,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnflō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnflāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōnflātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "conuoco": {
+      "key": "conuoco",
+      "model": "amo",
+      "sourceLine": 5331,
+      "uid": 5331,
+      "gaffiotId": 16556,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnvŏcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnvŏcāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōnvŏcātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "defleo": {
+      "key": "defleo",
+      "model": "moneo",
+      "sourceLine": 6166,
+      "uid": 6166,
+      "gaffiotId": 19076,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēflĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēflēvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēflētŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "defungor": {
+      "key": "defungor",
+      "model": "sequor",
+      "sourceLine": 6182,
+      "uid": 6182,
+      "gaffiotId": 19164,
+      "conjugation": "3ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēfūngŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēfūnctŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "demigro": {
+      "key": "demigro",
+      "model": "amo",
+      "sourceLine": 6294,
+      "uid": 6294,
+      "gaffiotId": 19531,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēmī̆grō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēmī̆grāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēmī̆grātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "denuntio": {
+      "key": "denuntio",
+      "model": "amo",
+      "sourceLine": 6352,
+      "uid": 6352,
+      "gaffiotId": 19717,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēnūntĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēnūntĭāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēnūntĭātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "discribo": {
+      "key": "discribo",
+      "model": "lego",
+      "sourceLine": 6819,
+      "uid": 6819,
+      "gaffiotId": 21296,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dīscrībō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dīscrīpsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dīscrīptŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "emitto": {
+      "key": "emitto",
+      "model": "lego",
+      "sourceLine": 7524,
+      "uid": 7524,
+      "gaffiotId": 23473,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēmīttō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēmīsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēmīssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "euolo": {
+      "key": "euolo",
+      "model": "amo",
+      "sourceLine": 7894,
+      "uid": 7894,
+      "gaffiotId": 24796,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēvŏlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēvŏlāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēvŏlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "excludo": {
+      "key": "excludo",
+      "model": "lego",
+      "sourceLine": 7968,
+      "uid": 7968,
+      "gaffiotId": 25082,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxclūdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxclūsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxclūsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "guberno": {
+      "key": "guberno",
+      "model": "amo",
+      "sourceLine": 9563,
+      "uid": 9563,
+      "gaffiotId": 29511,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "gŭbērnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "gŭbērnāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "gŭbērnātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "immolo": {
+      "key": "immolo",
+      "model": "amo",
+      "sourceLine": 10391,
+      "uid": 10391,
+      "gaffiotId": 31992,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īmmŏlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īmmŏlāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īmmŏlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "impello": {
+      "key": "impello",
+      "model": "lego",
+      "sourceLine": 10423,
+      "uid": 10423,
+      "gaffiotId": 32097,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īmpēllō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īmpŭlī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īmpūlsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "impleo": {
+      "key": "impleo",
+      "model": "moneo",
+      "sourceLine": 10473,
+      "uid": 10473,
+      "gaffiotId": 32228,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īmplĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īmplēvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īmplētŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "inficio": {
+      "key": "inficio",
+      "model": "capio",
+      "sourceLine": 10971,
+      "uid": 10971,
+      "gaffiotId": 33697,
+      "conjugation": "mx.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īnfĭcĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īnfēcī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īnfēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "intercludo": {
+      "key": "intercludo",
+      "model": "lego",
+      "sourceLine": 11403,
+      "uid": 11403,
+      "gaffiotId": 34831,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īntērclūdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īntērclūsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īntērclūsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "inuideo": {
+      "key": "inuideo",
+      "model": "moneo",
+      "sourceLine": 11613,
+      "uid": 11613,
+      "gaffiotId": 35422,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īnvĭdĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īnvīdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īnvīsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "locupleto": {
+      "key": "locupleto",
+      "model": "amo",
+      "sourceLine": 12689,
+      "uid": 12689,
+      "gaffiotId": 38362,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "lŏcū̆plētō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "lŏcū̆plētāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "lŏcū̆plētātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "luctor": {
+      "key": "luctor",
+      "model": "imitor",
+      "sourceLine": 12783,
+      "uid": 12783,
+      "gaffiotId": 38634,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "lūctŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "lūctātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "mergo": {
+      "key": "mergo",
+      "model": "lego",
+      "sourceLine": 13599,
+      "uid": 13599,
+      "gaffiotId": 40869,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "mērgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "mērsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "mērsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "molior": {
+      "key": "molior",
+      "model": "potior",
+      "sourceLine": 13894,
+      "uid": 13894,
+      "gaffiotId": 41744,
+      "conjugation": "4ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "mōlĭŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "mōlītŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "narro": {
+      "key": "narro",
+      "model": "amo",
+      "sourceLine": 14266,
+      "uid": 14266,
+      "gaffiotId": 42898,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "nārrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "nārrāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "nārrātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "obstruo": {
+      "key": "obstruo",
+      "model": "lego",
+      "sourceLine": 14971,
+      "uid": 14971,
+      "gaffiotId": 44825,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōbstrŭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōbstrūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōbstrūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "praecludo": {
+      "key": "praecludo",
+      "model": "lego",
+      "sourceLine": 17407,
+      "uid": 17407,
+      "gaffiotId": 52005,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prāeclūdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prāeclūsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prāeclūsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "procreo": {
+      "key": "procreo",
+      "model": "amo",
+      "sourceLine": 17844,
+      "uid": 17844,
+      "gaffiotId": 53287,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prōcrĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prōcrĕāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prōcrĕātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "propello": {
+      "key": "propello",
+      "model": "lego",
+      "sourceLine": 18012,
+      "uid": 18012,
+      "gaffiotId": 53742,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prōpēllō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prōpŭlī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prōpūlsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "prouideo": {
+      "key": "prouideo",
+      "model": "moneo",
+      "sourceLine": 18141,
+      "uid": 18141,
+      "gaffiotId": 54148,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prōvĭdĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prōvīdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prōvīsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "rado": {
+      "key": "rado",
+      "model": "lego",
+      "sourceLine": 18686,
+      "uid": 18686,
+      "gaffiotId": 55611,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rādō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rāsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rāsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "recordor": {
+      "key": "recordor",
+      "model": "imitor",
+      "sourceLine": 18825,
+      "uid": 18825,
+      "gaffiotId": 56011,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕcōrdŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĕcōrdātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "recuso": {
+      "key": "recuso",
+      "model": "amo",
+      "sourceLine": 18852,
+      "uid": 18852,
+      "gaffiotId": 56074,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕcūsō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĕcūsāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĕcūsātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "repudio": {
+      "key": "repudio",
+      "model": "amo",
+      "sourceLine": 19087,
+      "uid": 19087,
+      "gaffiotId": 56813,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕpŭdĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĕpŭdĭāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĕpŭdĭātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "satio": {
+      "key": "satio",
+      "model": "amo",
+      "sourceLine": 19766,
+      "uid": 19766,
+      "gaffiotId": 58923,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sătĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sătĭāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sătĭātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad verbal de Gaffiot seleccionada por la cabecera, no por el número del homógrafo; las otras entradas son nominales."
+    },
+    "uexo": {
+      "key": "uexo",
+      "model": "amo",
+      "sourceLine": 23634,
+      "uid": 23634,
+      "gaffiotId": 70908,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "vēxō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "vēxāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "vēxātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "uro": {
+      "key": "uro",
+      "model": "lego",
+      "sourceLine": 23108,
+      "uid": 23108,
+      "gaffiotId": 69549,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ūrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ūssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ūstŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "loco": {
+      "key": "loco",
+      "model": "amo",
+      "sourceLine": 12680,
+      "uid": 12680,
+      "gaffiotId": 38348,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "lŏcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "lŏcāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "lŏcātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "caedo": {
+      "key": "caedo",
+      "model": "lego",
+      "sourceLine": 3049,
+      "uid": 3049,
+      "gaffiotId": 9407,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cāedō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cĕcīdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cāesŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se selecciona la variante del perfecto indicada primero o de manera explícita por Gaffiot, no necesariamente la primera del motor."
+    },
+    "capto": {
+      "key": "capto",
+      "model": "amo",
+      "sourceLine": 3416,
+      "uid": 3416,
+      "gaffiotId": 10443,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cāptō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cāptāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cāptātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "priuo": {
+      "key": "priuo",
+      "model": "amo",
+      "sourceLine": 17794,
+      "uid": 17794,
+      "gaffiotId": 53153,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prīvō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prīvāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prīvātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "commoueo": {
+      "key": "commoueo",
+      "model": "moneo",
+      "sourceLine": 4642,
+      "uid": 4642,
+      "gaffiotId": 14462,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōmmŏvĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōmmōvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōmmōtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "domo": {
+      "key": "domo",
+      "model": "amo",
+      "sourceLine": 7060,
+      "uid": 7060,
+      "gaffiotId": 22002,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dŏmō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dŏmŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dŏmĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "iacio": {
+      "key": "iacio",
+      "model": "capio",
+      "sourceLine": 11789,
+      "uid": 11789,
+      "gaffiotId": 35954,
+      "conjugation": "mx.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "jăcĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "jēcī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "jāctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "nosco": {
+      "key": "nosco",
+      "model": "lego",
+      "sourceLine": 14651,
+      "uid": 14651,
+      "gaffiotId": 43933,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "nōscō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "nōvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "nōtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "adorior": {
+      "key": "adorior",
+      "model": "potior",
+      "sourceLine": 508,
+      "uid": 508,
+      "gaffiotId": 1668,
+      "conjugation": "4ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ădŏrĭŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ădōrtŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "La cabecera Gaffiot confirma el infinitivo en -īrī y el perfecto perifrástico en -ortus sum."
+    },
+    "caelo": {
+      "key": "caelo",
+      "model": "amo",
+      "sourceLine": 3066,
+      "uid": 3066,
+      "gaffiotId": 9444,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cāelō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cāelāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cāelātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "consuesco": {
+      "key": "consuesco",
+      "model": "lego",
+      "sourceLine": 5151,
+      "uid": 5151,
+      "gaffiotId": 16066,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnsŭēscō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnsŭēvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōnsŭētŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "flammo": {
+      "key": "flammo",
+      "model": "amo",
+      "sourceLine": 8729,
+      "uid": 8729,
+      "gaffiotId": 27195,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "flāmmō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "flāmmāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "flāmmātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "mano": {
+      "key": "mano",
+      "model": "amo",
+      "sourceLine": 13183,
+      "uid": 13183,
+      "gaffiotId": 39688,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "mānō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "mānāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "mānātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "pendo": {
+      "key": "pendo",
+      "model": "lego",
+      "sourceLine": 16078,
+      "uid": 16078,
+      "gaffiotId": 48204,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pēndō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pĕpēndī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "pēnsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "depono": {
+      "key": "depono",
+      "model": "lego",
+      "sourceLine": 6381,
+      "uid": 6381,
+      "gaffiotId": 19827,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēpōnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēpŏsŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēpŏsĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "dono": {
+      "key": "dono",
+      "model": "amo",
+      "sourceLine": 7072,
+      "uid": 7072,
+      "gaffiotId": 22035,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dōnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dōnāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dōnātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "nudo": {
+      "key": "nudo",
+      "model": "amo",
+      "sourceLine": 14722,
+      "uid": 14722,
+      "gaffiotId": 44135,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "nūdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "nūdāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "nūdātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "placeo": {
+      "key": "placeo",
+      "model": "moneo",
+      "sourceLine": 16959,
+      "uid": 16959,
+      "gaffiotId": 50778,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "plăcĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "plăcŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "plăcĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "celebro": {
+      "key": "celebro",
+      "model": "amo",
+      "sourceLine": 3702,
+      "uid": 3702,
+      "gaffiotId": 11304,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cĕlē̆brō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cĕlē̆brāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cĕlē̆brātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "conuinco": {
+      "key": "conuinco",
+      "model": "lego",
+      "sourceLine": 5321,
+      "uid": 5321,
+      "gaffiotId": 16532,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnvīncō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnvīcī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōnvīctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "prodo": {
+      "key": "prodo",
+      "model": "lego",
+      "sourceLine": 17882,
+      "uid": 17882,
+      "gaffiotId": 53372,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prōdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prōdĭdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prōdĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "profundo": {
+      "key": "profundo",
+      "model": "lego",
+      "sourceLine": 17917,
+      "uid": 17917,
+      "gaffiotId": 53473,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prō̆fūndō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prō̆fūdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "prō̆fūsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "tutor2": {
+      "key": "tutor2",
+      "model": "imitor",
+      "sourceLine": 22900,
+      "uid": 22900,
+      "gaffiotId": 68958,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "tūtŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "tūtātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Identidad verbal de Gaffiot seleccionada por la cabecera, no por el número del homógrafo; las otras entradas son nominales."
+    },
+    "uoluo": {
+      "key": "uoluo",
+      "model": "lego",
+      "sourceLine": 23964,
+      "uid": 23964,
+      "gaffiotId": 71742,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "vōlvō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "vōlvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "vŏlūtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "abundo": {
+      "key": "abundo",
+      "model": "amo",
+      "sourceLine": 118,
+      "uid": 118,
+      "gaffiotId": 432,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ăbūndō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ăbūndāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ăbūndātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "adueho": {
+      "key": "adueho",
+      "model": "lego",
+      "sourceLine": 624,
+      "uid": 624,
+      "gaffiotId": 2027,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādvĕhō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādvēxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ādvēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se conserva la forma de la identidad principal; no se mezclan las variantes gráficas del motor."
+    },
+    "detrecto": {
+      "key": "detrecto",
+      "model": "amo",
+      "sourceLine": 6543,
+      "uid": 6543,
+      "gaffiotId": 20303,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dētrēctō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dētrēctāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dētrēctātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se conserva la forma de la identidad principal; no se mezclan las variantes gráficas del motor."
+    },
+    "eligo": {
+      "key": "eligo",
+      "model": "lego",
+      "sourceLine": 7441,
+      "uid": 7441,
+      "gaffiotId": 23237,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēlĭgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēlēgī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēlēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "frango": {
+      "key": "frango",
+      "model": "lego",
+      "sourceLine": 8924,
+      "uid": 8924,
+      "gaffiotId": 27688,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "frāngō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "frēgī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "frāctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "incedo": {
+      "key": "incedo",
+      "model": "lego",
+      "sourceLine": 10602,
+      "uid": 10602,
+      "gaffiotId": 32630,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īncēdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īncēssī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īncēssŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "ligo": {
+      "key": "ligo",
+      "model": "amo",
+      "sourceLine": 12562,
+      "uid": 12562,
+      "gaffiotId": 37980,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "lĭgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "lĭgāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "lĭgātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad verbal de Gaffiot seleccionada por la cabecera, no por el número del homógrafo; las otras entradas son nominales."
+    },
+    "lustro": {
+      "key": "lustro",
+      "model": "amo",
+      "sourceLine": 12871,
+      "uid": 12871,
+      "gaffiotId": 38828,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "lūstrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "lūstrāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "lūstrātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad verbal de Gaffiot seleccionada por la cabecera, no por el número del homógrafo; las otras entradas son nominales."
+    },
+    "obseruo": {
+      "key": "obseruo",
+      "model": "amo",
+      "sourceLine": 14936,
+      "uid": 14936,
+      "gaffiotId": 44736,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōbsērvō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōbsērvāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōbsērvātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "palor": {
+      "key": "palor",
+      "model": "imitor",
+      "sourceLine": 15641,
+      "uid": 15641,
+      "gaffiotId": 46901,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pālŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pālātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "repono": {
+      "key": "repono",
+      "model": "lego",
+      "sourceLine": 19067,
+      "uid": 19067,
+      "gaffiotId": 56749,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕpōnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĕpŏsŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĕpŏsĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "rigo": {
+      "key": "rigo",
+      "model": "amo",
+      "sourceLine": 19293,
+      "uid": 19293,
+      "gaffiotId": 57501,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĭgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĭgāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĭgātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "saeuio": {
+      "key": "saeuio",
+      "model": "audio",
+      "sourceLine": 19539,
+      "uid": 19539,
+      "gaffiotId": 58209,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sāevĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sāevĭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sāevītŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "surgo": {
+      "key": "surgo",
+      "model": "lego",
+      "sourceLine": 21599,
+      "uid": 21599,
+      "gaffiotId": 64894,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sūrgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sūrrēxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sūrrēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "tempero": {
+      "key": "tempero",
+      "model": "amo",
+      "sourceLine": 21922,
+      "uid": 21922,
+      "gaffiotId": 65960,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "tēmpĕrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "tēmpĕrāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "tēmpĕrātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "torqueo": {
+      "key": "torqueo",
+      "model": "moneo",
+      "sourceLine": 22411,
+      "uid": 22411,
+      "gaffiotId": 67520,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "tōrquĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "tōrsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "tōrtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "tueor": {
+      "key": "tueor",
+      "model": "uereor",
+      "sourceLine": 22787,
+      "uid": 22787,
+      "gaffiotId": 68669,
+      "conjugation": "2ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "tŭĕŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "tŭĭtŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Se conserva tuitus sum, explícito en Gaffiot, sin sustituirlo por una variante no indicada en la cabecera."
+    },
+    "uigilo": {
+      "key": "uigilo",
+      "model": "amo",
+      "sourceLine": 23711,
+      "uid": 23711,
+      "gaffiotId": 71104,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "vĭgĭlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "vĭgĭlāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "vĭgĭlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "abduco": {
+      "key": "abduco",
+      "model": "dico",
+      "sourceLine": 22,
+      "uid": 22,
+      "gaffiotId": 81,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ābdūcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ābdūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ābdūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "abrumpo": {
+      "key": "abrumpo",
+      "model": "lego",
+      "sourceLine": 69,
+      "uid": 69,
+      "gaffiotId": 298,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ābrūmpō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ābrūpī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ābrūptŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "accendo": {
+      "key": "accendo",
+      "model": "lego",
+      "sourceLine": 142,
+      "uid": 142,
+      "gaffiotId": 509,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āccēndō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āccēndī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āccēnsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "adfligo": {
+      "key": "adfligo",
+      "model": "lego",
+      "sourceLine": 370,
+      "uid": 370,
+      "gaffiotId": 1222,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādflīgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādflīxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ādflīctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "admoueo": {
+      "key": "admoueo",
+      "model": "moneo",
+      "sourceLine": 472,
+      "uid": 472,
+      "gaffiotId": 1565,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādmŏvĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādmōvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ādmōtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "adnoto": {
+      "key": "adnoto",
+      "model": "amo",
+      "sourceLine": 484,
+      "uid": 484,
+      "gaffiotId": 1602,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ādnŏtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ādnŏtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ādnŏtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se conserva la forma de la identidad principal; no se mezclan las variantes gráficas del motor."
+    },
+    "adopto": {
+      "key": "adopto",
+      "model": "amo",
+      "sourceLine": 501,
+      "uid": 501,
+      "gaffiotId": 1652,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ădōptō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ădōptāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ădōptātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "agito": {
+      "key": "agito",
+      "model": "amo",
+      "sourceLine": 897,
+      "uid": 897,
+      "gaffiotId": 2670,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ăgĭtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ăgĭtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ăgĭtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "ambulo": {
+      "key": "ambulo",
+      "model": "amo",
+      "sourceLine": 1232,
+      "uid": 1232,
+      "gaffiotId": 3595,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āmbŭlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āmbŭlāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āmbŭlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "amoueo": {
+      "key": "amoueo",
+      "model": "moneo",
+      "sourceLine": 1286,
+      "uid": 1286,
+      "gaffiotId": 3762,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āmŏvĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āmōvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āmōtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "amplector": {
+      "key": "amplector",
+      "model": "sequor",
+      "sourceLine": 1309,
+      "uid": 1309,
+      "gaffiotId": 3822,
+      "conjugation": "3ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āmplēctŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āmplēxŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "arguo": {
+      "key": "arguo",
+      "model": "lego",
+      "sourceLine": 1895,
+      "uid": 1895,
+      "gaffiotId": 5821,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ārgŭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ārgŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ārgūtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "aueho": {
+      "key": "aueho",
+      "model": "lego",
+      "sourceLine": 2438,
+      "uid": 2438,
+      "gaffiotId": 7346,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āvĕhō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āvēxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āvēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "auolo": {
+      "key": "auolo",
+      "model": "amo",
+      "sourceLine": 2478,
+      "uid": 2478,
+      "gaffiotId": 7428,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āvŏlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āvŏlāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āvŏlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "castigo": {
+      "key": "castigo",
+      "model": "amo",
+      "sourceLine": 3559,
+      "uid": 3559,
+      "gaffiotId": 10868,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cāstīgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cāstīgāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cāstīgātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "coerceo": {
+      "key": "coerceo",
+      "model": "moneo",
+      "sourceLine": 4416,
+      "uid": 4416,
+      "gaffiotId": 13670,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cŏērcĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cŏērcŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cŏērcĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se conserva la forma de la identidad principal; no se mezclan las variantes gráficas del motor."
+    },
+    "comporto": {
+      "key": "comporto",
+      "model": "amo",
+      "sourceLine": 4712,
+      "uid": 4712,
+      "gaffiotId": 14711,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōmpōrtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōmpōrtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōmpōrtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "computo": {
+      "key": "computo",
+      "model": "amo",
+      "sourceLine": 4742,
+      "uid": 4742,
+      "gaffiotId": 14811,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōmpŭtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōmpŭtāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōmpŭtātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "configo": {
+      "key": "configo",
+      "model": "lego",
+      "sourceLine": 4916,
+      "uid": 4916,
+      "gaffiotId": 15327,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnfīgō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cō̆nfīxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōnfīxŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se selecciona la variante del perfecto indicada primero o de manera explícita por Gaffiot, no necesariamente la primera del motor."
+    },
+    "conspicor": {
+      "key": "conspicor",
+      "model": "imitor",
+      "sourceLine": 5118,
+      "uid": 5118,
+      "gaffiotId": 15950,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnspĭcŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnspĭcātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "construo": {
+      "key": "construo",
+      "model": "lego",
+      "sourceLine": 5144,
+      "uid": 5144,
+      "gaffiotId": 16040,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnstrŭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōnstrūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōnstrūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "declaro": {
+      "key": "declaro",
+      "model": "amo",
+      "sourceLine": 6068,
+      "uid": 6068,
+      "gaffiotId": 18806,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēclārō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēclārāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēclārātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "deperdo": {
+      "key": "deperdo",
+      "model": "lego",
+      "sourceLine": 6369,
+      "uid": 6369,
+      "gaffiotId": 19780,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēpērdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēpērdĭdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēpērdĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "desilio": {
+      "key": "desilio",
+      "model": "audio",
+      "sourceLine": 6470,
+      "uid": 6470,
+      "gaffiotId": 20078,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēsĭlĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēsĭlŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēsūltŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Se selecciona la variante del perfecto indicada primero o de manera explícita por Gaffiot, no necesariamente la primera del motor."
+    },
+    "desino": {
+      "key": "desino",
+      "model": "lego",
+      "sourceLine": 6471,
+      "uid": 6471,
+      "gaffiotId": 20079,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēsĭnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēsĭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēsĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "desisto": {
+      "key": "desisto",
+      "model": "lego",
+      "sourceLine": 6475,
+      "uid": 6475,
+      "gaffiotId": 20085,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēsīstō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēstĭtī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēstĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "detergeo": {
+      "key": "detergeo",
+      "model": "moneo",
+      "sourceLine": 6523,
+      "uid": 6523,
+      "gaffiotId": 20245,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dētērgĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dētērsī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dētērsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "deueho": {
+      "key": "deueho",
+      "model": "lego",
+      "sourceLine": 6559,
+      "uid": 6559,
+      "gaffiotId": 20348,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēvĕhō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēvēxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēvēctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "deuoco": {
+      "key": "deuoco",
+      "model": "amo",
+      "sourceLine": 6580,
+      "uid": 6580,
+      "gaffiotId": 20401,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēvŏcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dēvŏcāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēvŏcātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "diruo": {
+      "key": "diruo",
+      "model": "lego",
+      "sourceLine": 6783,
+      "uid": 6783,
+      "gaffiotId": 21183,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dīrŭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dīrŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dīrŭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "distribuo": {
+      "key": "distribuo",
+      "model": "lego",
+      "sourceLine": 6944,
+      "uid": 6944,
+      "gaffiotId": 21641,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dīstrĭbŭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dīstrĭbŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dīstrĭbūtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
+    },
+    "dominor": {
+      "key": "dominor",
+      "model": "imitor",
+      "sourceLine": 7049,
+      "uid": 7049,
+      "gaffiotId": 21972,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dŏmĭnŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dŏmĭnātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cotejo individual de la cabecera Gaffiot con las formas completas de Collatinus; se conserva el lema y el paradigma principal."
     }
   }
 }
