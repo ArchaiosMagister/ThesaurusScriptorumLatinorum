@@ -3110,7 +3110,27 @@ test('Escape cierra solo la ventana superior y los avisos siguen la ventana acti
     await parent.locator('.mh .xbtn').press('Escape');
     await expect(parent).toBeHidden();
     await expect(frame.locator('body > .atl-toast-rail')).toHaveText('Aviso de prueba');
-    await doc.evaluate(()=>atlClearNotice());
+    // A genuinely new operation must never acquire the previous success
+    // notice, which otherwise competes with the new progress status.
+    await doc.evaluate(()=>M.modal('Nueva importación de prueba','<p role="status">Leyendo documento nuevo…</p>',[{label:'Cancelar'}],{noFocus:true}));
+    const independent=frame.locator('.modal').filter({hasText:'Nueva importación de prueba'});
+    await expect(frame.locator('.toast')).toHaveCount(0);
+    await expect(independent.getByRole('status')).toHaveText('Leyendo documento nuevo…');
+    await independent.locator('.mh .xbtn').press('Escape');
+    await expect(independent).toBeHidden();
+
+    // Also cover replacement of the entire dialog stack in the same task.
+    await doc.evaluate(()=>{
+      const previous=M.modal('Operación previa','Contenido',[{label:'Cancelar'}],{noFocus:true});
+      M.toast('Resultado anterior',12000);
+      previous.close();
+      M.modal('Otra operación','<p role="status">Nuevo progreso</p>',[{label:'Cancelar'}],{noFocus:true});
+    });
+    const replaced=frame.locator('.modal').filter({hasText:'Otra operación'});
+    await expect(frame.locator('.toast')).toHaveCount(0);
+    await expect(replaced.getByRole('status')).toHaveText('Nuevo progreso');
+    await replaced.locator('.mh .xbtn').press('Escape');
+    await expect(replaced).toBeHidden();
   }
 });
 
@@ -3119,6 +3139,10 @@ test('la interacción dentro del iframe cierra Ajustes sin interceptar el contro
   await page.goto(path);
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const search=frame.getByRole('searchbox',{name:'Buscar en banco de textos propios',exact:true});
+  // The full PAU corpus may still be installing/rendering on a cold WebKit
+  // start. Wait for the actual editor, not the five-second expect deadline.
+  await expect(frame.locator('#editor')).toHaveAttribute('data-atl-ready','true',{timeout:45000});
+  await search.waitFor({state:'visible',timeout:45000});
   await expect(search).toBeVisible();
   const toggle=page.locator('#app-settings-toggle');
   await toggle.click();

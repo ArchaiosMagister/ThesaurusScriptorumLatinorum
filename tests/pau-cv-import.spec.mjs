@@ -37,6 +37,9 @@ test('importar PDF PAU CV crea las dos fichas con metadatos y evita repetir la m
     await importButton.click();
     await (await chooser).setFiles({name:'pau-prueba.pdf',mimeType:'application/pdf',buffer:pdfFixture()});
     const modal=frame.locator('.modal').last();
+    // The prior import's success message must not migrate into this new
+    // dialog. The original, unambiguous status assertion stays in place.
+    await expect(modal.locator('.atl-toast-inline').filter({hasText:/fichas nuevas importadas/})).toHaveCount(0);
     await expect(modal.getByRole('status')).toContainText('2 fichas detectadas', { timeout: 20000 });
     await expect(modal.getByRole('textbox',{name:'Título A',exact:true})).toHaveValue('TÍTULO DE PRUEBA A');
     await expect(modal.getByRole('textbox',{name:'Formas morfológicas B',exact:true})).toHaveValue('ego, venissem, menses, renovavi');
