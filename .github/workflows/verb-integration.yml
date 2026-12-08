@@ -1,0 +1,35 @@
+name: Integracion de enunciados verbales
+on:
+  push:
+    branches: ['audit/scrinium-verbos']
+    paths:
+      - 'scripts/build.mjs'
+      - 'scripts/build-verb-headwords.mjs'
+      - 'scripts/verb-headword-integration.mjs'
+      - 'scripts/scrinium-lexico/verb-headwords.mjs'
+      - 'docs/auditoria-verbos/display-exceptions.json'
+      - 'tests/scrinium-lexico/verb-headwords.test.mjs'
+      - 'tests/verb-headwords.integration.mjs'
+      - '.github/workflows/verb-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.ref == 'refs/heads/audit/scrinium-verbos'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pruebas del proyector de enunciados
+        run: node --test tests/scrinium-lexico/verb-headwords.test.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+        env:
+          SCRINIUM_LEGACY_TEST: '1'
+      - name: Pruebas sobre la compilacion real
+        run: node --test tests/verb-headwords.integration.mjs
