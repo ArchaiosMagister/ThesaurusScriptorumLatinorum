@@ -67,3 +67,19 @@ export function bindShellSettings() {
   setOpen(false);
   return () => setOpen(false);
 }
+
+
+// Navigation preserves suspended drafts; only a write in progress must
+// prevent changing the active editor. Reload/sync must also protect drafts.
+// The bank reader displays stored content, not a pending editorial write.
+export function findBlockingEditorDialog(doc, { visibleOnly = false, navigating = false } = {}) {
+  if (!doc) return null;
+  const dialogs = [...doc.querySelectorAll('.modal-bg, dialog[open]')].reverse();
+  return dialogs.find(dialog => {
+    if (visibleOnly && !dialog.getClientRects().length) return false;
+    if (navigating) return dialog.matches('[aria-busy="true"]') || Boolean(dialog.querySelector('[aria-busy="true"]'));
+    const reader = dialog.querySelector(':scope > .modal > .mb > .atl-bank-reader');
+    const editable = 'input,select,textarea,[contenteditable]:not([contenteditable=false]),[aria-busy="true"]';
+    return !(reader && !dialog.querySelector(editable));
+  }) ?? null;
+}

@@ -1,5 +1,9 @@
 import { setupDropbox } from './dropbox-sync.js';
-import { createTransientStatus, bindShellSettings } from './shell-ui.js';
+import { createTransientStatus, bindShellSettings, findBlockingEditorDialog } from './shell-ui.js';
+import { withWorkspaceLock } from './dropbox-plan.js';
+// Use the shell's queue as well as Web Locks when an embedded module needs
+// to coordinate a destructive write with backups and synchronisation.
+window.atlWithWorkspaceLock = work => withWorkspaceLock(work);
 import { setupBackup } from './backup-ui.js';
 import { installApplication, prepareOffline, runningRevision, startApplicationWorker, updateApplication } from './pwa.js';
 
@@ -111,6 +115,9 @@ function openSection(section) {
     frame.addEventListener('load', () => {
       syncTheme(frame);
       syncView(panel, frame);
+      // Clicks in a same-origin frame do not bubble into the shell. Close
+      // Settings after dispatch so moving the frame cannot retarget the click.
+      frame.contentDocument?.addEventListener('click', () => setTimeout(closeSettings, 0), true);
       const body = frame.contentDocument?.body;
       if (panel.id === 'panel-cuaderno' && body) {
         refreshBankStatus();
@@ -138,7 +145,20 @@ async function prepareReload() {
       ? await waitForRuntime(frame, child => ['true', 'failed'].includes(child?.document.documentElement?.dataset.atlExamReady),
         'Examinator está terminando de abrirse. Vuelve a intentarlo.')
       : frame.contentWindow;
-    if (runtime.document.querySelector('.modal-bg')) throw new Error('Cierra los formularios de los editores antes de continuar.');
+    const blocker = findBlockingEditorDialog(runtime.document);
+    if (blocker) {
+      const section = frame.parentElement.id === 'panel-examinator' ? 'examinator'
+        : blocker.dataset.atlBankOverlay === 'true' || blocker.matches('.atl-filter-drawer') ? 'banco'
+        : blocker.dataset.atlBankOverlay === 'false' ? 'cuadernos' : frame.parentElement.dataset.view;
+      const tab = tabs.find(item => item.dataset.section === section);
+      if (tab && tab.getAttribute('aria-selected') !== 'true') {
+        ++navigationRequest;
+        closeSettings();
+        history.replaceState(null, '', '#' + section);
+        openSection(section);
+      }
+      throw Error('Cierra el formulario abierto en ' + (tab?.textContent.trim() || 'el editor') + ' antes de continuar. Se conserva su contenido.');
+    }
     await flushEditor(runtime);
   }
 }
@@ -182,12 +202,16 @@ async function navigate(tab, push = true) {
     const runtime = activePanel().querySelector('iframe')?.contentWindow;
     try {
       if (runtime) {
+        if (findBlockingEditorDialog(runtime.document, { visibleOnly: true, navigating: true }))
+          throw Error('Espera a que termine el guardado antes de cambiar de sección.');
         let saving = pendingSaves.get(runtime);
         if (!saving) {
           saving = flushEditor(runtime).finally(() => pendingSaves.delete(runtime));
           pendingSaves.set(runtime, saving);
         }
         await saving;
+        if (findBlockingEditorDialog(runtime.document, { visibleOnly: true, navigating: true }))
+          throw Error('Espera a que termine el guardado antes de cambiar de sección.');
       }
     } catch (error) {
       if (request === navigationRequest) {

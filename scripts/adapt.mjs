@@ -21,7 +21,8 @@ import { integrateNotebookEditorWorkspace, alignNotebookWorkspaceHeader } from '
 import { organizeNotebookEditor, completeNotebookVocabulary } from './notebook-editor.mjs';
 import { varyPreverbControls, varyPreverbSelection } from './preverb-regeneration.mjs';
 import { groupLibraryAuthors, integrateNotebookLibrary, libraryStyles } from './library-integration.mjs';
-import { integrateScreenNotices } from './screen-notice.mjs';
+import { integrateScreenNotices, integrateDialogEscape, integrateDialogFocus } from './screen-notice.mjs';
+import { integrateSafeTextOperations } from './editor-operation-safety.mjs';
 import { integrateMorphologyControls, integrateMorphologyEdition, integrateManualNotebookUnderline } from './notebook-morphology.mjs';
 import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -612,7 +613,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replaceAll("item.source.author ?? '', item.source.work ?? '', item.source.reference ?? ''", "bibliographySearch(item)")
       .replaceAll("[text.source.author, text.source.work, text.source.reference].filter(Boolean)", "[bibliographyLabel(text)].filter(Boolean)")
       .replaceAll("[t.source.author, t.source.work, t.source.reference].filter(Boolean).join(' · ')", "bibliographyLabel(t)");
-    await writeFile(join(directory, 'ui', 'atl-repertorios.js'), requiredPatch(integrated,
+    await writeFile(join(directory, 'ui', 'atl-repertorios.js'), requiredPatch(integrateSafeTextOperations(integrated),
       'if (current.teacherDocx && (!changedLatin || contextual.edited)) {',
       'if (current.teacherDocx && (!changedLatin || contextual.edited || current.teacherDocx.nationalPau)) {',
       'Edición de una ficha nacional'));
@@ -679,11 +680,9 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("    M.toast('Fragmento copiado al examen. Escribe el título del texto.');", ''));
     await writeFile(libraryFile, library);
     const utilitiesFile = join(directory, notebookPage, 'js', 'util.js');
-    const utilities = integrateScreenNotices(await readFile(utilitiesFile, 'utf8'))
+    const utilities = integrateDialogFocus(integrateDialogEscape(integrateScreenNotices(await readFile(utilitiesFile, 'utf8'))))
       .replace("  const m = M.el('div', { class: 'modal' });",
-        "  bg.dataset.atlBankOverlay = document.body.dataset.atlBank || 'false';\n  const m = M.el('div', { class: 'modal' });")
-      .replace("if (e.key === 'Escape') close();", "if (e.key === 'Escape' && bg.getClientRects().length) close();")
-      .replace('const close = () => { bg.remove();', 'const close = () => { if (opts.beforeClose && !opts.beforeClose()) return; bg.remove();');
+        "  bg.dataset.atlBankOverlay = document.body.dataset.atlBank || 'false';\n  const m = M.el('div', { class: 'modal' });");
     await writeFile(utilitiesFile, utilities);
     const pwaFile = join(directory, 'ui', 'pwa-controls.js');
     const pwa = (await readFile(pwaFile, 'utf8'))
@@ -706,7 +705,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
   } else {
     // Conservar el generador PDF en caché, pero no ejecutarlo hasta su uso en iOS.
     const utilitiesFile = join(directory, 'js', 'util.js');
-    const utilities = integrateScreenNotices(await readFile(utilitiesFile, 'utf8'));
+    const utilities = integrateDialogFocus(integrateDialogEscape(integrateScreenNotices(await readFile(utilitiesFile, 'utf8'))));
     await writeFile(utilitiesFile, utilities);
     const shimPath = join(directory, 'js', 'shim.js');
     const shim = await readFile(shimPath, 'utf8');

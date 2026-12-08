@@ -136,3 +136,35 @@
     header.menu-open .header-actions { max-height: calc(100dvh - var(--top-band-height,0px) - 56px); overscroll-behavior: contain; }
   }
 }
+
+
+/* With the keyboard open the header, body, notice and footer may not fit
+   together. Make the overlay, not a nearly zero-height body, the scrollport.
+   Every control stays reachable without creating two nested scroll regions. */
+@media screen and (max-height: 480px) {
+  body > .modal-bg {
+    align-items: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block: 6px;
+  }
+  body > .modal-bg > .modal {
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    align-self: flex-start;
+    margin-block: 0;
+    overflow: visible;
+  }
+  body > .modal-bg > .modal > .mb {
+    flex: 0 0 auto;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  body > .modal-bg > .modal > :is(.mh,.mf) {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+  }
+}

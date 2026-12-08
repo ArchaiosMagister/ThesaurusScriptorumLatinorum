@@ -1,3 +1,4 @@
+import { findBlockingEditorDialog } from './shell-ui.js';
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
 import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
 import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock } from './dropbox-plan.js';
@@ -510,8 +511,9 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     for (const frame of document.querySelectorAll('iframe')) {
       const child = frame.contentDocument;
       if (!child || child.readyState !== 'complete' ||
-          child.querySelector('.modal-bg, dialog[open], [aria-modal=true]') ||
-          child.activeElement?.closest(editable)) return false;
+          findBlockingEditorDialog(child) ||
+          (frame.getClientRects().length && ([...child.querySelectorAll('.modal-bg, dialog[open], [aria-modal=true], .atl-latin-context, .edition-lexical-card, .ex-latin-card')].some(element => element.getClientRects().length) ||
+          child.activeElement?.closest(editable)))) return false;
     }
     return true;
   }
@@ -591,7 +593,9 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     autoSettings.hidden = !connected;
     autoToggle.checked = autoEnabled();
     autoToggle.disabled = busy || !connected;
-    autoStatus.textContent = !autoEnabled() ? 'Desactivada' : autoPaused ? 'Requiere revisión manual' : !navigator.onLine ? 'Sin conexión; se reanudará automáticamente' : lastAutoError || lastSuccess || 'Activada';
+    const pendingDialog = [...document.querySelectorAll('iframe')].some(frame => findBlockingEditorDialog(frame.contentDocument));
+    autoStatus.textContent = !autoEnabled() ? 'Desactivada' : autoPaused ? 'Requiere revisión manual' : !navigator.onLine ? 'Sin conexión; se reanudará automáticamente' :
+      pendingDialog ? 'En espera: hay un formulario abierto en uno de los editores. Se conserva su contenido.' : lastAutoError || lastSuccess || 'Activada';
     dialog.dataset.connected = String(connected);
     connection.textContent = connected ? 'Vinculado' : 'Sin vincular';
     setup.hidden = connectButton.hidden = connected;

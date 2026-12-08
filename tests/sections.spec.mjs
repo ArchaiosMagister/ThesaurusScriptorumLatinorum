@@ -3081,3 +3081,270 @@ test('los avisos del editor se sustituyen, reservan espacio y sobreviven al cier
   await expect(toast).toHaveCount(0, {timeout:7000});
   await expect.poll(() => doc.evaluate(() => document.body.style.getPropertyValue('--atl-toast-reserve'))).toBe('');
 });
+
+
+test('Escape cierra solo la ventana superior y los avisos siguen la ventana activa', { tag: '@banco-docente' }, async ({page}) => {
+  await page.goto(path+'#examinator');
+  for (const section of ['Examinator','Cuadernos']) {
+    await page.getByRole('tab',{name:section,exact:true}).click();
+    const frame=page.frameLocator(section==='Examinator'?'#panel-examinator iframe':'#panel-cuaderno iframe');
+    const doc=frame.locator('html');
+    await expect.poll(()=>doc.evaluate(()=>typeof window.M?.modal)).toBe('function');
+    if(section==='Examinator') await expect(doc).toHaveAttribute('data-atl-exam-ready','true');
+    else await expect(frame.locator('#editor')).toHaveAttribute('data-atl-ready','true');
+    await doc.evaluate(()=>{
+      window.testParentDialog=M.modal('Revisión de prueba','<input aria-label="Borrador de prueba">',[{label:'Cancelar'}],{noFocus:true});
+      const field=window.testParentDialog.body.querySelector('input');
+      field.value='No se pierde';
+      M.toast('Aviso de prueba',12000);
+      window.testChildDialog=M.modal('Ficha secundaria','Contenido',[{label:'Volver'}],{noFocus:true});
+    });
+    const child=frame.locator('.modal').filter({hasText:'Ficha secundaria'});
+    const parent=frame.locator('.modal').filter({hasText:'Revisión de prueba'});
+    await expect(child.locator('.atl-toast-inline')).toHaveText('Aviso de prueba');
+    await child.locator('.mh .xbtn').press('Escape');
+    await expect(child).toBeHidden();
+    await expect(parent).toBeVisible();
+    await expect(parent.getByRole('textbox',{name:'Borrador de prueba'})).toHaveValue('No se pierde');
+    await expect(parent.locator('.atl-toast-inline')).toHaveText('Aviso de prueba');
+    await parent.locator('.mh .xbtn').press('Escape');
+    await expect(parent).toBeHidden();
+    await expect(frame.locator('body > .atl-toast-rail')).toHaveText('Aviso de prueba');
+    // A genuinely new operation must never acquire the previous success
+    // notice, which otherwise competes with the new progress status.
+    await doc.evaluate(()=>M.modal('Nueva importación de prueba','<p role="status">Leyendo documento nuevo…</p>',[{label:'Cancelar'}],{noFocus:true}));
+    const independent=frame.locator('.modal').filter({hasText:'Nueva importación de prueba'});
+    await expect(frame.locator('.toast')).toHaveCount(0);
+    await expect(independent.getByRole('status')).toHaveText('Leyendo documento nuevo…');
+    await independent.locator('.mh .xbtn').press('Escape');
+    await expect(independent).toBeHidden();
+
+    // Also cover replacement of the entire dialog stack in the same task.
+    await doc.evaluate(()=>{
+      const previous=M.modal('Operación previa','Contenido',[{label:'Cancelar'}],{noFocus:true});
+      M.toast('Resultado anterior',12000);
+      previous.close();
+      M.modal('Otra operación','<p role="status">Nuevo progreso</p>',[{label:'Cancelar'}],{noFocus:true});
+    });
+    const replaced=frame.locator('.modal').filter({hasText:'Otra operación'});
+    await expect(frame.locator('.toast')).toHaveCount(0);
+    await expect(replaced.getByRole('status')).toHaveText('Nuevo progreso');
+    await replaced.locator('.mh .xbtn').press('Escape');
+    await expect(replaced).toBeHidden();
+  }
+});
+
+test('la interacción dentro del iframe cierra Ajustes sin interceptar el control', { tag: '@banco-docente' }, async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(path);
+  const frame=page.frameLocator('#panel-cuaderno iframe');
+  const search=frame.getByRole('searchbox',{name:'Buscar en banco de textos propios',exact:true});
+  // The full PAU corpus may still be installing/rendering on a cold WebKit
+  // start. Wait for the actual editor, not the five-second expect deadline.
+  await expect(frame.locator('#editor')).toHaveAttribute('data-atl-ready','true',{timeout:45000});
+  await search.waitFor({state:'visible',timeout:45000});
+  await expect(search).toBeVisible();
+  const toggle=page.locator('#app-settings-toggle');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await search.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(search).toBeFocused();
+});
+
+
+test('una ficha léxica de Cuadernos permanece accesible al girar y estrechar la pantalla', { tag: '@banco-docente' }, async ({page}) => {
+  await page.setViewportSize({width:820,height:700});
+  await page.goto(path+'#cuadernos');
+  const frame=page.frameLocator('#panel-cuaderno iframe');
+  const doc=frame.locator('html');
+  await expect.poll(()=>doc.evaluate(()=>typeof window.M?.modal)).toBe('function');
+  await doc.evaluate(async()=>{
+    const {attachLatinReadingCards}=await import('../ui/latin-reading-card.js');
+    const reader=M.modal('Ficha de comprobación','<p class="edition-latin">Caesar venit.</p>',[{label:'Volver'}],{noFocus:true});
+    const paragraph=reader.body.querySelector('p');
+    window.disposeTestReader=attachLatinReadingCards(paragraph,async()=>[]);
+    await window.disposeTestReader.consult({paragraph,start:0,end:6,word:'Caesar',rect:new DOMRect(750,480,30,25)});
+  });
+  const card=frame.locator('.edition-lexical-card');
+  const close=card.getByRole('button',{name:'Cerrar ficha',exact:true});
+  await expect(card).toBeVisible();
+  for (const [width,height] of [[390,700],[320,240],[1180,820],[560,375],[561,375],[820,1180]]) {
+    await page.setViewportSize({width,height});
+    await expect.poll(()=>card.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      const c=el.querySelector('.edition-lexical-close').getBoundingClientRect();
+      return r.left>=-1&&r.right<=innerWidth+1&&c.top>=-1&&c.bottom<=innerHeight+1;
+    })).toBe(true);
+    await expect.poll(()=>card.evaluate(el=>el.classList.contains('edition-lexical-sheet') === (innerWidth<=560))).toBe(true);
+    await close.click({trial:true});
+  }
+  await close.press('Escape');
+  await expect(card).toBeHidden();
+  await expect(frame.getByRole('heading',{name:'Ficha de comprobación',exact:true})).toBeVisible();
+  await frame.locator('.modal .mh .xbtn').press('Escape');
+  await expect(frame.getByRole('heading',{name:'Ficha de comprobación',exact:true})).toBeHidden();
+  await doc.evaluate(()=>window.disposeTestReader?.());
+});
+
+
+test('un borrador oculto conserva su contenido y la copia devuelve a su sección', {tag:'@banco-docente'}, async ({page})=>{
+  await page.goto(path);
+  const frame=page.frameLocator('#panel-cuaderno iframe');
+  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
+  await openBankAdd(bank);
+  await bank.getByRole('button',{name:'Pegar texto',exact:true}).click();
+  const paste=frame.locator('.original-paste');
+  const title=paste.getByRole('textbox',{name:'Título',exact:true});
+  await title.fill('Borrador protegido');
+  await paste.getByRole('textbox',{name:'Texto latino',exact:true}).fill('Caesar venit.');
+  const book=page.getByRole('tab',{name:'Cuadernos',exact:true});
+  const bankTab=page.getByRole('tab',{name:'Banco de textos',exact:true});
+  const modal=frame.locator('.modal:has(.original-paste)');
+  await modal.evaluate(el=>el.setAttribute('aria-busy','true'));
+  await book.click();
+  await expect(bankTab).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#app-status')).toContainText('Espera a que termine el guardado');
+  await modal.evaluate(el=>el.setAttribute('aria-busy','false'));
+  await book.click();
+  await expect(book).toHaveAttribute('aria-selected','true');
+  await expect(paste).toBeHidden();
+
+  await openShellSettings(page);
+  await page.locator('#app-backup').click();
+  const backup=page.locator('#backup-dialog');
+  await expect(backup.locator('#backup-export')).toBeEnabled();
+  await backup.locator('#backup-export').click();
+  await expect(backup.locator('#backup-preview')).toContainText('Cierra el formulario abierto en Banco de textos');
+  await expect(bankTab).toHaveAttribute('aria-selected','true');
+  await backup.getByRole('button',{name:'Cerrar',exact:true}).click();
+  await expect(title).toHaveValue('Borrador protegido');
+  await expect(paste.getByRole('textbox',{name:'Texto latino',exact:true})).toHaveValue('Caesar venit.');
+  await modal.getByRole('button',{name:'Cancelar',exact:true}).click();
+  await expect(modal).toBeHidden();
+});
+
+test('en ambos editores los diálogos cortos conservan sus acciones accesibles y su foco', {tag:'@banco-docente'}, async ({page})=>{
+  test.setTimeout(120000);
+  await page.goto(path+'#examinator');
+  for(const section of ['Examinator','Cuadernos']){
+    await page.setViewportSize({width:820,height:1180});
+    await page.getByRole('tab',{name:section,exact:true}).click();
+    const frame=page.frameLocator(section==='Examinator'?'#panel-examinator iframe':'#panel-cuaderno iframe');
+    const doc=frame.locator('html');
+    await expect.poll(()=>doc.evaluate(()=>typeof window.M?.modal)).toBe('function');
+    if(section==='Examinator') await expect(doc).toHaveAttribute('data-atl-exam-ready','true');
+    else await expect(frame.locator('#editor')).toHaveAttribute('data-atl-ready','true');
+    for(const [width,height] of [[320,240],[390,300],[667,375],[820,481],[820,1180]]){
+      await page.setViewportSize({width,height});
+      await doc.evaluate(()=>{
+        const opener=document.createElement('button');
+        opener.textContent='Abrir comprobación';
+        opener.id='audit-opener';
+        document.body.append(opener);
+        opener.focus({preventScroll:true});
+        // A word menu left open below the modal must not trap focus.
+        const lower=document.createElement('div');
+        lower.className='pop';
+        lower.id='audit-lower-pop';
+        lower.innerHTML='<button>Acción oculta</button>';
+        document.body.append(lower);
+        window.auditModal=M.modal('Revisión de prueba con teclado',
+          '<button id="audit-child">Abrir ficha</button>'+('<label>Campo de prueba<input type="text"></label><p>Texto latino y observaciones</p>').repeat(10),
+          [{label:'Cancelar'},{label:'Guardar los documentos seleccionados en el banco'}],{noFocus:true});
+        M.toast('Aviso de prueba',12000);
+      });
+      const modal=frame.locator('.modal').filter({hasText:'Revisión de prueba con teclado'});
+      const close=modal.locator('.mh .xbtn');
+      const first=modal.locator('input').first(),last=modal.locator('input').last();
+      const save=modal.locator('.mf button').last();
+      for(const control of [close,last,save,first])await control.click({trial:true});
+      await save.focus();
+      await save.press('Tab');
+      await expect(close).toBeFocused();
+      await close.press('Shift+Tab');
+      await expect(save).toBeFocused();
+      await modal.locator('#audit-child').focus();
+      await doc.evaluate(()=>M.modal('Ficha secundaria','Contenido',[{label:'Volver'}],{noFocus:true}));
+      await frame.locator('.modal').filter({hasText:'Ficha secundaria'}).locator('.mh .xbtn').press('Escape');
+      await expect(modal.locator('#audit-child')).toBeFocused();
+      await close.press('Escape');
+      await expect(modal).toBeHidden();
+      await expect(frame.locator('#audit-opener')).toBeFocused();
+      await doc.evaluate(()=>{document.querySelector('#audit-opener')?.remove();document.querySelector('#audit-lower-pop')?.remove();atlClearNotice();});
+    }
+  }
+});
+
+test('las copias y Dropbox siguen siendo desplazables con el teclado y en horizontal', {tag:'@banco-docente'}, async ({page})=>{
+  test.setTimeout(120000);
+  await page.goto(path);
+  for(const [width,height] of [[320,240],[390,300],[667,375],[820,521],[820,1180]]){
+    await page.setViewportSize({width,height});
+    await openShellSettings(page);
+    await page.locator('#app-backup').click();
+    const backup=page.locator('#backup-dialog');
+    await backup.locator('#backup-file').click({trial:true});
+    await backup.getByRole('button',{name:'Cerrar',exact:true}).click({trial:true});
+    await backup.locator('#app-dropbox').click();
+    const dropbox=page.locator('#dropbox-dialog');
+    await dropbox.locator('#dropbox-app-key').click({trial:true});
+    await dropbox.locator('#dropbox-connect').click({trial:true});
+    await dropbox.locator('#dropbox-back').click({trial:true});
+    await dropbox.getByRole('button',{name:'Cerrar',exact:true}).click();
+    await expect(dropbox).toBeHidden();
+  }
+});
+
+
+test('una retirada mixta fallida conserva los dos almacenes y una copia de recuperación', async ({page,context})=>{
+  await isolateAnalysis(context);
+  await page.goto(path);
+  const frame=await seedBank(page);
+  const doc=frame.locator('html');
+  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
+  const contents=()=>doc.evaluate(async()=>{
+    const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+    const {WorkspaceRepository}=await import('../storage/workspace-repository.js');
+    const historical=await new IndexedDbCorpusRepository().load();
+    const working=await new WorkspaceRepository().loadCorpus();
+    return {historical:historical.corpus,working:working.corpus};
+  });
+  const before=await contents();
+  expect(before.historical.texts.some(t=>t.id==='doc.uno')).toBe(true);
+  expect(before.working.texts.some(t=>t.id==='doc.cuatro')).toBe(true);
+
+  await doc.evaluate(async()=>{
+    const {WorkspaceRepository}=await import('../storage/workspace-repository.js');
+    const original=WorkspaceRepository.prototype.saveCorpus;
+    window.auditRestoreSaveCorpus=()=>{WorkspaceRepository.prototype.saveCorpus=original;};
+    WorkspaceRepository.prototype.saveCorpus=async function(corpus,...args){
+      if(!corpus.texts.some(t=>t.id==='doc.cuatro'))throw Error('Conflicto de escritura simulado');
+      return original.call(this,corpus,...args);
+    };
+  });
+  try {
+    await bank.getByRole('button',{name:'Seleccionar',exact:true}).click();
+    await bank.getByRole('checkbox',{name:'Seleccionar texto: Uno',exact:true}).check();
+    await bank.getByRole('checkbox',{name:'Seleccionar texto: Cuatro',exact:true}).check();
+    const remove=bank.getByRole('button',{name:'Quitar seleccionados',exact:true});
+    await expect(remove).toBeEnabled();
+    page.once('dialog',dialog=>dialog.accept());
+    await remove.click();
+    await expect(frame.locator('.toast')).toContainText('se ha revertido la primera escritura');
+    expect(await contents()).toEqual(before);
+    const copies=await doc.evaluate(async()=>{
+      const {listRecoveryCopies}=await import('../../../recovery-history.js');
+      return listRecoveryCopies();
+    });
+    expect(copies.some(copy=>copy.reason==='Antes de retirar textos de ambos almacenes del banco')).toBe(true);
+    await expect(bank.locator('.atl-bank-card')).toHaveCount(4);
+  } finally {await doc.evaluate(()=>window.auditRestoreSaveCorpus?.());}
+  // The same selection can succeed after resolving the conflict.
+  page.once('dialog',dialog=>dialog.accept());
+  await bank.getByRole('button',{name:'Quitar seleccionados',exact:true}).click();
+  await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
+  const after=await contents();
+  expect(after.historical.texts).toEqual(before.historical.texts.filter(t=>t.id!=='doc.uno'));
+  expect(after.working.texts).toEqual(before.working.texts.filter(t=>t.id!=='doc.cuatro'));
+});
