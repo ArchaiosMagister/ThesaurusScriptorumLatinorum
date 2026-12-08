@@ -1,0 +1,381 @@
+{
+  "status": "mechanical-screening-not-certified",
+  "scriniumCommit": "8061def707690189f1d3b5aa2f2c3cf1326ea182",
+  "gaffiotCommit": "f88dc7480d44e6f3713e46770ef2c473fee77694",
+  "gaffiotBlob": "3d83c5cb082d1d3ee64c32a939857f784461d336",
+  "records": 9673,
+  "physicalVerbRows": 9682,
+  "models": 28,
+  "gaffiotEntries": 72163,
+  "counters": {
+    "first-conjugation-default-perfect": 4419,
+    "first-conjugation-default-supine": 4443,
+    "gaffiot-morphological-candidate": 4301,
+    "gaffiot-matches-p": 3589,
+    "gaffiot-matches-s": 3113,
+    "gaffiot-matches-inf": 4197,
+    "gaffiot-no-strong-morphological-match": 4301,
+    "irregular-model": 137,
+    "no-generated-supine": 2256,
+    "nonfirst-default-perfect": 1767,
+    "deponent-model": 957,
+    "default-deponent-participle": 750,
+    "gaffiot-matches-pp": 462,
+    "no-gaffiot-exact-head": 1053,
+    "gaffiot-homograph-unresolved": 18,
+    "duplicate-source": 9,
+    "impersonal": 38,
+    "periphrastic-source": 54,
+    "defective-or-restricted-source": 222,
+    "generated-present-differs-from-head": 9,
+    "gaffiot-periphrastic-discrepancy": 1
+  },
+  "byModel": {
+    "amo": {
+      "records": 4510,
+      "flags": {
+        "first-conjugation-default-perfect": 4419,
+        "first-conjugation-default-supine": 4443,
+        "gaffiot-morphological-candidate": 1830,
+        "gaffiot-matches-p": 1695,
+        "gaffiot-matches-s": 1642,
+        "gaffiot-matches-inf": 1815,
+        "gaffiot-no-strong-morphological-match": 2216,
+        "no-gaffiot-exact-head": 453,
+        "gaffiot-homograph-unresolved": 11,
+        "impersonal": 8,
+        "defective-or-restricted-source": 134,
+        "duplicate-source": 2,
+        "periphrastic-source": 1
+      }
+    },
+    "lego": {
+      "records": 2540,
+      "flags": {
+        "gaffiot-no-strong-morphological-match": 1023,
+        "gaffiot-morphological-candidate": 1267,
+        "gaffiot-matches-p": 1181,
+        "gaffiot-matches-s": 926,
+        "gaffiot-matches-inf": 1231,
+        "nonfirst-default-perfect": 1038,
+        "no-generated-supine": 1364,
+        "no-gaffiot-exact-head": 243,
+        "gaffiot-homograph-unresolved": 7,
+        "impersonal": 12,
+        "defective-or-restricted-source": 55,
+        "generated-present-differs-from-head": 5,
+        "periphrastic-source": 3,
+        "gaffiot-matches-pp": 4,
+        "duplicate-source": 2
+      }
+    },
+    "dico": {
+      "records": 30,
+      "flags": {
+        "gaffiot-morphological-candidate": 26,
+        "gaffiot-matches-p": 26,
+        "gaffiot-matches-s": 25,
+        "gaffiot-matches-inf": 26,
+        "no-gaffiot-exact-head": 1,
+        "gaffiot-no-strong-morphological-match": 3,
+        "no-generated-supine": 1
+      }
+    },
+    "eo": {
+      "records": 42,
+      "flags": {
+        "irregular-model": 42,
+        "gaffiot-morphological-candidate": 28,
+        "gaffiot-matches-p": 27,
+        "gaffiot-matches-s": 20,
+        "gaffiot-matches-inf": 26,
+        "nonfirst-default-perfect": 9,
+        "no-generated-supine": 15,
+        "gaffiot-no-strong-morphological-match": 11,
+        "no-gaffiot-exact-head": 3
+      }
+    },
+    "moneo": {
+      "records": 656,
+      "flags": {
+        "no-generated-supine": 430,
+        "gaffiot-morphological-candidate": 298,
+        "gaffiot-matches-p": 279,
+        "gaffiot-matches-inf": 290,
+        "gaffiot-matches-s": 182,
+        "nonfirst-default-perfect": 301,
+        "gaffiot-no-strong-morphological-match": 289,
+        "no-gaffiot-exact-head": 69,
+        "periphrastic-source": 5,
+        "gaffiot-matches-pp": 7,
+        "impersonal": 12,
+        "generated-present-differs-from-head": 4,
+        "defective-or-restricted-source": 9
+      }
+    },
+    "capio": {
+      "records": 242,
+      "flags": {
+        "gaffiot-no-strong-morphological-match": 100,
+        "gaffiot-morphological-candidate": 110,
+        "gaffiot-matches-p": 106,
+        "gaffiot-matches-s": 97,
+        "gaffiot-matches-inf": 107,
+        "nonfirst-default-perfect": 95,
+        "no-generated-supine": 110,
+        "no-gaffiot-exact-head": 32,
+        "defective-or-restricted-source": 2,
+        "impersonal": 1
+      }
+    },
+    "imitor": {
+      "records": 666,
+      "flags": {
+        "deponent-model": 666,
+        "default-deponent-participle": 658,
+        "gaffiot-morphological-candidate": 279,
+        "gaffiot-matches-pp": 278,
+        "gaffiot-matches-inf": 278,
+        "gaffiot-no-strong-morphological-match": 259,
+        "no-gaffiot-exact-head": 128,
+        "gaffiot-matches-s": 1
+      }
+    },
+    "potior": {
+      "records": 67,
+      "flags": {
+        "deponent-model": 67,
+        "gaffiot-morphological-candidate": 43,
+        "gaffiot-matches-pp": 42,
+        "gaffiot-matches-inf": 43,
+        "gaffiot-matches-s": 2,
+        "default-deponent-participle": 21,
+        "gaffiot-no-strong-morphological-match": 19,
+        "no-gaffiot-exact-head": 5
+      }
+    },
+    "sequor": {
+      "records": 142,
+      "flags": {
+        "deponent-model": 142,
+        "default-deponent-participle": 38,
+        "gaffiot-no-strong-morphological-match": 57,
+        "gaffiot-morphological-candidate": 73,
+        "gaffiot-matches-pp": 73,
+        "gaffiot-matches-inf": 61,
+        "no-gaffiot-exact-head": 12
+      }
+    },
+    "audio": {
+      "records": 518,
+      "flags": {
+        "no-generated-supine": 299,
+        "gaffiot-morphological-candidate": 199,
+        "gaffiot-matches-p": 186,
+        "gaffiot-matches-inf": 195,
+        "gaffiot-matches-s": 153,
+        "duplicate-source": 3,
+        "nonfirst-default-perfect": 269,
+        "gaffiot-no-strong-morphological-match": 249,
+        "no-gaffiot-exact-head": 70,
+        "defective-or-restricted-source": 18
+      }
+    },
+    "absum": {
+      "records": 2,
+      "flags": {
+        "irregular-model": 2,
+        "no-generated-supine": 2,
+        "gaffiot-morphological-candidate": 2,
+        "gaffiot-matches-p": 2,
+        "gaffiot-matches-inf": 2
+      }
+    },
+    "fero": {
+      "records": 26,
+      "flags": {
+        "irregular-model": 26,
+        "gaffiot-morphological-candidate": 20,
+        "gaffiot-matches-p": 20,
+        "gaffiot-matches-s": 17,
+        "gaffiot-matches-inf": 20,
+        "no-gaffiot-exact-head": 3,
+        "nonfirst-default-perfect": 2,
+        "no-generated-supine": 2,
+        "gaffiot-no-strong-morphological-match": 3
+      }
+    },
+    "patior": {
+      "records": 42,
+      "flags": {
+        "deponent-model": 42,
+        "gaffiot-morphological-candidate": 26,
+        "gaffiot-matches-pp": 26,
+        "gaffiot-matches-inf": 24,
+        "no-gaffiot-exact-head": 3,
+        "default-deponent-participle": 14,
+        "gaffiot-no-strong-morphological-match": 13
+      }
+    },
+    "sum": {
+      "records": 12,
+      "flags": {
+        "irregular-model": 12,
+        "no-generated-supine": 12,
+        "gaffiot-morphological-candidate": 8,
+        "gaffiot-matches-p": 8,
+        "gaffiot-matches-inf": 7,
+        "gaffiot-no-strong-morphological-match": 3,
+        "nonfirst-default-perfect": 1,
+        "no-gaffiot-exact-head": 1
+      }
+    },
+    "aio": {
+      "records": 1,
+      "flags": {
+        "irregular-model": 1,
+        "nonfirst-default-perfect": 1,
+        "no-generated-supine": 1,
+        "gaffiot-no-strong-morphological-match": 1
+      }
+    },
+    "edo": {
+      "records": 4,
+      "flags": {
+        "irregular-model": 4,
+        "gaffiot-morphological-candidate": 4,
+        "gaffiot-matches-p": 4,
+        "gaffiot-matches-s": 4,
+        "gaffiot-matches-inf": 4
+      }
+    },
+    "facio": {
+      "records": 72,
+      "flags": {
+        "gaffiot-no-strong-morphological-match": 23,
+        "no-gaffiot-exact-head": 8,
+        "gaffiot-morphological-candidate": 41,
+        "gaffiot-matches-p": 39,
+        "gaffiot-matches-s": 39,
+        "gaffiot-matches-inf": 41,
+        "nonfirst-default-perfect": 6,
+        "no-generated-supine": 10,
+        "defective-or-restricted-source": 4
+      }
+    },
+    "fio": {
+      "records": 45,
+      "flags": {
+        "periphrastic-source": 45,
+        "irregular-model": 45,
+        "nonfirst-default-perfect": 45,
+        "gaffiot-morphological-candidate": 14,
+        "gaffiot-matches-pp": 14,
+        "gaffiot-no-strong-morphological-match": 18,
+        "no-gaffiot-exact-head": 13
+      }
+    },
+    "uereor": {
+      "records": 39,
+      "flags": {
+        "deponent-model": 39,
+        "gaffiot-morphological-candidate": 16,
+        "gaffiot-matches-pp": 16,
+        "gaffiot-matches-inf": 15,
+        "gaffiot-no-strong-morphological-match": 14,
+        "default-deponent-participle": 19,
+        "no-gaffiot-exact-head": 9,
+        "duplicate-source": 1
+      }
+    },
+    "scio": {
+      "records": 4,
+      "flags": {
+        "gaffiot-morphological-candidate": 4,
+        "gaffiot-matches-p": 4,
+        "gaffiot-matches-s": 3,
+        "gaffiot-matches-inf": 4
+      }
+    },
+    "licet": {
+      "records": 5,
+      "flags": {
+        "impersonal": 5,
+        "no-generated-supine": 5,
+        "gaffiot-morphological-candidate": 5,
+        "gaffiot-matches-p": 5,
+        "gaffiot-periphrastic-discrepancy": 1,
+        "gaffiot-matches-pp": 1,
+        "duplicate-source": 1
+      }
+    },
+    "do": {
+      "records": 2,
+      "flags": {
+        "gaffiot-morphological-candidate": 2,
+        "gaffiot-matches-p": 2,
+        "gaffiot-matches-s": 2,
+        "gaffiot-matches-inf": 2
+      }
+    },
+    "malo": {
+      "records": 1,
+      "flags": {
+        "irregular-model": 1,
+        "no-generated-supine": 1,
+        "gaffiot-morphological-candidate": 1,
+        "gaffiot-matches-p": 1,
+        "gaffiot-matches-inf": 1
+      }
+    },
+    "morior": {
+      "records": 1,
+      "flags": {
+        "deponent-model": 1,
+        "gaffiot-morphological-candidate": 1,
+        "gaffiot-matches-pp": 1,
+        "gaffiot-matches-inf": 1
+      }
+    },
+    "nolo": {
+      "records": 1,
+      "flags": {
+        "irregular-model": 1,
+        "no-generated-supine": 1,
+        "gaffiot-morphological-candidate": 1,
+        "gaffiot-matches-p": 1,
+        "gaffiot-matches-inf": 1
+      }
+    },
+    "possum": {
+      "records": 1,
+      "flags": {
+        "irregular-model": 1,
+        "no-generated-supine": 1,
+        "gaffiot-morphological-candidate": 1,
+        "gaffiot-matches-p": 1,
+        "gaffiot-matches-inf": 1
+      }
+    },
+    "prosum": {
+      "records": 1,
+      "flags": {
+        "irregular-model": 1,
+        "no-generated-supine": 1,
+        "gaffiot-morphological-candidate": 1,
+        "gaffiot-matches-p": 1,
+        "gaffiot-matches-inf": 1
+      }
+    },
+    "uolo": {
+      "records": 1,
+      "flags": {
+        "irregular-model": 1,
+        "no-generated-supine": 1,
+        "gaffiot-morphological-candidate": 1,
+        "gaffiot-matches-p": 1,
+        "gaffiot-matches-inf": 1
+      }
+    }
+  }
+}
