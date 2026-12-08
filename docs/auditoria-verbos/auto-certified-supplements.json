@@ -1,0 +1,32 @@
+{
+  "schema": "scrinium-auto-verbs-supplement-v1",
+  "ruleVersion": 1,
+  "manualSha256": "f80ea41d7c96ebf7d0941b6f778d81465af630713d8553644e9837e0e8203cf7",
+  "baselineSha256": "24403c644ba419e9fcb80a595d83979fda2220f32c41b925971d3a68569cc3d5",
+  "rows": [
+    ["admitto","lego",463,463,1537,"3ª","active","ādmīttō̆","ādmīsī","ādmīssŭm","expanded-gaffiot-prinparlat",null],
+    ["decoquo","lego",6082,6082,18842,"3ª","active","dēcŏquō̆","dēcōxī","dēcōctŭm","expanded-gaffiot-prinparlat",null],
+    ["desacro","amo",51669,51668,19997,"1ª","active","dēsā̆crō̆","dēsā̆crāvī","dēsā̆crātŭm","expanded-gaffiot-prinparlat",null],
+    ["deuerto","lego",6568,6568,20373,"3ª","active","dēvērtō̆","dēvērtī","dēvērsŭm","expanded-gaffiot-prinparlat",null],
+    ["dirigo","lego",6778,6778,21170,"3ª","active","dīrĭgō̆","dīrēxī","dīrēctŭm","expanded-gaffiot-prinparlat",null],
+    ["diuerto","lego",6971,6971,21737,"3ª","active","dīvērtō̆","dīvērtī","dīvērsŭm","expanded-gaffiot-prinparlat",null],
+    ["eiuro","amo",7386,7386,23043,"1ª","active","ējūrō̆","ējūrāvī","ējūrātŭm","expanded-gaffiot-prinparlat",null],
+    ["eneco","amo",7558,7558,23630,"1ª","active","ēnĕcō̆","ēnĕcŭī","ēnēctŭm","expanded-gaffiot-prinparlat",null],
+    ["exporrigo","lego",8139,8139,25612,"3ª","active","ēxpōrrĭgō̆","ēxpōrrēxī","ēxpōrrēctŭm","expanded-gaffiot-prinparlat",null],
+    ["exstruo","lego",8217,8217,25870,"3ª","active","ēxstrŭō̆","ēxstrūxī","ēxstrūctŭm","expanded-gaffiot-prinparlat",null],
+    ["exsurdo","amo",8231,8231,25917,"1ª","active","ēxsūrdō̆","ēxsūrdāvī","ēxsūrdātŭm","expanded-gaffiot-prinparlat",null],
+    ["exsurgo","lego",8232,8232,25918,"3ª","active","ēxsūrgō̆","ēxsūrrēxī","ēxsūrrēctŭm","expanded-gaffiot-prinparlat",null],
+    ["helluor","imitor",9772,9772,30045,"1ª","periphrastic","hēllŭŏr","hēllŭātŭs sum",null,"expanded-gaffiot-prinparlat",null],
+    ["lineo","amo",62681,62680,38102,"1ª","active","līnĕō̆","līnĕāvī","līnĕātŭm","expanded-gaffiot-prinparlat",null],
+    ["obsecro","amo",14920,14920,44696,"1ª","active","ōbsē̆crō̆","ōbsē̆crāvī","ōbsē̆crātŭm","expanded-gaffiot-prinparlat",null],
+    ["pignero","amo",16845,16845,50468,"1ª","active","pīgnĕrō̆","pīgnĕrāvī","pīgnĕrātŭm","expanded-gaffiot-prinparlat",null],
+    ["prehenso","amo",70973,70972,52984,"1ª","active","prĕhēnsō̆","prĕhēnsāvī","prĕhēnsātŭm","expanded-gaffiot-prinparlat",null],
+    ["retracto","amo",19194,19194,57124,"1ª","active","rē̆trāctō̆","rē̆trāctāvī","rē̆trāctātŭm","expanded-gaffiot-prinparlat",null],
+    ["submergo","lego",21264,21264,63553,"3ª","active","sūbmērgō̆","sūbmērsī","sūbmērsŭm","expanded-gaffiot-prinparlat",null],
+    ["transcendo","lego",22494,22494,67760,"3ª","active","trānscēndō̆","trānscēndī","trānscēnsŭm","expanded-gaffiot-prinparlat",null],
+    ["transcribo","lego",22495,22495,67767,"3ª","active","trānscrībō̆","trānscrīpsī","trānscrīptŭm","expanded-gaffiot-prinparlat",null],
+    ["transmeo","amo",22529,22529,67870,"1ª","active","trānsmĕō̆","trānsmĕāvī","trānsmĕātŭm","expanded-gaffiot-prinparlat",null],
+    ["transuolo","amo",22561,22561,67943,"1ª","active","trānsvŏlō̆","trānsvŏlāvī","trānsvŏlātŭm","expanded-gaffiot-prinparlat",null],
+    ["uerso","amo",23540,23540,70651,"1ª","active","vērsō̆","vērsāvī","vērsātŭm","expanded-gaffiot-prinparlat",null]
+  ]
+}
