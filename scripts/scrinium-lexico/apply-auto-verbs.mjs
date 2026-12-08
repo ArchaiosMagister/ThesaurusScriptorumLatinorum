@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { resolveVerbalParadigm,canFormatVerbalParadigm,formatVerbalParadigm,MODEL_CONJUGATIONS } from './verbal-paradigm.mjs';
 import assert from 'node:assert/strict';
-const rules=new Set(['all-four','gaffiot-collatinus-prinparlat','gaffiot-collatinus-ls']);
+const rules=new Set(['all-four','gaffiot-collatinus-prinparlat','gaffiot-collatinus-ls','supplement-ls-prinparlat','supplement-elementary-prinparlat','expanded-gaffiot-prinparlat']);
 const deps=new Set(['imitor','uereor','sequor','patior','morior','potior']);
 const evidence='rule-certified-explicit-gaffiot-and-independent-source';
 const verified=form=>({state:'verified',form,evidence});
@@ -23,7 +23,8 @@ export function mergeAuto(records,manualBytes,registry){
   const r=byKey.get(key);
   if(!r||Object.hasOwn(combined,key)||r.model!==model||r.line!==sourceLine||r.uid!==uid||
      !Number.isInteger(gaffiotId)||gaffiotId<=0||MODEL_CONJUGATIONS[model]!==conjugation||
-     !rules.has(rule)||((rule==='all-four'||rule==='gaffiot-collatinus-ls')!==Boolean(lsId))||
+     !rules.has(rule)||((rule==='all-four'||rule==='gaffiot-collatinus-ls'||rule.startsWith('supplement-'))!==Boolean(lsId))||
+     (rule.startsWith('supplement-')&&!String(lsId).startsWith(rule.includes('elementary')?'elementary:':'ls:'))||
      r.flags?.includes('engine-parity-difference'))throw Error('Automatic identity mismatch: '+key);
   const peri=deps.has(model);
   if(kind!==(peri?'periphrastic':'active')||
