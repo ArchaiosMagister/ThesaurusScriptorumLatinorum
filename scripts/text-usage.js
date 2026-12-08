@@ -171,6 +171,9 @@ export function findTextUses(entries, text, excludeExam, aliases = [], variants 
 // Eight-word windows are enough for secure partial matches. Three-word
 // windows also retain candidates within the bounded variant edit distance.
 export function indexTextUses(entries, { variants = true } = {}) {
+  // A new installation has no history: do not normalize every PAU passage
+  // and construct its word windows when there cannot be a match.
+  if (!entries.length) return () => [];
   const width = variants ? 3 : 8;
   const sources = new Map(), exact = new Map(), windows = new Map();
   function add(map, key, entry) {

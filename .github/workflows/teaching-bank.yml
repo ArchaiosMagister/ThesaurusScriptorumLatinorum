@@ -56,7 +56,7 @@ jobs:
           overwrite: true
 
   browser:
-    name: Docente (${{ matrix.browser }}, ${{ matrix.suite }})
+    name: Docente (${{ matrix.browser }}, ${{ matrix.suite }}, ${{ matrix.device }})
     needs: prepare
     runs-on: ubuntu-24.04
     container:
@@ -68,11 +68,13 @@ jobs:
       matrix:
         browser: [webkit, chromium]
         suite: [candidate, teaching]
+        device: [iPad, escritorio, iPhone]
     env:
       THESAURUS_CANDIDATE: '1'
       SCRINIUM_ACCEPTANCE_SCOPE: teaching
       SCRINIUM_BROWSER: ${{ matrix.browser }}
       SUITE: ${{ matrix.suite }}
+      DEVICE: ${{ matrix.device }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,13 +102,13 @@ jobs:
         shell: bash
         run: |
           case "$SUITE" in
-            candidate|teaching) npx playwright test --config "playwright.$SUITE.config.mjs" --workers=2 ;;
+            candidate|teaching) npx playwright test --config "playwright.$SUITE.config.mjs" --project="$DEVICE" --workers=1 ;;
             *) exit 1 ;;
           esac
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: teaching-browser-failures-${{ matrix.browser }}-${{ matrix.suite }}
+          name: teaching-browser-failures-${{ matrix.browser }}-${{ matrix.suite }}-${{ matrix.device }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
@@ -119,7 +121,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Exigir compilacion y las cuatro suites completas
+      - name: Exigir compilacion y todas las suites completas por dispositivo
         env:
           PREPARE_RESULT: ${{ needs.prepare.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}

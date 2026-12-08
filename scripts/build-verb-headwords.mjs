@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {unpackCollatinus,loadMotor,readMotor} from './scrinium-lexico/verb-audit.mjs';
 import {MODEL_CONJUGATIONS} from './scrinium-lexico/verbal-paradigm.mjs';
 import {editorialMotor} from './exam-editorial-improvements.mjs';
-import {MODES} from './scrinium-lexico/verb-headwords.mjs';
+import {MODES,packVerbRow,unpackVerbRow} from './scrinium-lexico/verb-headwords.mjs';
 
 const AUTO=['auto-certified-paradigms.json','auto-certified-supplements.json','auto-certified-words.json','auto-certified-closure.json'];
 const DEP=new Set(['imitor','uereor','sequor','patior','morior','potior']);
@@ -107,13 +107,17 @@ export async function buildVerbHeads(root,lexicalDir) {
     const legacy=MODES.map(m=>ligatures(Y.vocabEnunciado(old,m),oldAll,row.head));
     const dict=MODES.map(m=>dictionaryText(rec,row,word=>word.split(' ').map(w=>ligatures(X.qty(w,m),w,row.head)).join(' ')));
     stats[rec.status]=(stats[rec.status]||0)+1;
-    payload.push([row.uid,full,legacy,dict]);
+    const original=[row.uid,full,legacy,dict];
+    const packed=packVerbRow(original);
+    if(JSON.stringify(unpackVerbRow(packed))!==JSON.stringify(original))
+      throw Error('La compactación altera una forma verbal: '+row.key);
+    payload.push(packed);
   }
   // The same classic script is usable as a side-effect ES module (Cuadernos)
   // or as a script before Examinator's synchronous editor. It works offline.
   const runtime=await readFile(join(root,'scripts/scrinium-lexico/verb-headwords.mjs'),'utf8');
   const js='/* Generated from the pinned audit; no definitions or third-party lexicon. */\n(function(){\n'+
-    runtime.replace(/^export /gm,'')+'\nglobalThis.ScriniumVerbHeads=createVerbHeads('+JSON.stringify(payload)+');\n})();\n';
+    runtime.replace(/^export /gm,'')+'\nglobalThis.ScriniumVerbHeads=createVerbHeads(()=>JSON.parse('+JSON.stringify(JSON.stringify(payload))+').map(unpackVerbRow));\n})();\n';
   await writeFile(join(lexicalDir,'verb-headwords.js'),js);
   console.log('VERB_HEADWORDS '+JSON.stringify({identities:payload.length,bytes:Buffer.byteLength(js),...stats}));
   return stats;

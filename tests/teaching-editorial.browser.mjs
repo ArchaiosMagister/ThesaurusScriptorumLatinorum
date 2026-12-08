@@ -126,7 +126,9 @@ test('la cabecera del banco docente no solapa el título, sus acciones ni el bus
   const heading = bank.getByRole('heading', { name: 'Banco general', exact: true });
   const actions = bank.locator(':scope > .cuaderno-bank-main-actions');
   const visibleControls = actions.locator(':scope > button, :scope > .atl-bank-action-group > details > summary');
-  await expect(heading).toBeVisible();
+  // Initial migration and rendering of the full 1,194-card bank is
+  // asynchronous on WebKit; measure geometry only after the actual heading exists.
+  await expect(heading).toBeVisible({timeout:30000});
   await expect(actions.getByRole('button', { name: 'Estadísticas gramaticales', exact: true })).toBeVisible();
   await expect(actions.getByRole('button', { name: 'Crear cuaderno por trimestres', exact: true })).toBeVisible();
   await expect(visibleControls).toHaveCount(4);

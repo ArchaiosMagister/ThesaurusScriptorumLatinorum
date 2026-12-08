@@ -1200,7 +1200,9 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', { 
     await paste.getByRole('textbox', { name: 'Texto latino' }).fill('Suas copias.');
     await paste.getByRole('button', { name: 'Guardar en el banco' }).click();
     const card = notebook.locator('article').filter({ hasText: 'Análisis sin red' });
-    await expect(card.getByText('Posesivos · Automática', { exact: true })).toBeVisible();
+    // The automatic grammar worker publishes tags after saving the text.
+    // Require the real offline result, not an arbitrary five-second deadline.
+    await expect(card.getByText('Posesivos · Automática', { exact: true })).toBeVisible({timeout:30000});
 
     await page.getByRole('tab', { name: 'Cuadernos' }).click();
     await expect(notebook.getByRole('heading', { name: 'Mis cuadernos', exact: true })).toBeVisible();

@@ -7,13 +7,13 @@ const browserName = process.env.SCRINIUM_BROWSER ?? 'webkit';
 const testMatch = [
   '**/bank-card-edit.spec.mjs', '**/exam-options.spec.mjs', '**/latin-context.spec.mjs',
   '**/notebook-editor.spec.mjs', '**/scrinium-lexico.spec.mjs', '**/scrinium-phase-two.spec.mjs',
-  '**/sections.spec.mjs', '**/teaching-editorial.browser.mjs'
+  '**/sections.spec.mjs', '**/teaching-editorial.browser.mjs', '**/verb-headwords.spec.mjs'
 ];
 
 export default {
   ...config,
   testMatch,
-  grep: /(?:exam-options|latin-context|notebook-editor|scrinium-lexico)\.spec\.mjs|teaching-editorial\.browser\.mjs|@banco-docente/,
+  grep: /(?:exam-options|latin-context|notebook-editor|scrinium-lexico|verb-headwords)\.spec\.mjs|teaching-editorial\.browser\.mjs|@banco-docente/,
   use: {
     ...config.use,
     browserName,

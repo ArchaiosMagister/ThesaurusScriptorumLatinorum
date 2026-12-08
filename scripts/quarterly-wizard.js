@@ -855,9 +855,19 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       busy = true;
       if (data.configuration.preferUnused) {
         tell('Comprobando el historial docente…');
+        // Include asynchronous storage in the cancellation boundary. Never
+        // leave a busy wizard blocked indefinitely on an IndexedDB request.
+        calculationTimer = setTimeout(() => {
+          if (closed || epoch !== calculationEpoch) return;
+          cancelCalculation();
+          tell('La consulta del historial ha excedido el tiempo de espera. Puedes volver a buscar textos.');
+          render();
+        }, 30000);
         render();
         await refreshUsage();
         if (closed || epoch !== calculationEpoch) return;
+        clearTimeout(calculationTimer);
+        calculationTimer = undefined;
       }
       tell('Buscando textos…');
       try { worker = new Worker(new URL('./ratified-plan-worker.js', import.meta.url), { type: 'module' }); }

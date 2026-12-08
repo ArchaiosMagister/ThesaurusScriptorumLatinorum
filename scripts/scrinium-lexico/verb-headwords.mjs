@@ -2,16 +2,55 @@
 // required. The source vocabulary, teacher glosses and selection never change.
 export const MODES = ['modelo','todas','largas','ninguna'];
 
-export function createVerbHeads(rows) {
-  const byId = new Map(rows.map(row => [row[0], row]));
-  if (byId.size !== rows.length) throw Error('Identidades verbales duplicadas');
-  const byOld = new Map();
-  for (const row of rows) for (const head of new Set([...row[1], ...row[2]])) {
-    if (!byOld.has(head)) byOld.set(head, row);
-    else if (byOld.get(head) !== row) byOld.set(head, null);
+// Compact only identical strings within each identity. All 12 original
+// variants (including their exact quantity marks) are retained.
+export function packVerbRow([id, ...groups]) {
+  const unique = [];
+  const indices = groups.flat().map(value => {
+    let index = unique.indexOf(value);
+    if (index < 0) { index = unique.length; unique.push(value); }
+    return index.toString(16);
+  }).join('');
+  return [id, indices, unique];
+}
+export function unpackVerbRow([id, indices, unique]) {
+  const values = [...indices].map(index => unique[parseInt(index, 16)]);
+  if (values.length !== 12 || values.some(value => typeof value !== 'string'))
+    throw Error('Registro verbal compacto incompatible: ' + id);
+  return [id, values.slice(0, 4), values.slice(4, 8), values.slice(8)];
+}
+
+export function createVerbHeads(rowsOrLoad) {
+  // Bank browsing, quarterly planning and grammar analysis never need to
+  // construct two large maps of dictionary strings. Defer that work until a
+  // vocabulary head is actually projected; index old headwords only if needed.
+  let source = rowsOrLoad, byId, byOld;
+  function identityIndex() {
+    if (!byId) {
+      const rows = typeof source === 'function' ? source() : source;
+      const map = new Map(rows.map(row => [row[0], row]));
+      if (map.size !== rows.length) throw Error('Identidades verbales duplicadas');
+      byId = map;
+      source = undefined;
+    }
+    return byId;
   }
+  function legacyIndex() {
+    if (!byOld) {
+      const map = new Map();
+      for (const row of identityIndex().values()) for (const head of new Set([...row[1], ...row[2]])) {
+        if (!map.has(head)) map.set(head, row);
+        else if (map.get(head) !== row) map.set(head, null);
+      }
+      byOld = map;
+    }
+    return byOld;
+  }
+  // Keep the eager validation contract for explicit arrays used by callers
+  // and tests; production supplies a lazy decoder instead.
+  if (Array.isArray(source)) identityIndex();
   function select(id, raw, allowOldIdless = false) {
-    const row = Number.isSafeInteger(id) ? byId.get(id) : allowOldIdless ? byOld.get(raw) : null;
+    const row = Number.isSafeInteger(id) ? identityIndex().get(id) : allowOldIdless ? legacyIndex().get(raw) : null;
     // Older backups may contain an ID referring to a different engine; do not
     // silently remap it by spelling, or replace a manually corrected head.
     return row && (row[1].includes(raw) || row[2].includes(raw)) ? row : null;

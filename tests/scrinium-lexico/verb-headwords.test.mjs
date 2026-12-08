@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createVerbHeads,headRuns} from '../../scripts/scrinium-lexico/verb-headwords.mjs';
+import {createVerbHeads,headRuns,packVerbRow,unpackVerbRow} from '../../scripts/scrinium-lexico/verb-headwords.mjs';
 const full=['mitto, –is, –ere, misi, missum','mĭtto, –ĭs, –ĕre, mīsī, mĭssŭm','mitto, –is, –ere, mīsī, missum','mitto, –is, –ere, misi, missum'];
 const legacy=['mitto, misi, missum (3ª)','mĭtto, mīsī, mĭssŭm (3ª)','mitto, mīsī, missum (3ª)','mitto, misi, missum (3ª)'];
 const api=createVerbHeads([[77,full,legacy,legacy]]);
@@ -38,4 +38,19 @@ test('Latin italic, class and unknown/absence roman',()=>{
   {text:' –',italic:false},{text:' (2ª)',italic:false}]);
  assert.ok(headRuns('quatio, ?, quassum (mx.)').some(x=>x.text==='?'&&!x.italic));
  assert.equal(headRuns('arma, –orum')[0].italic,true);
+});
+
+test('packed registry retains every form and is decoded only at first lookup',()=>{
+ const row=[77,full,legacy,legacy],packed=packVerbRow(row);
+ assert.deepEqual(unpackVerbRow(packed),row);
+ let loads=0;
+ const lazy=createVerbHeads(()=>{loads++;return [unpackVerbRow(packed)];});
+ assert.equal(loads,0);
+ assert.equal(lazy.examHead(E,{head:'docente',manual:true,lid:77}),'docente');
+ assert.equal(loads,0);
+ assert.equal(lazy.examHead(E,{head:full[0],lid:77}),legacy[3]);
+ assert.equal(lazy.notebookHead(N,{headword:full[0],collatinusSource:true}),legacy[3]);
+ assert.equal(lazy.examHead(E,{head:full[0],lid:77}),legacy[3]);
+ assert.equal(loads,1);
+ assert.throws(()=>unpackVerbRow([77,'0',full]),/incompatible/);
 });

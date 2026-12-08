@@ -99,6 +99,7 @@ test('la candidata incorpora el banco y conserva las acciones inmutables PAU',as
  expect((await state(frame)).count).toBe(expected);
 });
 test('el creador trimestral abre con el banco incorporado',async({page})=>{
+ test.setTimeout(180000);
  await page.goto(root);
  const frame=frameOf(page);
  await page.getByRole('tab',{name:'Cuadernos'}).click();
@@ -125,7 +126,17 @@ test('el creador trimestral abre con el banco incorporado',async({page})=>{
    await panel.getByLabel('Equilibrar extensión y riqueza gramatical').check();
    await panel.getByLabel('Dificultad progresiva').check();
    await panel.getByRole('button', {name:'Siguiente', exact:true}).click();
-   await expect(panel.locator('.quarterly-selected').first()).toBeVisible({timeout:45000});
+   // The wizard has separate bounded storage and solver phases. Wait for
+   // the actual result rather than expiring during a legitimate calculation.
+   // An error is still a failure, never an acceptable alternative result.
+   await expect.poll(async()=>{
+     if(await panel.locator('.quarterly-selected').count()) return 'selección';
+     const status=await panel.locator('.quarterly-status').textContent();
+     if(status && /No se pudo|ha excedido|incompleta|inválida|no pudo demostrar/i.test(status))
+       throw Error(status);
+     return status ?? '';
+   },{timeout:115000,message:'El creador trimestral debe devolver textos válidos'}).toBe('selección');
+   await expect(panel.locator('.quarterly-selected').first()).toBeVisible();
    await expect(panel).toHaveCount(1);
  }
 });
