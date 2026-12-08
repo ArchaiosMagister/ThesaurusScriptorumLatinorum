@@ -93,3 +93,7 @@ La ejecución 48087503794 proporcionó 80 fichas de evidencia de los motores y l
 ## Tercera tanda de revisión individual
 
 La ejecución 48088054553 terminó correctamente y confirmó 136 paradigmas revisados formateables, correspondientes a 3.917 de las 7.382 lecturas léxicas únicas potencialmente verbales del corpus (no certificación sintáctica contextual). Sobre la nueva cola se han revisado 54 identidades adicionales: 53 enunciados completos y 1 parcial. Las nuevas formas completas cubren 626 lecturas únicas adicionales. Gaffiot determina altum antes que alitum, sepelivi antes que sepelii, y distingue las identidades de deligo. No se convierte una mera omisión en ausencia de supino. La grafía y las cantidades del motor se mantienen salvo discrepancia filológica explícita.
+
+## Ampliación de evidencia para casos difíciles
+
+La cola preserva los grupos editoriales iniciales des, desv, es y refch/refchp sin inferir su significado ni seguir automáticamente referencias. Se añade un máximo de 20 revisitas de registros parciales y el cotejo manual con cabeceras TEI de Lewis & Short para la cola completa. Se conservan todos los homógrafos de la fuente y no se copian definiciones, ejemplos ni datos derivados de PrinParLat. El procedimiento no modifica el registro de paradigmas ni convierte una omisión en una ausencia.

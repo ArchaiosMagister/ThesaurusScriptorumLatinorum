@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { grammaticalHeader,reviewBatch } from '../../scripts/scrinium-lexico/review-verb-batch.mjs';
+import { grammaticalHeader,grammaticalPreamble,reviewBatch } from '../../scripts/scrinium-lexico/review-verb-batch.mjs';
 test('raw grammatical groups retain alternatives but never definition text',()=>{
  assert.deepEqual(grammaticalHeader('\\des{āvī,} ou \\des{uī, ātum, āre,} \\tr{} example'),{groups:['āvī,','uī, ātum, āre,'],followingMarkup:'tr'});
  assert.deepEqual(grammaticalHeader('definition \\des{fake}'),{groups:[],followingMarkup:null});
@@ -22,4 +22,17 @@ test('duplicate Gaffiot IDs are retained and explicitly marked, never overwritte
  const g={id:3,latin_raw:'x',french:''};
  const out=reviewBatch([q],[row],[g,{...g,latin_raw:'y'}],{})[0];
  assert.equal(out.entries.length,2);assert.ok(out.entries.every(x=>x.duplicateId));
+});
+
+test('editorial preamble preserves raw variants without reading definitions',()=>{
+ assert.deepEqual(grammaticalPreamble('\\es{adfero} ou \\des{āvī, ātum, āre} définition \\des{fake}'),[{tag:'es',value:'adfero'},{tag:'des',value:'āvī, ātum, āre'}]);
+ assert.deepEqual(grammaticalPreamble('définition \\des{fake}'),[]);
+ assert.deepEqual(grammaticalPreamble('v. \\refch{alo}'),[{tag:'refch',value:'alo'}]);
+});
+test('partial manual reviews are revisited, never promoted',()=>{
+ const row={key:'x',uid:1,line:2,model:'amo',head:'x',source:['x','amo','',''],forms:{},flags:[]};
+ const q={key:'x',uid:1,sourceLine:2,model:'amo',category:'unresolved',gaffiotIds:[3]};
+ const g={id:3,latin_raw:'x',french:''};
+ const out=reviewBatch([q],[row],[g],{x:{parts:{supine:{state:'unknown'}}}});
+ assert.equal(out.length,1);assert.equal(out[0].revisit,true);
 });

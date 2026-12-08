@@ -4,6 +4,7 @@ import unittest
 from collections import Counter
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[2]/"scripts"/"scrinium-lexico"))
 import crosscheck_lewis_short as ls
+from review_ls_headers import review_ls_headers
 
 def entry(itype="āvi, ātum, 1"):
     return {"id":"n1","head":"amo","orth":["ămo"],"itype":[itype],"pos":["v. a."],"gen":[]}
@@ -54,6 +55,13 @@ class LewisShort(unittest.TestCase):
         p.feed('<entryFree id="n1" key="amo"><orth>ămo</orth><itype>āvi, ātum, 1</itype><pos>v. a.</pos><sense><itype>unrelated</itype></sense></entryFree>')
         p.close()
         self.assertEqual(p.index["amo"][0]["itype"],["āvi, ātum, 1"])
+    def test_manual_review_preserves_all_homographs(self):
+        rows=[{"key":"amo","uid":1,"head":"ămo","revisit":True},{"key":"x","uid":2,"head":"x"}]
+        entries=[entry(),dict(entry(),id="n2")]
+        result=review_ls_headers(rows,{"amo":entries})
+        self.assertEqual(result[0]["entries"],entries)
+        self.assertTrue(result[0]["revisit"])
+        self.assertEqual(result[1]["entries"],[])
     def test_no_false_noun(self):
         e=entry()
         e["gen"]=["m."]

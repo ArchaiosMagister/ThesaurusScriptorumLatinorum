@@ -14,6 +14,18 @@ export function grammaticalHeader(text) {
   }
   return {groups,followingMarkup:(/^(?:,\s*)?\\([A-Za-z]+)\b/u.exec(tail)||[])[1]??null};
 }
+// Read only leading editorial/grammatical groups, including variant spellings.
+// This is evidence for a reviewer, not a parser that assigns principal parts.
+export function grammaticalPreamble(text){
+  let tail=String(text??'').trimStart(), groups=[];
+  for(let n=0;n<12;n++){
+    const m=/^(?:(?:[,;]|\bou\b|\bet\b|\bv\.|\bvoy\.|\bvoir\b)\s*)?\\(des|desv|es|refch|refchp)\{([^{}\\]{1,120})\}/u.exec(tail);
+    if(!m)break;
+    groups.push({tag:m[1],value:m[2]});
+    tail=tail.slice(m[0].length).trimStart();
+  }
+  return groups;
+}
 export function reviewBatch(queue, rows, dictionary, reviewed, limit=40){
   const byKey=new Map(rows.map(r=>[r.key,r]));
   const byId=new Map();
@@ -21,17 +33,19 @@ export function reviewBatch(queue, rows, dictionary, reviewed, limit=40){
   if(byKey.size!==rows.length)throw Error('Nonunique Collatinus identity');
   const pending=queue.filter(q=>q.category!=='reviewed-formattable'&&!Object.hasOwn(reviewed,q.key));
   const select=category=>pending.filter(q=>(q.category==='complete-candidate')===category).slice(0,limit);
-  return [...select(false),...select(true)].map(q=>{
+  // Revisit a bounded set of previously reviewed but non-formattable records.
+  const partial=queue.filter(q=>q.category!=='reviewed-formattable'&&Object.hasOwn(reviewed,q.key)&&Object.values(reviewed[q.key]?.parts??{}).some(p=>p.state==='unknown')).slice(0,20);
+  return [...select(false),...select(true),...partial].map(q=>{
     const row=byKey.get(q.key);
     if(!row||row.uid!==q.uid||row.model!==q.model||row.line!==q.sourceLine)throw Error('Queue identity mismatch: '+q.key);
-    return {key:row.key,uid:row.uid,sourceLine:row.line,model:row.model,category:q.category,
+    return {key:row.key,uid:row.uid,sourceLine:row.line,model:row.model,category:q.category,revisit:Object.hasOwn(reviewed,q.key),
       unique:q.unique,possible:q.possible,head:row.head,
       forms:Object.fromEntries([121,123,139,141,187,188,265,303,375].map(c=>[c,row.forms[c]??[]])),
       explicitStems:row.source.slice(2,4),flags:row.flags,
       entries:[...new Set(q.gaffiotIds??[])].flatMap(id=>{
         const entries=byId.get(id);
         if(!entries)throw Error('Missing dictionary ID: '+id);
-        return entries.map(entry=>({id,duplicateId:entries.length>1,head:entry.latin_raw,...grammaticalHeader(entry.french)}));
+        return entries.map(entry=>({id,duplicateId:entries.length>1,head:entry.latin_raw,...grammaticalHeader(entry.french),preamble:grammaticalPreamble(entry.french)}));
       })};
   });
 }

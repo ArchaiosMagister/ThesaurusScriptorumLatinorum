@@ -10,6 +10,7 @@ on:
       - 'tests/scrinium-lexico/test_crosscheck_lewis_short.py'
       - 'scripts/scrinium-lexico/pau-verb-priority.mjs'
       - 'scripts/scrinium-lexico/review-verb-batch.mjs'
+      - 'scripts/scrinium-lexico/review_ls_headers.py'
       - 'tests/scrinium-lexico/review-verb-batch.test.mjs'
       - 'tests/scrinium-lexico/pau-verb-priority.test.mjs'
       - 'docs/auditoria-verbos/reviewed-paradigms.json'
@@ -72,7 +73,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/scrinium-lexico/review-verb-batch.mjs "$RUNNER_TEMP/verb-pau/queue.jsonl" "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" docs/auditoria-verbos/reviewed-paradigms.json
+          node scripts/scrinium-lexico/review-verb-batch.mjs "$RUNNER_TEMP/verb-pau/queue.jsonl" "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" docs/auditoria-verbos/reviewed-paradigms.json | tee "$RUNNER_TEMP/verb-review-batch.log"
+          python3 scripts/scrinium-lexico/review_ls_headers.py "$RUNNER_TEMP/verb-review-batch.log" "$RUNNER_TEMP/verb-sources/lewis-short.xml"
       - name: Publicar solo estadisticas agregadas
         uses: actions/upload-artifact@v4
         with:
