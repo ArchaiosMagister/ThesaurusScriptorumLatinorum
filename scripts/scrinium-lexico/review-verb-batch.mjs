@@ -26,15 +26,21 @@ export function grammaticalPreamble(text){
   }
   return groups;
 }
-export function reviewBatch(queue, rows, dictionary, reviewed, limit=40){
+export function reviewBatch(queue, rows, dictionary, reviewed, limit=40, completeLimit=limit){
   const byKey=new Map(rows.map(r=>[r.key,r]));
   const byId=new Map();
   for(const g of dictionary){const entries=byId.get(g.id)??[];entries.push(g);byId.set(g.id,entries);}
   if(byKey.size!==rows.length)throw Error('Nonunique Collatinus identity');
   const pending=queue.filter(q=>q.category!=='reviewed-formattable'&&!Object.hasOwn(reviewed,q.key));
-  const select=category=>pending.filter(q=>(q.category==='complete-candidate')===category).slice(0,limit);
+  const select=category=>pending.filter(q=>(q.category==='complete-candidate')===category).slice(0,category?completeLimit:limit);
   // Revisit a bounded set of previously reviewed but non-formattable records.
-  const partial=queue.filter(q=>q.category!=='reviewed-formattable'&&Object.hasOwn(reviewed,q.key)&&Object.values(reviewed[q.key]?.parts??{}).some(p=>p.state==='unknown')).slice(0,20);
+  const incomplete=Object.values(reviewed).filter(r=>Object.values(r.parts??{}).some(p=>p.state==='unknown')||r.parts?.present?.state==='absent');
+  const queued=new Map(queue.map(q=>[q.key,q]));
+  const partial=incomplete.map(r=>{
+    const row=byKey.get(r.key);
+    if(!row||row.uid!==r.uid||row.model!==r.model||row.line!==r.sourceLine)throw Error('Incomplete review identity mismatch: '+r.key);
+    return {...(queued.get(r.key)??{key:r.key,uid:r.uid,model:r.model,sourceLine:r.sourceLine,category:'outside-pau',unique:0,possible:0}),gaffiotIds:[...new Set([...(queued.get(r.key)?.gaffiotIds??row.gaffiot?.candidates??[]),...(r.gaffiotId!=null?[r.gaffiotId]:[])])]};
+  });
   return [...select(false),...select(true),...partial].map(q=>{
     const row=byKey.get(q.key);
     if(!row||row.uid!==q.uid||row.model!==q.model||row.line!==q.sourceLine)throw Error('Queue identity mismatch: '+q.key);
@@ -54,7 +60,7 @@ async function main(){
   if(!reviewPath)throw Error('Usage: review-verb-batch.mjs QUEUE RECORDS GAFFIOT REVIEWED');
   const read=p=>readFile(p,'utf8');
   const lines=async p=>(await read(p)).split('\n').filter(Boolean).map(JSON.parse);
-  const batch=reviewBatch(await lines(queuePath),await lines(recordsPath),JSON.parse(await read(dictPath)),JSON.parse(await read(reviewPath)).records);
+  const batch=reviewBatch(await lines(queuePath),await lines(recordsPath),JSON.parse(await read(dictPath)),JSON.parse(await read(reviewPath)).records,40,120);
   for(const row of batch)console.log('VERB_REVIEW '+JSON.stringify(row));
   console.log('VERB_REVIEW_COUNT '+batch.length);
 }

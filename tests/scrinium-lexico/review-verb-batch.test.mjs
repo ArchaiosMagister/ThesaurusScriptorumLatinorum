@@ -33,6 +33,15 @@ test('partial manual reviews are revisited, never promoted',()=>{
  const row={key:'x',uid:1,line:2,model:'amo',head:'x',source:['x','amo','',''],forms:{},flags:[]};
  const q={key:'x',uid:1,sourceLine:2,model:'amo',category:'unresolved',gaffiotIds:[3]};
  const g={id:3,latin_raw:'x',french:''};
- const out=reviewBatch([q],[row],[g],{x:{parts:{supine:{state:'unknown'}}}});
+ const out=reviewBatch([q],[row],[g],{x:{key:'x',uid:1,model:'amo',sourceLine:2,gaffiotId:3,parts:{supine:{state:'unknown'}}}});
  assert.equal(out.length,1);assert.equal(out[0].revisit,true);
+});
+
+test('all incomplete records are included even outside PAU; new complete queue has its own limit',()=>{
+ const row={key:'x',uid:1,line:2,model:'amo',head:'x',source:['x','amo','',''],forms:{},flags:[],gaffiot:{candidates:[3]}};
+ const g={id:3,latin_raw:'x',french:''};
+ const reviewed={x:{key:'x',uid:1,model:'amo',sourceLine:2,gaffiotId:3,parts:{supine:{state:'unknown'}}}};
+ assert.equal(reviewBatch([],[row],[g],reviewed)[0].category,'outside-pau');
+ const q={key:'x',uid:1,sourceLine:2,model:'amo',category:'complete-candidate',gaffiotIds:[3]};
+ assert.equal(reviewBatch([q],[row],[g],{},0,1).length,1);
 });
