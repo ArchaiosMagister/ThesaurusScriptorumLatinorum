@@ -7,6 +7,9 @@ on:
       - 'scripts/scrinium-lexico/crosscheck_verbs.py'
       - 'scripts/scrinium-lexico/certify_verbs.py'
       - 'scripts/scrinium-lexico/certify_supplements.py'
+      - 'scripts/scrinium-lexico/certify_whitaker.py'
+      - 'tests/scrinium-lexico/test_certify_whitaker.py'
+      - 'docs/auditoria-verbos/auto-certified-words.json'
       - 'tests/scrinium-lexico/test_certify_supplements.py'
       - 'docs/auditoria-verbos/auto-certified-supplements.json'
       - 'tests/scrinium-lexico/test_certify_verbs.py'
@@ -41,6 +44,7 @@ jobs:
         run: |
           python3 tests/scrinium-lexico/test_certify_verbs.py
           python3 tests/scrinium-lexico/test_certify_supplements.py
+          python3 tests/scrinium-lexico/test_certify_whitaker.py
           python3 tests/scrinium-lexico/test_crosscheck_verbs.py
           python3 tests/scrinium-lexico/test_crosscheck_lewis_short.py
           node --test tests/scrinium-lexico/apply-auto-verbs.test.mjs tests/scrinium-lexico/pau-verb-priority.test.mjs tests/scrinium-lexico/verbal-paradigm.test.mjs tests/scrinium-lexico/review-verb-batch.test.mjs
@@ -63,6 +67,8 @@ jobs:
           test "$(git hash-object lewis-short.xml)" = 622431c21e5d4f9296156f644998c21894ea9fc9
           curl -fL --retry 3 -o lewis-elementary.xml https://raw.githubusercontent.com/PerseusDL/lexica/1c34cdf756c63cf37db61bd366d733431dbd7aa0/CTS_XML_TEI/perseus/pdllex/lat/viaf2845558/viaf001/viaf2845558.viaf001.xml
           test "$(git hash-object lewis-elementary.xml)" = f93a1b6171a60668b1550581ad020edb76fca975
+          curl -fL --retry 3 -o whitaker.txt https://raw.githubusercontent.com/mk270/whitakers-words/e958a5bbc17327884dacfcfe8ec5df789a30eaa4/DICTLINE.GEN
+          test "$(git hash-object whitaker.txt)" = 2f56cb9363d1439693dc925676c28fc4265b8783
       - name: Auditoria completa sin modificar el lexico
         shell: bash
         run: |
@@ -93,7 +99,12 @@ jobs:
           if test -f docs/auditoria-verbos/auto-certified-supplements.json; then
             python3 -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open(sys.argv[2]))' "$RUNNER_TEMP/verb-supplement/registry.json" docs/auditoria-verbos/auto-certified-supplements.json
           fi
-          node scripts/scrinium-lexico/apply-auto-verbs.mjs "$RUNNER_TEMP/verb-first/records.jsonl" docs/auditoria-verbos/reviewed-paradigms.json "$RUNNER_TEMP/verb-supplement/combined.json" "$RUNNER_TEMP/verb-first/paradigms.jsonl"
+          python3 scripts/scrinium-lexico/certify_whitaker.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-sources/lewis-short.xml" "$RUNNER_TEMP/verb-sources/lewis-elementary.xml" "$RUNNER_TEMP/verb-sources/whitaker.txt" docs/auditoria-verbos/reviewed-paradigms.json "$RUNNER_TEMP/verb-supplement/combined.json" "$RUNNER_TEMP/verb-pau/queue.jsonl" "$RUNNER_TEMP/verb-words"
+          if test -f docs/auditoria-verbos/auto-certified-words.json; then
+            python3 -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open(sys.argv[2]))' "$RUNNER_TEMP/verb-words/registry.json" docs/auditoria-verbos/auto-certified-words.json
+          fi
+          node scripts/scrinium-lexico/apply-auto-verbs.mjs "$RUNNER_TEMP/verb-first/records.jsonl" docs/auditoria-verbos/reviewed-paradigms.json "$RUNNER_TEMP/verb-words/combined.json" "$RUNNER_TEMP/verb-first/paradigms.jsonl"
+          cat "$RUNNER_TEMP/verb-words/summary.json" >> "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/verb-supplement/summary.json" >> "$GITHUB_STEP_SUMMARY"
           node scripts/scrinium-lexico/pau-verb-priority.mjs "$RUNNER_TEMP/verb-first" "$RUNNER_TEMP/verb-cross" "$RUNNER_TEMP/verb-ls" "$RUNNER_TEMP/verb-pau-merged"
           cat "$RUNNER_TEMP/verb-pau-merged/summary.json" >> "$GITHUB_STEP_SUMMARY"
@@ -113,5 +124,6 @@ jobs:
             ${{ runner.temp }}/verb-pau/summary.json
             ${{ runner.temp }}/verb-auto/summary.json
             ${{ runner.temp }}/verb-supplement/summary.json
+            ${{ runner.temp }}/verb-words/summary.json
             ${{ runner.temp }}/verb-pau-merged/summary.json
           retention-days: 7

@@ -3,7 +3,7 @@ import sys
 import unittest
 from collections import Counter
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[2]/"scripts"/"scrinium-lexico"))
-from certify_supplements import assess, extended_gaffiot, source_header, run
+from certify_supplements import assess, extended_gaffiot, source_header, run, ElementaryHeaders
 from crosscheck_verbs import CELLS, gaffiot_index
 
 def fixture():
@@ -21,6 +21,12 @@ def check(r=None,g=None,pp=None,e=None,elementary=False):
                   {} if elementary else src,src if elementary else {})
 
 class Supplement(unittest.TestCase):
+    def test_elementary_p4_entities(self):
+        p=ElementaryHeaders({"amo"})
+        p.feed('<entry key="amo" id="n1"><form><orth>am&omacr;</orth></form><gramGrp><itype> &amacr;v&imacr;, &amacr;tus, &amacr;re, </itype></gramGrp><sense><itype>fake</itype></sense></entry>')
+        p.close()
+        self.assertEqual(p.index["amo"][0]["orth"],["amō"])
+        self.assertEqual(p.index["amo"][0]["itype"],["āvī, ātus, āre,"])
     def test_supplement(self):
         row,why=check()
         self.assertIsNone(why)

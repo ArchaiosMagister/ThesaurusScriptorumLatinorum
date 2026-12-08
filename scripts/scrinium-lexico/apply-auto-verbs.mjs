@@ -5,10 +5,10 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { resolveVerbalParadigm,canFormatVerbalParadigm,formatVerbalParadigm,MODEL_CONJUGATIONS } from './verbal-paradigm.mjs';
 import assert from 'node:assert/strict';
-const rules=new Set(['all-four','gaffiot-collatinus-prinparlat','gaffiot-collatinus-ls','supplement-ls-prinparlat','supplement-elementary-prinparlat','expanded-gaffiot-prinparlat']);
+const rules=new Set(['all-four','gaffiot-collatinus-prinparlat','gaffiot-collatinus-ls','supplement-ls-prinparlat','supplement-elementary-prinparlat','expanded-gaffiot-prinparlat','words-explicit-fourth-prinparlat']);
 const deps=new Set(['imitor','uereor','sequor','patior','morior','potior']);
 const evidence='rule-certified-explicit-gaffiot-and-independent-source';
-const verified=form=>({state:'verified',form,evidence});
+const verified=(form,rule)=>({state:'verified',form,evidence:rule==='words-explicit-fourth-prinparlat'?'rule-certified-explicit-lexical-fourth-stem':rule?.startsWith('supplement-')?'rule-certified-explicit-supplement':evidence});
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function mergeAuto(records,manualBytes,registry){
  const manual=JSON.parse(manualBytes).records;
@@ -23,8 +23,9 @@ export function mergeAuto(records,manualBytes,registry){
   const r=byKey.get(key);
   if(!r||Object.hasOwn(combined,key)||r.model!==model||r.line!==sourceLine||r.uid!==uid||
      !Number.isInteger(gaffiotId)||gaffiotId<=0||MODEL_CONJUGATIONS[model]!==conjugation||
-     !rules.has(rule)||((rule==='all-four'||rule==='gaffiot-collatinus-ls'||rule.startsWith('supplement-'))!==Boolean(lsId))||
+     !rules.has(rule)||((rule==='all-four'||rule==='gaffiot-collatinus-ls'||rule.startsWith('supplement-')||rule==='words-explicit-fourth-prinparlat')!==Boolean(lsId))||
      (rule.startsWith('supplement-')&&!String(lsId).startsWith(rule.includes('elementary')?'elementary:':'ls:'))||
+     (rule==='words-explicit-fourth-prinparlat'&&!/^words:[1-9]\d*$/.test(String(lsId)))||
      r.flags?.includes('engine-parity-difference'))throw Error('Automatic identity mismatch: '+key);
   const peri=deps.has(model);
   if(kind!==(peri?'periphrastic':'active')||
@@ -32,8 +33,8 @@ export function mergeAuto(records,manualBytes,registry){
      !r.forms[peri?375:139]?.includes(peri?perfect.replace(/ sum$/,''):perfect)||
      (peri?(!perfect.endsWith(' sum')||supine!==null):!r.forms[265]?.includes(supine)))throw Error('Automatic forms mismatch: '+key);
   combined[key]={key,model,sourceLine,uid,gaffiotId,conjugation,kind,
-    reviewMethod:'automatic',rule,lsId,parts:{present:verified(present),perfect:verified(perfect),
-    supine:peri?{state:'not-applicable',evidence:'periphrastic-layout'}:verified(supine)}};
+    reviewMethod:'automatic',rule,lsId,parts:{present:verified(present,rule),perfect:verified(perfect,rule),
+    supine:peri?{state:'not-applicable',evidence:'periphrastic-layout'}:verified(supine,rule)}};
   auto.add(key);
  }
  if(Object.keys(combined).length!==Object.keys(manual).length+registry.rows.length)throw Error('Registry census mismatch');

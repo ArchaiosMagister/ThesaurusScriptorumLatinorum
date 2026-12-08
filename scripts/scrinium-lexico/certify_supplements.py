@@ -12,7 +12,44 @@ from crosscheck_verbs import (
     MODELS, DEPONENTS, CELLS, PASSIVE_INF, DEP_END, lemma, norm,
     gaffiot_index, explicitly_nonverbal, header_variants, quantity_ok, read_index
 )
-from crosscheck_lewis_short import load_ls, nonverb
+from crosscheck_lewis_short import load_ls, nonverb, LexicalHeaders
+from html import unescape
+
+
+class ElementaryHeaders(LexicalHeaders):
+    """The P4 elementary edition uses entry, not entryFree, and named entities."""
+    def __init__(self, targets):
+        super().__init__(targets)
+        self.convert_charrefs=False
+
+    def handle_starttag(self,tag,attrs):
+        super().handle_starttag("entryfree" if tag=="entry" else tag,attrs)
+
+    def handle_endtag(self,tag):
+        super().handle_endtag("entryfree" if tag=="entry" else tag)
+
+    def handle_entityref(self,name):
+        if not self.capture:
+            return
+        m=re.fullmatch(r"([AEIOUYaeiouy])(macr|breve|brev)",name)
+        if m:
+            self.handle_data(ud.normalize("NFC",m[1]+("\u0304" if m[2]=="macr" else "\u0306")))
+        else:
+            self.handle_data(unescape("&"+name+";"))
+
+    def handle_charref(self,name):
+        if self.capture:
+            self.handle_data(unescape("&#"+name+";"))
+
+def load_elementary(path,targets):
+    parser=ElementaryHeaders(targets)
+    with pathlib.Path(path).open(encoding="utf-8") as f:
+        for line in f:
+            parser.feed(line)
+    parser.close()
+    if not parser.index:
+        raise ValueError("Elementary dictionary has no matched lexical headers")
+    return parser.index
 
 def extended_gaffiot(g):
     """Allow a leading parenthesized orthographic variant, not a cross-reference."""
@@ -267,7 +304,7 @@ def main():
         raise ValueError("Stale baseline")
     targets={lemma(r["head"]) for r in records}
     rows,summary=run(records,json.loads(a.gaffiot.read_text(encoding="utf-8")),read_index(a.prinparlat),
-                     load_ls(a.ls,targets),load_ls(a.elementary,targets),manual,baseline["rows"],lines(a.queue))
+                     load_ls(a.ls,targets),load_elementary(a.elementary,targets),manual,baseline["rows"],lines(a.queue))
     addition={"schema":"scrinium-auto-verbs-supplement-v1","ruleVersion":1,
               "manualSha256":baseline["manualSha256"],
               "baselineSha256":hashlib.sha256(a.baseline.read_bytes()).hexdigest(),"rows":rows}
