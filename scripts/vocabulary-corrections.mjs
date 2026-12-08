@@ -24,6 +24,52 @@ export function notebookProvider(source){
   return patch(source,"headword: saved?.headword ?? x.head","headword: saved?.automaticHead ? x.head : saved?.headword ?? x.head","Cuadernos: mantener enunciado original del motor");
 }
 
+export async function restoreNotebookVocabulary({placementId,entryId,getEdition,getPlacement,analyze,validate,now,key,forget,invalidate,commit}) {
+  // A reset is independent of other entries and of the presentation switch.
+  // Never apply an asynchronous result to a different reading, text or edition.
+  const read = () => {
+    const edition = getEdition(), placement = getPlacement();
+    if (!edition || placement?.id !== placementId) return null;
+    const entry = placement.vocabulary.find(row => row.id === entryId);
+    if (!entry) return null;
+    return {edition,placement,entry,signature:JSON.stringify([
+      edition.id,placement.id,placement.text.latin,placement.vocabularyQuantityMode,
+      placement.grammarReview,entry])};
+  };
+  const before = read();
+  if (!before) return false;
+  const candidates = await analyze(before.placement,true);
+  const after = read();
+  if (!after || after.signature !== before.signature) return false;
+  const {edition,entry} = after;
+  const candidate = candidates.find(row => entry.collatinusLid !== undefined
+    ? row.lid === entry.collatinusLid : key(row.lemma) === key(entry.lemma));
+  if (!candidate) throw Error('Collatinus no encuentra este lema.');
+  // Collatinus can return empty strings; the edition schema requires null
+  // for absent glosses and notes. Use the same normalisation as generation.
+  const restored = {
+    ...entry,lemma:candidate.lemma.trim(),headword:candidate.headword.trim(),
+    meaning:candidate.meaning?.trim() || null,note:candidate.note?.trim() || null,
+    glossesSeparated:candidate.glossesSeparated === true,
+    collatinusSource:true,origin:'generated',locked:false,
+    collatinusPreferred:false,collatinusHeadEdited:false,
+    ...(candidate.lid === undefined ? {} : {collatinusLid:candidate.lid}),
+    collatinusProper:Boolean(candidate.proper),provenance:null,reviewState:'needs-review'
+  };
+  // Validate the entire updated edition BEFORE writing the preferences.
+  // apply() normally reports errors without throwing; do not rely on it
+  // to detect a failed reset after the saved correction has been deleted.
+  const next = validate({
+    ...edition,updatedAt:now(),placements:edition.placements.map(p => p.id !== placementId ? p : {
+      ...p,vocabulary:p.vocabulary.map(row => row.id !== entryId ? row : restored)
+    })
+  });
+  forget(entry.lemma);
+  invalidate();
+  commit(next);
+  return true;
+}
+
 export function notebookCorrections(source){
   source=patch(source,"async function analyzeNotebookVocabulary(placement) {","async function analyzeNotebookVocabulary(placement, ignorePreferred = false) {","Cuadernos: análisis sin preferentes");
   source=patch(source,"undefined, tokens || undefined);","undefined, tokens || undefined, ignorePreferred);","Cuadernos: pasar opción de reinicio");
@@ -35,15 +81,34 @@ export function notebookCorrections(source){
     "if (key === 'headword') {\n                            const owner = draft?.placements.find(x => x.id === p.id);\n                            const current = owner?.vocabulary.find(x => x.id === v.id);\n                            if (!input.value.trim() || !current || input.value.trim() === globalThis.ScriniumVerbHeads.notebookHead(owner, current)) return;\n                        }","Cuadernos: no fijar una proyección no editada");
   source=patch(source,/input\.value = draft\?\.placements\.find\(x => x\.id === p\.id\)\?\.vocabulary\s*\.find\(x => x\.id === v\.id\)\?\.headword \?\? v\.headword;/,
     "const owner = draft?.placements.find(x => x.id === p.id) ?? p;\n                                const current = owner.vocabulary.find(x => x.id === v.id) ?? v;\n                                input.value = globalThis.ScriniumVerbHeads.notebookHead(owner, current);","Cuadernos: recuperar enunciado visible al salir de campo vacío");
-  source=patch(source,"const candidates = await analyzeNotebookVocabulary(latest);\n                            if (!isCurrent()) return;",
-    "const original = latest.vocabulary.find(x => x.id === v.id);\n                            if (!original) return;\n                            const candidates = await analyzeNotebookVocabulary(latest, true);\n                            if (!isCurrent() || JSON.stringify(selection()?.vocabulary.find(x => x.id === v.id)) !== JSON.stringify(original)) return;","Cuadernos: reinicio aislado y protegido");
-  source=patch(source,/const candidate = candidates\.find\(x => vocabularyKey\(x\.lemma\) === vocabularyKey\(v\.lemma\)\);/,
-    "const candidate = candidates.find(x => original.collatinusLid !== undefined ? x.lid === original.collatinusLid : vocabularyKey(x.lemma) === vocabularyKey(original.lemma));","Cuadernos: identidad de lema al restablecer");
-  // Inject deletion immediately after the candidate existence check; no unrelated preference is removed.
-  source=patch(source,/if \(!candidate\) \{\s*setMessage\('Collatinus no encuentra este lema\.', true\);\s*return;\s*\}/,
-    match=>match+"\n                            const previous = parsePreferredVocabulary(localStorage.getItem(PREFERRED_VOCABULARY_KEY));\n                            const remaining = previous.filter(entry => vocabularyKey(entry.lemma) !== vocabularyKey(original.lemma));\n                            if (remaining.length !== previous.length) localStorage.setItem(PREFERRED_VOCABULARY_KEY, JSON.stringify(remaining));","Cuadernos: olvidar solo corrección de la entrada restablecida");
-  source=patch(source,/collatinusSource: true, origin: 'generated', locked: false,\s*reviewState: 'needs-review',/,
-    "collatinusSource: true, origin: 'generated', locked: false,\n                                        collatinusPreferred: false, collatinusHeadEdited: false,\n                                        ...(candidate.lid === undefined ? {} : { collatinusLid: candidate.lid }),\n                                        collatinusProper: Boolean(candidate.proper), provenance: null,\n                                        reviewState: 'needs-review',","Cuadernos: limpiar marcas de edición");
+  source=patch(source,/const reset = action\('↺', async \(\) => \{[\s\S]*?(?=\n\s*reset\.title = 'Restablecer la entrada de Collatinus';)/,()=>`const reset = action('↺', async () => {
+                            reset.disabled = true;
+                            try {
+                                const restored = await (${restoreNotebookVocabulary.toString()})({
+                                    placementId:p.id,entryId:v.id,
+                                    getEdition:()=>draft,getPlacement:selection,
+                                    analyze:analyzeNotebookVocabulary,validate:validateEdition,now,
+                                    key:vocabularyKey,
+                                    forget:lemma=>{
+                                        const previous = parsePreferredVocabulary(localStorage.getItem(PREFERRED_VOCABULARY_KEY));
+                                        const remaining = previous.filter(entry => vocabularyKey(entry.lemma) !== vocabularyKey(lemma));
+                                        if (remaining.length !== previous.length)
+                                            localStorage.setItem(PREFERRED_VOCABULARY_KEY, JSON.stringify(remaining));
+                                    },
+                                    invalidate:()=>{ ++vocabularyRequest; },
+                                    commit:next=>{
+                                        apply((_edition,at)=>({...next,updatedAt:at}));
+                                        paint();
+                                    }
+                                });
+                                if (!restored && selection()?.id === p.id)
+                                    setMessage('La entrada ha cambiado. Vuelve a pulsar Restablecer.', true);
+                            } catch(error) {
+                                setMessage('No se pudo restablecer: ' + (error.message || String(error)), true);
+                            } finally {
+                                reset.disabled = false;
+                            }
+                        }, 'xbtn edition-vocab-reset');`,"Cuadernos: restablecer una entrada validada antes de olvidar su corrección");
   source=patch(source,"reset.title = 'Restablecer la entrada de Collatinus';","reset.title = 'Restablecer Collatinus y olvidar la corrección guardada de este lema';","Cuadernos: alcance del reinicio");
   return source;
 }

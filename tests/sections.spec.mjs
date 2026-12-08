@@ -3010,18 +3010,30 @@ test('la cabecera compacta mantiene accesibles las acciones y los avisos no cubr
   await expect(backup).toBeHidden();
   await expect(dropbox).toBeHidden();
   await expect(toggle).toBeFocused();
-  // Simulate the shell's keyboard layout without changing data or invoking OS UI.
-  await page.evaluate(() => {
-    document.documentElement.setAttribute('data-app-keyboard','');
-    document.documentElement.style.setProperty('--app-viewport-height','300px');
+  // This is a CSS-only contract. Set, measure and restore in one browser
+  // task: the production focus/resize animation frame must not race a
+  // synthetic attribute written from another Playwright command. Real
+  // focus and visualViewport events are tested in notebook-editor.spec.
+  const keyboard = await frame.evaluate(iframe => {
+    const root = document.documentElement;
+    const previous = root.hasAttribute('data-app-keyboard');
+    const height = root.style.getPropertyValue('--app-viewport-height');
+    root.setAttribute('data-app-keyboard','');
+    root.style.setProperty('--app-viewport-height','300px');
+    try {
+      const rect = iframe.getBoundingClientRect();
+      return { top:rect.top, height:rect.height, bottom:rect.bottom,
+        headerHidden:getComputedStyle(document.querySelector('body > header')).display === 'none' };
+    } finally {
+      root.toggleAttribute('data-app-keyboard', previous);
+      if (height) root.style.setProperty('--app-viewport-height',height);
+      else root.style.removeProperty('--app-viewport-height');
+    }
   });
-  const keyboard = await frame.boundingBox();
   expect(keyboard.height).toBeGreaterThan(0);
-  expect(keyboard.y + keyboard.height).toBeLessThanOrEqual(301);
-  await page.evaluate(() => {
-    document.documentElement.removeAttribute('data-app-keyboard');
-    document.documentElement.style.removeProperty('--app-viewport-height');
-  });
+  expect(keyboard.top).toBeLessThanOrEqual(1);
+  expect(keyboard.bottom).toBeLessThanOrEqual(301);
+  expect(keyboard.headerHidden).toBe(true);
   await expect(actions).toBeVisible();
 });
 

@@ -101,7 +101,7 @@ test('Cuadernos: guardar solo la glosa no fija el enunciado y reiniciar recupera
   const row=frame.locator('.edition-vocab-row').filter({has:frame.getByRole('textbox',{name:/^Enunciado de m[iĭī]tto/i})});
   const head=row.locator('.edition-vocab-headword'),gloss=row.locator('.edition-vocab-meaning');
   await expect.poll(async()=>plain(await head.inputValue())).toMatch(/mitto.*ere/);
-  const old=await head.inputValue(),original=await gloss.inputValue();
+  const old=await head.inputValue(),original=await gloss.inputValue(),originalNote=await row.locator('.edition-vocab-note').inputValue();
   const sw=switchFor(frame);
   await sw.click();
   await expect.poll(async()=>plain(await head.inputValue())).toBe(dictionary);
@@ -115,6 +115,17 @@ test('Cuadernos: guardar solo la glosa no fija el enunciado y reiniciar recupera
   await expect.poll(async()=>plain(await head.inputValue())).toBe(dictionary);
   await row.locator('.edition-vocab-reset').click();
   await expect(gloss).toHaveValue(original);
+  await expect(row.locator('.edition-vocab-note')).toHaveValue(originalNote);
+  await expect.poll(()=>frame.locator('html').evaluate(async(_,title)=>{
+    const {WorkspaceRepository}=await import('../storage/workspace-repository.js');
+    const entry=(await new WorkspaceRepository().listEditions()).find(x=>x.edition.title===title)
+      ?.edition.placements[0].vocabulary.find(v=>v.lemma.normalize('NFD').replace(/\p{M}/gu,'').startsWith('mitto'));
+    return entry && {meaning:entry.meaning,origin:entry.origin,locked:entry.locked};
+  },title)).toEqual({meaning:original,origin:'generated',locked:false});
+  await expect.poll(()=>frame.locator('html').evaluate(()=>{
+    return JSON.parse(localStorage.getItem('atl-v1:cuaderno-examinator.vocabulario.v1')||'[]')
+      .some(v=>v.lemma.normalize('NFD').replace(/\p{M}/gu,'').startsWith('mitto'));
+  })).toBe(false);
   await expect.poll(async()=>plain(await head.inputValue())).toBe(dictionary);
   await sw.click();
   await expect(head).toHaveValue(old);
