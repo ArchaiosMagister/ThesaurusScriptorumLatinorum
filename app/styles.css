@@ -492,3 +492,31 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
     #backup-dialog summary { padding-block: .45rem; }
   }
 }
+
+
+/* Very short visual viewports (rotation or software keyboard) must allow
+   scrolling the entire native dialog, including its body and footer. */
+@media screen {
+  :root[data-app-keyboard] {
+    --shell-dialog-overflow: auto;
+    --shell-dialog-body-flex: 0 0 auto;
+    --shell-dialog-body-overflow: visible;
+  }
+  @media (max-height: 520px) {
+    :root {
+      --shell-dialog-overflow: auto;
+      --shell-dialog-body-flex: 0 0 auto;
+      --shell-dialog-body-overflow: visible;
+    }
+  }
+  :is(#backup-dialog,#dropbox-dialog)[open] {
+    overflow: var(--shell-dialog-overflow, hidden);
+    overscroll-behavior: contain;
+    scroll-padding-block: .5rem;
+  }
+  :is(#backup-dialog,#dropbox-dialog)[open] > .shell-dialog-body {
+    flex: var(--shell-dialog-body-flex, 1 1 auto);
+    overflow: var(--shell-dialog-body-overflow, auto);
+  }
+  :is(#backup-dialog,#dropbox-dialog)[open] > :not(.shell-dialog-body) { flex-shrink: 0; }
+}

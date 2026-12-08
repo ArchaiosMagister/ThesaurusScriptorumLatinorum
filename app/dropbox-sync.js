@@ -512,7 +512,7 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
       const child = frame.contentDocument;
       if (!child || child.readyState !== 'complete' ||
           findBlockingEditorDialog(child) ||
-          (frame.getClientRects().length && (child.querySelector('.modal-bg, dialog[open], [aria-modal=true], .atl-latin-context, .edition-lexical-card, .ex-latin-card') ||
+          (frame.getClientRects().length && ([...child.querySelectorAll('.modal-bg, dialog[open], [aria-modal=true], .atl-latin-context, .edition-lexical-card, .ex-latin-card')].some(element => element.getClientRects().length) ||
           child.activeElement?.closest(editable)))) return false;
     }
     return true;
