@@ -2020,7 +2020,11 @@ test('ambos editores permiten elegir una aparición de una palabra repetida para
   };
   await assertAlignedBadges(notebook);
   await page.getByRole('tab', { name: 'Examinator' }).click();
-  expect(await Promise.all(['.vrow .vh', '[data-q="pref"].it'].map(selector => compareStyle(exam, selector)))).toEqual(notebookStyles);
+  const examStyles = await Promise.all(['.vrow .vh', '[data-q="pref"].it'].map(selector => compareStyle(exam, selector)));
+  expect(examStyles).toEqual(notebookStyles);
+  if (await exam.locator('html').evaluate(() => matchMedia('(any-pointer: coarse)').matches)) {
+    for (const style of [...notebookStyles, ...examStyles]) expect(parseFloat(style[1])).toBeGreaterThanOrEqual(16);
+  }
   const outcome = await exam.locator('html').evaluate(async () => {
     const M = window.M;
     const { replaceMark } = await import('./atl-exam-morphology.js');
@@ -3025,8 +3029,12 @@ test('los menús del banco caben en la ventana y se cierran sin dejar capas bloq
   const bank = frame.getByRole('region',{name:'Banco de textos propios'});
   for (const [width,height] of [[320,568],[390,844],[820,1180],[1180,820]]) {
     await page.setViewportSize({width,height});
-    const card = bank.locator('.atl-bank-card').last();
-    const menu = card.locator('details.atl-card-more');
+    // The card itself is a button; its action menus are siblings in the
+    // article footer, not descendants of the reading button.
+    const card = bank.getByRole('button', { name: 'Abrir ficha de «Uno»', exact: true });
+    const row = card.locator('xpath=ancestor::article[1]');
+    const menu = row.locator('details.atl-card-more');
+    await expect(menu).toHaveCount(1);
     await menu.locator('summary').click();
     const panel = menu.locator('.atl-actions-panel');
     await expect(panel).toBeVisible();
@@ -3034,6 +3042,8 @@ test('los menús del banco caben en la ventana y se cierran sin dejar capas bloq
       const r=el.getBoundingClientRect();
       return r.left >= 0 && r.top >= 0 && r.right <= innerWidth+1 && r.bottom <= innerHeight+1;
     })).toBe(true);
+    await expect(panel.getByRole('button', { name: 'Editar ficha', exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Etiquetar «Uno»', exact: true })).toBeVisible();
     for (const button of await panel.locator('button').all()) {
       if (await button.isEnabled()) await button.click({trial:true});
     }

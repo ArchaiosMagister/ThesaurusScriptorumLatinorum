@@ -1,4 +1,4 @@
-import { orderBank, closeBankFilters, openBankAdd, openBankFilters, openBankManagement } from './scrinium-ui.mjs';
+import { orderBank, closeBankFilters, openBankAdd, openBankFilters, openBankManagement, openShellSettings } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 import { isolateAnalysis } from './isolated-analysis.mjs';
 
@@ -172,6 +172,7 @@ test('leer y navegar por fichas PAU inmutables mantiene la lista filtrada y su d
   await expect(community).toHaveValue('Aragón');
   await expect(cards(bank)).toHaveCount(39);
   await expect.poll(async () => Math.abs((await scroll()) - before)).toBeLessThan(12);
+  await openShellSettings(page);
   for (const theme of ['light', 'dark', 'oled']) {
     await page.getByRole('combobox', { name: 'Tema' }).selectOption(theme);
     await expect(frame.locator('html')).toHaveAttribute('data-cuaderno-theme', theme);
