@@ -55,3 +55,31 @@ test('Cuadernos: interruptor reversible y persistencia por texto',async({page})=
   await sw.click();
   await expect.poll(head).toBe(old);
 });
+
+test('Examinator: guardar solo la glosa no fija el enunciado y reiniciar recupera Collatinus',async({page})=>{
+  await page.goto(path+'#examinator');
+  const frame=page.frameLocator('#panel-examinator iframe'),body=frame.locator('body');
+  await frame.locator('textarea[data-k="texto"]').fill(passage);
+  await expect.poll(()=>body.evaluate(()=>M.S.textAnalyzed)).toBe(passage);
+  await frame.locator('.qty').selectOption('ninguna');
+  const row=frame.locator('.vlist .vrow').filter({has:frame.locator('.vh[value^="mitto"]')});
+  const head=row.locator('.vh'), gloss=row.locator('.vt');
+  await expect(head).toHaveValue(/mitto.*ere/);
+  const original=await gloss.inputValue();
+  const sw=switchFor(frame);
+  await sw.click();
+  await expect(head).toHaveValue(dictionary);
+  await gloss.fill('enviar a los soldados');
+  await row.locator('.vsave').click();
+  await expect(row.locator('.vsave')).toContainText('Guardada');
+  await sw.click();
+  await expect(head).toHaveValue(/mitto.*ere/);
+  await expect(gloss).toHaveValue('enviar a los soldados');
+  await sw.click();
+  await expect(head).toHaveValue(dictionary);
+  await row.locator('[data-act=vreset]').click();
+  await expect(gloss).toHaveValue(original);
+  await expect(head).toHaveValue(dictionary);
+  await sw.click();
+  await expect(head).toHaveValue(/mitto.*ere/);
+});

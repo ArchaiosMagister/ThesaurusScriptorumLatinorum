@@ -2,6 +2,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {requiredPatch as patch} from './required-patch.mjs';
 import {buildVerbHeads} from './build-verb-headwords.mjs';
+import {integrateVocabularyCorrections} from './vocabulary-corrections.mjs';
 
 export const switchCSS=String.raw`
 /* One compact reversible switch. Incised meander-like frame and coin thumb,
@@ -98,6 +99,7 @@ export async function integrateVerbHeadwords(root,notebook,exam,lexical){
   await edit(join(notebook,'export','notebook-documents.js'),notebookWord);
   await edit(join(exam,'js','atl-exam-editor.js'),examEditor);
   await edit(join(exam,'js','render.js'),examRender);
+  await integrateVocabularyCorrections(notebook,exam);
   await edit(join(exam,'index.html'),s=>patch(s,'<script src="js/render.js"></script>',
     '<script src="../shared/scrinium-lexico/verb-headwords.js"></script>\n<script src="js/render.js"></script>','Carga offline del repertorio verbal'));
   for(const p of [join(notebook,'examinator-cuadernos','atl-style.css'),join(exam,'atl-style.css')])

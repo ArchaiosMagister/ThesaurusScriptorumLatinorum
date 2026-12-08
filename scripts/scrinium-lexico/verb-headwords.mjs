@@ -60,15 +60,23 @@ export function createVerbHeads(rowsOrLoad) {
     const i = Math.max(0, MODES.indexOf(qty));
     return (mode === 'dictionary' ? row[3] : row[1])[i] || raw;
   }
+  function notebookAutomatic(v) {
+    return Boolean(v && v.collatinusSource && !v.collatinusPreferred && !v.lexicalKind &&
+      !v.collatinusHeadEdited && select(v.collatinusLid, v.headword, true));
+  }
+  function examAutomatic(v) {
+    return Boolean(v && !v.manual && !v.eHead && (!v.preferred || v.atlAutomaticHead === true) &&
+      !v.atlForm && !v.customWord && !v.lexicalKind && !v.atlOfficialVocabulary && select(v.lid, v.head));
+  }
   function notebookHead(placement, v) {
-    if (!v || !v.collatinusSource || v.collatinusPreferred || v.lexicalKind || v.collatinusHeadEdited) return v?.headword;
+    if (!notebookAutomatic(v)) return v?.headword;
     // A changed head is protected by the exact-head guard even if the
     // translation alone has marked the entire entry as manually reviewed.
     return project(select(v.collatinusLid, v.headword, true), v.headword,
       placement.vocabularyHeadwordMode, placement.vocabularyQuantityMode);
   }
   function examHead(S, v) {
-    if (!v || v.manual || v.eHead || v.preferred || v.atlForm || v.customWord || v.lexicalKind || v.atlOfficialVocabulary) return v?.head;
+    if (!examAutomatic(v)) return v?.head;
     return project(select(v.lid, v.head), v.head, S.vocabularyHeadwordMode, S.qty);
   }
   function notebookRows(placement, entries) {
@@ -83,7 +91,7 @@ export function createVerbHeads(rowsOrLoad) {
       return head === v.head ? v : {...v, head};
     });
   }
-  return Object.freeze({notebookHead,examHead,notebookRows,examRows,headRuns,paintSwitch,makeSwitch});
+  return Object.freeze({notebookHead,examHead,notebookAutomatic,examAutomatic,notebookRows,examRows,headRuns,paintSwitch,makeSwitch});
 }
 
 // Quantity marks and all Latin words are italic. Conjugation, punctuation and

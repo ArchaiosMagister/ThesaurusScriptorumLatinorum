@@ -21,20 +21,49 @@ const themeControl = document.getElementById('app-theme');
 const themeKey = 'atl-v1:examinator.theme';
 const themes = new Set(['light', 'dark', 'oled']);
 
-// Safari shrinks the visual viewport for its keyboard, leaving iframe layout
-// at its original height. Leave pinch zoom to the browser.
+// The outer viewport owns keyboard geometry. Embedded editors must not
+// reserve a second band for browser chrome or navigation while typing.
 const viewport = window.visualViewport;
-const touchPointer = matchMedia('(pointer: coarse)');
-function sizeForKeyboard() {
-  const root = document.documentElement;
-  const keyboard = viewport && touchPointer.matches && viewport.scale === 1 &&
-    root.clientHeight - viewport.height > 120;
-  root.toggleAttribute('data-app-keyboard', Boolean(keyboard));
-  if (keyboard) root.style.setProperty('--app-viewport-height', Math.floor(viewport.height) + 'px');
-  else root.style.removeProperty('--app-viewport-height');
+const touchPointer = matchMedia('(any-pointer: coarse)');
+let normalHeight = 0, normalWidth = 0, keyboardFrame = 0;
+function focusedEditor() {
+  let active = document.activeElement;
+  while (active?.tagName === 'IFRAME') {
+    try { active = active.contentDocument?.activeElement; } catch { return null; }
+  }
+  return active?.matches('textarea:not([readonly]), input:not([readonly]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]):not([type=color]), [contenteditable=true]') ? active : null;
 }
-viewport?.addEventListener('resize', sizeForKeyboard);
-window.addEventListener('resize', sizeForKeyboard);
+function sizeForKeyboard() {
+  keyboardFrame = 0;
+  const root = document.documentElement;
+  const height = viewport?.height ?? window.innerHeight;
+  const width = root.clientWidth;
+  const focused = focusedEditor();
+  if (Math.abs(width - normalWidth) > 40) { normalWidth = width; normalHeight = height; }
+  if (!focused) normalHeight = Math.max(height, root.clientHeight);
+  else normalHeight = Math.max(normalHeight, height, root.clientHeight);
+  const keyboard = touchPointer.matches && Math.abs((viewport?.scale ?? 1) - 1) < .02 &&
+    !!focused && normalHeight - height > 100;
+  const wasOpen = root.hasAttribute('data-app-keyboard');
+  root.toggleAttribute('data-app-keyboard', keyboard);
+  if (keyboard) root.style.setProperty('--app-viewport-height', Math.floor(height) + 'px');
+  else root.style.removeProperty('--app-viewport-height');
+  for (const frame of document.querySelectorAll('iframe')) {
+    const childRoot = frame.contentDocument?.documentElement;
+    childRoot?.toggleAttribute('data-app-keyboard', keyboard && focused?.ownerDocument === frame.contentDocument);
+  }
+  if (keyboard && !wasOpen && focused) requestAnimationFrame(() => {
+    if (focusedEditor() === focused) focused.scrollIntoView({block:'nearest',inline:'nearest'});
+  });
+}
+function scheduleKeyboardSize() {
+  if (!keyboardFrame) keyboardFrame = requestAnimationFrame(sizeForKeyboard);
+}
+viewport?.addEventListener('resize', scheduleKeyboardSize);
+window.addEventListener('resize', scheduleKeyboardSize);
+document.addEventListener('focusin', scheduleKeyboardSize);
+document.addEventListener('focusout', scheduleKeyboardSize);
+scheduleKeyboardSize();
 
 function initialTheme() {
   try {
@@ -115,6 +144,9 @@ function openSection(section) {
     frame.addEventListener('load', () => {
       syncTheme(frame);
       syncView(panel, frame);
+      frame.contentDocument?.addEventListener('focusin', scheduleKeyboardSize);
+      frame.contentDocument?.addEventListener('focusout', scheduleKeyboardSize);
+      scheduleKeyboardSize();
       // Clicks in a same-origin frame do not bubble into the shell. Close
       // Settings after dispatch so moving the frame cannot retarget the click.
       frame.contentDocument?.addEventListener('click', () => setTimeout(closeSettings, 0), true);

@@ -168,3 +168,16 @@
     flex-wrap: wrap;
   }
 }
+
+/* Only the parent shell detects the physical keyboard. The frame uses its
+   actual remaining height and gives the editing scrollport the whole area. */
+@media screen {
+  :root[data-app-keyboard] body { grid-template-rows: minmax(0, 1fr) !important; height: 100% !important; min-height: 0 !important; }
+  :root[data-app-keyboard] body::before,
+  :root[data-app-keyboard] body > header,
+  :root[data-app-keyboard] body > .mobile-views { display: none !important; }
+  :root[data-app-keyboard] #lib { inset-block-start: 0 !important; }
+  :root[data-app-keyboard] #editor { min-height: 0; scroll-padding-block: .5rem; }
+  :root[data-app-keyboard] #editor :is(input:not([type=checkbox]):not([type=radio]),textarea),
+  :root[data-app-keyboard] .modal :is(input:not([type=checkbox]):not([type=radio]),textarea) { font-size: max(16px,1em) !important; }
+}

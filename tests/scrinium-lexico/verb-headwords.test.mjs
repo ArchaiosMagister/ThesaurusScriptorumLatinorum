@@ -54,3 +54,18 @@ test('packed registry retains every form and is decoded only at first lookup',()
  assert.equal(loads,1);
  assert.throws(()=>unpackVerbRow([77,'0',full]),/incompatible/);
 });
+
+test('saved gloss-only corrections remain reversible; a manually edited head is protected',()=>{
+  const notebook={headword:full[0],collatinusLid:77,collatinusSource:true,origin:'manual',locked:true,meaning:'enviar soldados'};
+  assert.equal(api.notebookAutomatic(notebook),true);
+  assert.equal(api.notebookHead(N,notebook),legacy[3]);
+  assert.equal(api.notebookHead({...N,vocabularyHeadwordMode:'complete'},notebook),full[3]);
+  assert.equal(api.notebookAutomatic({...notebook,collatinusHeadEdited:true}),false);
+  assert.equal(api.notebookHead(N,{...notebook,collatinusHeadEdited:true}),full[0]);
+  const exam={lid:77,head:full[0],trad:'enviar soldados',preferred:true,atlAutomaticHead:true};
+  assert.equal(api.examAutomatic(exam),true);
+  assert.equal(api.examHead(E,exam),legacy[3]);
+  assert.equal(api.examHead({...E,vocabularyHeadwordMode:'complete'},exam),full[3]);
+  assert.equal(api.examHead(E,{...exam,atlAutomaticHead:false}),full[0]);
+  assert.equal(api.examHead(E,{...exam,eHead:true}),full[0]);
+});
