@@ -20,10 +20,23 @@ Se han utilizado las funciones y estilos de la compilación docente publicada, c
 - 16 escenarios de interacción con el marco integrado: pulsación de un botón y enfoque de un buscador, cuatro anchuras compactas con y sin interacción táctil.
 - Se incorporan pruebas de regresión a las suites existentes, sin eliminar ni relajar su cobertura.
 
-## Pendiente antes de solicitar la validación final
+## Segunda intervención
 
-- Coordinación segura y recuperación de retiradas entre los dos almacenes históricos/editoriales.
-- Política de navegación mientras existen diálogos con cambios pendientes.
-- Confinamiento y restauración del foco en ventanas emergentes.
-- Altura disponible con teclado y ventanas de altura reducida, incluidos los diálogos de copia y Dropbox.
-- Pruebas integradas completas y de regresión de todos los cambios. No publicar hasta finalizar y superar ambas matrices de validación.
+- Retirada de fichas de dos almacenes: protección local verificada antes de las escrituras, bloqueo compartido con Dropbox, restauraciones, actualizaciones y exportación de copias; comprobación CAS en cada escritura. Si falla la segunda, se restaura la primera únicamente contra la revisión que acaba de escribirse. Si también falla la compensación, se evita sobrescribir la revisión posterior y se identifica la copia recuperable. IndexedDB no permite una transacción atómica entre dos bases; un cierre brusco entre escrituras aún exige recurrir a la copia de recuperación. No se modifica el esquema ni se fusionan almacenes.
+- Los borradores suspendidos entre pestañas siguen conservándose (comportamiento expresamente cubierto por una prueba anterior). Solo se impide cambiar de sección durante una escritura marcada como activa. Una actualización, copia o sincronización manual que encuentre un formulario pendiente muestra la sección correspondiente y pide resolverlo, conservando el borrador. Una ficha de lectura sin campos editables no impide recargar. La sincronización automática continúa aplazándose cuando existe un formulario pendiente e informa de ello en su propio diálogo.
+- Foco: prioridad del diálogo visible superior, navegación Tab y Shift+Tab confinada, restauración del foco en el control de apertura, respeto de diálogos nativos y menús contextuales. Se conserva la opción noFocus para no abrir el teclado involuntariamente.
+- Ventanas muy bajas: desplazamiento del diálogo completo en lugar de comprimir su contenido entre cabecera y pie. En alturas normales se conserva el diseño existente, con el contenido desplazable.
+- El mismo comportamiento se aplica a los diálogos nativos de copias y Dropbox cuando la altura es reducida o el teclado está abierto.
+
+## Comprobaciones preventivas de la segunda intervención
+
+- 20 combinaciones locales de la función de retirada coordinada mediante Node: los dos almacenes, cada uno por separado, sin cambios, y fallos simulados de protección, primera/segunda escritura y compensación. Todas superadas.
+- 56 escenarios aislados en Chromium: 28 de foco y geometría de ambos editores, y 28 de diálogos de copias/Dropbox; siete dimensiones entre 180 y 1180 px de altura y dos tipos de puntero. Todas superadas. Se comprueba la posibilidad de pulsar los controles tras desplazarlos, no que todos quepan simultáneamente.
+- 18 combinaciones aisladas de navegación con los controladores de selección de formularios, navegación y preparación de recarga: cada transición entre las tres pestañas, borrador, lectura y escritura activa. Todas superadas. Se simulan las operaciones externas de guardado y disponibilidad de los módulos.
+- Anclajes exactos de las operaciones editoriales comprobados contra compilaciones docente e histórica; sintaxis comprobada tras la transformación.
+- Transformación de los dos util.js originales: anclajes exactos, sintaxis y conservación del código anterior/posterior a las funciones de avisos y diálogos.
+- Añadidas regresiones permanentes de retirada, foco, borradores ocultos y ventanas cortas a las suites existentes.
+
+## Estado
+
+Los once defectos de la auditoría tienen una corrección candidata (en la retirada entre bases, recuperación protegida en lugar de atomicidad inexistente). Las comprobaciones locales son de componentes aislados; no constituyen una ejecución integral de la aplicación en WebKit ni verifican un iPhone/iPad físico. La validación integrada completa y la certificación de la candidata siguen pendientes. No fusionar ni desplegar sin superar ambas matrices de GitHub Actions y revisar los resultados del commit exacto.
