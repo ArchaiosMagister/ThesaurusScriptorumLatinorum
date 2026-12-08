@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { restoreNotebookVocabulary } from '../scripts/vocabulary-corrections.mjs';
+
+function fixture(){
+  const at='2026-12-08T12:00:00.000Z';
+  const base={id:'first',lemma:'mitto',headword:'mitto, docente',meaning:'corrección',note:'docente',
+    origin:'manual',locked:true,reviewState:'manual',provenance:null,included:true,order:0,
+    collatinusSource:true,collatinusLid:77,collatinusPreferred:true,collatinusHeadEdited:true,explicitSelection:true};
+  const other={...base,id:'second',lemma:'sum',collatinusLid:78,order:1,included:false};
+  let edition={id:'edition',placements:[{id:'p',text:{latin:'mittit et est'},vocabularyQuantityMode:'modelo',
+    vocabularyHeadwordMode:'dictionary',vocabulary:[base,other]}]};
+  const entries=[{lid:77,lemma:'mitto',headword:'mitto, –is, –ere, misi, missum',meaning:'enviar',note:'  '},
+    {lid:78,lemma:'sum',headword:'sum, es, esse, fui',meaning:' ',note:''}];
+  const events=[],forgotten=[];
+  const validate=next=>{
+    for(const v of next.placements[0].vocabulary){
+      if(!v.headword.trim() || v.meaning === '' || v.note === '') throw Error('entrada inválida');
+    }
+    events.push('validate');return next;
+  };
+  const args={placementId:'p',entryId:'first',getEdition:()=>edition,getPlacement:()=>edition.placements[0],
+    analyze:async(_p,ignore)=>{assert.equal(ignore,true);return entries;},validate,now:()=>at,key:s=>s.toLowerCase(),
+    forget:lemma=>{forgotten.push(lemma);events.push('forget');},invalidate:()=>events.push('invalidate'),
+    commit:next=>{edition=next;events.push('commit');}};
+  return {args,entries,events,forgotten,get edition(){return edition;}};
+}
+test('reset normalises empty note, preserves identity, selection, unrelated rows and formatting',async()=>{
+  const f=fixture(),oldOther=structuredClone(f.edition.placements[0].vocabulary[1]);
+  assert.equal(await restoreNotebookVocabulary(f.args),true);
+  const p=f.edition.placements[0],v=p.vocabulary[0];
+  assert.equal(v.meaning,'enviar');assert.equal(v.note,null);assert.equal(v.origin,'generated');
+  assert.equal(v.locked,false);assert.equal(v.collatinusHeadEdited,false);assert.equal(v.collatinusPreferred,false);
+  assert.equal(v.id,'first');assert.equal(v.included,true);assert.equal(v.explicitSelection,true);
+  assert.equal(p.vocabularyHeadwordMode,'dictionary');assert.deepEqual(p.vocabulary[1],oldOther);
+  assert.deepEqual(f.forgotten,['mitto']);assert.deepEqual(f.events,['validate','forget','invalidate','commit']);
+});
+test('invalid or missing candidate leaves document and preferences intact',async()=>{
+  const f=fixture(),before=JSON.stringify(f.edition);
+  f.entries[0].headword='  ';
+  await assert.rejects(restoreNotebookVocabulary(f.args),/entrada inválida/);
+  assert.equal(JSON.stringify(f.edition),before);
+  f.entries.shift();
+  await assert.rejects(restoreNotebookVocabulary(f.args),/no encuentra/);
+  assert.equal(JSON.stringify(f.edition),before);assert.deepEqual(f.events,[]);assert.deepEqual(f.forgotten,[]);
+});
+test('reset never overwrites a newer edit or applies a stale reading',async()=>{
+  const f=fixture();
+  let resolve;
+  const pending=restoreNotebookVocabulary({...f.args,analyze:()=>new Promise(r=>{resolve=r;})});
+  f.edition.placements[0].vocabulary[0].meaning='edición posterior';
+  resolve(f.entries);
+  assert.equal(await pending,false);
+  assert.equal(f.edition.placements[0].vocabulary[0].meaning,'edición posterior');
+  assert.deepEqual(f.forgotten,[]);
+});
+test('two independent resets do not cancel each other',async()=>{
+  const f=fixture();
+  const result=await Promise.all([restoreNotebookVocabulary(f.args),
+    restoreNotebookVocabulary({...f.args,entryId:'second'})]);
+  assert.deepEqual(result,[true,true]);
+  assert.deepEqual(f.forgotten,['mitto','sum']);
+  assert.equal(f.edition.placements[0].vocabulary[1].meaning,null);
+  assert.equal(f.edition.placements[0].vocabulary[1].included,false);
+});
+test('preference write failure leaves the edition unchanged',async()=>{
+  const f=fixture(),before=JSON.stringify(f.edition);
+  await assert.rejects(restoreNotebookVocabulary({...f.args,forget:()=>{throw Error('cuota');}}),/cuota/);
+  assert.equal(JSON.stringify(f.edition),before);
+  assert.deepEqual(f.events,['validate']);
+});

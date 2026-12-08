@@ -55,3 +55,78 @@ test('Cuadernos: interruptor reversible y persistencia por texto',async({page})=
   await sw.click();
   await expect.poll(head).toBe(old);
 });
+
+test('Examinator: guardar solo la glosa no fija el enunciado y reiniciar recupera Collatinus',async({page})=>{
+  await page.goto(path+'#examinator');
+  const frame=page.frameLocator('#panel-examinator iframe'),body=frame.locator('body');
+  await frame.locator('textarea[data-k="texto"]').fill(passage);
+  await expect.poll(()=>body.evaluate(()=>M.S.textAnalyzed)).toBe(passage);
+  await frame.locator('.qty').selectOption('ninguna');
+  const row=frame.locator('.vlist .vrow').filter({has:frame.locator('.vh[value^="mitto"]')});
+  const head=row.locator('.vh'), gloss=row.locator('.vt');
+  await expect(head).toHaveValue(/mitto.*ere/);
+  const original=await gloss.inputValue();
+  const sw=switchFor(frame);
+  await sw.click();
+  await expect(head).toHaveValue(dictionary);
+  await gloss.fill('enviar a los soldados');
+  await row.locator('.vsave').click();
+  await expect(row.locator('.vsave')).toContainText('Guardada');
+  await sw.click();
+  await expect(head).toHaveValue(/mitto.*ere/);
+  await expect(gloss).toHaveValue('enviar a los soldados');
+  await sw.click();
+  await expect(head).toHaveValue(dictionary);
+  await row.locator('[data-act=vreset]').click();
+  await expect(gloss).toHaveValue(original);
+  await expect(head).toHaveValue(dictionary);
+  await sw.click();
+  await expect(head).toHaveValue(/mitto.*ere/);
+});
+
+test('Cuadernos: guardar solo la glosa no fija el enunciado y reiniciar recupera Collatinus',async({page})=>{
+  const title='Glosas independientes';
+  await page.goto(path+'#cuadernos');
+  const frame=page.frameLocator('#panel-cuaderno iframe');
+  page.once('dialog',p=>p.accept(title));
+  await frame.getByRole('button',{name:'Nuevo cuaderno',exact:true}).click();
+  await openNotebookAdd(frame);
+  await frame.getByRole('button',{name:'Pegar texto',exact:true}).click();
+  const paste=frame.locator('.original-paste');
+  await paste.getByRole('textbox',{name:'Título',exact:true}).fill('Pasaje');
+  await paste.getByRole('textbox',{name:'Texto latino',exact:true}).fill(passage);
+  await paste.getByRole('button',{name:'Añadir al cuaderno',exact:true}).click();
+  await expect(paste).toBeHidden({timeout:20000});
+  await frame.getByRole('button',{name:'Todo el texto',exact:true}).click();
+  const row=frame.locator('.edition-vocab-row').filter({has:frame.getByRole('textbox',{name:/^Enunciado de m[iĭī]tto/i})});
+  const head=row.locator('.edition-vocab-headword'),gloss=row.locator('.edition-vocab-meaning');
+  await expect.poll(async()=>plain(await head.inputValue())).toMatch(/mitto.*ere/);
+  const old=await head.inputValue(),original=await gloss.inputValue(),originalNote=await row.locator('.edition-vocab-note').inputValue();
+  const sw=switchFor(frame);
+  await sw.click();
+  await expect.poll(async()=>plain(await head.inputValue())).toBe(dictionary);
+  await gloss.fill('enviar a los soldados');
+  await row.locator('.edition-vocab-save').click();
+  await expect(row.locator('.edition-vocab-save')).toHaveAttribute('data-save-state','saved');
+  await sw.click();
+  await expect(head).toHaveValue(old);
+  await expect(gloss).toHaveValue('enviar a los soldados');
+  await sw.click();
+  await expect.poll(async()=>plain(await head.inputValue())).toBe(dictionary);
+  await row.locator('.edition-vocab-reset').click();
+  await expect(gloss).toHaveValue(original);
+  await expect(row.locator('.edition-vocab-note')).toHaveValue(originalNote);
+  await expect.poll(()=>frame.locator('html').evaluate(async(_,title)=>{
+    const {WorkspaceRepository}=await import('../storage/workspace-repository.js');
+    const entry=(await new WorkspaceRepository().listEditions()).find(x=>x.edition.title===title)
+      ?.edition.placements[0].vocabulary.find(v=>v.lemma.normalize('NFD').replace(/\p{M}/gu,'').startsWith('mitto'));
+    return entry && {meaning:entry.meaning,origin:entry.origin,locked:entry.locked};
+  },title)).toEqual({meaning:original,origin:'generated',locked:false});
+  await expect.poll(()=>frame.locator('html').evaluate(()=>{
+    return JSON.parse(localStorage.getItem('atl-v1:cuaderno-examinator.vocabulario.v1')||'[]')
+      .some(v=>v.lemma.normalize('NFD').replace(/\p{M}/gu,'').startsWith('mitto'));
+  })).toBe(false);
+  await expect.poll(async()=>plain(await head.inputValue())).toBe(dictionary);
+  await sw.click();
+  await expect(head).toHaveValue(old);
+});

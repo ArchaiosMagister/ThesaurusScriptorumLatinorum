@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import { restoreNotebookVocabulary } from '../scripts/vocabulary-corrections.mjs';
+import { validateVocabularyEntry } from '../dist/modulos/cuaderno-integrado/core/edition-validation.js';
 import {unpackCollatinus,loadMotor} from '../scripts/scrinium-lexico/verb-audit.mjs';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 const sandbox={};
@@ -26,4 +28,41 @@ test('both editors and exports use same registry and offline cache',async()=>{
  assert.match(await read('dist/modulos/cuaderno-integrado/export/notebook-documents.js'),/ScriniumVerbHeads\.headRuns/);
  assert.match(await read('dist/modulos/examinator/js/render.js'),/ScriniumVerbHeads\.headRuns/);
  assert.match(await read('dist/sw.js'),/verb-headwords\.js/);
+});
+
+test('Cuadernos: reiniciar una entrada con aclaración vacía pasa el validador real y conserva las demás',async()=>{
+  const at='2026-12-08T12:00:00.000Z';
+  const corrected={id:'word.reset',lemma:'mitto',headword:'mitto, corrección',meaning:'enviar soldados',
+    note:'aclaración docente',included:true,order:0,provenance:null,reviewState:'manual',origin:'manual',
+    locked:true,collatinusSource:true,collatinusLid:77,collatinusPreferred:true,collatinusHeadEdited:true,
+    explicitSelection:true,glossesSeparated:true};
+  const other={...corrected,id:'word.other',lemma:'Caesar',headword:'Caesar, –aris',order:1,collatinusLid:78};
+  const p={id:'place.reset',text:{latin:'Caesar mittit.'},vocabulary:[
+    validateVocabularyEntry(corrected,'corrected'),validateVocabularyEntry(other,'other')]};
+  let edition={id:'edition.reset',placements:[p]};
+  const previousOther=structuredClone(p.vocabulary[1]);
+  const forgotten=[], events=[];
+  let candidate={lid:77,lemma:'mitto',headword:'mitto, –is, –ere, misi, missum',meaning:'enviar',note:''};
+  const args={placementId:p.id,entryId:corrected.id,getEdition:()=>edition,getPlacement:()=>edition.placements[0],
+    analyze:async(_p,ignore)=>{assert.equal(ignore,true);return [candidate];},
+    validate:next=>{const valid={...next,placements:next.placements.map(p=>({...p,
+      vocabulary:p.vocabulary.map((v,i)=>validateVocabularyEntry(v,'vocabulary.'+i))}))};
+      events.push('validated');return valid;},
+    now:()=>at,key:s=>s.toLowerCase(),forget:lemma=>{forgotten.push(lemma);events.push('forgotten');},
+    invalidate:()=>events.push('invalidated'),commit:next=>{edition=next;events.push('committed');}};
+  const before=JSON.stringify(edition);
+  candidate={...candidate,headword:' '};
+  await assert.rejects(restoreNotebookVocabulary(args),/texto inválido/);
+  assert.equal(JSON.stringify(edition),before);
+  assert.deepEqual(forgotten,[]);
+  candidate={...candidate,headword:'mitto, –is, –ere, misi, missum'};
+  assert.equal(await restoreNotebookVocabulary(args),true);
+  assert.deepEqual(events,['validated','forgotten','invalidated','committed']);
+  assert.deepEqual(forgotten,['mitto']);
+  const [reset,unchanged]=edition.placements[0].vocabulary;
+  assert.equal(reset.meaning,'enviar');assert.equal(reset.note,null);
+  assert.equal(reset.origin,'generated');assert.equal(reset.locked,false);
+  assert.equal(reset.collatinusPreferred,false);assert.equal(reset.collatinusHeadEdited,false);
+  assert.equal(reset.included,true);assert.equal(reset.explicitSelection,true);
+  assert.deepEqual(unchanged,previousOther);
 });
