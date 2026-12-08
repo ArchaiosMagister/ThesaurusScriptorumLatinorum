@@ -1,0 +1,43 @@
+name: Conversion verbal de enunciados existentes
+on:
+  push:
+    branches: ['audit/scrinium-verbos']
+    paths:
+      - '.github/workflows/verb-format.yml'
+      - 'scripts/scrinium-lexico/convert_existing_verbs.py'
+      - 'tests/scrinium-lexico/test_convert_existing_verbs.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  format:
+    if: github.ref == 'refs/heads/audit/scrinium-verbos'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test de conversion y excepciones
+        run: python3 tests/scrinium-lexico/test_convert_existing_verbs.py
+      - name: Comprobar fuentes de los enunciados
+        run: |
+          set -euo pipefail
+          test "$(git hash-object vendor/examinator/js/datos.js)" = 377828e406db28d3defd9a578a74aaec49c5c0dc
+          test "$(git hash-object vendor/examinator/js/motor.js)" = 7985143ca8cc5480ebac752db6ab1df9aa1e85ea
+          test "$(git hash-object vendor/cuaderno/reference/examinator2/js/motor.js)" = f6931b9772bd15f2c05f4acff1136af88728ddf7
+          curl -fL --retry 3 -o "$RUNNER_TEMP/gaffiot.json" https://raw.githubusercontent.com/Gaffiot/digital-gaffiot-json/f88dc7480d44e6f3713e46770ef2c473fee77694/gaffiot.json
+          test "$(git hash-object "$RUNNER_TEMP/gaffiot.json")" = 3d83c5cb082d1d3ee64c32a939857f784461d336
+      - name: Transformar todo el inventario pendiente en una sola pasada
+        run: |
+          set -euo pipefail
+          node scripts/audit-verbal-paradigms.mjs "$RUNNER_TEMP/gaffiot.json" "$RUNNER_TEMP/verb-format-source"
+          python3 scripts/scrinium-lexico/convert_existing_verbs.py "$RUNNER_TEMP/verb-format-source/records.jsonl" "$RUNNER_TEMP/gaffiot.json" docs/auditoria-verbos "$RUNNER_TEMP/verb-format"
+          cat "$RUNNER_TEMP/verb-format/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Conservar registro separado y censo de excepciones
+        uses: actions/upload-artifact@v4
+        with:
+          name: verb-format-audit
+          path: ${{ runner.temp }}/verb-format/
+          retention-days: 7
