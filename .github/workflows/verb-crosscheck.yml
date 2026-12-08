@@ -6,6 +6,8 @@ on:
       - '.github/workflows/verb-crosscheck.yml'
       - 'scripts/scrinium-lexico/crosscheck_verbs.py'
       - 'tests/scrinium-lexico/test_crosscheck_verbs.py'
+      - 'scripts/scrinium-lexico/crosscheck_lewis_short.py'
+      - 'tests/scrinium-lexico/test_crosscheck_lewis_short.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +22,9 @@ jobs:
         with:
           node-version: '22'
       - name: Test de reglas conservadoras
-        run: python3 tests/scrinium-lexico/test_crosscheck_verbs.py
+        run: |
+          python3 tests/scrinium-lexico/test_crosscheck_verbs.py
+          python3 tests/scrinium-lexico/test_crosscheck_lewis_short.py
       - name: Fuentes fijadas y verificacion de blobs
         shell: bash
         run: |
@@ -36,6 +40,8 @@ jobs:
           test "$(git hash-object prinparlat/lexemes.csv)" = 2bac4b552285f9ca380440f3bd47d073696844b0
           test "$(git hash-object prinparlat/flexemes.csv)" = d100e5f7be0693f47cf786f3a7621d6fdae648fd
           test "$(git hash-object prinparlat/forms.csv)" = e75f5b9806019d54cba68eb0dc6dac0deb81014a
+          curl -fL --retry 3 -o lewis-short.xml https://raw.githubusercontent.com/PerseusDL/lexica/1c34cdf756c63cf37db61bd366d733431dbd7aa0/CTS_XML_TEI/perseus/pdllex/lat/ls/lat.ls.perseus-eng2.xml
+          test "$(git hash-object lewis-short.xml)" = 622431c21e5d4f9296156f644998c21894ea9fc9
       - name: Auditoria completa sin modificar el lexico
         shell: bash
         run: |
@@ -43,9 +49,17 @@ jobs:
           node scripts/audit-verbal-paradigms.mjs "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-first"
           python3 scripts/scrinium-lexico/crosscheck_verbs.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-cross"
           cat "$RUNNER_TEMP/verb-cross/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Contraste lexicografico Lewis and Short
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/scrinium-lexico/crosscheck_lewis_short.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-cross/records.jsonl" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-sources/lewis-short.xml" "$RUNNER_TEMP/verb-ls"
+          cat "$RUNNER_TEMP/verb-ls/summary.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Publicar solo estadisticas agregadas
         uses: actions/upload-artifact@v4
         with:
           name: verb-crosscheck-summary
-          path: ${{ runner.temp }}/verb-cross/summary.json
+          path: |
+            ${{ runner.temp }}/verb-cross/summary.json
+            ${{ runner.temp }}/verb-ls/summary.json
           retention-days: 7
