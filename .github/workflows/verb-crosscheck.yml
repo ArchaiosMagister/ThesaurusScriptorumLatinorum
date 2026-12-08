@@ -9,6 +9,8 @@ on:
       - 'scripts/scrinium-lexico/crosscheck_lewis_short.py'
       - 'tests/scrinium-lexico/test_crosscheck_lewis_short.py'
       - 'scripts/scrinium-lexico/pau-verb-priority.mjs'
+      - 'scripts/scrinium-lexico/review-verb-batch.mjs'
+      - 'tests/scrinium-lexico/review-verb-batch.test.mjs'
       - 'tests/scrinium-lexico/pau-verb-priority.test.mjs'
       - 'docs/auditoria-verbos/reviewed-paradigms.json'
       - 'tests/scrinium-lexico/verbal-paradigm.test.mjs'
@@ -29,7 +31,7 @@ jobs:
         run: |
           python3 tests/scrinium-lexico/test_crosscheck_verbs.py
           python3 tests/scrinium-lexico/test_crosscheck_lewis_short.py
-          node --test tests/scrinium-lexico/pau-verb-priority.test.mjs tests/scrinium-lexico/verbal-paradigm.test.mjs
+          node --test tests/scrinium-lexico/pau-verb-priority.test.mjs tests/scrinium-lexico/verbal-paradigm.test.mjs tests/scrinium-lexico/review-verb-batch.test.mjs
       - name: Fuentes fijadas y verificacion de blobs
         shell: bash
         run: |
@@ -66,6 +68,11 @@ jobs:
           set -euo pipefail
           node scripts/scrinium-lexico/pau-verb-priority.mjs "$RUNNER_TEMP/verb-first" "$RUNNER_TEMP/verb-cross" "$RUNNER_TEMP/verb-ls" "$RUNNER_TEMP/verb-pau"
           cat "$RUNNER_TEMP/verb-pau/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Evidencia lexicografica para la siguiente tanda manual
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/scrinium-lexico/review-verb-batch.mjs "$RUNNER_TEMP/verb-pau/queue.jsonl" "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" docs/auditoria-verbos/reviewed-paradigms.json
       - name: Publicar solo estadisticas agregadas
         uses: actions/upload-artifact@v4
         with:
