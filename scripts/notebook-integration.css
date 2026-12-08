@@ -2279,3 +2279,49 @@
   #editor .edition-navigation-arrow { display: inline; font-size: 1.4rem; line-height: 1; }
   #editor .edition-preview .edition-latin-spacing { width: 100%; justify-content: space-between; }
 }
+
+
+/* Touch controls are explicit so the printable sheet is unchanged. */
+@media screen {
+  .atl-actions[open] { z-index: 25; }
+  .atl-actions-panel { min-width: min(10rem,calc(100vw - 16px)); box-sizing: border-box; }
+  #editor .atl-bank article.cuaderno-home-text:has(.atl-actions[open]),
+  #editor .atl-notebook-catalog .cuaderno-home-card:has(.atl-actions[open]) { position: relative; z-index: 25; }
+  #editor .edition-workbar .edition-menu-nav .btn { white-space: normal; overflow-wrap: anywhere; }
+  @media (any-pointer: coarse) {
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row {
+      grid-template-columns: 22px minmax(0,1.25fr) minmax(0,1fr) minmax(0,.9fr) 90px 44px;
+    }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row :is(.edition-vocab-remove,.edition-vocab-reset) {
+      width: 44px; min-width: 44px; min-height: 44px; max-width: 44px;
+    }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row .edition-vocab-save { min-height: 44px; }
+    html #editor .edition-menu-content.edition-menu-questions :is(input[type="text"],input[type="number"],select,textarea),
+    html #editor .edition-menu-content :is(input.field-control,select.field-control,textarea.field-control) { font-size: max(16px,1em); }
+    html #editor .edition-menu-content :is(input.field-control,select.field-control) { height: auto; min-height: 44px; }
+    #editor .edition-workbar :is(.edition-navigation,.edition-mobile-switch) button { min-height: 44px; }
+    #editor .edition-workbar .edition-navigation > button { min-width: 44px; }
+    #editor .atl-bank .atl-bank-card-actions :is(.tbtn,summary) { min-height: 44px; }
+  }
+}
+@media screen and (any-pointer: coarse) {
+  @container (max-width: 460px) {
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row {
+      grid-template-columns: 22px minmax(0,1fr) 90px 44px;
+    }
+    html #editor .edition-vocab-row .edition-vocab-headword { grid-area: 1 / 2 / 2 / -1; }
+    html #editor .edition-vocab-row .edition-vocab-meaning { grid-area: 2 / 2 / 3 / -1; }
+    html #editor .edition-vocab-row .edition-vocab-note { grid-area: 3 / 2; }
+    html #editor .edition-vocab-row .edition-vocab-save { grid-area: 3 / 3; }
+    html #editor .edition-vocab-row :is(.edition-vocab-remove,.edition-vocab-reset) { grid-area: 3 / 4; }
+  }
+}
+
+
+/* The shared Exam editor rules are appended after this stylesheet during
+   integration. Match their full selector specificity plus the html type so
+   the touch minimum survives that cascade in Cuadernos as in Examinator. */
+@media screen and (any-pointer: coarse) {
+  html #editor .edition-menu-content.edition-menu-questions .vrow :is(.vh,.vt,.vn),
+  html #editor .edition-menu-content.edition-menu-questions .qrow .it { font-size: max(16px,1em); }
+}

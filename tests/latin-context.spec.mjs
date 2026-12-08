@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import { editBankCard, openBankAdd, openNotebookAdd } from './scrinium-ui.mjs';
 import { writeFile } from 'node:fs/promises';
 import { test, expect } from './isolated-bank.mjs';
@@ -170,6 +171,7 @@ test('botón táctil y teclado respetan el iframe, la selección y los tres tema
   await field.fill(original);
   await expect.poll(() => frame.locator('body').evaluate(() => window.M.S.textAnalyzed)).toBe(original);
   for (const theme of ['light', 'dark', 'oled']) {
+    await openShellSettings(page);
     await page.locator('#app-theme').selectOption(theme);
     if (hasTouch) {
       await field.tap();

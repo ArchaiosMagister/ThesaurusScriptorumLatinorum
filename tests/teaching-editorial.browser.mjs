@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
@@ -17,6 +18,7 @@ test.describe('Copias durante el arranque de Examinator', () => {
     try {
       await page.goto('/ThesaurusScriptorumLatinorum/#examinator', { waitUntil: 'domcontentloaded' });
       await request.promise;
+      await openShellSettings(page);
       await page.locator('#app-backup').click();
       const exportButton = page.getByRole('button', { name: 'Descargar copia integral', exact: true });
       const exported = page.waitForEvent('download');

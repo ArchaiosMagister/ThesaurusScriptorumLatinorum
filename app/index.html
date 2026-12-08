@@ -14,33 +14,34 @@
   <header aria-busy="true">
     <h1 lang="la">Scrinium</h1>
     <div class="app-actions">
-      <label class="app-theme" for="app-theme">Tema
-        <select id="app-theme" data-startup-control disabled>
-          <option value="light">Claro</option>
-          <option value="dark">Oscuro</option>
-          <option value="oled">OLED</option>
-        </select>
-      </label>
-      <button type="button" id="app-academic" data-startup-control disabled>Listas académicas</button>
       <button type="button" id="app-update" aria-label="Actualizar" aria-describedby="app-version">
         Actualizar <small id="app-version" hidden></small>
       </button>
-      <button type="button" id="app-backup" data-startup-control disabled>Copias de seguridad</button>
-      <button type="button" id="app-offline" data-startup-control disabled>Preparar sin conexión</button>
-      <button type="button" id="app-install" data-startup-control disabled>Instalar</button>
       <button type="button" id="app-dropbox-sync" data-startup-control disabled class="dropbox-primary">
         <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
           <path d="M6 1.8 0 5.6l6 3.8 6-3.8-6-3.8Zm12 0-6 3.8 6 3.8 6-3.8-6-3.8ZM0 13.2 6 17l6-3.8-6-3.8-6 3.8Zm18-3.8-6 3.8 6 3.8 6-3.8-6-3.8ZM6 18.5l6 3.8 6-3.8-6-3.8-6 3.8Z"/>
         </svg>
         <span>Sincronizar ahora</span>
       </button>
-      <span id="app-status" role="status" aria-live="polite" hidden></span>
+      <button type="button" id="app-settings-toggle" data-startup-control disabled aria-expanded="false" aria-controls="app-theme-label app-academic app-backup app-offline app-install">Ajustes</button>
+      <label data-shell-setting id="app-theme-label" class="app-theme" for="app-theme">Tema
+        <select id="app-theme" data-startup-control disabled>
+          <option value="light">Claro</option>
+          <option value="dark">Oscuro</option>
+          <option value="oled">OLED</option>
+        </select>
+      </label>
+      <button data-shell-setting type="button" id="app-academic" data-startup-control disabled>Listas académicas</button>
+      <button data-shell-setting type="button" id="app-backup" data-startup-control disabled>Copias de seguridad</button>
+      <button data-shell-setting type="button" id="app-offline" data-startup-control disabled>Preparar sin conexión</button>
+      <button data-shell-setting type="button" id="app-install" data-startup-control disabled>Instalar</button>
     </div>
     <nav aria-label="Secciones" role="tablist">
       <button type="button" role="tab" id="tab-banco" data-startup-control disabled aria-selected="true" aria-controls="panel-cuaderno" data-section="banco">Banco de textos</button>
       <button type="button" role="tab" id="tab-cuadernos" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-cuaderno" data-section="cuadernos">Cuadernos</button>
       <button type="button" role="tab" id="tab-examinator" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-examinator" data-section="examinator">Examinator</button>
     </nav>
+    <span id="app-status" role="status" aria-live="polite" hidden></span>
   </header>
   <main>
     <div id="startup-recovery" hidden>
@@ -53,6 +54,7 @@
   </main>
   <dialog id="backup-dialog" aria-labelledby="backup-title">
     <h2 id="backup-title">Copias de seguridad</h2>
+    <div class="shell-dialog-body">
     <p class="backup-intro">Guarda o recupera copias del espacio de trabajo, o sincroniza con Dropbox.</p>
     <div class="backup-group">
       <h3>Sincronización</h3>
@@ -89,6 +91,7 @@
       </label>
       <button type="button" id="backup-restore" class="backup-primary" disabled>Recuperar copia</button>
     </div>
+    </div>
     <form method="dialog" class="backup-footer"><button class="backup-secondary">Cerrar</button></form>
   </dialog>
   <dialog id="dropbox-dialog" aria-labelledby="dropbox-title">
@@ -96,6 +99,7 @@
       <h2 id="dropbox-title">Sincronizar con Dropbox</h2>
       <span id="dropbox-connection">Sin vincular</span>
     </div>
+    <div class="shell-dialog-body">
     <p class="dropbox-description">Comparte el banco con sus etiquetas, los cuadernos y el registro de textos usados en exámenes.</p>
     <div id="dropbox-setup">
       <label for="dropbox-app-key">Clave pública de la aplicación de Dropbox</label>
@@ -124,6 +128,7 @@
         <button type="button" id="dropbox-keep-local" class="dropbox-secondary">Conservar versión de este dispositivo</button>
       </div>
     </section>
+    </div>
     <form method="dialog" class="dropbox-footer">
       <button type="button" id="dropbox-back" class="dropbox-secondary">Copias de seguridad</button>
       <button class="dropbox-secondary" autofocus>Cerrar</button>

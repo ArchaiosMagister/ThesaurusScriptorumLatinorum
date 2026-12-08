@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import { orderBank, closeBankFilters, editBankCard, openActions, openBankAdd, openBankFilters, openBankManagement, openNotebookAdd, selectBankFilter, tagBankCard } from './scrinium-ui.mjs';
 import {isolateAnalysis} from './isolated-analysis.mjs';
 import { expect, test, isolateBank } from './isolated-bank.mjs';
@@ -6,10 +7,10 @@ const path = '/ThesaurusScriptorumLatinorum/';
 
 test('la cabecera usa el margen seguro y reparte los controles sin desbordar', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path);
-  for (const [width, actionColumns] of [[320, 2], [340, 3], [360, 3], [390, 3], [760, 7], [820, 7], [1440, 7]]) {
+  for (const [width, actionColumns] of [[320, 3], [340, 3], [360, 3], [390, 3], [760, 7], [820, 7], [1440, 7]]) {
     await page.setViewportSize({ width, height: 900 });
     const layouts = await page.locator('header').evaluate(header => {
-      const measure = selector => [...header.querySelectorAll(selector)].map(control => {
+      const measure = selector => [...header.querySelectorAll(selector)].filter(control => control.getClientRects().length).map(control => {
         const { left, right, top, width, height } = control.getBoundingClientRect();
         return { id: control.id || control.className, left, right, top, width, height };
       });
@@ -993,6 +994,7 @@ test('las listas académicas personales se usan en Cuadernos con procedencia loc
   await page.goto(path);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
   await notebook.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
+  await openShellSettings(page);
   await page.getByRole('button', { name: 'Listas académicas', exact: true }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
   await exam.getByRole('button', { name: 'Prefijos', exact: true }).click();
@@ -1176,10 +1178,12 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', { 
     const notebook = page.frameLocator('#panel-cuaderno iframe');
     const search = notebook.getByRole('searchbox', { name: /Buscar en banco/ });
     await search.waitFor();
+    await openShellSettings(page);
     await page.getByRole('button', { name: 'Preparar sin conexión' }).click();
     await expect(page.locator('#app-status')).toHaveText(/tres pestañas están preparadas/, { timeout: 60000 });
     expect(expensiveRequests).toBeGreaterThan(0);
     const firstDownload = expensiveRequests;
+    await openShellSettings(page);
     await page.getByRole('button', { name: 'Preparar sin conexión' }).click();
     await expect(page.locator('#app-status')).toHaveText(/\(0 recursos descargados; .* reutilizados\)/);
     expect(expensiveRequests).toBe(firstDownload);
@@ -1238,7 +1242,9 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', { 
     await expect(page.locator('#app-version')).toHaveText('Versión ' + deployed.slice(0, 10));
     await expect(page.locator('#app-status')).toHaveText(confirmation);
     await page.getByRole('tab', { name: 'Cuadernos' }).click();
-    await expect(page.locator('#app-status')).toHaveText(confirmation);
+    // The revision itself remains visible; its notice is deliberately transient.
+    await expect(page.locator('#app-version')).toHaveText('Versión ' + deployed.slice(0, 10));
+    await expect(page.locator('#app-status')).toBeHidden({ timeout: 15000 });
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
     await expect(page.locator('#app-status')).toHaveText(confirmation);
   } finally {
@@ -1267,6 +1273,7 @@ test('la copia integral recupera banco, examen y listas y detecta diferencias an
   const examFile = await archive;
   expect(JSON.parse(await readFile(await examFile.path(), 'utf8')).titulo).toBe('Examen de la copia');
   await expect(exam.getByText('Examen descargado (archivo .examen).', { exact: true })).toBeVisible();
+  await openShellSettings(page);
   await page.getByRole('button', { name: 'Copias de seguridad' }).click();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Descargar copia integral' }).click();
@@ -1280,6 +1287,7 @@ test('la copia integral recupera banco, examen y listas y detecta diferencias an
   try {
     const restored = await fresh.newPage();
     await restored.goto(new URL(path, page.url()).href);
+    await openShellSettings(restored);
     await restored.getByRole('button', { name: 'Copias de seguridad' }).click();
     const input = restored.locator('#backup-file');
     await input.setInputFiles({ name: 'incompleta.json', mimeType: 'application/json', buffer: Buffer.from('{') });
@@ -1301,6 +1309,7 @@ test('la copia integral recupera banco, examen y listas y detecta diferencias an
     await expect(recoveredExam.locator('[data-k="titulo"]')).toHaveValue('Examen de la copia');
     expect(await recoveredExam.locator('html').evaluate(() => window.M.lists.prefijos)).toEqual(['interponer']);
     await recoveredExam.locator('[data-k="titulo"]').fill('Cambios en el navegador de destino');
+    await openShellSettings(restored);
     await restored.getByRole('button', { name: 'Copias de seguridad' }).click();
     await input.setInputFiles({ name: 'integral.json', mimeType: 'application/json', buffer });
     await expect(restored.locator('#backup-preview')).toContainText('más antigua');
@@ -1347,6 +1356,7 @@ test('el panel de copias migra los formatos anteriores v1 y v2 de Cuaderno', asy
     try {
       const copy = await fresh.newPage();
       await copy.goto(new URL(path, page.url()).href);
+      await openShellSettings(copy);
       await copy.getByRole('button', { name: 'Copias de seguridad' }).click();
       await copy.locator('#backup-file').setInputFiles({
         name: 'version-' + (index + 1) + '.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup))
@@ -1549,6 +1559,7 @@ test('Examinator usa el banco fonético multietiqueta de Cuadernos', async ({ pa
 
 test('el selector común de tema está visible en Examinator y sincroniza las tres pestañas', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path + '#examinator');
+  await openShellSettings(page);
   const theme = page.getByRole('combobox', { name: 'Tema' });
   await expect(theme).toBeVisible();
   const exam = page.frameLocator('#panel-examinator iframe');
@@ -1561,10 +1572,12 @@ test('el selector común de tema está visible en Examinator y sincroniza las tr
   await notebook.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
   await expect(notebook.locator('html')).toHaveAttribute('data-cuaderno-theme', 'dark');
   await page.getByRole('tab', { name: 'Cuadernos' }).click();
+  await openShellSettings(page);
   await theme.selectOption('oled');
   await expect(notebook.locator('html')).toHaveAttribute('data-cuaderno-theme', 'oled');
   await expect(exam.locator('html')).toHaveAttribute('data-theme', 'oled');
   await page.reload();
+  await openShellSettings(page);
   await expect(theme).toHaveValue('oled');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'oled');
   await expect(notebook.locator('html')).toHaveAttribute('data-cuaderno-theme', 'oled');
@@ -2007,7 +2020,11 @@ test('ambos editores permiten elegir una aparición de una palabra repetida para
   };
   await assertAlignedBadges(notebook);
   await page.getByRole('tab', { name: 'Examinator' }).click();
-  expect(await Promise.all(['.vrow .vh', '[data-q="pref"].it'].map(selector => compareStyle(exam, selector)))).toEqual(notebookStyles);
+  const examStyles = await Promise.all(['.vrow .vh', '[data-q="pref"].it'].map(selector => compareStyle(exam, selector)));
+  expect(examStyles).toEqual(notebookStyles);
+  if (await exam.locator('html').evaluate(() => matchMedia('(any-pointer: coarse)').matches)) {
+    for (const style of [...notebookStyles, ...examStyles]) expect(parseFloat(style[1])).toBeGreaterThanOrEqual(16);
+  }
   const outcome = await exam.locator('html').evaluate(async () => {
     const M = window.M;
     const { replaceMark } = await import('./atl-exam-morphology.js');
@@ -2509,6 +2526,7 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
     await sourceSync.click();
     await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
     expect(uploads).toBe(beforeInterruptedUpload + 1);
+    await openShellSettings(reopened);
     await reopened.getByRole('button', { name: 'Copias de seguridad' }).click();
     await reopened.getByRole('button', { name: 'Sincronizar con Dropbox' }).click();
     await expect(reopened.locator('#dropbox-connection')).toHaveText('Vinculado');
@@ -2544,10 +2562,12 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
     expect(JSON.stringify(remote)).toBe(remoteBeforeRestore);
     expect(uploads).toBe(uploadsBeforeRestore);
     expect(recovery.size).toBe(archivesBeforeRestore);
+    await openShellSettings(reopened);
     await reopened.getByRole('button', { name: 'Copias de seguridad' }).click();
     await reopened.getByRole('button', { name: 'Sincronizar con Dropbox' }).click();
     await reopened.getByRole('button', { name: 'Cerrar sesión de Dropbox' }).click();
     await reopened.reload();
+    await openShellSettings(reopened);
     await reopened.getByRole('button', { name: 'Copias de seguridad' }).click();
     await reopened.getByRole('button', { name: 'Sincronizar con Dropbox' }).click();
     await expect(reopened.locator('#dropbox-connection')).toHaveText('Sin vincular');
@@ -2773,6 +2793,7 @@ test('exporta una selección y reimporta las etiquetas filológicas sin tocar el
   await backup.getByRole('button', { name: 'Cerrar' }).click();
   await expect(exportSelection).toHaveText('Exportar textos seleccionados (2)');
   await bank.getByRole('searchbox', { name: 'Buscar en banco de textos propios' }).fill('Secunda');
+  await openShellSettings(page);
   await page.getByRole('button', { name: 'Copias de seguridad' }).click();
   await backup.getByLabel('Contenido').selectOption('bank');
   await backup.getByLabel('Alcance').selectOption('filtered');
@@ -2913,4 +2934,150 @@ test('la tarjeta y la lectura muestran todas las etiquetas confirmadas, incluido
  await bank.getByRole('button',{name:/^Filtros \(/}).click();
  for(const label of ['Participio de perfecto pasivo','Perfecto de indicativo pasivo','Pluscuamperfecto de indicativo pasivo','Perfecto de subjuntivo pasivo','Pluscuamperfecto de subjuntivo pasivo'])
    await expect(bank.getByRole('checkbox',{name:label,exact:true,includeHidden:true})).toHaveCount(1);
+});
+
+
+test('la cabecera compacta mantiene accesibles las acciones y los avisos no cubren la pantalla', { tag: '@banco-docente' }, async ({ page }) => {
+  await page.goto(path);
+  const toggle = page.locator('#app-settings-toggle');
+  const actions = page.locator('.app-actions');
+  const status = page.locator('#app-status');
+  const frame = page.locator('#panel-cuaderno iframe');
+  await expect(page.locator('html')).toHaveAttribute('data-scrinium-startup', 'ready');
+  // iPhone vertical/horizontal, multitarea iPad, iPad vertical/horizontal y escritorio.
+  for (const [width, height] of [[320,568],[390,844],[844,390],[507,800],[768,1024],[820,1180],[1180,820],[1440,900]]) {
+    await page.setViewportSize({ width, height });
+    if (width < 760) {
+      await expect(toggle).toBeVisible();
+      if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator('#app-backup')).toBeHidden();
+      await openShellSettings(page);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    } else await expect(toggle).toBeHidden();
+    for (const id of ['app-update','app-dropbox-sync','app-theme','app-academic','app-backup','app-offline','app-install']) {
+      const control = page.locator('#' + id);
+      await expect(control).toBeVisible();
+      await control.scrollIntoViewIfNeeded();
+      const bounds = await control.boundingBox();
+      expect(bounds.x, id + ' x').toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width, id + ' derecha').toBeLessThanOrEqual(width + 1);
+      expect(bounds.y + bounds.height, id + ' abajo').toBeLessThanOrEqual(height + 1);
+      // A trial click checks pointer hit-testing without invoking the action.
+      if (id !== 'app-theme') await control.click({ trial: true });
+    }
+    await page.locator('#app-theme').selectOption('oled');
+    await expect(page.locator('html')).toHaveAttribute('data-theme','oled');
+    await page.locator('#app-theme').selectOption('light');
+    if (width < 760) {
+      await toggle.press('Escape');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator('#app-backup')).toBeHidden();
+    }
+    // Test the production status controller with a controlled reading interval.
+    await page.evaluate(async () => {
+      const { createTransientStatus } = await import('./shell-ui.js');
+      createTransientStatus(document.getElementById('app-status'))('Aviso de comprobación de interfaz. '.repeat(5), { duration: 1500 });
+    });
+    await expect(status).toBeVisible();
+    const geometry = await page.locator('header').evaluate(el => {
+      const notice = document.getElementById('app-status').getBoundingClientRect();
+      const panel = document.querySelector('#panel-cuaderno iframe').getBoundingClientRect();
+      return { bottom: notice.bottom, frameTop: panel.top, frameHeight: panel.height, headerBottom: el.getBoundingClientRect().bottom };
+    });
+    expect(geometry.headerBottom).toBeLessThanOrEqual(geometry.frameTop + 1);
+    expect(geometry.bottom).toBeLessThanOrEqual(geometry.frameTop + 1);
+    expect(geometry.frameHeight).toBeGreaterThan(0);
+    await expect(status).toBeHidden({ timeout: 4000 });
+  }
+  await page.setViewportSize({width:390,height:600});
+  await openShellSettings(page);
+  await page.locator('#app-backup').click();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  const backup = page.locator('#backup-dialog');
+  await expect(backup).toBeVisible();
+  await backup.getByRole('button',{name:'Cerrar',exact:true}).click({trial:true});
+  await expect(backup.locator('.shell-dialog-body')).toBeVisible();
+  await backup.locator('#app-dropbox').click();
+  const dropbox = page.locator('#dropbox-dialog');
+  await expect(dropbox).toBeVisible();
+  await dropbox.getByRole('button',{name:'Cerrar',exact:true}).click({trial:true});
+  await dropbox.getByRole('button',{name:'Copias de seguridad',exact:true}).click();
+  await expect(backup).toBeVisible();
+  await backup.getByRole('button',{name:'Cerrar',exact:true}).click();
+  await expect(backup).toBeHidden();
+  await expect(dropbox).toBeHidden();
+  await expect(toggle).toBeFocused();
+  // Simulate the shell's keyboard layout without changing data or invoking OS UI.
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-app-keyboard','');
+    document.documentElement.style.setProperty('--app-viewport-height','300px');
+  });
+  const keyboard = await frame.boundingBox();
+  expect(keyboard.height).toBeGreaterThan(0);
+  expect(keyboard.y + keyboard.height).toBeLessThanOrEqual(301);
+  await page.evaluate(() => {
+    document.documentElement.removeAttribute('data-app-keyboard');
+    document.documentElement.style.removeProperty('--app-viewport-height');
+  });
+  await expect(actions).toBeVisible();
+});
+
+test('los menús del banco caben en la ventana y se cierran sin dejar capas bloqueantes', async ({page}) => {
+  await page.goto(path);
+  const frame = await seedBank(page);
+  const bank = frame.getByRole('region',{name:'Banco de textos propios'});
+  for (const [width,height] of [[320,568],[390,844],[820,1180],[1180,820]]) {
+    await page.setViewportSize({width,height});
+    // The card itself is a button; its action menus are siblings in the
+    // article footer, not descendants of the reading button.
+    const card = bank.getByRole('button', { name: 'Abrir ficha de «Uno»', exact: true });
+    const row = card.locator('xpath=ancestor::article[1]');
+    const menu = row.locator('details.atl-card-more');
+    await expect(menu).toHaveCount(1);
+    await menu.locator('summary').click();
+    const panel = menu.locator('.atl-actions-panel');
+    await expect(panel).toBeVisible();
+    await expect.poll(() => panel.evaluate(el => {
+      const r=el.getBoundingClientRect();
+      return r.left >= 0 && r.top >= 0 && r.right <= innerWidth+1 && r.bottom <= innerHeight+1;
+    })).toBe(true);
+    await expect(panel.getByRole('button', { name: 'Editar ficha', exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Etiquetar «Uno»', exact: true })).toBeVisible();
+    for (const button of await panel.locator('button').all()) {
+      if (await button.isEnabled()) await button.click({trial:true});
+    }
+    await menu.locator('summary').press('Escape');
+    await expect(panel).toBeHidden();
+  }
+});
+
+test('los avisos del editor se sustituyen, reservan espacio y sobreviven al cierre de un diálogo', { tag: '@banco-docente' }, async ({page}) => {
+  await page.goto(path + '#examinator');
+  const exam = page.frameLocator('#panel-examinator iframe');
+  const doc = exam.locator('html');
+  await expect(doc).toHaveAttribute('data-atl-exam-ready','true');
+  await doc.evaluate(() => {
+    M.toast('Aviso anterior', 6000);
+    M.toast('Aviso vigente', 6000);
+  });
+  const toast = exam.locator('.toast');
+  await expect(toast).toHaveCount(1);
+  await expect(toast).toHaveText('Aviso vigente');
+  await expect.poll(() => doc.evaluate(() => {
+    const notice = document.querySelector('.atl-toast-rail').getBoundingClientRect();
+    const main = document.querySelector('main').getBoundingClientRect();
+    return main.bottom <= notice.top + 1;
+  })).toBe(true);
+  await doc.evaluate(() => {
+    const dialog = M.modal('Comprobación de avisos', 'Contenido', [{label:'Cerrar'}]);
+    M.toast('Aviso dentro del diálogo', 4000);
+    window.testCloseNoticeDialog = dialog.close;
+  });
+  await expect(exam.locator('.modal .atl-toast-inline')).toHaveText('Aviso dentro del diálogo');
+  await exam.locator('.modal .mf button').click({trial:true});
+  await doc.evaluate(() => window.testCloseNoticeDialog());
+  await expect(exam.locator('body > .atl-toast-rail')).toHaveText('Aviso dentro del diálogo');
+  await expect(toast).toHaveCount(0, {timeout:7000});
+  await expect.poll(() => doc.evaluate(() => document.body.style.getPropertyValue('--atl-toast-reserve'))).toBe('');
 });

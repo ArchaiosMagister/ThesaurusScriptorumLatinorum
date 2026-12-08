@@ -1,3 +1,4 @@
+import { openShellSettings } from './scrinium-ui.mjs';
 import { closeBankFilters, editBankCard, openBankAdd, openBankFilters, openBankManagement, selectBankFilter } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 
@@ -11,6 +12,7 @@ test('el margen superior coincide con la banda del título en los tres temas', {
     root.style.setProperty('--app-safe-bottom', '15px');
   });
   for (const theme of ['light', 'dark', 'oled']) {
+    await openShellSettings(page);
     await page.locator('#app-theme').selectOption(theme);
     const actual = await page.locator('header').evaluate(header => {
       const frame = document.querySelector('#panel-cuaderno iframe').getBoundingClientRect();

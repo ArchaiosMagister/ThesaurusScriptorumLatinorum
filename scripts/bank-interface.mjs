@@ -440,12 +440,68 @@ export function modernizeBank(source) {
         filterCount.textContent = String(filterChips.childElementCount);
         filterToggle.setAttribute('aria-label', 'Filtros (' + filterChips.childElementCount + ' activos)');
         if (criteria.usage && !usesReady) {`);
-  replace('function renderBank() {', `function actionDisclosure(label, className) {
+  replace('function renderBank() {', `function placeActionPanel(menu) {
+    const summary = menu.querySelector(':scope > summary');
+    const panel = menu.querySelector(':scope > .atl-actions-panel');
+    if (!summary || !panel || getComputedStyle(panel).position === 'static') return;
+    const view = window.visualViewport;
+    const left = view?.offsetLeft ?? 0, top = view?.offsetTop ?? 0;
+    const width = view?.width ?? innerWidth, height = view?.height ?? innerHeight;
+    const margin = 8, gap = 4;
+    const anchor = summary.getBoundingClientRect();
+    if (anchor.bottom <= top + margin || anchor.top >= top + height - margin || anchor.right <= left || anchor.left >= left + width) { menu.open = false; return; }
+    panel.style.position = 'fixed';
+    panel.style.inset = 'auto';
+    panel.style.maxWidth = 'min(16rem, ' + Math.max(1, width - margin * 2) + 'px)';
+    panel.style.maxHeight = Math.max(1, height - margin * 2) + 'px';
+    const below = Math.max(0, top + height - margin - anchor.bottom - gap);
+    const above = Math.max(0, anchor.top - top - margin - gap);
+    const natural = panel.getBoundingClientRect().height;
+    const down = natural <= below || below >= above;
+    const available = down ? below : above;
+    panel.style.maxHeight = Math.max(1, Math.min(height - margin * 2, Math.max(44, available))) + 'px';
+    const rect = panel.getBoundingClientRect();
+    panel.style.left = Math.max(left + margin, Math.min(anchor.right - rect.width, left + width - rect.width - margin)) + 'px';
+    panel.style.top = Math.max(top + margin, Math.min(down ? anchor.bottom + gap : anchor.top - gap - rect.height,
+        top + height - margin - rect.height)) + 'px';
+}
+function repositionActionPanels(event) {
+    for (const menu of document.querySelectorAll('.atl-actions[open]')) {
+        const panel = menu.querySelector(':scope > .atl-actions-panel');
+        if (event?.target instanceof Node && panel?.contains(event.target)) continue;
+        placeActionPanel(menu);
+    }
+}
+window.addEventListener('resize', repositionActionPanels);
+window.addEventListener('scroll', repositionActionPanels, true);
+window.visualViewport?.addEventListener('resize', repositionActionPanels);
+window.visualViewport?.addEventListener('scroll', repositionActionPanels);
+document.addEventListener('click', event => {
+    for (const menu of document.querySelectorAll('.atl-actions[open]')) {
+        if (!menu.contains(event.target)) menu.open = false;
+    }
+});
+function actionDisclosure(label, className) {
     const menu = el('details', 'atl-actions ' + className);
     const summary = el('summary', 'hbtn', label);
     const panel = el('div', 'atl-actions-panel');
     menu.append(summary, panel);
     menu.setAttribute('name', 'atl-action-disclosure');
+    menu.addEventListener('toggle', () => {
+        if (menu.open) {
+            for (const other of document.querySelectorAll('.atl-actions[open]')) {
+                if (other !== menu) other.open = false;
+            }
+            placeActionPanel(menu);
+        } else {
+            panel.style.removeProperty('position');
+            panel.style.removeProperty('inset');
+            panel.style.removeProperty('left');
+            panel.style.removeProperty('top');
+            panel.style.removeProperty('max-width');
+            panel.style.removeProperty('max-height');
+        }
+    });
     menu.addEventListener('focusout', event => {
         if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
     });

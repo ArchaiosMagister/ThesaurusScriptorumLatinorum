@@ -48,3 +48,11 @@ export async function orderBank(bank, control, value) {
   await control.selectOption(value);
   await bank.locator('.atl-bank-display summary').press('Escape');
 }
+
+/** The same settings controls remain directly available on wide screens. */
+export async function openShellSettings(page) {
+  // The dialog's own navigation buttons remain accessible when the shell is inert.
+  if (await page.locator('dialog[open]').count()) return;
+  const toggle = page.locator('#app-settings-toggle');
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+}

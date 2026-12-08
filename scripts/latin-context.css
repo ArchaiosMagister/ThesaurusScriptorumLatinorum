@@ -328,3 +328,17 @@
 @media print {
   .edition-lexical-card, .ex-latin-card, .scrinium-lexical-extension { display: none !important; }
 }
+
+
+@media screen {
+  html:root :is(.edition-lexical-card,.ex-latin-card) {
+    max-block-size: min(70dvh, 560px, calc(100dvh - 16px));
+    overflow-wrap: anywhere;
+    scroll-padding-block-start: 3.5rem;
+  }
+  @media (max-height: 480px) {
+    html:root :is(.edition-lexical-card,.ex-latin-card) {
+      max-height: calc(100dvh - 16px);
+    }
+  }
+}

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash, webcrypto } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { buildRootWorker } from '../scripts/root-pwa.mjs';
 
-const shell = ['index.html', 'manifest.webmanifest', 'navigation.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
+const shell = ['index.html', 'manifest.webmanifest', 'navigation.js', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
   'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js'];
 
 function memoryCaches(network) {
@@ -202,4 +202,32 @@ test('la caché inicial incluye todas las dependencias estáticas transitivas de
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+
+test('todas las dependencias estáticas locales de app pertenecen al paquete inicial de la PWA', async () => {
+  const app = new URL('../app/', import.meta.url);
+  const local = (await readdir(app, { withFileTypes: true }))
+    .filter(entry => entry.isFile() && entry.name.endsWith('.js')).map(entry => entry.name);
+  const root = await mkdtemp(join(tmpdir(), 'scrinium-real-shell-inventory-'));
+  try {
+    await mkdir(join(root, 'modulos'));
+    for (const name of shell) await writeFile(join(root, name), '// ' + name);
+    // Construct the exact graph of relative root-to-root imports in the real
+    // app. Compiled dependencies under modulos are covered by the other test.
+    for (const name of local) {
+      const source = await readFile(new URL(name, app), 'utf8');
+      const dependencies = [...source.matchAll(/(?:^|\n)[\t ]*(?:import[\t ]+(?:[^;'"]*?\bfrom[\t \r\n]+)?|export[\t ]+(?:\*[^;'"]*?|\{[^}]*\})[\t \r\n]+from[\t \r\n]+)(['"])(\.\/[^'"/\r\n]+\.js)\1/g)];
+      const imports = dependencies.map(match => 'import ' + JSON.stringify(match[2]) + ';');
+      if (shell.includes(name)) await writeFile(join(root, name), imports.join('\n') + '\n');
+    }
+    await buildRootWorker(root);
+    const worker = await readFile(join(root, 'sw.js'), 'utf8');
+    const initial = JSON.parse(worker.match(/const shell = (\[[^\n;]+\]);/)[1]);
+    const digests = JSON.parse(worker.match(/const digests = (\{[^\n;]+\});/)[1]);
+    assert.ok(initial.includes('./shell-ui.js'));
+    assert.match(digests['./shell-ui.js'], /^[a-f0-9]{64}$/);
+    await writeFile(join(root, 'navigation.js'), "import './unlisted-ui.js';\n");
+    await assert.rejects(() => buildRootWorker(root), /Dependencia estática fuera del paquete PWA.*unlisted-ui\.js/);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
