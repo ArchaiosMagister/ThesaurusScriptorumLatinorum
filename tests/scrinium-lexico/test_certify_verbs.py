@@ -42,7 +42,7 @@ class Certify(unittest.TestCase):
         r["forms"]["265"]=["ămătŭm"]
         self.assertEqual(check(row=r)[1],"supine-quantity-or-expansion")
         r,c,l,g,e=fixture()
-        r["forms"]["187"]=["ămērĕ"]
+        r["forms"]["187"]=["ămărĕ"]
         self.assertEqual(check(row=r)[1],"infinitive-quantity-or-expansion")
         self.assertTrue(exact_suffix("cōnscēnsŭm","scēnsum","conscendo",3))
         self.assertFalse(exact_suffix("cōnscēnsŭm","scĕnsum","conscendo",3))
