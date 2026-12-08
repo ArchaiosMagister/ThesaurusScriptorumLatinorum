@@ -1,0 +1,143 @@
+name: Cotejo verbal externo (solo auditoria)
+on:
+  push:
+    branches: ['audit/scrinium-verbos']
+    paths:
+      - '.github/workflows/verb-crosscheck.yml'
+      - 'scripts/scrinium-lexico/crosscheck_verbs.py'
+      - 'scripts/scrinium-lexico/certify_verbs.py'
+      - 'scripts/scrinium-lexico/certify_supplements.py'
+      - 'scripts/scrinium-lexico/certify_whitaker.py'
+      - 'scripts/scrinium-lexico/close_remaining_verbs.py'
+      - 'tests/scrinium-lexico/test_close_remaining_verbs.py'
+      - 'docs/auditoria-verbos/auto-certified-closure.json'
+      - 'docs/auditoria-verbos/remaining-verb-identities.json'
+      - 'tests/scrinium-lexico/test_certify_whitaker.py'
+      - 'docs/auditoria-verbos/auto-certified-words.json'
+      - 'tests/scrinium-lexico/test_certify_supplements.py'
+      - 'docs/auditoria-verbos/auto-certified-supplements.json'
+      - 'tests/scrinium-lexico/test_certify_verbs.py'
+      - 'scripts/scrinium-lexico/apply-auto-verbs.mjs'
+      - 'tests/scrinium-lexico/apply-auto-verbs.test.mjs'
+      - 'docs/auditoria-verbos/auto-certified-paradigms.json'
+      - 'tests/scrinium-lexico/test_crosscheck_verbs.py'
+      - 'scripts/scrinium-lexico/crosscheck_lewis_short.py'
+      - 'tests/scrinium-lexico/test_crosscheck_lewis_short.py'
+      - 'scripts/scrinium-lexico/pau-verb-priority.mjs'
+      - 'scripts/scrinium-lexico/review-verb-batch.mjs'
+      - 'scripts/scrinium-lexico/verbal-paradigm.mjs'
+      - 'scripts/scrinium-lexico/review_ls_headers.py'
+      - 'tests/scrinium-lexico/review-verb-batch.test.mjs'
+      - 'tests/scrinium-lexico/pau-verb-priority.test.mjs'
+      - 'docs/auditoria-verbos/reviewed-paradigms.json'
+      - 'tests/scrinium-lexico/verbal-paradigm.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crosscheck:
+    if: github.ref == 'refs/heads/audit/scrinium-verbos'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test de reglas conservadoras
+        run: |
+          python3 tests/scrinium-lexico/test_certify_verbs.py
+          python3 tests/scrinium-lexico/test_certify_supplements.py
+          python3 tests/scrinium-lexico/test_certify_whitaker.py
+          python3 tests/scrinium-lexico/test_close_remaining_verbs.py
+          python3 tests/scrinium-lexico/test_crosscheck_verbs.py
+          python3 tests/scrinium-lexico/test_crosscheck_lewis_short.py
+          node --test tests/scrinium-lexico/apply-auto-verbs.test.mjs tests/scrinium-lexico/pau-verb-priority.test.mjs tests/scrinium-lexico/verbal-paradigm.test.mjs tests/scrinium-lexico/review-verb-batch.test.mjs
+      - name: Fuentes fijadas y verificacion de blobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/verb-sources/prinparlat"
+          cd "$RUNNER_TEMP/verb-sources"
+          curl -fL --retry 3 -o gaffiot.json https://raw.githubusercontent.com/Gaffiot/digital-gaffiot-json/f88dc7480d44e6f3713e46770ef2c473fee77694/gaffiot.json
+          test "$(git hash-object gaffiot.json)" = 3d83c5cb082d1d3ee64c32a939857f784461d336
+          base=https://raw.githubusercontent.com/CIRCSE/PrinParLat/bf14f8315dc2a83f94036da6d74d03e21e0b4bcf
+          for name in lexemes flexemes forms; do
+            curl -fL --retry 3 -o "prinparlat/$name.csv" "$base/$name.csv"
+          done
+          test "$(git hash-object prinparlat/lexemes.csv)" = 2bac4b552285f9ca380440f3bd47d073696844b0
+          test "$(git hash-object prinparlat/flexemes.csv)" = d100e5f7be0693f47cf786f3a7621d6fdae648fd
+          test "$(git hash-object prinparlat/forms.csv)" = e75f5b9806019d54cba68eb0dc6dac0deb81014a
+          curl -fL --retry 3 -o lewis-short.xml https://raw.githubusercontent.com/PerseusDL/lexica/1c34cdf756c63cf37db61bd366d733431dbd7aa0/CTS_XML_TEI/perseus/pdllex/lat/ls/lat.ls.perseus-eng2.xml
+          test "$(git hash-object lewis-short.xml)" = 622431c21e5d4f9296156f644998c21894ea9fc9
+          curl -fL --retry 3 -o lewis-elementary.xml https://raw.githubusercontent.com/PerseusDL/lexica/1c34cdf756c63cf37db61bd366d733431dbd7aa0/CTS_XML_TEI/perseus/pdllex/lat/viaf2845558/viaf001/viaf2845558.viaf001.xml
+          test "$(git hash-object lewis-elementary.xml)" = f93a1b6171a60668b1550581ad020edb76fca975
+          curl -fL --retry 3 -o whitaker.txt https://raw.githubusercontent.com/mk270/whitakers-words/e958a5bbc17327884dacfcfe8ec5df789a30eaa4/DICTLINE.GEN
+          test "$(git hash-object whitaker.txt)" = 2f56cb9363d1439693dc925676c28fc4265b8783
+      - name: Auditoria completa sin modificar el lexico
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/audit-verbal-paradigms.mjs "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-first"
+          python3 scripts/scrinium-lexico/crosscheck_verbs.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-cross"
+          cat "$RUNNER_TEMP/verb-cross/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Contraste lexicografico Lewis and Short
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/scrinium-lexico/crosscheck_lewis_short.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-cross/records.jsonl" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-sources/lewis-short.xml" "$RUNNER_TEMP/verb-ls"
+          cat "$RUNNER_TEMP/verb-ls/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prioridad de revision segun banco PAU
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/scrinium-lexico/pau-verb-priority.mjs "$RUNNER_TEMP/verb-first" "$RUNNER_TEMP/verb-cross" "$RUNNER_TEMP/verb-ls" "$RUNNER_TEMP/verb-pau"
+          cat "$RUNNER_TEMP/verb-pau/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Certificacion masiva y control de casos revisados
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/scrinium-lexico/certify_verbs.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-cross/records.jsonl" "$RUNNER_TEMP/verb-ls/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-sources/lewis-short.xml" docs/auditoria-verbos/reviewed-paradigms.json "$RUNNER_TEMP/verb-pau/queue.jsonl" "$RUNNER_TEMP/verb-auto"
+          node scripts/scrinium-lexico/apply-auto-verbs.mjs "$RUNNER_TEMP/verb-first/records.jsonl" docs/auditoria-verbos/reviewed-paradigms.json "$RUNNER_TEMP/verb-auto/registry.json" "$RUNNER_TEMP/verb-first/paradigms.jsonl" docs/auditoria-verbos/auto-certified-paradigms.json
+          cat "$RUNNER_TEMP/verb-auto/summary.json" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/scrinium-lexico/certify_supplements.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-sources/lewis-short.xml" "$RUNNER_TEMP/verb-sources/lewis-elementary.xml" docs/auditoria-verbos/reviewed-paradigms.json docs/auditoria-verbos/auto-certified-paradigms.json "$RUNNER_TEMP/verb-pau/queue.jsonl" "$RUNNER_TEMP/verb-supplement"
+          if test -f docs/auditoria-verbos/auto-certified-supplements.json; then
+            python3 -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open(sys.argv[2]))' "$RUNNER_TEMP/verb-supplement/registry.json" docs/auditoria-verbos/auto-certified-supplements.json
+          fi
+          python3 scripts/scrinium-lexico/certify_whitaker.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-sources/lewis-short.xml" "$RUNNER_TEMP/verb-sources/lewis-elementary.xml" "$RUNNER_TEMP/verb-sources/whitaker.txt" docs/auditoria-verbos/reviewed-paradigms.json "$RUNNER_TEMP/verb-supplement/combined.json" "$RUNNER_TEMP/verb-pau/queue.jsonl" "$RUNNER_TEMP/verb-words"
+          if test -f docs/auditoria-verbos/auto-certified-words.json; then
+            python3 -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open(sys.argv[2]))' "$RUNNER_TEMP/verb-words/registry.json" docs/auditoria-verbos/auto-certified-words.json
+          fi
+          python3 scripts/scrinium-lexico/close_remaining_verbs.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-sources/lewis-short.xml" "$RUNNER_TEMP/verb-sources/lewis-elementary.xml" "$RUNNER_TEMP/verb-sources/whitaker.txt" docs/auditoria-verbos/reviewed-paradigms.json "$RUNNER_TEMP/verb-words/combined.json" "$RUNNER_TEMP/verb-pau/queue.jsonl" "$RUNNER_TEMP/verb-closure"
+          if test -f docs/auditoria-verbos/auto-certified-closure.json; then
+            python3 -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open(sys.argv[2]))' "$RUNNER_TEMP/verb-closure/registry.json" docs/auditoria-verbos/auto-certified-closure.json
+          fi
+          if test -f docs/auditoria-verbos/remaining-verb-identities.json; then
+            python3 -c 'import json,sys; a=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; assert [[r[k] for k in ("key","model","sourceLine","uid","reason","unique","possible")] for r in a] == json.load(open(sys.argv[2]))["rows"]' "$RUNNER_TEMP/verb-closure/pending.jsonl" docs/auditoria-verbos/remaining-verb-identities.json
+          fi
+          node scripts/scrinium-lexico/apply-auto-verbs.mjs "$RUNNER_TEMP/verb-first/records.jsonl" docs/auditoria-verbos/reviewed-paradigms.json "$RUNNER_TEMP/verb-closure/combined.json" "$RUNNER_TEMP/verb-first/paradigms.jsonl"
+          cat "$RUNNER_TEMP/verb-closure/summary.json" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/verb-words/summary.json" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/verb-supplement/summary.json" >> "$GITHUB_STEP_SUMMARY"
+          node scripts/scrinium-lexico/pau-verb-priority.mjs "$RUNNER_TEMP/verb-first" "$RUNNER_TEMP/verb-cross" "$RUNNER_TEMP/verb-ls" "$RUNNER_TEMP/verb-pau-merged"
+          cat "$RUNNER_TEMP/verb-pau-merged/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Evidencia lexicografica para la siguiente tanda manual
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/scrinium-lexico/review-verb-batch.mjs "$RUNNER_TEMP/verb-pau-merged/queue.jsonl" "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-sources/gaffiot.json" docs/auditoria-verbos/reviewed-paradigms.json | tee "$RUNNER_TEMP/verb-review-batch.log"
+          python3 scripts/scrinium-lexico/review_ls_headers.py "$RUNNER_TEMP/verb-review-batch.log" "$RUNNER_TEMP/verb-sources/lewis-short.xml"
+      - name: Publicar solo estadisticas agregadas
+        uses: actions/upload-artifact@v4
+        with:
+          name: verb-crosscheck-summary
+          path: |
+            ${{ runner.temp }}/verb-cross/summary.json
+            ${{ runner.temp }}/verb-ls/summary.json
+            ${{ runner.temp }}/verb-pau/summary.json
+            ${{ runner.temp }}/verb-auto/summary.json
+            ${{ runner.temp }}/verb-supplement/summary.json
+            ${{ runner.temp }}/verb-words/summary.json
+            ${{ runner.temp }}/verb-closure/summary.json
+            ${{ runner.temp }}/verb-pau-merged/summary.json
+          retention-days: 7

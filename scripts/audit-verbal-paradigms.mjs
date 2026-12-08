@@ -1,0 +1,18 @@
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {resolve,join} from 'node:path';
+import {unpackCollatinus,readMotor,auditRecords} from './scrinium-lexico/verb-audit.mjs';
+import {resolveVerbalParadigm} from './scrinium-lexico/verbal-paradigm.mjs';
+const [dictionary,output]=process.argv.slice(2);
+if(!dictionary||!output)throw Error('Uso: node scripts/audit-verbal-paradigms.mjs gaffiot.json directorio-nuevo');
+const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+const data=unpackCollatinus(await read('vendor/examinator/js/datos.js'));
+const exam=readMotor(await read('vendor/examinator/js/motor.js'),data);
+const notebook=readMotor(await read('vendor/cuaderno/reference/examinator2/js/motor.js'),data);
+const {summary,records}=auditRecords(exam,notebook,JSON.parse(await readFile(dictionary,'utf8')));
+const dir=resolve(output);
+await mkdir(dir);
+await writeFile(join(dir,'summary.json'),JSON.stringify(summary,null,2)+'\n',{flag:'wx'});
+await writeFile(join(dir,'records.jsonl'),records.map(r=>JSON.stringify(r)).join('\n')+'\n',{flag:'wx'});
+const reviewed=JSON.parse(await read('docs/auditoria-verbos/reviewed-paradigms.json')).records;
+await writeFile(join(dir,'paradigms.jsonl'),records.map(r=>JSON.stringify(resolveVerbalParadigm(r,reviewed))).join('\n')+'\n',{flag:'wx'});
+console.log(JSON.stringify(summary,null,2));

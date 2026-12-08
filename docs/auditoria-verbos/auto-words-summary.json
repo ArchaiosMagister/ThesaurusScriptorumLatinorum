@@ -1,0 +1,43 @@
+{
+  "status": "lexical-fourth-part-audit",
+  "baseline": 1910,
+  "manual": 579,
+  "proposed": 223,
+  "new": 223,
+  "quarantined": 0,
+  "pending": 6961,
+  "holdout": {
+    "eligible": 1680,
+    "same": 1680,
+    "differences": []
+  },
+  "pending_reasons": {
+    "gaffiot-unresolved": 2156,
+    "identity-or-restricted": 553,
+    "words-no-exact-class-or-restricted": 2351,
+    "prinparlat-identity": 271,
+    "words-missing-stem": 595,
+    "prinparlat-paradigm-not-corroborated": 503,
+    "words-motor-disagreement": 202,
+    "words-ambiguous-stems": 34,
+    "gaffiot-perfect-disagreement": 29,
+    "gaffiot-restricted": 43,
+    "elementary-restricted-or-conflict": 60,
+    "special-model": 108,
+    "gaffiot-conjugation": 21,
+    "special-layout": 2,
+    "external-conjugation-conflict": 1,
+    "gaffiot-supine-disagreement": 4,
+    "motor-identity-or-infinitive": 24,
+    "external-homograph": 1,
+    "motor-supine-variants": 1,
+    "motor-perfect-variants": 2
+  },
+  "words_head_coverage": 5779,
+  "pau": {
+    "identities_new": 19,
+    "unique_new": 13,
+    "unique_total_covered": 6707,
+    "unique_total": 7382
+  }
+}

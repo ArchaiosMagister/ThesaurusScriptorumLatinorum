@@ -11,6 +11,7 @@ import { adaptModule } from './adapt.mjs';
 import { prepareSharedAcademic } from './shared-academic.mjs';
 import { requiredPatch, requiredPatches } from './required-patch.mjs';
 import { buildRootWorker } from './root-pwa.mjs';
+import { integrateVerbHeadwords } from './verb-headword-integration.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pins = JSON.parse(await readFile(join(root, 'upstream.json'), 'utf8'));
@@ -111,6 +112,7 @@ await adaptModule(notebook, 'cuaderno', ['', 'examinator-cuadernos'], academicRe
 if (teaching) await packageTeachingBank(join(root, 'data/pau/bank.json'), join(notebook, 'ui'));
 else if (certifiedSource) await packageCertifiedRelease(certifiedSource, certifiedSeal, join(notebook, 'ui'));
 await adaptModule(exam, 'examinator', [''], academicRevision, false, Boolean(releaseSource) || teaching);
+await integrateVerbHeadwords(root, notebook, exam, lexical);
 await buildRootWorker(staging);
 
 // Preserve the last working build if the final filesystem operation fails.

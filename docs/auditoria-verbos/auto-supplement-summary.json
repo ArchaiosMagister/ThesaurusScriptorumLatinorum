@@ -1,0 +1,53 @@
+{
+  "status": "additive-rule-audit",
+  "baseline": 1886,
+  "manual": 579,
+  "new": 24,
+  "proposed": 135,
+  "quarantined": 111,
+  "pending": 7184,
+  "rules": {
+    "expanded-gaffiot-prinparlat": 24
+  },
+  "blocked_rules": [
+    "supplement-ls-prinparlat"
+  ],
+  "holdout": {
+    "expanded-gaffiot-prinparlat": {
+      "eligible": 2279,
+      "same": 2279,
+      "differences": []
+    },
+    "supplement-ls-prinparlat": {
+      "eligible": 0,
+      "same": 0,
+      "differences": []
+    }
+  },
+  "pending_reasons": {
+    "gaffiot-unresolved": 2156,
+    "identity-or-restricted": 553,
+    "explicit-principal-parts-incomplete": 3713,
+    "prinparlat-identity": 224,
+    "prinparlat-paradigm-not-corroborated": 159,
+    "external-supine-unresolved": 9,
+    "gaffiot-perfect-unresolved": 68,
+    "external-perfect-unresolved": 15,
+    "special-model": 108,
+    "external-conjugation-conflict": 6,
+    "gaffiot-conjugation-unconfirmed": 12,
+    "gaffiot-alternative-not-corroborated": 5,
+    "special-layout": 2,
+    "gaffiot-supine-unresolved": 7,
+    "motor-identity-or-infinitive": 34,
+    "gaffiot-perfect-conflict": 2,
+    "rule-quarantined": 111
+  },
+  "elementary_head_coverage": 3309,
+  "pau": {
+    "identities_new": 7,
+    "unique_new": 9,
+    "unique_total_covered": 6694,
+    "unique_total": 7382
+  }
+}

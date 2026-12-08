@@ -1,0 +1,141 @@
+{
+  "status": "prototype-not-certified",
+  "records": 9673,
+  "reviewed": 55,
+  "ready": 45,
+  "unreviewed": 9618,
+  "parts": {
+    "present:source-backed": 9586,
+    "perfect:unknown": 6879,
+    "supine:unknown": 6687,
+    "perfect:source-backed": 2739,
+    "supine:source-backed": 1942,
+    "present:verified": 51,
+    "perfect:verified": 55,
+    "supine:not-applicable": 1011,
+    "supine:absent": 12,
+    "present:unknown": 32,
+    "supine:verified": 21,
+    "present:absent": 4
+  },
+  "kinds": {
+    "active": 8620,
+    "periphrastic": 1011,
+    "impersonal": 38,
+    "perfect-only": 4
+  },
+  "models": {
+    "amo": {
+      "records": 4510,
+      "ready": 2
+    },
+    "lego": {
+      "records": 2540,
+      "ready": 6
+    },
+    "dico": {
+      "records": 30,
+      "ready": 0
+    },
+    "eo": {
+      "records": 42,
+      "ready": 3
+    },
+    "moneo": {
+      "records": 656,
+      "ready": 6
+    },
+    "capio": {
+      "records": 242,
+      "ready": 2
+    },
+    "imitor": {
+      "records": 666,
+      "ready": 0
+    },
+    "potior": {
+      "records": 67,
+      "ready": 1
+    },
+    "sequor": {
+      "records": 142,
+      "ready": 3
+    },
+    "audio": {
+      "records": 518,
+      "ready": 1
+    },
+    "absum": {
+      "records": 2,
+      "ready": 2
+    },
+    "fero": {
+      "records": 26,
+      "ready": 4
+    },
+    "patior": {
+      "records": 42,
+      "ready": 2
+    },
+    "sum": {
+      "records": 12,
+      "ready": 1
+    },
+    "aio": {
+      "records": 1,
+      "ready": 0
+    },
+    "edo": {
+      "records": 4,
+      "ready": 1
+    },
+    "facio": {
+      "records": 72,
+      "ready": 1
+    },
+    "fio": {
+      "records": 45,
+      "ready": 1
+    },
+    "uereor": {
+      "records": 39,
+      "ready": 2
+    },
+    "scio": {
+      "records": 4,
+      "ready": 1
+    },
+    "licet": {
+      "records": 5,
+      "ready": 0
+    },
+    "do": {
+      "records": 2,
+      "ready": 1
+    },
+    "malo": {
+      "records": 1,
+      "ready": 1
+    },
+    "morior": {
+      "records": 1,
+      "ready": 1
+    },
+    "nolo": {
+      "records": 1,
+      "ready": 1
+    },
+    "possum": {
+      "records": 1,
+      "ready": 1
+    },
+    "prosum": {
+      "records": 1,
+      "ready": 0
+    },
+    "uolo": {
+      "records": 1,
+      "ready": 1
+    }
+  }
+}
