@@ -8,6 +8,9 @@ on:
       - 'tests/scrinium-lexico/test_crosscheck_verbs.py'
       - 'scripts/scrinium-lexico/crosscheck_lewis_short.py'
       - 'tests/scrinium-lexico/test_crosscheck_lewis_short.py'
+      - 'scripts/scrinium-lexico/pau-verb-priority.mjs'
+      - 'tests/scrinium-lexico/pau-verb-priority.test.mjs'
+      - 'docs/auditoria-verbos/reviewed-paradigms.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +28,7 @@ jobs:
         run: |
           python3 tests/scrinium-lexico/test_crosscheck_verbs.py
           python3 tests/scrinium-lexico/test_crosscheck_lewis_short.py
+          node --test tests/scrinium-lexico/pau-verb-priority.test.mjs
       - name: Fuentes fijadas y verificacion de blobs
         shell: bash
         run: |
@@ -55,6 +59,12 @@ jobs:
           set -euo pipefail
           python3 scripts/scrinium-lexico/crosscheck_lewis_short.py "$RUNNER_TEMP/verb-first/records.jsonl" "$RUNNER_TEMP/verb-cross/records.jsonl" "$RUNNER_TEMP/verb-sources/prinparlat" "$RUNNER_TEMP/verb-sources/lewis-short.xml" "$RUNNER_TEMP/verb-ls"
           cat "$RUNNER_TEMP/verb-ls/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prioridad de revision segun banco PAU
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/scrinium-lexico/pau-verb-priority.mjs "$RUNNER_TEMP/verb-first" "$RUNNER_TEMP/verb-cross" "$RUNNER_TEMP/verb-ls" "$RUNNER_TEMP/verb-pau"
+          cat "$RUNNER_TEMP/verb-pau/summary.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Publicar solo estadisticas agregadas
         uses: actions/upload-artifact@v4
         with:
@@ -62,4 +72,5 @@ jobs:
           path: |
             ${{ runner.temp }}/verb-cross/summary.json
             ${{ runner.temp }}/verb-ls/summary.json
+            ${{ runner.temp }}/verb-pau/summary.json
           retention-days: 7
