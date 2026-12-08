@@ -73,12 +73,13 @@ export function rankCorpus(texts,records,cross,ls,paradigms,analyse) {
    return {...s,category:state,distinctTexts:s.textIds.size,
      textIds:undefined,forms:[...s.forms].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'en')).slice(0,8),
      crossState:c.state,lsState:l.state,gaffiotIds:c.gaffiot_ids??[],lsId:l.ls_id??null,
-     reviewKind:p.kind,reviewed:p.reviewed,
+     reviewKind:p.kind,reviewed:p.reviewed,reviewMethod:p.reviewMethod??(p.reviewed?'manual':null),
      discrepancyFields:[...new Set([...(c.collatinus_disagreement_fields??[]),...(l.mismatch_fields??[])])]};
  }).sort((a,b)=>b.unique-a.unique||b.possible-a.possible||a.key.localeCompare(b.key,'en'));
- const counts={},possibleCounts={},uniqueCounts={};
+ const counts={},possibleCounts={},uniqueCounts={},methods={},methodUnique={};
  for(const s of sorted){
    counts[s.category]=(counts[s.category]??0)+1;
+   if(s.category==='reviewed-formattable'){methods[s.reviewMethod]=(methods[s.reviewMethod]??0)+1;methodUnique[s.reviewMethod]=(methodUnique[s.reviewMethod]??0)+s.unique;}
    possibleCounts[s.category]=(possibleCounts[s.category]??0)+s.possible;
    uniqueCounts[s.category]=(uniqueCounts[s.category]??0)+s.unique;
  }
@@ -87,7 +88,7 @@ export function rankCorpus(texts,records,cross,ls,paradigms,analyse) {
     tokensWithoutAnyAnalysis:unanalysed,tokensWithPossibleVerb:possibleVerbal,tokensWithUniqueVerb:uniqueVerbal,
     tokensWithOnlyVerbalAnalyses:onlyVerbal,tokensWithAmbiguousVerbalAnalyses:ambiguousVerbal,
     possibleVerbLemmas:sorted.length,uniqueVerbLemmas:sorted.filter(s=>s.unique).length,
-    countsByCategory:counts,possibleLemmaAssignmentsByCategory:possibleCounts,uniqueTokenAssignmentsByCategory:uniqueCounts,
+    reviewedByMethod:methods,uniqueReviewedByMethod:methodUnique,countsByCategory:counts,possibleLemmaAssignmentsByCategory:possibleCounts,uniqueTokenAssignmentsByCategory:uniqueCounts,
     topUnresolved:pending.slice(0,60).map(({key,uid,model,unique,possible,category,gaffiotIds,lsId})=>({key,uid,model,unique,possible,category,gaffiotIds,lsId})),
     allCorpusDiscrepancies:sorted.filter(s=>s.discrepancyFields.length).map(({key,unique,possible,category,discrepancyFields})=>({key,unique,possible,category,discrepancyFields}))},
     rows:sorted};
