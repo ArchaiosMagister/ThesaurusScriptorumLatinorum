@@ -22,6 +22,7 @@ import { organizeNotebookEditor, completeNotebookVocabulary } from './notebook-e
 import { varyPreverbControls, varyPreverbSelection } from './preverb-regeneration.mjs';
 import { groupLibraryAuthors, integrateNotebookLibrary, libraryStyles } from './library-integration.mjs';
 import { integrateScreenNotices } from './screen-notice.mjs';
+import { integrateSafeTextOperations } from './editor-operation-safety.mjs';
 import { integrateMorphologyControls, integrateMorphologyEdition, integrateManualNotebookUnderline } from './notebook-morphology.mjs';
 import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -612,7 +613,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replaceAll("item.source.author ?? '', item.source.work ?? '', item.source.reference ?? ''", "bibliographySearch(item)")
       .replaceAll("[text.source.author, text.source.work, text.source.reference].filter(Boolean)", "[bibliographyLabel(text)].filter(Boolean)")
       .replaceAll("[t.source.author, t.source.work, t.source.reference].filter(Boolean).join(' · ')", "bibliographyLabel(t)");
-    await writeFile(join(directory, 'ui', 'atl-repertorios.js'), requiredPatch(integrated,
+    await writeFile(join(directory, 'ui', 'atl-repertorios.js'), requiredPatch(integrateSafeTextOperations(integrated),
       'if (current.teacherDocx && (!changedLatin || contextual.edited)) {',
       'if (current.teacherDocx && (!changedLatin || contextual.edited || current.teacherDocx.nationalPau)) {',
       'Edición de una ficha nacional'));
