@@ -111,6 +111,9 @@ function openSection(section) {
     frame.addEventListener('load', () => {
       syncTheme(frame);
       syncView(panel, frame);
+      // Clicks in a same-origin frame do not bubble into the shell. Close
+      // Settings after dispatch so moving the frame cannot retarget the click.
+      frame.contentDocument?.addEventListener('click', () => setTimeout(closeSettings, 0), true);
       const body = frame.contentDocument?.body;
       if (panel.id === 'panel-cuaderno' && body) {
         refreshBankStatus();

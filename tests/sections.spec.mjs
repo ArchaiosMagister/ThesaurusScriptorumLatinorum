@@ -3081,3 +3081,47 @@ test('los avisos del editor se sustituyen, reservan espacio y sobreviven al cier
   await expect(toast).toHaveCount(0, {timeout:7000});
   await expect.poll(() => doc.evaluate(() => document.body.style.getPropertyValue('--atl-toast-reserve'))).toBe('');
 });
+
+
+test('Escape cierra solo la ventana superior y los avisos siguen la ventana activa', { tag: '@banco-docente' }, async ({page}) => {
+  await page.goto(path+'#examinator');
+  for (const section of ['Examinator','Cuadernos']) {
+    await page.getByRole('tab',{name:section,exact:true}).click();
+    const frame=page.frameLocator(section==='Examinator'?'#panel-examinator iframe':'#panel-cuaderno iframe');
+    const doc=frame.locator('html');
+    await expect.poll(()=>doc.evaluate(()=>typeof window.M?.modal)).toBe('function');
+    await doc.evaluate(()=>{
+      window.testParentDialog=M.modal('Revisión de prueba','<input aria-label="Borrador de prueba">',[{label:'Cancelar'}],{noFocus:true});
+      const field=window.testParentDialog.body.querySelector('input');
+      field.value='No se pierde';
+      M.toast('Aviso de prueba',12000);
+      window.testChildDialog=M.modal('Ficha secundaria','Contenido',[{label:'Volver'}],{noFocus:true});
+    });
+    const child=frame.locator('.modal').filter({has:frame.getByRole('heading',{name:'Ficha secundaria',exact:true})});
+    const parent=frame.locator('.modal').filter({has:frame.getByRole('heading',{name:'Revisión de prueba',exact:true})});
+    await expect(child.locator('.atl-toast-inline')).toHaveText('Aviso de prueba');
+    await child.locator('.mh .xbtn').press('Escape');
+    await expect(child).toBeHidden();
+    await expect(parent).toBeVisible();
+    await expect(parent.getByRole('textbox',{name:'Borrador de prueba'})).toHaveValue('No se pierde');
+    await expect(parent.locator('.atl-toast-inline')).toHaveText('Aviso de prueba');
+    await parent.locator('.mh .xbtn').press('Escape');
+    await expect(parent).toBeHidden();
+    await expect(frame.locator('body > .atl-toast-rail')).toHaveText('Aviso de prueba');
+    await doc.evaluate(()=>window.M.toast(''));
+  }
+});
+
+test('la interacción dentro del iframe cierra Ajustes sin interceptar el control', { tag: '@banco-docente' }, async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(path);
+  const frame=page.frameLocator('#panel-cuaderno iframe');
+  const search=frame.getByRole('searchbox',{name:'Buscar en el banco de textos'});
+  await expect(search).toBeVisible();
+  const toggle=page.locator('#app-settings-toggle');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await search.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(search).toBeFocused();
+});

@@ -95,6 +95,11 @@ export function attachLatinReadingCards(root, analyze, underline = null, interac
                     (!extension?.current || extension.current()),
                 layout: () => position(card, hit.rect)
             }).catch(() => {});`],
+    ["    let pointerDown = null;", "    let pointerDown = null;\n    let lastRect = null;"],
+    ["        if (window.matchMedia('(max-width: 560px)').matches) {", "        const compact = window.matchMedia('(max-width: 560px)').matches;\n        card.classList.toggle('edition-lexical-sheet', compact);\n        if (compact) {"],
+    ["        pop = card;\n        position(card, hit.rect);", "        pop = card;\n        lastRect = hit.rect;\n        position(card, hit.rect);"],
+    ["    document.addEventListener('keydown', escape);", "    function resizeCard() {\n        if (pop?.isConnected && lastRect) position(pop, lastRect);\n    }\n    window.addEventListener('resize', resizeCard);\n    window.visualViewport?.addEventListener('resize', resizeCard);\n    document.addEventListener('keydown', escape);"],
+    ["        document.removeEventListener('keydown', escape);", "        window.removeEventListener('resize', resizeCard);\n        window.visualViewport?.removeEventListener('resize', resizeCard);\n        document.removeEventListener('keydown', escape);"],
     ["    root.addEventListener('pointermove', move);", "    if (interactive) {\n    root.addEventListener('pointermove', move);"],
     ["    document.addEventListener('pointerdown', outside);", "    }\n    document.addEventListener('pointerdown', outside);"],
     ["    return () => {\n        cancelHover();", "    const dispose = () => {\n        cancelHover();"],

@@ -21,7 +21,7 @@ import { integrateNotebookEditorWorkspace, alignNotebookWorkspaceHeader } from '
 import { organizeNotebookEditor, completeNotebookVocabulary } from './notebook-editor.mjs';
 import { varyPreverbControls, varyPreverbSelection } from './preverb-regeneration.mjs';
 import { groupLibraryAuthors, integrateNotebookLibrary, libraryStyles } from './library-integration.mjs';
-import { integrateScreenNotices } from './screen-notice.mjs';
+import { integrateScreenNotices, integrateDialogEscape } from './screen-notice.mjs';
 import { integrateSafeTextOperations } from './editor-operation-safety.mjs';
 import { integrateMorphologyControls, integrateMorphologyEdition, integrateManualNotebookUnderline } from './notebook-morphology.mjs';
 import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -680,10 +680,9 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("    M.toast('Fragmento copiado al examen. Escribe el título del texto.');", ''));
     await writeFile(libraryFile, library);
     const utilitiesFile = join(directory, notebookPage, 'js', 'util.js');
-    const utilities = integrateScreenNotices(await readFile(utilitiesFile, 'utf8'))
+    const utilities = integrateDialogEscape(integrateScreenNotices(await readFile(utilitiesFile, 'utf8')))
       .replace("  const m = M.el('div', { class: 'modal' });",
         "  bg.dataset.atlBankOverlay = document.body.dataset.atlBank || 'false';\n  const m = M.el('div', { class: 'modal' });")
-      .replace("if (e.key === 'Escape') close();", "if (e.key === 'Escape' && bg.getClientRects().length) close();")
       .replace('const close = () => { bg.remove();', 'const close = () => { if (opts.beforeClose && !opts.beforeClose()) return; bg.remove();');
     await writeFile(utilitiesFile, utilities);
     const pwaFile = join(directory, 'ui', 'pwa-controls.js');
@@ -707,7 +706,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
   } else {
     // Conservar el generador PDF en caché, pero no ejecutarlo hasta su uso en iOS.
     const utilitiesFile = join(directory, 'js', 'util.js');
-    const utilities = integrateScreenNotices(await readFile(utilitiesFile, 'utf8'));
+    const utilities = integrateDialogEscape(integrateScreenNotices(await readFile(utilitiesFile, 'utf8')));
     await writeFile(utilitiesFile, utilities);
     const shimPath = join(directory, 'js', 'shim.js');
     const shim = await readFile(shimPath, 'utf8');
