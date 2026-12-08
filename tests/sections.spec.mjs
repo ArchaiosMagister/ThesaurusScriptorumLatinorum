@@ -3271,3 +3271,56 @@ test('las copias y Dropbox siguen siendo desplazables con el teclado y en horizo
     await expect(dropbox).toBeHidden();
   }
 });
+
+
+test('una retirada mixta fallida conserva los dos almacenes y una copia de recuperación', async ({page,context})=>{
+  await isolateAnalysis(context);
+  await page.goto(path);
+  const frame=await seedBank(page);
+  const doc=frame.locator('html');
+  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
+  const contents=()=>doc.evaluate(async()=>{
+    const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+    const {WorkspaceRepository}=await import('../storage/workspace-repository.js');
+    const historical=await new IndexedDbCorpusRepository().load();
+    const working=await new WorkspaceRepository().loadCorpus();
+    return {historical:historical.corpus,working:working.corpus};
+  });
+  const before=await contents();
+  expect(before.historical.texts.some(t=>t.id==='doc.uno')).toBe(true);
+  expect(before.working.texts.some(t=>t.id==='doc.cuatro')).toBe(true);
+
+  await doc.evaluate(async()=>{
+    const {WorkspaceRepository}=await import('../storage/workspace-repository.js');
+    const original=WorkspaceRepository.prototype.saveCorpus;
+    window.auditRestoreSaveCorpus=()=>{WorkspaceRepository.prototype.saveCorpus=original;};
+    WorkspaceRepository.prototype.saveCorpus=async function(corpus,...args){
+      if(!corpus.texts.some(t=>t.id==='doc.cuatro'))throw Error('Conflicto de escritura simulado');
+      return original.call(this,corpus,...args);
+    };
+  });
+  try {
+    await bank.getByRole('button',{name:'Seleccionar',exact:true}).click();
+    await bank.getByRole('checkbox',{name:'Seleccionar texto: Uno',exact:true}).check();
+    await bank.getByRole('checkbox',{name:'Seleccionar texto: Cuatro',exact:true}).check();
+    const remove=bank.getByRole('button',{name:'Quitar seleccionados',exact:true});
+    await expect(remove).toBeEnabled();
+    page.once('dialog',dialog=>dialog.accept());
+    await remove.click();
+    await expect(frame.locator('.toast')).toContainText('se ha revertido la primera escritura');
+    expect(await contents()).toEqual(before);
+    const copies=await doc.evaluate(async()=>{
+      const {listRecoveryCopies}=await import('../../../recovery-history.js');
+      return listRecoveryCopies();
+    });
+    expect(copies.some(copy=>copy.reason==='Antes de retirar textos de ambos almacenes del banco')).toBe(true);
+    await expect(bank.locator('.atl-bank-card')).toHaveCount(4);
+  } finally {await doc.evaluate(()=>window.auditRestoreSaveCorpus?.());}
+  // The same selection can succeed after resolving the conflict.
+  page.once('dialog',dialog=>dialog.accept());
+  await bank.getByRole('button',{name:'Quitar seleccionados',exact:true}).click();
+  await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
+  const after=await contents();
+  expect(after.historical.texts).toEqual(before.historical.texts.filter(t=>t.id!=='doc.uno'));
+  expect(after.working.texts).toEqual(before.working.texts.filter(t=>t.id!=='doc.cuatro'));
+});
