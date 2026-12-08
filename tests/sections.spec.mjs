@@ -3116,7 +3116,7 @@ test('la interacción dentro del iframe cierra Ajustes sin interceptar el contro
   await page.setViewportSize({width:390,height:844});
   await page.goto(path);
   const frame=page.frameLocator('#panel-cuaderno iframe');
-  const search=frame.getByRole('searchbox',{name:'Buscar en el banco de textos'});
+  const search=frame.getByRole('searchbox',{name:'Buscar en banco de textos propios',exact:true});
   await expect(search).toBeVisible();
   const toggle=page.locator('#app-settings-toggle');
   await toggle.click();
@@ -3124,4 +3124,39 @@ test('la interacción dentro del iframe cierra Ajustes sin interceptar el contro
   await search.click();
   await expect(toggle).toHaveAttribute('aria-expanded','false');
   await expect(search).toBeFocused();
+});
+
+
+test('una ficha léxica de Cuadernos permanece accesible al girar y estrechar la pantalla', { tag: '@banco-docente' }, async ({page}) => {
+  await page.setViewportSize({width:820,height:700});
+  await page.goto(path+'#cuadernos');
+  const frame=page.frameLocator('#panel-cuaderno iframe');
+  const doc=frame.locator('html');
+  await expect.poll(()=>doc.evaluate(()=>typeof window.M?.modal)).toBe('function');
+  await doc.evaluate(async()=>{
+    const {attachLatinReadingCards}=await import('../ui/latin-reading-card.js');
+    const reader=M.modal('Ficha de comprobación','<p class="edition-latin">Caesar venit.</p>',[{label:'Volver'}],{noFocus:true});
+    const paragraph=reader.body.querySelector('p');
+    window.disposeTestReader=attachLatinReadingCards(paragraph,async()=>[]);
+    await window.disposeTestReader.consult({paragraph,start:0,end:6,word:'Caesar',rect:new DOMRect(750,100,30,25)});
+  });
+  const card=frame.locator('.edition-lexical-card');
+  const close=card.getByRole('button',{name:'Cerrar ficha',exact:true});
+  await expect(card).toBeVisible();
+  for (const [width,height] of [[390,700],[320,240],[1180,820],[560,375],[561,375],[820,1180]]) {
+    await page.setViewportSize({width,height});
+    await expect.poll(()=>card.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      const c=el.querySelector('.edition-lexical-close').getBoundingClientRect();
+      return r.left>=-1&&r.right<=innerWidth+1&&c.top>=-1&&c.bottom<=innerHeight+1;
+    })).toBe(true);
+    await expect.poll(()=>card.evaluate(el=>el.classList.contains('edition-lexical-sheet'))).toBe(width<=560);
+    await close.click({trial:true});
+  }
+  await close.press('Escape');
+  await expect(card).toBeHidden();
+  await expect(frame.getByRole('heading',{name:'Ficha de comprobación',exact:true})).toBeVisible();
+  await frame.locator('.modal .mh .xbtn').press('Escape');
+  await expect(frame.getByRole('heading',{name:'Ficha de comprobación',exact:true})).toBeHidden();
+  await doc.evaluate(()=>window.disposeTestReader?.());
 });
