@@ -11,6 +11,7 @@ on:
       - 'scripts/scrinium-lexico/pau-verb-priority.mjs'
       - 'tests/scrinium-lexico/pau-verb-priority.test.mjs'
       - 'docs/auditoria-verbos/reviewed-paradigms.json'
+      - 'tests/scrinium-lexico/verbal-paradigm.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +29,7 @@ jobs:
         run: |
           python3 tests/scrinium-lexico/test_crosscheck_verbs.py
           python3 tests/scrinium-lexico/test_crosscheck_lewis_short.py
-          node --test tests/scrinium-lexico/pau-verb-priority.test.mjs
+          node --test tests/scrinium-lexico/pau-verb-priority.test.mjs tests/scrinium-lexico/verbal-paradigm.test.mjs
       - name: Fuentes fijadas y verificacion de blobs
         shell: bash
         run: |

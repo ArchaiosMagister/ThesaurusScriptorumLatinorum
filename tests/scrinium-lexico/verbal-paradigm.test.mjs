@@ -41,3 +41,11 @@ test('reviewed records are identity-bound and the formatter never mutates the in
  assert.equal(render(resolve('audeo')).runs.filter(r=>r.italic).map(r=>r.text).join('|'),'audeo|ausus sum');
  for(const mode of ['ninguna','modelo','largas','todas'])assert.ok(formatVerbalParadigm(resolve('praesum'),w=>X.qty(w,mode)));
 });
+
+test('PAU priority manual review respects Gaffiot ordering, homographs and corrections',()=>{
+ const expected={"peto":"peto, petivi, petitum (3ª)","dico2":"dico, dixi, dictum (3ª)","redeo":"redeo, redii, reditum (irr.)","uinco":"vinco, vici, victum (3ª)","sustineo":"sustineo, sustinui, sustentum (2ª)","infero":"infero, intuli, illatum (irr.)","occido":"occido, occidi, occisum (3ª)","occido2":"occido, occidi, occasum (3ª)","paro":"paro, paravi, paratum (1ª)","transeo":"transeo, transii, transitum (irr.)","dimico":"dimico, dimicavi, dimicatum (1ª)","oppugno":"oppugno, oppugnavi, oppugnatum (1ª)","pereo":"pereo, perii, peritum (irr.)","appello2":"appello, appellavi, appellatum (1ª)","educo2":"educo, eduxi, eductum (3ª)","trado":"trado, tradidi, traditum (3ª)","inuito":"invito, invitavi, invitatum (1ª)","nanciscor":"nanciscor, nactus sum (3ª)","confero":"confero, contuli, collatum (irr.)","reperio":"reperio, repperi, repertum (4ª)","uerto":"verto, verti, versum (3ª)","prosum":"prosum, profui – (irr.)","adeo":"adeo, adii, aditum (irr.)","exeo":"exeo, exii, exitum (irr.)","quaero":"quaero, quaesivi, quaesitum (3ª)","tango":"tango, tetigi, tactum (3ª)","comparo":"comparo, comparavi, comparatum (1ª)","defero":"defero, detuli, delatum (irr.)","moror":"moror, moratus sum (1ª)","munio":"munio, munivi, munitum (4ª)","regno":"regno, regnavi, regnatum (1ª)","traduco":"traduco, traduxi, traductum (3ª)","sitio":"sitio, sitivi, sititum (4ª)"};
+ for(const [key,head] of Object.entries(expected))assert.equal(render(resolve(key)).text,head,key);
+ for(const key of ["resto","calleo","congruo","niteo","puteo","fugio","posco","incolo"]){assert.equal(resolve(key).parts.supine.state,'unknown',key);assert.equal(render(resolve(key)),null,key);}
+ assert.notEqual(resolve('occido').gaffiotId,resolve('occido2').gaffiotId);
+ assert.equal(resolve('sitio').parts.supine.evidence,'gaffiot-manual-correction');
+});

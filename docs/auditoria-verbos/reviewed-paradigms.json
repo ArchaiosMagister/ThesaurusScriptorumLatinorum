@@ -1394,6 +1394,1106 @@
           "evidence": "not-established"
         }
       }
+    },
+    "peto": {
+      "key": "peto",
+      "model": "lego",
+      "sourceLine": 16623,
+      "uid": 16623,
+      "gaffiotId": 49778,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pĕtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pĕtīvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "pĕtītŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot prioriza petivi; petii es variante expresa."
+    },
+    "dico2": {
+      "key": "dico2",
+      "model": "dico",
+      "sourceLine": 6620,
+      "uid": 6620,
+      "gaffiotId": 20682,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dīcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dīxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dīctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad dīco (decir), no dĭco (consagrar), por cantidad, modelo y glosa."
+    },
+    "redeo": {
+      "key": "redeo",
+      "model": "eo",
+      "sourceLine": 18865,
+      "uid": 18865,
+      "gaffiotId": 56115,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕdĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rĕdĭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĕdĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot presenta redii primero y redivi como variante rara."
+    },
+    "uinco": {
+      "key": "uinco",
+      "model": "lego",
+      "sourceLine": 23740,
+      "uid": 23740,
+      "gaffiotId": 71175,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "vīncō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "vīcī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "vīctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Supino y perfecto explícitos; el infinitivo aparece en un segundo grupo des."
+    },
+    "sustineo": {
+      "key": "sustineo",
+      "model": "moneo",
+      "sourceLine": 21636,
+      "uid": 21636,
+      "gaffiotId": 64998,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sūstĭnĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sūstĭnŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sūstēntŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "La abreviatura tentum se expande a sustentum, con tema de perfecto distinto."
+    },
+    "infero": {
+      "key": "infero",
+      "model": "fero",
+      "sourceLine": 10962,
+      "uid": 10962,
+      "gaffiotId": 33673,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īnfĕrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īntŭlī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īllātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot elige illatum frente a la variante inlatum del motor."
+    },
+    "occido": {
+      "key": "occido",
+      "model": "lego",
+      "sourceLine": 15029,
+      "uid": 15029,
+      "gaffiotId": 45009,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōccīdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōccīdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōccīsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad de caedo: cantidad larga de i y glosa matar; no la entrada de cado ni el registro occido3."
+    },
+    "occido2": {
+      "key": "occido2",
+      "model": "lego",
+      "sourceLine": 15028,
+      "uid": 15028,
+      "gaffiotId": 45008,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōccĭdō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōccĭdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōccāsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Identidad de cado: cantidad breve de i y glosa caer; no la entrada de caedo."
+    },
+    "paro": {
+      "key": "paro",
+      "model": "amo",
+      "sourceLine": 15793,
+      "uid": 15793,
+      "gaffiotId": 47413,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "părō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "părāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "părātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Primera entrada Gaffiot preparar/procurar; paro2 igualar queda diferenciado."
+    },
+    "transeo": {
+      "key": "transeo",
+      "model": "eo",
+      "sourceLine": 22500,
+      "uid": 22500,
+      "gaffiotId": 67781,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "trānsĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "trānsĭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "trānsĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Perfecto transii preferente; transivi raro."
+    },
+    "dimico": {
+      "key": "dimico",
+      "model": "amo",
+      "sourceLine": 6719,
+      "uid": 6719,
+      "gaffiotId": 20978,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dīmĭcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dīmĭcāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dīmĭcātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot presenta dimicavi antes de la variante dimicui documentada en Ovidio."
+    },
+    "oppugno": {
+      "key": "oppugno",
+      "model": "amo",
+      "sourceLine": 15330,
+      "uid": 15330,
+      "gaffiotId": 45915,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ōppūgnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ōppūgnāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ōppūgnātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Primera entrada, asaltar/sitiar, frente a la segunda entrada golpear con el puño."
+    },
+    "pereo": {
+      "key": "pereo",
+      "model": "eo",
+      "sourceLine": 16233,
+      "uid": 16233,
+      "gaffiotId": 48662,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pĕrĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pĕrĭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "pĕrĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot presenta perii primero, perivi raro."
+    },
+    "appello2": {
+      "key": "appello2",
+      "model": "amo",
+      "sourceLine": 1660,
+      "uid": 1660,
+      "gaffiotId": 5105,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "āppēllō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "āppēllāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "āppēllātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Primera entrada, llamar, no el homógrafo de pello, con modelo de tercera."
+    },
+    "educo2": {
+      "key": "educo2",
+      "model": "dico",
+      "sourceLine": 7290,
+      "uid": 7290,
+      "gaffiotId": 22765,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēdūcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēdūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēdūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cantidad larga de u y glosa hacer salir; no educare."
+    },
+    "trado": {
+      "key": "trado",
+      "model": "lego",
+      "sourceLine": 22457,
+      "uid": 22457,
+      "gaffiotId": 67656,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "trādō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "trādĭdī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "trādĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Cabecera gramatical marcada lat en lugar de des, con variante gráfica transdo."
+    },
+    "inuito": {
+      "key": "inuito",
+      "model": "amo",
+      "sourceLine": 11629,
+      "uid": 11629,
+      "gaffiotId": 35469,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īnvītō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īnvītāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "īnvītātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Segunda entrada verbal, frente al adverbio invito."
+    },
+    "nanciscor": {
+      "key": "nanciscor",
+      "model": "sequor",
+      "sourceLine": 14245,
+      "uid": 14245,
+      "gaffiotId": 42831,
+      "conjugation": "3ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "nāncīscŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "nāctŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Gaffiot prefiere nactus sum; el motor admite también nanctus sum."
+    },
+    "confero": {
+      "key": "confero",
+      "model": "fero",
+      "sourceLine": 4900,
+      "uid": 4900,
+      "gaffiotId": 15291,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōnfĕrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōntŭlī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōllātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot presenta collatum primero y conlatum como alternativa."
+    },
+    "reperio": {
+      "key": "reperio",
+      "model": "audio",
+      "sourceLine": 19055,
+      "uid": 19055,
+      "gaffiotId": 56706,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rĕpĕrĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rēppĕrī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rĕpērtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot presenta repperi primero y reperi como alternativa."
+    },
+    "uerto": {
+      "key": "uerto",
+      "model": "lego",
+      "sourceLine": 23549,
+      "uid": 23549,
+      "gaffiotId": 70688,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "vērtō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "vērtī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "vērsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Primera variante gráfica verto; Gaffiot documenta también vorto."
+    },
+    "prosum": {
+      "key": "prosum",
+      "model": "prosum",
+      "sourceLine": 18108,
+      "uid": 18108,
+      "gaffiotId": 54024,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "prōsŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "prōfŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "absent",
+          "evidence": "sum-compound-paradigm+gaffiot+collatinus"
+        }
+      },
+      "reviewNote": "Compuesto de sum, sin supino; Gaffiot explicita profui, prodesse, y el motor no genera supino. No confundir con el adverbio prosum."
+    },
+    "adeo": {
+      "key": "adeo",
+      "model": "eo",
+      "sourceLine": 344,
+      "uid": 344,
+      "gaffiotId": 1127,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ădĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ădĭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ădĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Segunda entrada verbal frente al adverbio adeo."
+    },
+    "exeo": {
+      "key": "exeo",
+      "model": "eo",
+      "sourceLine": 8002,
+      "uid": 8002,
+      "gaffiotId": 25228,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "ēxĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "ēxĭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "ēxĭtŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot prefiere exii, exivi raro."
+    },
+    "quaero": {
+      "key": "quaero",
+      "model": "lego",
+      "sourceLine": 18456,
+      "uid": 18456,
+      "gaffiotId": 55077,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "quāerō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "quāesīvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "quāesītŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot presenta quaesivi primero y quaesii como alternativa."
+    },
+    "tango": {
+      "key": "tango",
+      "model": "lego",
+      "sourceLine": 21771,
+      "uid": 21771,
+      "gaffiotId": 65510,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "tāngō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "tĕtĭgī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "tāctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Perfecto y supino expresos."
+    },
+    "comparo": {
+      "key": "comparo",
+      "model": "amo",
+      "sourceLine": 4667,
+      "uid": 4667,
+      "gaffiotId": 14552,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōmpărō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōmpărāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "cōmpărātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Collatinus agrupa sentidos de comparar y procurar; las entradas Gaffiot 14551 y 14552 tienen el mismo paradigma.",
+      "gaffiotIds": [
+        14551,
+        14552
+      ]
+    },
+    "defero": {
+      "key": "defero",
+      "model": "fero",
+      "sourceLine": 6147,
+      "uid": 6147,
+      "gaffiotId": 19029,
+      "conjugation": "irr.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "dēfĕrō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "dētŭlī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "dēlātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Perfecto y supino expresos."
+    },
+    "moror": {
+      "key": "moror",
+      "model": "imitor",
+      "sourceLine": 13970,
+      "uid": 13970,
+      "gaffiotId": 42046,
+      "conjugation": "1ª",
+      "kind": "periphrastic",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "mŏrŏr",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "mŏrātŭs sum",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "not-applicable",
+          "evidence": "periphrastic-layout"
+        }
+      },
+      "reviewNote": "Cantidad breve de o y glosa detenerse; no mōror ser necio."
+    },
+    "munio": {
+      "key": "munio",
+      "model": "audio",
+      "sourceLine": 14099,
+      "uid": 14099,
+      "gaffiotId": 42392,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "mūnĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "mūnīvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "mūnītŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Primera entrada verbal; Gaffiot documenta munivi y munii, además de variante gráfica arcaica."
+    },
+    "regno": {
+      "key": "regno",
+      "model": "amo",
+      "sourceLine": 18948,
+      "uid": 18948,
+      "gaffiotId": 56370,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rēgnō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rēgnāvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "rēgnātŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Tres componentes de la cabecera explícitos."
+    },
+    "traduco": {
+      "key": "traduco",
+      "model": "dico",
+      "sourceLine": 22458,
+      "uid": 22458,
+      "gaffiotId": 67657,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "trādūcō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "trādūxī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "trādūctŭm",
+          "evidence": "collatinus+gaffiot-manual"
+        }
+      },
+      "reviewNote": "Gaffiot presenta traduco y variante transduco; confirma perfecto y supino."
+    },
+    "sitio": {
+      "key": "sitio",
+      "model": "audio",
+      "sourceLine": 20615,
+      "uid": 20615,
+      "gaffiotId": 61562,
+      "conjugation": "4ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "sĭtĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "sĭtīvī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "verified",
+          "form": "sĭtītŭm",
+          "evidence": "gaffiot-manual-correction"
+        }
+      },
+      "reviewNote": "Gaffiot documenta sitivi/sitii y sititum. Collatinus no genera supino; PrinParLat corrobora la forma principal. Corrección solo de enunciado."
+    },
+    "resto": {
+      "key": "resto",
+      "model": "amo",
+      "sourceLine": 19161,
+      "uid": 19161,
+      "gaffiotId": 57018,
+      "conjugation": "1ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "rēstō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "rēstĭtī",
+          "evidence": "gaffiot-manual-correction"
+        },
+        "supine": {
+          "state": "unknown",
+          "evidence": "not-established"
+        }
+      },
+      "reviewNote": "Gaffiot documenta restiti. Collatinus genera por defecto restavi y restatum; el supino no queda verificado."
+    },
+    "calleo": {
+      "key": "calleo",
+      "model": "moneo",
+      "sourceLine": 3190,
+      "uid": 3190,
+      "gaffiotId": 9774,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cāllĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cāllŭī",
+          "evidence": "gaffiot-manual-correction"
+        },
+        "supine": {
+          "state": "unknown",
+          "evidence": "not-established"
+        }
+      },
+      "reviewNote": "Gaffiot confirma callui; no autoriza el perfecto por defecto calleavi ni la ausencia categórica de supino."
+    },
+    "congruo": {
+      "key": "congruo",
+      "model": "lego",
+      "sourceLine": 4979,
+      "uid": 4979,
+      "gaffiotId": 15574,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "cōngrŭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "cōngrŭī",
+          "evidence": "gaffiot-manual-correction"
+        },
+        "supine": {
+          "state": "unknown",
+          "evidence": "not-established"
+        }
+      },
+      "reviewNote": "Gaffiot documenta congrui, frente a la forma por defecto congruavi. Supino no establecido."
+    },
+    "niteo": {
+      "key": "niteo",
+      "model": "moneo",
+      "sourceLine": 14559,
+      "uid": 14559,
+      "gaffiotId": 43693,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "nĭtĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "nĭtŭī",
+          "evidence": "gaffiot-manual-correction"
+        },
+        "supine": {
+          "state": "unknown",
+          "evidence": "not-established"
+        }
+      },
+      "reviewNote": "Gaffiot documenta nitui, no niteavi. Supino no establecido."
+    },
+    "puteo": {
+      "key": "puteo",
+      "model": "moneo",
+      "sourceLine": 18355,
+      "uid": 18355,
+      "gaffiotId": 54762,
+      "conjugation": "2ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pūtĕō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pūtŭī",
+          "evidence": "gaffiot-manual-correction"
+        },
+        "supine": {
+          "state": "unknown",
+          "evidence": "not-established"
+        }
+      },
+      "reviewNote": "Gaffiot documenta putui, no puteavi. Supino no establecido."
+    },
+    "fugio": {
+      "key": "fugio",
+      "model": "capio",
+      "sourceLine": 9032,
+      "uid": 9032,
+      "gaffiotId": 27986,
+      "conjugation": "mx.",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "fŭgĭō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "fūgī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "unknown",
+          "evidence": "not-established"
+        }
+      },
+      "reviewNote": "Gaffiot explicita fugitūrus, un participio futuro, no un supino. Se deja el supino sin establecer."
+    },
+    "posco": {
+      "key": "posco",
+      "model": "lego",
+      "sourceLine": 17283,
+      "uid": 17283,
+      "gaffiotId": 51671,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "pōscō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "pŏpōscī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "unknown",
+          "evidence": "not-established"
+        }
+      },
+      "reviewNote": "Gaffiot confirma poposci y el infinitivo. Supino no establecido."
+    },
+    "incolo": {
+      "key": "incolo",
+      "model": "lego",
+      "sourceLine": 10666,
+      "uid": 10666,
+      "gaffiotId": 32806,
+      "conjugation": "3ª",
+      "kind": "active",
+      "parts": {
+        "present": {
+          "state": "verified",
+          "form": "īncŏlō̆",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "perfect": {
+          "state": "verified",
+          "form": "īncŏlŭī",
+          "evidence": "collatinus+gaffiot-manual"
+        },
+        "supine": {
+          "state": "unknown",
+          "evidence": "not-established"
+        }
+      },
+      "reviewNote": "La segunda entrada de Gaffiot es la de tercera conjugación. No se ratifica el supino incultum del motor por el solo tema."
     }
   }
 }
