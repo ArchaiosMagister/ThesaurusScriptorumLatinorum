@@ -173,3 +173,176 @@ export function createContextualGaffiot(lookup,{resolve}={}){
     return {members:structuredClone(members),components,...(group?{group}:{}),attribution,requiresConfirmation:true};
   }};
 }
+
+
+// The published JSON keeps TeX commands from the printed dictionary.
+// Interpret only presentation markup, never run TeX or treat the source as HTML.
+// The original JSON, search keys and worker replies remain byte-for-byte unchanged.
+const gaffiotPresentation = Object.freeze({
+  lat: ['i','la'], latv: ['i','la'], latc: ['i','la'], latpf: ['i','la'],
+  latdim: ['i','la'], latp: ['i','la'], latpl: ['i','la'], freq: ['i','la'],
+  cl: ['i','la'], des: ['i','la'], desv: ['i','la'],
+  el: ['i','la'], es: ['strong','la'], etyml: ['i','la'],
+  grec: ['span','el'], etymgr: ['span',''], gen: ['span',''],
+  aut: ['span',''], autz: ['span',''], autp: ['span',''],
+  pca: ['span',''], pc: ['span',''], oeuv: ['i',''], refch: ['span',''],
+  refchp: ['span',''], comm: ['span',''],
+  ital: ['i',''], gras: ['strong',''], up: ['sup',''],
+  rub: ['strong',''], pp: ['strong',''], qq: ['strong',''], kkz: ['strong',''],
+  romain: ['span',''], S: ['span','']
+});
+
+/** Read balanced arguments, including nested commands. Unrecognized bare
+ * commands and incomplete arguments are preserved literally rather than lost.
+ * Depth is bounded for malformed or untrusted locally imported dictionaries.
+ */
+export function parseGaffiotMarkup(value) {
+  const source = String(value ?? '');
+  let cursor = 0;
+  const command = /\\([A-Za-z]+)(\*)?/y;
+  function scan(nested, depth) {
+    const tokens = [];
+    let plain = '';
+    function flush() {
+      if (plain) tokens.push({ type: 'text', value: plain });
+      plain = '';
+    }
+    while (cursor < source.length) {
+      const char = source[cursor];
+      if (nested && char === '}') {
+        cursor++;
+        flush();
+        return { tokens, closed: true };
+      }
+      if (char === '\\') {
+        const start = cursor;
+        command.lastIndex = cursor;
+        const match = command.exec(source);
+        if (!match) {
+          const escaped = source[cursor + 1];
+          if (escaped === '\\') {
+            flush();
+            tokens.push({ type: 'break' });
+            cursor += 2;
+          } else if (escaped && '{}%$#&_ '.includes(escaped)) {
+            plain += escaped === ' ' ? '\u00a0' : escaped;
+            cursor += 2;
+          } else {
+            plain += char;
+            cursor++;
+          }
+          continue;
+        }
+        const name = match[1];
+        cursor += match[0].length;
+        if (source[cursor] === '{') {
+          if (depth >= 24) {
+            plain += source.slice(start);
+            cursor = source.length;
+            break;
+          }
+          cursor++;
+          const arg = scan(true, depth + 1);
+          if (!arg.closed) {
+            plain += source.slice(start, cursor);
+            break;
+          }
+          flush();
+          tokens.push({ type: 'command', name, children: arg.tokens });
+        } else if (name === 'par' || name === 'break' || name === 'newline') {
+          flush();
+          tokens.push({ type: 'break' });
+        } else if (name === 'F') {
+          // Original editorial marker; retain the F without a TeX backslash.
+          flush();
+          tokens.push({ type: 'marker', value: 'F' });
+        } else if (name === 'S') {
+          plain += '§';
+        } else if (['endtriplecolumns','vfill','eject','begintriplecolumns','douzerm'].includes(name)) {
+          // Page layout and font-size switches have no textual content.
+        } else if (name === 'quad' || name === 'qquad') {
+          plain += '\u00a0';
+        } else {
+          plain += match[0];
+        }
+        continue;
+      }
+      if (char === '{' && nested) {
+        if (depth >= 24) {
+          plain += source.slice(cursor);
+          cursor = source.length;
+          break;
+        }
+        // Preserve literal nested groups without mistaking their close for
+        // the end of the command argument.
+        cursor++;
+        const group = scan(true, depth + 1);
+        flush();
+        tokens.push({ type: 'text', value: '{' });
+        tokens.push(...group.tokens);
+        if (group.closed) tokens.push({ type: 'text', value: '}' });
+        else break;
+        continue;
+      }
+      if (char === '|' && source[cursor + 1] === '|') {
+        flush();
+        tokens.push({ type: 'separator' });
+        cursor += 2;
+        continue;
+      }
+      plain += char === '~' ? '\u00a0' : char;
+      cursor++;
+    }
+    flush();
+    return { tokens, closed: !nested };
+  }
+  return scan(false, 0).tokens;
+}
+
+/** Render safe DOM nodes. Unknown argument-bearing macros show their content
+ * neutrally with the original command in the tooltip. No innerHTML is used. */
+export function appendGaffiotMarkup(parent, value) {
+  const doc = parent.ownerDocument;
+  function line(container) {
+    let previous = container.lastChild;
+    while (previous?.nodeType === 3 && !previous.textContent.trim()) {
+      const whitespace = previous;
+      previous = whitespace.previousSibling;
+      whitespace.remove();
+    }
+    if (previous && previous.nodeName !== 'BR') container.append(doc.createElement('br'));
+  }
+  function append(container, tokens) {
+    for (const token of tokens) {
+      if (token.type === 'text') {
+        container.append(doc.createTextNode(token.value));
+      } else if (token.type === 'break') {
+        line(container);
+      } else if (token.type === 'separator') {
+        const separator = doc.createElement('span');
+        separator.className = 'scrinium-gaffiot-separator';
+        separator.textContent = ' ‖ ';
+        container.append(separator);
+      } else if (token.type === 'marker') {
+        line(container);
+        const marker = doc.createElement('span');
+        marker.className = 'scrinium-gaffiot-marker';
+        marker.title = 'Marca editorial del original';
+        marker.textContent = token.value;
+        container.append(marker);
+      } else {
+        const known = Object.hasOwn(gaffiotPresentation, token.name);
+        const [tag, lang] = known ? gaffiotPresentation[token.name] : ['span',''];
+        if (['rub','pp','qq','kkz'].includes(token.name)) line(container);
+        const node = doc.createElement(tag);
+        node.className = known ? 'scrinium-gaffiot-' + token.name : 'scrinium-gaffiot-editorial';
+        if (lang) node.lang = lang;
+        if (!known) node.title = 'Marca editorial: \\' + token.name;
+        if (token.name === 'S') node.append(doc.createTextNode('§'));
+        append(node, token.children);
+        container.append(node);
+      }
+    }
+  }
+  append(parent, parseGaffiotMarkup(value));
+}

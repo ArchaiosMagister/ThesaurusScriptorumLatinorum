@@ -1,6 +1,6 @@
 import { makeRecognizer, tokenize, isWordGap } from './recognizer.mjs';
 import { adaptCollatinus, createReadingCardBridge, editorialProtectedRanges, mapPreviewHit } from './scrinium-bridge.mjs';
-import { attribution, downloadOriginalGaffiot } from './gaffiot.mjs';
+import { appendGaffiotMarkup, attribution, downloadOriginalGaffiot } from './gaffiot.mjs';
 import { createGaffiotWorkerClient } from './gaffiot-worker-client.mjs';
 
 let enginePromise;
@@ -53,25 +53,39 @@ function link(parent, label, url) {
 
 function renderDictionary(parent, response) {
   parent.replaceChildren();
+  const title = element('h3', 'Gaffiot', parent);
+  title.className = 'scrinium-consultation-title';
   const lists = [response.group, ...response.components].filter(Boolean);
   for (const list of lists) {
-    const heading = element('p', list.surface ?? '', parent);
+    const section = element('section', '', parent);
+    section.className = 'scrinium-gaffiot-section';
+    const heading = element('h4', list.surface ?? '', section);
+    heading.className = 'scrinium-gaffiot-surface';
     heading.lang = 'la';
     for (const { record } of list.entries) {
-      const row = element('p', '', parent);
-      const word = element('i', record.latin_raw, row);
+      const row = element('article', '', section);
+      row.className = 'scrinium-gaffiot-entry';
+      const word = element('h5', '', row);
       word.lang = 'la';
-      const meaning = element('span', ' · ' + record.french, row);
+      word.className = 'scrinium-gaffiot-headword';
+      appendGaffiotMarkup(word, record.latin || record.latin_raw);
+      const meaning = element('div', '', row);
       meaning.lang = 'fr';
+      meaning.className = 'scrinium-gaffiot-definition';
+      appendGaffiotMarkup(meaning, record.french);
     }
-    if (!list.entries.length) element('p', 'Sin entradas en Gaffiot.', parent);
-    if (list.status === 'surface-only') element('p', 'Coincidencia por grafía.', parent);
+    if (!list.entries.length) element('p', 'Sin entradas en Gaffiot.', section);
+    if (list.status === 'surface-only') {
+      const note = element('p', 'Coincidencia por grafía.', section);
+      note.className = 'scrinium-gaffiot-note';
+    }
   }
   attributionNotice(parent);
 }
 
 function attributionNotice(parent) {
   const line = element('p', '', parent);
+  line.className = 'scrinium-gaffiot-attribution';
   link(line, 'Gaffiot numérique', attribution.sourceUrl);
   line.append(' · © Gérard Gréco, 2015–2016 · ' + attribution.authors.join(', ') +
     ' · komarov-1.1 (02/05/2016) · ');
@@ -80,6 +94,7 @@ function attributionNotice(parent) {
 
 function dictionarySettings(parent, status, current, layout) {
   const controls = element('details', '', parent);
+  controls.className = 'scrinium-gaffiot-settings';
   element('summary', 'Diccionario Gaffiot local', controls);
   const installation = element('p', 'Comprobando si Gaffiot está instalado…', controls);
   installation.setAttribute('role', 'status');
@@ -187,14 +202,23 @@ export async function fillLexicalCard(card, hit, {
 }) {
   const shown = hit.latin ?? hit.paragraph.textContent ?? '';
   const active = () => card.isConnected && hit.paragraph.isConnected && current();
+  const firstBody = card.querySelector('.edition-lexical-card-body, .ex-latin-card-body');
+  if (firstBody && !card.querySelector('.scrinium-collatinus-title')) {
+    const title = element('h3', 'Collatinus');
+    title.className = 'scrinium-consultation-title scrinium-collatinus-title';
+    firstBody.before(title);
+  }
   const area = element('section', '', card);
   area.className = 'scrinium-lexical-extension';
   const actions = element('div', '', area);
+  actions.className = 'scrinium-lexical-actions';
   const status = element('p', '', area);
   status.className = 'scrinium-lexical-status';
   status.setAttribute('aria-live', 'polite');
   const results = element('div', '', area);
+  results.className = 'scrinium-gaffiot-results';
   const matches = element('div', '', area);
+  matches.className = 'scrinium-lexical-matches';
   const selected = exactMembers(shown, hit);
   const clicked = selected[0];
   const bridgeHit = clicked && { previewLatin: shown, start: clicked.start, end: clicked.end, word: clicked.word };

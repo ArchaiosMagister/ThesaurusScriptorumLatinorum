@@ -11,9 +11,10 @@ concurrency:
   group: teaching-bank-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  verify:
+  prepare:
+    name: Preparar candidata docente
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,25 +31,115 @@ jobs:
       - run: npm run build
         env:
           SCRINIUM_TEACHING_CANDIDATE: '1'
-      - run: npx playwright install --with-deps webkit chromium
-      - name: Probar la edición docente en WebKit y Chromium
+      - name: Verificar ausencia de PDFs y archivos privados
         run: |
-          for scrinium_browser in webkit chromium; do
-            export SCRINIUM_BROWSER="$scrinium_browser"
-            npx playwright test --config playwright.candidate.config.mjs --workers=2
-            npx playwright test --config playwright.teaching.config.mjs --workers=2
-          done
-        env:
-          THESAURUS_CANDIDATE: '1'
-          SCRINIUM_ACCEPTANCE_SCOPE: teaching
+          test -d dist-candidate
+          test -f dist-candidate/index.html
+          test -z "$(find dist-candidate -type f -iname '*.pdf' -print)"
+          test -z "$(find dist-candidate -type f -name 'local-audit-*' -print)"
+      - name: Sellar una unica compilacion docente
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -C dist-candidate -cf - . | gzip -1 > "$RUNNER_TEMP/scrinium-teaching-candidate.tar.gz"
+          cd "$RUNNER_TEMP"
+          sha256sum scrinium-teaching-candidate.tar.gz > scrinium-teaching-candidate.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scrinium-teaching-candidate
+          path: |
+            ${{ runner.temp }}/scrinium-teaching-candidate.tar.gz
+            ${{ runner.temp }}/scrinium-teaching-candidate.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  browser:
+    name: Docente (${{ matrix.browser }}, ${{ matrix.suite }})
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+        suite: [candidate, teaching]
+    env:
+      THESAURUS_CANDIDATE: '1'
+      SCRINIUM_ACCEPTANCE_SCOPE: teaching
+      SCRINIUM_BROWSER: ${{ matrix.browser }}
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: scrinium-teaching-candidate
+          path: ${{ runner.temp }}
+      - name: Restaurar exactamente la candidata sellada
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP" && sha256sum -c scrinium-teaching-candidate.sha256)
+          rm -rf dist-candidate
+          mkdir -p dist-candidate
+          tar -xzf "$RUNNER_TEMP/scrinium-teaching-candidate.tar.gz" -C dist-candidate
+      - name: Comprobar el arranque del navegador preinstalado
+        run: node --input-type=module -e "import { webkit, chromium } from '@playwright/test'; const browser = await ({ webkit, chromium })[process.env.SCRINIUM_BROWSER].launch(); await browser.close();"
+      - name: Probar la edicion docente
+        shell: bash
+        run: |
+          case "$SUITE" in
+            candidate|teaching) npx playwright test --config "playwright.$SUITE.config.mjs" --workers=2 ;;
+            *) exit 1 ;;
+          esac
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: teaching-browser-failures
+          name: teaching-browser-failures-${{ matrix.browser }}-${{ matrix.suite }}
           path: test-results/
           if-no-files-found: ignore
-      - name: Verificar ausencia de PDFs y archivos privados
+          retention-days: 7
+          overwrite: true
+
+  # Mantener el check historico verify y exigir el resultado de toda la matriz.
+  verify:
+    needs: [prepare, browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Exigir compilacion y las cuatro suites completas
+        env:
+          PREPARE_RESULT: ${{ needs.prepare.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
         run: |
+          test "$PREPARE_RESULT" = success
+          test "$BROWSER_RESULT" = success
+      - uses: actions/download-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: scrinium-teaching-candidate
+          path: ${{ runner.temp }}
+      - name: Recuperar la compilacion certificada para publicar
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP" && sha256sum -c scrinium-teaching-candidate.sha256)
+          mkdir -p dist-candidate
+          tar -xzf "$RUNNER_TEMP/scrinium-teaching-candidate.tar.gz" -C dist-candidate
+          test -f dist-candidate/index.html
           test -z "$(find dist-candidate -type f -iname '*.pdf' -print)"
           test -z "$(find dist-candidate -type f -name 'local-audit-*' -print)"
       - uses: actions/upload-pages-artifact@v3

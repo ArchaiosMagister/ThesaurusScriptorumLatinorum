@@ -61,6 +61,8 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   const card = frame.locator('.ex-latin-card');
   await expect(card).toHaveCount(1);
   await expect(card.locator('.ex-latin-lemma')).not.toHaveCount(0);
+  await expect(card.locator('.scrinium-collatinus-title')).toHaveText('Collatinus');
+  await expect(card).toHaveCSS('font-family', /Gentium Book Plus/);
   await expect(card.getByText('postero die', { exact: true })).toBeVisible();
   expect(started).toHaveLength(0);
   expect(await downloadRequests()).toEqual([]);
@@ -95,8 +97,9 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   expect(await downloadRequests()).toEqual([sourceUrl]);
   await expect(download).toBeEnabled();
   await expect(card.getByRole('button', { name: 'Importar JSON' })).toBeEnabled();
-  const source = [{ id: 1, latin_raw: '1 posterus', latin: 'posterus', french: 'suivant' },
-    { id: 2, latin_raw: '2 posterus', latin: 'posterus', french: 'qui vient après' }];
+  const source = [{ id: 1, latin_raw: '1 posterus', latin: '1 postĕrus,',
+    french: String.raw`\gras{suivant} \lat{posterus} \aut{Cic.} \refch{1}` },
+    { id: 2, latin_raw: '2 posterus', latin: '2 postĕrus,', french: 'qui vient après' }];
   await card.getByLabel('JSON original de Gaffiot').setInputFiles({
     name: 'dict.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(source)),
   });
@@ -109,7 +112,27 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   });
   await Promise.all([confirmation, card.getByRole('button', { name: 'Borrar diccionario local' }).click()]);
   await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
-  await expect(card.locator('[lang="fr"]')).toHaveText([' · suivant', ' · qui vient après']);
+  await expect(card.locator('.scrinium-gaffiot-definition')).toHaveText(['suivant posterus Cic. 1', 'qui vient après']);
+  await expect(card.locator('.scrinium-gaffiot-headword')).toHaveText(['1 postĕrus,', '2 postĕrus,']);
+  await expect(card.locator('.scrinium-gaffiot-definition strong')).toHaveText('suivant');
+  await expect(card.locator('.scrinium-gaffiot-definition i[lang="la"]')).toHaveText('posterus');
+  await expect(card.locator('.scrinium-gaffiot-refch')).toHaveText('1');
+  await expect(card.locator('.scrinium-gaffiot-definition').first()).toHaveCSS('font-family', /Gentium Book Plus/);
+  const oled = await card.evaluate(element => {
+    const html = element.ownerDocument.documentElement;
+    const original = html.getAttribute('data-theme');
+    try {
+      html.setAttribute('data-theme', 'oled');
+      const color = getComputedStyle(element).backgroundColor;
+      const head = getComputedStyle(element.querySelector('.ex-latin-card-head')).backgroundColor;
+      return { color, head };
+    } finally {
+      if (original === null) html.removeAttribute('data-theme');
+      else html.setAttribute('data-theme', original);
+    }
+  });
+  expect(oled.color).toBe('rgb(0, 0, 0)');
+  expect(oled.head).toBe(oled.color);
   await expect(card.getByRole('button', { name: 'Separar del vocabulario' })).toBeVisible();
   // A failed replacement must not erase the existing local dictionary.
   await download.click();
@@ -117,7 +140,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   expect(await downloadRequests()).toEqual([sourceUrl, sourceUrl]);
   await expect(download).toBeEnabled();
   await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
-  await expect(card.locator('[lang="fr"]')).toHaveText([' · suivant', ' · qui vient après']);
+  await expect(card.locator('.scrinium-gaffiot-definition')).toHaveText(['suivant posterus Cic. 1', 'qui vient après']);
   const copy = await body.evaluate(async () => {
     await M.atlRecordExam('lexical-browser-test', 'Examen léxico', M.S);
     const { captureBackup, readSyncData, validateSyncData } = await import('/ThesaurusScriptorumLatinorum/backup-store.js');
@@ -132,7 +155,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   }
   await page.context().setOffline(true);
   await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
-  await expect(card.locator('[lang="fr"]')).toHaveText([' · suivant', ' · qui vient après']);
+  await expect(card.locator('.scrinium-gaffiot-definition')).toHaveText(['suivant posterus Cic. 1', 'qui vient après']);
   await page.context().setOffline(false);
   await card.getByRole('button', { name: 'Separar del vocabulario' }).click();
   await expect.poll(() => body.evaluate(() => M.S.scriniumLexical[0].state.accepted.length)).toBe(0);
@@ -162,6 +185,8 @@ test('Cuaderno conserva la expresión confirmada al recargar la vista del pasaje
   await openContext(frame, field, 'diē', 'Reconocer expresiones y nombres');
   const lexical = frame.locator('.edition-lexical-card');
   await expect(lexical.locator('.edition-lexical-lemma')).not.toHaveCount(0);
+  await expect(lexical.locator('.scrinium-collatinus-title')).toHaveText('Collatinus');
+  await expect(lexical).toHaveCSS('font-family', /Gentium Book Plus/);
   await lexical.getByRole('button', { name: 'Confirmar en vocabulario' }).click();
   await expect(frame.locator('.edition-vocabulary')).toContainText('"al día siguiente"');
   await expect.poll(() => page.evaluate(async () => {
