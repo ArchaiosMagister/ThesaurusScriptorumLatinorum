@@ -2,7 +2,7 @@ import * as releaseConfig from './ratified-release-config.js';
 const { releaseSha256: bundledSha256 } = releaseConfig;
 import { WorkspaceRepository } from '../storage/workspace-repository.js';
 import { sha256, validateRatifiedPackage, r29ProjectionHashes, r30SealFormat, r30EditorialFormat, teachingSealFormat } from './ratified-data.js';
-import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade, assertOfficialWitnesses, verifiedR29FactoryVariants } from './ratified-bank.js';
+import { prepareLocalSeed, planLocalSeed, rollbackLocalSeed, assertRatifiedJournalCompatibility, planRatifiedUpgrade, mergeRatifiedTagJournal, assertOfficialWitnesses, verifiedR29FactoryVariants } from './ratified-bank.js';
 import { validateCorpus } from '../core/validation.js';
 import { emptyCorpus } from '../core/model.js';
 import { ratifiedJournalKey, r30JournalSchema, ratifiedJournalLimit, validateRatifiedJournal } from '../../../ratified-journal.js';
@@ -133,7 +133,8 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
     const snapshot = upgrading || scope ? await workspace.snapshot() : undefined;
     const current = snapshot ? (snapshot.corpus ?? { corpus: emptyCorpus(), revision: 0 }) : await workspace.loadCorpus();
     const knownVariants=scope ? await verifiedR29FactoryVariants(current.corpus,historical,seed) : undefined;
-    const plan = upgrading ? planRatifiedUpgrade(current.corpus, historical, seed, previous, knownSeedIds, knownVariants) :
+    const plan = upgrading ? planRatifiedUpgrade(current.corpus, historical, seed, previous, knownSeedIds, knownVariants,
+      { restoreOfficialTags: teachingBank && releaseSha256 === bundledSha256 && release?.data?.teachingBank === true }) :
       planLocalSeed(current.corpus, historical, seed, !previous?.active);
     if (scope) assertOfficialWitnesses(plan,seed,knownVariants);
     if (upgrading || (scope && (current.corpus.texts.length || historical.texts.length || snapshot.editions.length))) {
@@ -165,7 +166,7 @@ export async function installRatifiedSeed(workspace, historical, seed, reactivat
           return validateCorpus({ schemaVersion: normalized.schemaVersion, tags: normalized.tags, notebooks: [],
             texts: [{ ...text, bankProvenance }] }).texts[0];
         })],
-      tags: [...(previous?.active ? previous.tags : []), ...normalized.tags.filter(tag => addedTags.has(tag.id))] };
+      tags: mergeRatifiedTagJournal(previous?.active ? previous.tags : [], normalized.tags.filter(tag => addedTags.has(tag.id))) };
     if (schema === r30JournalSchema) validateRatifiedJournal({ key: ratifiedJournalKey, value: journal });
     try {
       await workspace.saveCorpus(normalized, current.revision, { previous, journal,

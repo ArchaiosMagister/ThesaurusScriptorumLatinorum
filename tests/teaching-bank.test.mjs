@@ -4,7 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {compileTeachingBank} from '../scripts/teaching-bank.mjs';
 import {defaultQuarterlyProgram,checkQuarterlyProgram,compileQuarterlyProgram,serializeQuarterlyProgram} from '../scripts/quarterly-program.js';
 import {evaluatePlacement,degreeConceptIds} from '../scripts/ratified-data.js';
-import {prepareLocalSeed} from '../scripts/ratified-bank.js';
+import {prepareLocalSeed,planRatifiedUpgrade,mergeRatifiedTagJournal} from '../scripts/ratified-bank.js';
+import {validateRatifiedJournal,ratifiedJournalKey} from '../app/ratified-journal.js';
 import {applyDegreeReview} from '../scripts/degree-review.mjs';
 import {assertHistoricalQuarterlySnapshot} from '../scripts/quarterly-edition.js';
 test('la fuente PAU versionada proporciona toda la gramática sin archivos externos',async()=>{
@@ -21,6 +22,20 @@ test('la fuente PAU versionada proporciona toda la gramática sin archivos exter
   const seed=prepareLocalSeed(data,bundle.exchange);
   assert.equal(seed.tags.find(t=>t.id==='gram.ratified.grado.comparativo').label,'Comparativo');
   assert.equal(seed.tags.find(t=>t.id==='gram.ratified.grado.superlativo').label,'Superlativo');
+  // Exercise the real 87 -> 89 catalogue and a projected historical journal
+  // with no local definitions, without modifying any audited source text.
+  const legacyTags=seed.tags.filter(tag=>!degreeConceptIds.some(id=>tag.id==='gram.ratified.'+id));
+  const empty={schemaVersion:seed.schemaVersion,texts:[],tags:[],notebooks:[]};
+  const previous={active:true,provenanceSchema:2,releaseSha256:'1957edaaf1ad18564b59d6063b7aed080030e057dbe4f7adef157b01ea408097',
+    seedIds:[],additions:[],tags:legacyTags,retained:0,conflicts:[],classified:[]};
+  const migrated=planRatifiedUpgrade(empty,empty,{...seed,texts:[]},previous,[],new Set(),{restoreOfficialTags:true});
+  assert.equal(legacyTags.length,87);
+  assert.deepEqual(migrated.corpus.tags,seed.tags);
+  const journal={...previous,provenanceSchema:3,teachingBank:true,factoryPauIds:[],
+    releaseSha256:'a'.repeat(64),tags:mergeRatifiedTagJournal(previous.tags,migrated.tags)};
+  assert.equal(journal.tags.length,89);
+  assert.equal(new Set(journal.tags.map(tag=>tag.id)).size,89);
+  assert.doesNotThrow(()=>validateRatifiedJournal({key:ratifiedJournalKey,value:journal}));
   for(const a of old.exchange.annotations){
     const now=data.annotations.get(a.id);
     assert.deepEqual(Object.fromEntries(Object.entries(now.featureStates).filter(([id])=>!degreeConceptIds.includes(id))),a.featureStates);
