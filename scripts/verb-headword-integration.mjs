@@ -68,8 +68,9 @@ export function examEditor(source){
 }
 export function examRender(source){
   source=patch(source,'    if (lexicalKind) return [{t:s,i:true},{t:\':\'}];',`    if (lexicalKind) return [{t:s,i:true},{t:':'}];
-    if (/\\\\s+\\\\((?:[1-4]ª|mx\\\\.|irr\\\\.)\\\\)$/u.test(s))
-      return [...globalThis.ScriniumVerbHeads.headRuns(s).map(part=>({t:part.text,i:part.italic})),{t:':'}];`,'Tipografía verbal de Examinator');
+    const parts = globalThis.ScriniumVerbHeads.headRuns(s);
+    if (parts.length > 1)
+      return [...parts.map(part=>({t:part.text,i:part.italic})),{t:':'}];`,'Tipografía verbal de Examinator');
   return source;
 }
 export function projectVocabulary(source){

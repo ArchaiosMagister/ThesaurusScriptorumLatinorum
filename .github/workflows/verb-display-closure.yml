@@ -1,0 +1,63 @@
+name: Suplemento final de citas verbales
+on:
+  push:
+    branches: ['audit/scrinium-verbos']
+    paths:
+      - '.github/workflows/verb-display-closure.yml'
+      - 'scripts/scrinium-lexico/finish_display_exceptions.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  final:
+    if: github.ref == 'refs/heads/audit/scrinium-verbos'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Casos de regresion y limites filologicos
+        run: |
+          python3 tests/scrinium-lexico/test_finalize_verb_audit.py
+          python3 tests/scrinium-lexico/test_convert_existing_verbs.py
+          python3 tests/scrinium-lexico/test_close_remaining_verbs.py
+      - name: Fuentes fijadas
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object vendor/examinator/js/datos.js)" = 377828e406db28d3defd9a578a74aaec49c5c0dc
+          test "$(git hash-object vendor/examinator/js/motor.js)" = 7985143ca8cc5480ebac752db6ab1df9aa1e85ea
+          test "$(git hash-object vendor/cuaderno/reference/examinator2/js/motor.js)" = f6931b9772bd15f2c05f4acff1136af88728ddf7
+          mkdir -p "$RUNNER_TEMP/verb-sources/prinparlat"
+          cd "$RUNNER_TEMP/verb-sources"
+          curl -fL --retry 3 -o gaffiot.json https://raw.githubusercontent.com/Gaffiot/digital-gaffiot-json/f88dc7480d44e6f3713e46770ef2c473fee77694/gaffiot.json
+          test "$(git hash-object gaffiot.json)" = 3d83c5cb082d1d3ee64c32a939857f784461d336
+          base=https://raw.githubusercontent.com/CIRCSE/PrinParLat/bf14f8315dc2a83f94036da6d74d03e21e0b4bcf
+          for name in lexemes flexemes forms; do
+            curl -fL --retry 3 -o "prinparlat/$name.csv" "$base/$name.csv"
+          done
+          test "$(git hash-object prinparlat/lexemes.csv)" = 2bac4b552285f9ca380440f3bd47d073696844b0
+          test "$(git hash-object prinparlat/flexemes.csv)" = d100e5f7be0693f47cf786f3a7621d6fdae648fd
+          test "$(git hash-object prinparlat/forms.csv)" = e75f5b9806019d54cba68eb0dc6dac0deb81014a
+          curl -fL --retry 3 -o lewis-short.xml https://raw.githubusercontent.com/PerseusDL/lexica/1c34cdf756c63cf37db61bd366d733431dbd7aa0/CTS_XML_TEI/perseus/pdllex/lat/ls/lat.ls.perseus-eng2.xml
+          test "$(git hash-object lewis-short.xml)" = 622431c21e5d4f9296156f644998c21894ea9fc9
+          curl -fL --retry 3 -o lewis-elementary.xml https://raw.githubusercontent.com/PerseusDL/lexica/1c34cdf756c63cf37db61bd366d733431dbd7aa0/CTS_XML_TEI/perseus/pdllex/lat/viaf2845558/viaf001/viaf2845558.viaf001.xml
+          test "$(git hash-object lewis-elementary.xml)" = f93a1b6171a60668b1550581ad020edb76fca975
+          curl -fL --retry 3 -o whitaker.txt https://raw.githubusercontent.com/mk270/whitakers-words/e958a5bbc17327884dacfcfe8ec5df789a30eaa4/DICTLINE.GEN
+          test "$(git hash-object whitaker.txt)" = 2f56cb9363d1439693dc925676c28fc4265b8783
+      - name: Censo final y clasificacion de todas las identidades
+        shell: bash
+        run: |
+          set -euo pipefail
+          s="$RUNNER_TEMP/verb-sources"
+          node scripts/audit-verbal-paradigms.mjs "$s/gaffiot.json" "$RUNNER_TEMP/final-verb-source" > "$RUNNER_TEMP/final-verb-source.log"
+          python3 scripts/scrinium-lexico/finish_display_exceptions.py "$RUNNER_TEMP/final-verb-source/records.jsonl" "$s/gaffiot.json" "$s/prinparlat" "$s/lewis-short.xml" "$s/lewis-elementary.xml" "$s/whitaker.txt" docs/auditoria-verbos "$RUNNER_TEMP/display-closure"
+          cat "$RUNNER_TEMP/display-closure/summary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Registro final y excepciones
+        uses: actions/upload-artifact@v4
+        with:
+          name: display-closure
+          path: ${{ runner.temp }}/display-closure/
+          retention-days: 7

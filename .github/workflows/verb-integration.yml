@@ -10,6 +10,7 @@ on:
       - 'docs/auditoria-verbos/display-exceptions.json'
       - 'tests/scrinium-lexico/verb-headwords.test.mjs'
       - 'tests/verb-headwords.integration.mjs'
+      - 'tests/verb-headwords.spec.mjs'
       - '.github/workflows/verb-integration.yml'
   workflow_dispatch:
 permissions:
@@ -33,3 +34,8 @@ jobs:
           SCRINIUM_LEGACY_TEST: '1'
       - name: Pruebas sobre la compilacion real
         run: node --test tests/verb-headwords.integration.mjs
+
+      - name: WebKit real de ambos editores
+        run: |
+          npx playwright install --with-deps webkit
+          npx playwright test tests/verb-headwords.spec.mjs --project=escritorio --workers=1
