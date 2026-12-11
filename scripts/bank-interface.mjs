@@ -361,7 +361,7 @@ export function modernizeBank(source) {
             footer.append(actions);`);
   replace("                if (item) chips.append(el('span', 'grammar-chip', item.label));", `                if (item) {
                     const chip = button(item.label, () => filters.toggleTag(id), 'grammar-chip atl-bank-tag-chip');
-                    chip.dataset.group = GRAMMAR_GROUP_IDS.find(group => matchesGrammarTag(id, group, catalogue)) ?? 'custom';
+                    chip.dataset.group = GRAMMAR_GROUP_IDS.find(group => matchesBankGrammarTag(id, group, catalogue)) ?? 'custom';
                     chip.setAttribute('aria-label', 'Filtrar por etiqueta «' + item.label + '»');
                     chip.setAttribute('aria-pressed', String(filters.isActive(id)));
                     chips.append(chip);
@@ -433,7 +433,7 @@ export function modernizeBank(source) {
             if (!item) continue;
             const label = id === infinitiveId ? ['Forma de infinitivo', criteria.infTime, criteria.infVoice].filter(Boolean).join(' ') : item.label;
             const chip = button(label + ' ×', () => filters.toggleTag(id), 'grammar-chip atl-bank-tag-chip atl-facet-chip');
-            chip.dataset.group = GRAMMAR_GROUP_IDS.find(group => matchesGrammarTag(id, group, catalogue)) ?? 'custom';
+            chip.dataset.group = GRAMMAR_GROUP_IDS.find(group => matchesBankGrammarTag(id, group, catalogue)) ?? 'custom';
             chip.setAttribute('aria-label', 'Quitar filtro «' + label + '»');
             filterChips.append(chip);
         }
