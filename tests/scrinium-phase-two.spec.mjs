@@ -703,3 +703,129 @@ test('la ficha de repaso registra sus dos versiones con fecha y no se confunde c
   expect(result.syncReview).toEqual(result.reviews[0]);
   expect(result.archiveMode).toBe('repaso');
 });
+
+
+test('Historial reúne usos A/B, permite corregir su estado y conserva el latín histórico', { tag: '@banco-docente' }, async ({ page }) => {
+  await page.goto(path + '#historial');
+  const panel = page.getByRole('tabpanel', { name: 'Historial' });
+  await expect(panel.getByRole('heading', { name: 'Historial de usos' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
+  const passageA = 'Cæsar in Galliam venit.';
+  const passageB = 'Romani pontem fecerunt et flumen transierunt.';
+  const stamp = '2026-12-01T10:00:00.000Z';
+  await page.evaluate(async ({ passageA, passageB, stamp }) => {
+    const t = await import('./teacher-records.js');
+    const { recordExam, notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    t.putTeacherRecord(t.teacherKey('exam', 'history-test'), {
+      title: 'Examen de otoño', year: '2026-2027', level: 'latin-ii', evaluation: '1', status: 'held',
+      type: 'final', date: '2026-12-01', recordedAt: stamp, documentId: 'history-ab',
+      passages: [{ latin: passageA, position: 'Texto A' }, { latin: passageB, position: 'Texto B' }]
+    });
+    t.putTeacherRecord(t.teacherKey('notebook', 'history-review'), {
+      title: 'Repaso de verano', purpose: 'repaso', year: '2026-2027', level: 'latin-i', evaluation: '1',
+      status: 'delivered', recordedAt: stamp, documentId: 'history-review', passages: [{ latin: 'Puella librum legit.' }]
+    });
+    await recordExam('history-ab', 'Archivo coincidente', { texto: passageA, textoB: { texto: passageB }, documento: 'final' });
+    await recordExam('history-old', 'Archivo anterior', { texto: 'Gallia est omnis divisa.', documento: 'parcial' });
+    notifyUsageChange();
+  }, { passageA, passageB, stamp });
+  const cards = panel.locator('.history-card');
+  await expect(cards).toHaveCount(3);
+  const exam = cards.filter({ has: panel.getByRole('heading', { name: 'Examen de otoño', exact: true }) });
+  await expect(exam).toContainText('Examen final · Realizado');
+  await expect(exam.locator('details')).toHaveCount(2);
+  await exam.locator('summary').nth(1).click();
+  expect(await exam.locator('.history-exact').nth(1).textContent()).toBe(passageB);
+  await expect(exam.locator('.history-exact').nth(1)).toBeVisible();
+  const filters = panel.locator('#history-filters');
+  const search = filters.getByRole('searchbox', { name: 'Buscar título o texto latino' });
+  await search.fill('pontem');
+  await expect(cards).toHaveCount(1);
+  await expect(exam).toBeVisible();
+  await search.fill('');
+  await filters.getByLabel('Tipo de uso').selectOption('review');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Repaso de verano');
+  await filters.getByLabel('Tipo de uso').selectOption('');
+  await expect(cards).toHaveCount(3);
+
+  await exam.getByRole('button', { name: 'Editar registro' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Editar registro docente' });
+  await dialog.getByLabel('Estado').selectOption('prepared');
+  await dialog.getByLabel('Fecha de uso').fill('2026-12-11');
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(exam).toContainText('Examen final · Preparado · 2026-12-11');
+  await exam.getByRole('button', { name: 'Editar registro' }).click();
+  await dialog.getByLabel('Tipo de uso').selectOption('review');
+  await dialog.getByLabel('Estado').selectOption('delivered');
+  await dialog.getByLabel('Título del registro').fill('Repaso corregido');
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  const corrected = cards.filter({ has: panel.getByRole('heading', { name: 'Repaso corregido', exact: true }) });
+  await expect(corrected).toContainText('Ficha de repaso · Entregado');
+  await expect(cards).toHaveCount(3);
+  const saved = await page.evaluate(async () => {
+    const t = await import('./teacher-records.js');
+    const { readSyncData } = await import('./backup-store.js');
+    const { data } = await readSyncData();
+    return { exams: t.teacherRecordsOf('exam'), review: t.teacherRecordsOf('notebook').find(([,row]) => row.documentId === 'history-ab')?.[1],
+      sync: data.teacher.find(([,row]) => row.documentId === 'history-ab')?.[1],
+      archiveMode: data.usages.find(([id]) => id === 'history-ab')?.[1].snapshot.documento };
+  });
+  expect(saved.exams).toEqual([]);
+  expect(saved.review).toMatchObject({ purpose: 'repaso', editor: 'examinator', status: 'delivered', date: '2026-12-11',
+    recordedAt: stamp, passages: [{ latin: passageA, position: 'Texto A' }, { latin: passageB, position: 'Texto B' }] });
+  expect(saved.sync).toEqual(saved.review);
+  expect(saved.archiveMode).toBe('final');
+  await page.reload();
+  await expect(corrected).toContainText('Ficha de repaso · Entregado');
+  await corrected.locator('summary').nth(0).click();
+  expect(await corrected.locator('.history-exact').nth(0).textContent()).toBe(passageA);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await corrected.getByRole('button', { name: 'Quitar registro' }).click({ trial: true });
+  page.once('dialog', prompt => prompt.accept());
+  await corrected.getByRole('button', { name: 'Quitar registro' }).click();
+  await expect(corrected).toHaveCount(0);
+  const preserved = cards.filter({ has: panel.getByRole('heading', { name: 'Archivo coincidente', exact: true }) });
+  await expect(preserved).toContainText('Sin registro docente');
+  await expect(preserved.locator('details')).toHaveCount(2);
+  const legacy = cards.filter({ has: panel.getByRole('heading', { name: 'Archivo anterior', exact: true }) });
+  await legacy.getByRole('button', { name: 'Registrar uso' }).click();
+  const registration = page.getByRole('dialog', { name: 'Registrar uso' });
+  await expect(registration.getByLabel('Estado')).toHaveValue('prepared');
+  await registration.getByLabel('Nivel educativo').selectOption('latin-ii');
+  await registration.getByLabel('Evaluación').selectOption('1');
+  await registration.getByLabel('Estado').selectOption('held');
+  await registration.getByRole('button', { name: 'Guardar registro' }).click();
+  await expect(legacy).toContainText('Examen parcial · Realizado');
+  await expect(legacy.getByRole('button', { name: 'Editar registro' })).toBeVisible();
+});
+
+test('Historial impide sobrescribir un registro editado mientras el formulario estaba abierto', { tag: '@banco-docente' }, async ({ page }) => {
+  await page.goto(path + '#historial');
+  const panel = page.getByRole('tabpanel', { name: 'Historial' });
+  await page.evaluate(async () => {
+    const t = await import('./teacher-records.js');
+    const { notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    t.putTeacherRecord(t.teacherKey('exam', 'history-conflict'), { title: 'Examen inicial', year: '2026-2027', level: 'latin-ii',
+      evaluation: '1', status: 'held', type: 'partial', date: '', recordedAt: '2026-12-01T10:00:00.000Z', documentId: 'history-conflict',
+      passages: [{ latin: 'Roma ardet.' }] });
+    notifyUsageChange();
+  });
+  const card = panel.locator('.history-card');
+  await expect(card).toHaveCount(1);
+  await card.getByRole('button', { name: 'Editar registro' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Editar registro docente' });
+  await dialog.getByLabel('Título del registro').fill('Mi cambio');
+  await page.evaluate(async () => {
+    const t = await import('./teacher-records.js');
+    const key = t.teacherKey('exam', 'history-conflict');
+    t.putTeacherRecord(key, { ...t.readTeacherRecord(key), title: 'Cambio concurrente' });
+    const { notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    notifyUsageChange();
+  });
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('El registro cambió');
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(card).toContainText('Cambio concurrente');
+});

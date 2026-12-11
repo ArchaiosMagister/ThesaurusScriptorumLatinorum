@@ -84,7 +84,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const actions = node('div');
     actions.className = 'history-actions';
     actions.append(button(row.key ? 'Editar registro' : 'Registrar uso', () => openEdit(row)));
-    if (row.key) actions.append(button('Quitar marca', event => void remove(row, event.currentTarget)));
+    if (row.key) actions.append(button('Quitar registro', event => void remove(row, event.currentTarget)));
     article.append(actions);
     return article;
   }
@@ -241,12 +241,13 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   async function remove(row, control) {
     if (busy || !row.key) return;
     if (!window.confirm('¿Quitar la marca docente de este registro y sus ' + row.passages.length +
-      ' pasajes? No se modificará el banco ni se borrará ningún archivo de Examinator.')) return;
+      ' pasajes? No se modificará el banco ni se borrará ningún archivo de Examinator.' +
+      (row.archive ? ' El archivo seguirá constando como evidencia documental.' : ''))) return;
     busy = true; control.disabled = true;
     try {
       await withWorkspaceLock(() => { assertTeacherRecord(row.key, row.record); localStorage.removeItem(row.key); });
       notifyUsageChange();
-      setStatus('Marca docente eliminada.');
+      setStatus('Registro docente eliminado.');
     } catch (issue) { setStatus(issue.message); }
     finally { busy = false; control.disabled = false; await refresh(); }
   }

@@ -60,7 +60,8 @@ export function historyRecord(row, fields, recordedAt = new Date().toISOString()
   if (!historyKinds.some(([mode]) => mode === fields.mode)) throw Error('Tipo de uso inválido.');
   const title = fields.title.trim();
   if (!title) throw Error('Indica un título para el registro.');
-  const base = { title, year: yearKey(fields.year), level: fields.level, evaluation: fields.evaluation,
+  const { type: oldType, purpose: oldPurpose, editor: oldEditor, ...original } = row.record ?? {};
+  const base = { ...original, title, year: yearKey(fields.year), level: fields.level, evaluation: fields.evaluation,
     documentId: row.documentId, recordedAt: row.record?.recordedAt ?? recordedAt,
     passages: structuredClone(row.passages), status: fields.status, date: fields.date };
   if (fields.mode === 'review') {
