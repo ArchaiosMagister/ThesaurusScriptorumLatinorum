@@ -19,11 +19,11 @@ function frames(page) {
   };
 }
 
-async function seed(page) {
+async function seed(page, fixtureScope = '') {
   await page.goto(path);
   const { notebook, bank, exam } = frames(page);
   await bank.getByRole('searchbox').waitFor();
-  await notebook.locator('html').evaluate(async (_, { id, latin, partial, other }) => {
+  await notebook.locator('html').evaluate(async (_, { id, latin, partial, other, fixtureScope }) => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     const { upsertText } = await import('../core/editor-operations.js');
     const { attachGrammarTags } = await import('../core/grammar-tags.js');
@@ -34,7 +34,7 @@ async function seed(page) {
       [id, 'Pasaje PAU', latin, true], ['fixture.variant', 'Pasaje paralelo', partial], ['fixture.other', 'Lectura breve', other]
     ]) {
       corpus = upsertText(corpus, {
-        title, latin: passage, author: 'Auctor', work: 'Historiae', reference: title,
+        title, latin: passage, author: 'Auctor', work: 'Historiae', reference: fixtureScope ? fixtureScope + ' ' + title : title,
         ...(official && { selectividad: { year: 2026, community: 'Aragón', session: 'Ordinaria', model: 'Examen oficial' } })
       }, sourceId, '2026-10-01T10:00:00.000Z');
       if (official) corpus = attachGrammarTags(corpus, sourceId, ['gram.ablativo.absoluto']);
@@ -45,7 +45,7 @@ async function seed(page) {
       textFingerprint: fingerprintForMark(latin, 0, exact.length), tagIds: ['gram.ablativo.absoluto']
     }];
     await repo.save(corpus, revision);
-  }, { id, latin, partial, other });
+  }, { id, latin, partial, other, fixtureScope });
   await page.reload();
   await card(bank, 'Pasaje PAU').waitFor();
   return { notebook, bank, exam };
@@ -731,7 +731,7 @@ test('Historial reúne usos A/B, permite corregir su estado y conserva el latín
   }, { passageA, passageB, stamp });
   const cards = panel.locator('.history-card');
   await expect(cards).toHaveCount(3);
-  const exam = cards.filter({ has: panel.getByRole('heading', { name: 'Examen de otoño', exact: true }) });
+  const exam = cards.filter({ has: page.getByRole('heading', { name: 'Examen de otoño', exact: true }) });
   await expect(exam).toContainText('Examen final · Realizado');
   await expect(exam.locator('details')).toHaveCount(2);
   await exam.locator('summary').nth(1).click();
@@ -760,7 +760,7 @@ test('Historial reúne usos A/B, permite corregir su estado y conserva el latín
   await dialog.getByLabel('Estado').selectOption('delivered');
   await dialog.getByLabel('Título del registro').fill('Repaso corregido');
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
-  const corrected = cards.filter({ has: panel.getByRole('heading', { name: 'Repaso corregido', exact: true }) });
+  const corrected = cards.filter({ has: page.getByRole('heading', { name: 'Repaso corregido', exact: true }) });
   await expect(corrected).toContainText('Ficha de repaso · Entregado');
   await expect(cards).toHaveCount(3);
   const saved = await page.evaluate(async () => {
@@ -786,10 +786,10 @@ test('Historial reúne usos A/B, permite corregir su estado y conserva el latín
   page.once('dialog', prompt => prompt.accept());
   await corrected.getByRole('button', { name: 'Quitar registro' }).click();
   await expect(corrected).toHaveCount(0);
-  const preserved = cards.filter({ has: panel.getByRole('heading', { name: 'Archivo coincidente', exact: true }) });
+  const preserved = cards.filter({ has: page.getByRole('heading', { name: 'Archivo coincidente', exact: true }) });
   await expect(preserved).toContainText('Sin registro docente');
   await expect(preserved.locator('details')).toHaveCount(2);
-  const legacy = cards.filter({ has: panel.getByRole('heading', { name: 'Archivo anterior', exact: true }) });
+  const legacy = cards.filter({ has: page.getByRole('heading', { name: 'Archivo anterior', exact: true }) });
   await legacy.getByRole('button', { name: 'Registrar uso' }).click();
   const registration = page.getByRole('dialog', { name: 'Registrar uso' });
   await expect(registration.getByLabel('Estado')).toHaveValue('prepared');
@@ -832,11 +832,17 @@ test('Historial impide sobrescribir un registro editado mientras el formulario e
 
 
 test('el filtro compartido de Examinator oculta las etiquetas no coincidentes y mantiene la selección', { tag: '@banco-docente' }, async ({ page }) => {
-  const { exam } = await seed(page);
+  // The teaching build also contains the ratified PAU corpus. Scope this
+  // fixture independently, leaving the full-corpus regression in teaching-editorial.
+  const fixtureScope = 'scrinium-regression-grammar-fixture';
+  const { exam } = await seed(page, fixtureScope);
   await page.getByRole('tab', { name: 'Examinator' }).click();
   await expect(exam.locator('html')).toHaveAttribute('data-atl-exam-ready', 'true');
   await exam.getByRole('button', { name: 'Banco de textos…' }).click();
   const picker = exam.locator('.atl-exam-bank-picker');
+  await picker.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(fixtureScope);
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(3);
+  expect((await picker.locator('.atl-exam-bank-result').evaluateAll(rows => rows.map(row => row.dataset.sourceId))).sort()).toEqual([id, 'fixture.variant', 'fixture.other'].sort());
   await picker.locator('.atl-exam-bank-grammar > summary').click();
   const search = picker.getByRole('searchbox', { name: 'Buscar etiquetas gramaticales' });
   await search.fill('ABLÁTIVO absoluto');
@@ -848,6 +854,7 @@ test('el filtro compartido de Examinator oculta las etiquetas no coincidentes y 
   await label.check();
   await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(1);
   await expect(picker.locator('.atl-exam-bank-result')).toContainText('Pasaje PAU');
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveAttribute('data-source-id', id);
   await search.fill('etiqueta que no existe zzzzz');
   await expect(picker.getByText('No hay etiquetas con esa búsqueda.', { exact: true })).toBeVisible();
   await expect(label).toBeHidden();
