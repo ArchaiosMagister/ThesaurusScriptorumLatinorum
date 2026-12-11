@@ -317,7 +317,7 @@ window.atlUseBankText = async (destination, text, options) => {
 };
 
 window.atlOpenRelated = async (related, placementId) => {
-  const isExam = related.type === 'examen';
+  const isExam = related.type === 'examen' || related.editor === 'examinator';
   const runtime = await openRuntime(isExam ? 'examinator' : 'cuadernos', child => child.atlOpenRelated &&
     (isExam ? child.M?.S : child.document.getElementById('editor')?.dataset.atlReady));
   try {

@@ -39,14 +39,15 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
   const evaluation = choiceField('Evaluación', evaluations, record.evaluation);
   const type = choiceField('Tipo de examen', examTypes, record.type ?? 'partial', '');
   const status = choiceField('Estado', exam ? examStatuses : notebookStatuses.slice(1), record.status, '');
-  const date = inputField('Fecha del examen (opcional)', record.date, 'date');
+  const review = !exam && record.purpose === 'repaso';
+  const date = inputField(exam ? 'Fecha del examen (opcional)' : 'Fecha del repaso (opcional)', record.date, 'date');
   const error = document.createElement('p');
   error.setAttribute('role', 'alert');
   form.append(title.label, year.label, level.label, evaluation.label, status.label);
   if (exam) {
     status.input.disabled = true;
     form.append(type.label, date.label);
-  }
+  } else if (review) form.append(date.label);
   if (warning) form.append(warning);
   form.append(error);
   const actions = [{ label: 'Cancelar' }];
@@ -66,7 +67,7 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
       assertTeacherRecord(key, original);
       if (!title.input.value.trim()) throw Error('Indica un título para el registro.');
       putTeacherRecord(key, { ...record, ...scope, title: title.input.value.trim(), status: status.input.value,
-        ...(exam && { type: type.input.value, date: date.input.value }) });
+        ...(exam && { type: type.input.value }), ...((exam || review) && { date: date.input.value }) });
       if (exam) {
         try { localStorage.setItem(lastExamKey, JSON.stringify({ ...scope, type: type.input.value })); }
         catch { /* The academic record has already been saved. */ }

@@ -130,6 +130,7 @@ export function optionEditor(source) {
             <button type="button" class="\${editingB ? 'on' : ''}" aria-pressed="\${editingB}" data-act="editB">Texto B</button>
           </span><button type="button" class="tbtn" data-act="removeB">Quitar texto B</button>\`
             : '<button type="button" class="tbtn" data-act="addB">Añadir texto B</button>'}
+          <button type="button" class="tbtn" data-act="atlMarkUsage">\${S.textoB ? 'Marcar ambos textos como hechos…' : 'Marcar texto como hecho…'}</button>
         </div>`);
   fix('        <h3>Vocabulario</h3>', `        <h3>Vocabulario\${S.textoB ? (editingB ? ' B' : ' A') : ''}</h3>`);
   fix("      inp.value = S[inp.dataset.k] || '';", "      const state = ['tipo', 'asig'].includes(inp.dataset.k) ? S : passage;\n      inp.value = state[inp.dataset.k] || '';");
@@ -174,6 +175,7 @@ export function optionEditor(source) {
     if (d.bank) {
       S.titulo = d.bank.title;`);
   fix('    const act = b.dataset.act;', `    const act = b.dataset.act;
+    if (act === 'atlMarkUsage') { M.atlMarkUsage?.(); return; }
     if (['addB', 'editA', 'editB', 'removeB'].includes(act)) {
       if (M.atlRequireReviewed?.() === false) return;
       if (act === 'addB') M.S.textoB = newOptionB();

@@ -2,6 +2,7 @@ import { authorityOfText, bibliographyLabel, bibliographySearch, exportBibliogra
 import * as latinContext from './js/atl-exam-context.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
 import { foldLatin } from '../cuaderno-integrado/core/library.js';
+import { normalizedLatinKey } from '../cuaderno-integrado/core/text-duplicates.js';
 import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-repository.js';
 import { combineNotebookCorpora } from '../cuaderno-integrado/storage/workspace-backup.js';
 import { validateCorpus } from '../cuaderno-integrado/core/validation.js';
@@ -16,7 +17,7 @@ import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-nat
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
 import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExam, savedExam, usageList } from '../shared/text-usage.js';
 
-import { academicYear, examPassages, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
+import { academicYear, examPassages, levelKey, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
@@ -45,37 +46,65 @@ function examScope(current) {
   return (records.find(([, row]) => row.status === 'prepared') ?? records[0])?.[1];
 }
 
-function registerExam() {
+function registerExam(direct = false) {
   const current = exam.S;
   if (!current || !exam.atlRequireReviewed()) return;
+  if (!current.texto?.trim() || (current.textoB && !current.textoB.texto?.trim())) {
+    exam.toast(current.textoB ? 'Completa los textos A y B antes de registrar su uso.' : 'Añade un texto antes de registrar su uso.');
+    return;
+  }
   const passages = examPassages(current);
-  if (!passages.length) { exam.toast('Añade un texto al examen antes de registrar su uso.'); return; }
-  const documentId = current.atlArchiveId ?? crypto.randomUUID();
-  const preparation = examRecords(current.atlArchiveId).find(([, row]) => row.status === 'prepared');
+  const review = current.documento === 'repaso';
+  const originalId = current.atlArchiveId;
+  const documentId = originalId ?? crypto.randomUUID();
+  const preparation = !review && examRecords(originalId).find(([, row]) => row.status === 'prepared');
   const preparedKey = preparation?.[0] ?? teacherKey('exam');
   const previous = preparation?.[1];
   const options = lastExamOptions();
-  const defaults = { ...options, year: academicYear(), ...(previous && { year: previous.year, level: previous.level,
-    evaluation: previous.evaluation, type: previous.type }) };
+  const defaults = { ...options, year: academicYear(), level: levelKey(current.asig) || options.level || '',
+    evaluation: review ? options.evaluation || '' : String(current.trimestre || options.evaluation || ''),
+    type: current.documento === 'final' ? 'final' : 'partial',
+    ...(previous && { year: previous.year, level: previous.level, evaluation: previous.evaluation }) };
   const version = passageState(current);
-  const title = current.titulo || 'Examen sin título';
+  const mode = current.documento;
+  const title = current.titulo || (review ? 'Ficha de repaso sin título' : 'Examen sin título');
   const record = { ...defaults, title, documentId, passages, date: '', recordedAt: new Date().toISOString() };
+  const canSave = () => {
+    if (exam.S !== current || current.atlArchiveId !== originalId || current.documento !== mode ||
+        passageState(current) !== version || !exam.atlRequireReviewed())
+      throw Error('El documento cambió. Vuelve a abrir el registro académico.');
+  };
+  const onSaved = () => {
+    current.atlArchiveId = documentId;
+    notifyUsageChange();
+    const persisted = exam.persistNow();
+    exam.toast(persisted === false ? 'Uso registrado. No se pudo guardar el editor activo.' :
+      review ? 'Uso en repaso registrado.' : 'Registro docente guardado.');
+  };
+  const warning = document.createElement('p');
+  warning.textContent = current.textoB
+    ? 'Se registrarán juntos los textos A y B en su versión actual.'
+    : 'Se registrará el texto en su versión actual.';
+  if (review) {
+    const { type, ...reviewRecord } = record;
+    return editUsage({ modal: exam.modal, key: teacherKey('notebook'), exam: false,
+      record: { ...reviewRecord, editor: 'examinator', purpose: 'repaso', status: 'delivered', date: localDate() },
+      canSave, onSaved, warning });
+  }
+  const edit = (key, status) => editUsage({ modal: exam.modal, key,
+    record: { ...record, status, date: status === 'prepared' ? previous?.date ?? '' : localDate() },
+    canSave, onSaved, warning });
+  if (direct) return edit(teacherKey('exam'), 'held');
   const info = document.createElement('p');
   info.textContent = 'Puedes guardar la preparación o registrar cada realización de este examen.';
-  const edit = (key, status) => editUsage({ modal: exam.modal, key,
-    record: { ...record, status, date: status === 'prepared' ? previous?.date ?? '' : '' },
-    canSave: () => {
-      if (exam.S !== current || passageState(current) !== version || !exam.atlRequireReviewed())
-        throw Error('El examen cambió. Vuelve a abrir el registro académico.');
-    },
-    onSaved: () => { current.atlArchiveId = documentId; exam.persistNow(); exam.toast('Registro docente guardado.'); } });
   exam.modal('Historial académico', info, [
     { label: 'Cancelar' },
     { label: 'Guardar preparación', onclick: () => { queueMicrotask(() => edit(preparedKey, 'prepared')); } },
     { label: 'Registrar realización', primary: true, onclick: () => { queueMicrotask(() => edit(teacherKey('exam'), 'held')); } }
   ]);
 }
-document.getElementById('btnAcademicHistory')?.addEventListener('click', registerExam);
+document.getElementById('btnAcademicHistory')?.addEventListener('click', () => registerExam());
+exam.atlMarkUsage = () => registerExam(true);
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExam;
 window.atlOpenRelated = async id => {
@@ -225,6 +254,10 @@ function applyManual(field, value) {
 }
 function detachManualSource(field, current, original, value) {
   if (field.dataset.k !== 'texto' || !current.atlBankSource) return;
+  // A deliberate short excerpt still belongs to the source even when it is below
+  // the general duplicate detector's eight-word overlap threshold.
+  const excerpt = normalizedLatinKey(value), source = normalizedLatinKey(original);
+  if (excerpt && (' ' + source + ' ').includes(' ' + excerpt + ' ')) return;
   if (findTextUses([{ latin: original, document: { type: 'examen', title: current.titulo } }], { latin: value }).length) return;
   delete current.atlBankSource;
   document.querySelector('[data-act="atlBankRefresh"]')?.classList.add('hidden');
@@ -464,7 +497,15 @@ document.addEventListener('click', async event => {
         actions.append(action('Marcar usado en examen', () => register(text)),
           action('Marcar usado en repaso', () => register(text, true)),
           action('Historial', () => showHistory(text)));
-        card.append(row, badge, actions);
+        const preview = document.createElement('details');
+        preview.className = 'atl-exam-bank-preview';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Previsualizar texto completo';
+        const full = document.createElement('i');
+        full.textContent = text.latin;
+        full.style.cssText = 'display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--text-font,inherit)';
+        preview.append(summary, full);
+        card.append(row, preview, badge, actions);
         list.append(card);
       }
       if (matching.length > limit) {

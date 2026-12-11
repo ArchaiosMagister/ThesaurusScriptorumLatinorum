@@ -176,9 +176,9 @@ export function changeReservation(text, reservations) {
 export function usageIndicators(text, matches, reservations, open) {
   const documents = new Set(), realizations = new Set(), reviews = new Set();
   for (const { document: doc, possible } of matches) {
-    if (possible) continue;
+    if (possible || doc.editor === 'examinator' && doc.status === 'draft') continue;
     if (isNotebookUse({ document: doc })) {
-      (doc.purpose === 'repaso' ? reviews : documents).add(JSON.stringify([doc.type, doc.id]));
+      (doc.purpose === 'repaso' ? reviews : documents).add(JSON.stringify([doc.type, doc.purpose === 'repaso' ? doc.key ?? doc.id : doc.id]));
     } else if (doc.type === 'examen' && doc.status === 'held') realizations.add(doc.key ?? doc.id);
   }
   const favorite = profileFor(text).favorite;
