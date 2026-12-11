@@ -49,11 +49,12 @@ function examScope(current) {
 function registerExam(direct = false) {
   const current = exam.S;
   if (!current || !exam.atlRequireReviewed()) return;
-  if (!current.texto?.trim() || (current.textoB && !current.textoB.texto?.trim())) {
-    exam.toast(current.textoB ? 'Completa los textos A y B antes de registrar su uso.' : 'Añade un texto antes de registrar su uso.');
+  if (current.textoB && (!current.texto?.trim() || !current.textoB.texto?.trim())) {
+    exam.toast('Completa los textos A y B antes de registrar su uso.');
     return;
   }
   const passages = examPassages(current);
+  if (!passages.length) { exam.toast('Añade un texto antes de registrar su uso.'); return; }
   const review = current.documento === 'repaso';
   const originalId = current.atlArchiveId;
   const documentId = originalId ?? crypto.randomUUID();
