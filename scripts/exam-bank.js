@@ -383,12 +383,11 @@ document.addEventListener('click', async event => {
           report, register: () => register(text), registerReview: () => register(text, true) });
       } catch (error) { report(error.message); }
     }
-    function action(label, text, handler) {
+    function action(label, handler) {
       const control = document.createElement('button');
       control.type = 'button';
       control.className = 'tbtn';
       control.textContent = label;
-      control.setAttribute('aria-label', label + ': ' + text.title);
       control.addEventListener('click', async () => {
         control.disabled = true;
         try { await handler(); }
@@ -454,15 +453,17 @@ document.addEventListener('click', async event => {
         const card = document.createElement('div');
         card.className = 'atl-exam-bank-result';
         card.dataset.sourceId = text.id;
+        card.setAttribute('role', 'group');
+        card.setAttribute('aria-label', text.title);
         const actions = document.createElement('div');
         actions.className = 'atl-exam-bank-actions';
         const badge = document.createElement('span');
         badge.className = 'small muted atl-exam-bank-use';
         usageBadges.set(text, badge);
         paintUsage(text, badge);
-        actions.append(action('Marcar usado en examen', text, () => register(text)),
-          action('Marcar usado en repaso', text, () => register(text, true)),
-          action('Historial', text, () => showHistory(text)));
+        actions.append(action('Marcar usado en examen', () => register(text)),
+          action('Marcar usado en repaso', () => register(text, true)),
+          action('Historial', () => showHistory(text)));
         card.append(row, badge, actions);
         list.append(card);
       }

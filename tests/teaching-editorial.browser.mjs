@@ -311,14 +311,14 @@ test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin c
   const card = cards.first();
   const sourceId = await card.getAttribute('data-source-id');
   expect(inventory.inf.ids).toContain(sourceId);
-  await card.getByRole('button',{name:/^Marcar usado en examen:/}).click();
+  await card.getByRole('button',{name:'Marcar usado en examen',exact:true}).click();
   const dialog = frame.locator('.modal').last();
   await expect(dialog.getByRole('heading',{name:'Registro académico de examen',exact:true})).toBeVisible();
   await dialog.getByLabel('Nivel educativo').selectOption('latin-ii');
   await dialog.getByLabel('Evaluación',{exact:true}).selectOption('1');
   await dialog.getByRole('button',{name:'Guardar registro',exact:true}).click();
   await expect(card.locator('.atl-exam-bank-use')).toHaveText('Usado en examen');
-  await card.getByRole('button',{name:/^Marcar usado en repaso:/}).click();
+  await card.getByRole('button',{name:'Marcar usado en repaso',exact:true}).click();
   await expect(dialog.getByRole('heading',{name:'Registro académico de repaso',exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:'Guardar registro',exact:true}).click();
   await expect(card.locator('.atl-exam-bank-use')).toHaveText('Usado en examen · Usado en repaso');
