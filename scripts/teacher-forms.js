@@ -78,5 +78,5 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
       return false;
     }
   } });
-  return modal(exam ? 'Registro académico de examen' : 'Registro académico de cuaderno', form, actions);
+  return modal(exam ? 'Registro académico de examen' : record.purpose === 'repaso' ? 'Registro académico de repaso' : 'Registro académico de cuaderno', form, actions);
 }

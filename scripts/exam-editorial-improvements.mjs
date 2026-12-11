@@ -59,6 +59,16 @@ export function editorialQuestions(S, E) {
   });
 }
 
+// Only the derived syntax question is cleaned; the selected source remains exact.
+export function syntaxSentenceRuns(raw) {
+  const clean = String(raw ?? '').replace(/\s*\[\s*(?:\.{3}|…)\s*\]\s*/gu,
+    (marker, offset, input) => offset === 0 || offset + marker.length === input.length ||
+      /^[,.;:!?)]/u.test(input.slice(offset + marker.length)) ? '' : ' ').trim();
+  if (!clean) return [{ t: 'Todo el texto' }];
+  return clean.split(/(\.{3,}|…+)/u).filter(Boolean).map(t =>
+    /^(?:\.{3,}|…+)$/u.test(t) ? { t } : { t, i: true });
+}
+
 export function editorialRender(source) {
   const fix=(a,b)=>{source=patch(source,a,b,'Maquetación editorial de Examinator')};
   fix('  E.vocabList = function (S) {',String.raw`  E.syntaxText = S => {
@@ -67,6 +77,7 @@ export function editorialRender(source) {
       a.startUtf16 >= 0 && a.endUtf16 <= text.length && a.startUtf16 < a.endUtf16 &&
       text.slice(a.startUtf16,a.endUtf16) === a.exact ? a.exact : '';
   };
+  E.syntaxRuns = ${syntaxSentenceRuns.toString()};
   E.vocabHeadRuns = (head, lexicalKind) => {
     const s = String(head || '');
     if (lexicalKind) return [{t:s,i:true},{t:':'}];
@@ -84,9 +95,9 @@ export function editorialRender(source) {
   ] : E.questions.map((q) => S.documento === 'repaso' ? q.replace(/\s*\(\d+p\.\)/g, '') : q);`, `E.questionList = S => (${editorialQuestions.toString()})(S, E);`);
   fix('<i>${esc(v.head)}:</i>','${runsHtml(E.vocabHeadRuns(v.head, v.lexicalKind))}');
   fix("[{ t: v.head + ':', i: true }, { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]","[...E.vocabHeadRuns(v.head, v.lexicalKind), { t: ' ' + E.vocabGlosses(v) + (v.note ? ' (' + v.note + ')' : '') }]");
-  fix('.page ol.q > li { font-weight: bold;','.page .syntaxSentence { font-weight: normal; font-style: italic; text-align: center; margin: 3pt 0 0; white-space: pre-wrap; }\n.page ol.q > li { font-weight: bold;');
-  fix('${esc(q)}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?','${esc(q)}${k === 1 && E.syntaxText(S) ? `<p class="syntaxSentence">${esc(E.syntaxText(S))}</p>` : \'\'}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?');
-  fix('    });\n    const hue = Math.round(E.q4Space(S) * 567);','      if (k === 1 && E.syntaxText(S)) body += para([{t:E.syntaxText(S),i:true}], \'<w:spacing w:before="60" w:after="0"/><w:ind w:left="709"/><w:jc w:val="center"/>\');\n    });\n    const hue = Math.round(E.q4Space(S) * 567);');
+  fix('.page ol.q > li { font-weight: bold;','.page .syntaxSentence { font-weight: normal; font-style: normal; text-align: center; margin: 3pt 0 0; white-space: pre-wrap; }\n.page ol.q > li { font-weight: bold;');
+  fix('${esc(q)}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?','${esc(q)}${k === 1 && E.syntaxText(S) ? `<p class="syntaxSentence">${runsHtml(E.syntaxRuns(E.syntaxText(S)))}</p>` : \'\'}${(S.atlNationalPau ? k === E.questionList(S).length - 1 && q4.length : k === 3) ?');
+  fix('    });\n    const hue = Math.round(E.q4Space(S) * 567);','      if (k === 1 && E.syntaxText(S)) body += para(E.syntaxRuns(E.syntaxText(S)), \'<w:spacing w:before="60" w:after="0"/><w:ind w:left="709"/><w:jc w:val="center"/>\');\n    });\n    const hue = Math.round(E.q4Space(S) * 567);');
   return source;
 }
 

@@ -211,3 +211,46 @@ test('Examinator conserva las opciones y exporta el vocabulario en dos columnas'
   await expect(field).toHaveValue(draft.textoB.texto);
   await expect.poll(() => state(() => M.S.textoB.textAnalyzed)).toBe(draft.textoB.texto);
 });
+
+test('la pregunta sintáctica usa redonda para opción y elipsis sin cambiar el latín fuente', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true');
+  const data = await root.evaluate(async () => {
+    const latin = 'Pons [...] tempestate … interruptus erat...';
+    const S = structuredClone(M.S);
+    S.texto = latin;
+    S.textAnalyzed = latin;
+    S.atlSyntax = {startUtf16:0,endUtf16:latin.length,exact:latin};
+    S.textoB = structuredClone(S);
+    const html = document.createElement('div');
+    html.innerHTML = M.Exam.html(S);
+    const rows = [...html.querySelectorAll('.syntaxSentence')];
+    const printed = new DOMParser().parseFromString(M.Exam.printDoc(S), 'text/html');
+    const zip = await JSZip.loadAsync(await M.Exam.docx(S), {base64:true});
+    const doc = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'),'application/xml');
+    const paragraphs = [...doc.getElementsByTagName('w:p')].filter(p => /^[AB]\. Pons/.test(p.textContent));
+    return {
+      latin: S.texto,
+      visible: rows.map(row => row.textContent),
+      italics: rows.map(row => [...row.querySelectorAll('i')].map(i=>i.textContent)),
+      styles: printed.querySelector('style').textContent,
+      printed: [...printed.querySelectorAll('.syntaxSentence')].map(row=>row.textContent),
+      word: paragraphs.map(p => [...p.getElementsByTagName('w:r')].map(r=>({
+        text:r.textContent, italic:[...r.getElementsByTagName('w:i')].some(i=>i.getAttribute('w:val') !== '0')
+      })))
+    };
+  });
+  const expected = ['A. Pons tempestate … interruptus erat...', 'B. Pons tempestate … interruptus erat...'];
+  expect(data.latin).toBe('Pons [...] tempestate … interruptus erat...');
+  expect(data.visible).toEqual(expected);
+  expect(data.printed).toEqual(expected);
+  expect(data.styles).toContain('.syntaxSentence { font-weight: normal; font-style: normal;');
+  expect(data.italics).toEqual([['Pons tempestate ', ' interruptus erat'], ['Pons tempestate ', ' interruptus erat']]);
+  expect(data.word.map(p=>p.map(r=>r.text).join(''))).toEqual(expected);
+  for (const row of data.word) {
+    expect(row.filter(r=>r.italic).map(r=>r.text)).toEqual(['Pons tempestate ', ' interruptus erat']);
+    expect(row.filter(r=>!r.italic).map(r=>r.text).join('')).toMatch(/^[AB]\. …\.\.\.$/);
+  }
+});

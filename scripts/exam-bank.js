@@ -6,14 +6,17 @@ import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-rep
 import { combineNotebookCorpora } from '../cuaderno-integrado/storage/workspace-backup.js';
 import { validateCorpus } from '../cuaderno-integrado/core/validation.js';
 import { allGrammarTags } from '../cuaderno-integrado/core/grammar-tags.js';
-import { selectividadLabel } from '../cuaderno-integrado/ui/atl-bank-curriculum.js';
+import { infinitiveId, matchesInfinitive, selectividadLabel, selectividadMetadata } from '../cuaderno-integrado/ui/atl-bank-curriculum.js';
+import { createBankFilters, matchesBankGrammarTag } from '../cuaderno-integrado/ui/atl-bank-catalog.js';
+import { bankTagIds } from '../cuaderno-integrado/ui/atl-bank-review.js';
+import { registerBankExam, registerBankReview, showTeacherHistory } from '../cuaderno-integrado/ui/atl-teacher-bank.js';
 import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pau-cv-seed.js';
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, loadUsageIndex, recordExam, savedExam, usageList } from '../shared/text-usage.js';
+import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExam, savedExam, usageList } from '../shared/text-usage.js';
 
-import { academicYear, examPassages, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
+import { academicYear, examPassages, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
@@ -299,7 +302,7 @@ document.addEventListener('click', async event => {
     status.setAttribute('role', 'status');
     const list = document.createElement('div');
     list.className = 'atl-exam-bank-list';
-    panel.append(search, status, list);
+    panel.className = 'atl-exam-bank-picker';
     const picker = exam.modal('Banco de textos', panel, [{ label: 'Cerrar' }]);
     const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
     const groups = corpus.groups ?? groupPauDuplicates(corpus.texts, pauCvIdentity);
@@ -309,12 +312,108 @@ document.addEventListener('click', async event => {
         [item.title, item.latin, bibliographySearch(item), selectividadLabel(item)]).join(' '))
     })).sort((a, b) => compare(authorityOfText(a.text).author.label, authorityOfText(b.text).author.label) || compare(a.text.title, b.text.title));
     let limit = 50;
+    const catalogue = allGrammarTags(corpus);
+    const grammar = document.createElement('details');
+    grammar.className = 'atl-exam-bank-grammar';
+    const grammarTitle = document.createElement('summary');
+    grammarTitle.textContent = 'Gramática';
+    const filters = createBankFilters(entries.map(entry => entry.text), catalogue,
+      { ...searchFields, grammarOpen: {} }, resetResults, { showPending: false });
+    grammar.append(grammarTitle, filters.panel);
+    panel.append(search, filters.examLabel, grammar, status, list);
+
+    const grammarMatches = new Map();
+    function matchesCached(tag, filter) {
+      let cache = grammarMatches.get(filter);
+      if (!cache) grammarMatches.set(filter, cache = new Map());
+      if (!cache.has(tag)) cache.set(tag, matchesBankGrammarTag(tag, filter, catalogue));
+      return cache.get(tag);
+    }
+    const aliasesFor = text => groups.membersById.get(text.id) ?? [];
+    const tagsFor = text => bankTagIds(text);
+    const usageBadges = new Map();
+    let usageLookup, usageFailed = false, usageRequest = 0;
+    function paintUsage(text, badge) {
+      if (!usageLookup) {
+        badge.textContent = usageFailed ? 'Historial no disponible' : '';
+        return;
+      }
+      const uses = usageLookup(text, aliasesFor(text)).filter(isRecordedUse);
+      badge.textContent = [
+        uses.some(({document}) => document.type === 'examen') && 'Usado en examen',
+        uses.some(({document}) => document.purpose === 'repaso') && 'Usado en repaso',
+        uses.some(({document}) => document.type === 'cuaderno' && document.purpose !== 'repaso' || document.type === 'histórico') && 'Usado en cuaderno'
+      ].filter(Boolean).join(' · ');
+    }
+    async function refreshUsage() {
+      const request = ++usageRequest;
+      try {
+        const lookup = indexTextUses(await loadUsageIndex(), { variants: false });
+        if (request !== usageRequest || !panel.isConnected) return;
+        usageLookup = lookup;
+        usageFailed = false;
+      } catch {
+        if (request !== usageRequest || !panel.isConnected) return;
+        usageLookup = undefined;
+        usageFailed = true;
+      }
+      for (const [text, badge] of usageBadges) paintUsage(text, badge);
+    }
+    const report = message => exam.toast(message, 6000);
+    const modal = (...args) => panel.isConnected ? exam.modal(...args) : undefined;
+    function saved() {
+      notifyUsageChange();
+      void refreshUsage();
+    }
+    function register(text, review = false) {
+      return review ? registerBankReview(text, modal, saved, report)
+        : registerBankExam(text, aliasesFor(text), modal, saved, report);
+    }
+    async function showHistory(text) {
+      try {
+        const matches = findTextUses(await loadUsageIndex(), text, undefined, aliasesFor(text));
+        if (!panel.isConnected) return;
+        showTeacherHistory({ text, matches, modal,
+          open: (related, placement) => {
+            picker.close();
+            window.parent.atlOpenRelated(related, placement).catch(error => report(error.message));
+          },
+          updated: reopen => { saved(); if (reopen) void showHistory(text); },
+          report, register: () => register(text), registerReview: () => register(text, true) });
+      } catch (error) { report(error.message); }
+    }
+    function action(label, text, handler) {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.className = 'tbtn';
+      control.textContent = label;
+      control.setAttribute('aria-label', label + ': ' + text.title);
+      control.addEventListener('click', async () => {
+        control.disabled = true;
+        try { await handler(); }
+        catch (error) { report(error.message); }
+        finally { control.disabled = false; }
+      });
+      return control;
+    }
+    function resetResults() { limit = 50; showResults(); }
 
     function showResults() {
       const query = foldLatin(search.value.trim());
-      const matching = entries.filter(entry => entry.key.includes(query));
+      const criteria = filters.read();
+      const available = entries.filter(entry => entry.key.includes(query) &&
+        (!criteria.exam || selectividadMetadata(entry.text)));
+      const matching = available.filter(({text}) => {
+        const ids = tagsFor(text);
+        const matches = id => id === infinitiveId ? matchesInfinitive(ids, criteria.infTime, criteria.infVoice)
+          : ids.some(tag => matchesCached(tag, id));
+        return !criteria.tags.length || (criteria.mode === 'any' ? criteria.tags.some(matches) : criteria.tags.every(matches));
+      });
+      if (grammar.open) filters.refresh(available.map(entry => entry.text), tagsFor);
+      grammarTitle.textContent = criteria.tags.length ? 'Gramática (' + criteria.tags.length + ')' : 'Gramática';
       status.textContent = matching.length ? matching.length + ' textos' : 'No hay textos que coincidan.';
       list.replaceChildren();
+      usageBadges.clear();
       for (const { text } of matching.slice(0, limit)) {
         const row = document.createElement('button');
         row.className = 'hbtn atl-exam-bank-text';
@@ -351,7 +450,19 @@ document.addEventListener('click', async event => {
             row.disabled = false;
           }
         });
-        list.append(row);
+        const card = document.createElement('div');
+        card.className = 'atl-exam-bank-result';
+        const actions = document.createElement('div');
+        actions.className = 'atl-exam-bank-actions';
+        const badge = document.createElement('span');
+        badge.className = 'small muted atl-exam-bank-use';
+        usageBadges.set(text, badge);
+        paintUsage(text, badge);
+        actions.append(action('Marcar usado en examen', text, () => register(text)),
+          action('Marcar usado en repaso', text, () => register(text, true)),
+          action('Historial', text, () => showHistory(text)));
+        card.append(row, badge, actions);
+        list.append(card);
       }
       if (matching.length > limit) {
         const more = document.createElement('button');
@@ -362,8 +473,10 @@ document.addEventListener('click', async event => {
         list.append(more);
       }
     }
-    search.addEventListener('input', () => { limit = 50; showResults(); });
+    search.addEventListener('input', resetResults);
+    grammar.addEventListener('toggle', () => { if (grammar.open) showResults(); });
     showResults();
+    void refreshUsage();
   } catch (error) {
     exam.toast(error.message || String(error), 7000);
   } finally {

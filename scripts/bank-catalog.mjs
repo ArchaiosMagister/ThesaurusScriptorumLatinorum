@@ -42,7 +42,7 @@ export function createInfinitiveAssignment(setTag) {
   return group;
 }
 
-export function createBankFilters(texts, catalogue, state, onChange) {
+export function createBankFilters(texts, catalogue, state, onChange, { showPending = true } = {}) {
   const work = element('select');
   work.setAttribute('aria-label', 'Filtrar textos por obra');
   const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
@@ -318,7 +318,8 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     }
   }
   grammarActions.append(selectedCount, expand, collapse, clear);
-  toolbar.append(tagQuery, modeLabel, pendingLabel);
+  toolbar.append(tagQuery, modeLabel);
+  if (showPending) toolbar.append(pendingLabel);
   panel.append(toolbar, grammarActions, list);
   refresh();
   findTags();
