@@ -285,7 +285,8 @@ test('la separación entre el filete inferior y el latín no depende del interli
           const line = range.getClientRects()[0];
           return line.top - el.previousElementSibling.getBoundingClientRect().bottom;
         });
-        const zip = await JSZip.loadAsync(await M.Exam.docx(state), { base64: true });
+        const encoded = await M.Exam.docx(state);
+        const zip = await window.JSZip.loadAsync(encoded, { base64: true });
         const xml = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
         const paragraphs = [...xml.getElementsByTagName('w:p')].filter(el => el.textContent === text);
         values.push({ pt, distances, word: paragraphs.map(el => {
@@ -296,7 +297,8 @@ test('la separación entre el filete inferior y el latín no depende del interli
       }
       delete state.interlineadoPuntos;
       state.interlineado = 3;
-      const zip = await JSZip.loadAsync(await M.Exam.docx(state), { base64: true });
+      const encoded = await M.Exam.docx(state);
+      const zip = await window.JSZip.loadAsync(encoded, { base64: true });
       const xml = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
       return { values, legacy: [...xml.getElementsByTagName('w:p')].filter(el => el.textContent === text)
         .map(el => el.getElementsByTagName('w:spacing')[0].getAttribute('w:line')) };
