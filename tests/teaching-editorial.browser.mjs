@@ -263,3 +263,71 @@ test('el banco PAU real encuentra las etiquetas ratificadas, sus equivalencias y
   await expect.poll(resultIds).toEqual(concept('morph.inf.presente.activa').ids);
   await closeBankFilters(bank);
 });
+
+
+test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin cambiar el pasaje activo', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true', {timeout:30000});
+  const inventory = await root.evaluate(async () => {
+    const { loadRatifiedRelease } = await import('/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/ui/ratified-install.js');
+    const { data, commonOptions } = await loadRatifiedRelease();
+    const hidden = new Set(commonOptions.map(pair=>pair.aliasId));
+    const visible = [...data.annotations.values()].filter(row=>row.PAU && !hidden.has(row.id));
+    const entry = id => ({id:'gram.ratified.'+id,label:[...data.concepts.values()].find(c=>c.id===id).label,
+      ids:visible.filter(row=>row.candidateTagIds.includes(id)).map(row=>row.id)});
+    return {aa:entry('aa'),part:entry('part.concertado'),inf:entry('morph.inf.presente.activa')};
+  });
+  const initial = await root.evaluate(()=>M.editPassage().texto);
+  await frame.locator('[data-act="atlBank"]').click();
+  const picker = frame.locator('.atl-exam-bank-picker');
+  await expect(picker).toBeVisible({timeout:30000});
+  await picker.getByRole('checkbox',{name:'Solo Selectividad',exact:true}).check();
+  await picker.locator('.atl-exam-bank-grammar > summary').click();
+  const search = picker.getByRole('searchbox',{name:'Buscar etiquetas gramaticales'});
+  const status = picker.getByRole('status');
+  async function toggle(concept,checked) {
+    await search.fill(concept.label);
+    await picker.locator('input[value="'+concept.id+'"]').setChecked(checked);
+  }
+  await toggle(inventory.aa,true);
+  await expect(status).toHaveText(inventory.aa.ids.length+' textos');
+  await toggle(inventory.part,true);
+  const intersection = inventory.aa.ids.filter(id=>inventory.part.ids.includes(id));
+  await expect(status).toHaveText(intersection.length+' textos');
+  const cards = picker.locator('.atl-exam-bank-result');
+  expect((await cards.evaluateAll(rows=>rows.map(row=>row.dataset.sourceId))).every(id=>intersection.includes(id))).toBe(true);
+  await picker.getByRole('combobox',{name:'Coincidencia gramatical'}).selectOption('any');
+  await expect(status).toHaveText(new Set([...inventory.aa.ids,...inventory.part.ids]).size+' textos');
+  await picker.getByRole('button',{name:'Limpiar etiquetas',exact:true}).click();
+  await search.fill('forma de infinitivo');
+  await picker.getByRole('checkbox',{name:'Forma de infinitivo',exact:true}).check();
+  await picker.getByRole('combobox',{name:'Tiempo del infinitivo'}).selectOption('presente');
+  await picker.getByRole('combobox',{name:'Voz del infinitivo'}).selectOption('activo');
+  await expect(status).toHaveText(inventory.inf.ids.length+' textos');
+  await picker.locator('.atl-exam-bank-grammar > summary').click();
+  const card = cards.first();
+  const sourceId = await card.getAttribute('data-source-id');
+  expect(inventory.inf.ids).toContain(sourceId);
+  await card.getByRole('button',{name:/^Marcar usado en examen:/}).click();
+  const dialog = frame.locator('.modal').last();
+  await expect(dialog.getByRole('heading',{name:'Registro académico de examen',exact:true})).toBeVisible();
+  await dialog.getByLabel('Nivel educativo').selectOption('latin-ii');
+  await dialog.getByLabel('Evaluación',{exact:true}).selectOption('1');
+  await dialog.getByRole('button',{name:'Guardar registro',exact:true}).click();
+  await expect(card.locator('.atl-exam-bank-use')).toHaveText('Usado en examen');
+  await card.getByRole('button',{name:/^Marcar usado en repaso:/}).click();
+  await expect(dialog.getByRole('heading',{name:'Registro académico de repaso',exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'Guardar registro',exact:true}).click();
+  await expect(card.locator('.atl-exam-bank-use')).toHaveText('Usado en examen · Usado en repaso');
+  const stored = await root.evaluate(async (_,id)=>{
+    const { localTeacherRecords } = await import('/ThesaurusScriptorumLatinorum/teacher-records.js');
+    const records = localTeacherRecords().filter(([,row])=>row.passages?.some(p=>p.sourceId===id));
+    return {uses:records.map(([key,row])=>[key.split(':')[2],row.status,row.purpose??null]).sort(),
+      text:M.editPassage().texto};
+  },sourceId);
+  expect(stored.uses).toEqual([['exam','held',null],['notebook','delivered','repaso']]);
+  expect(stored.text).toBe(initial);
+});

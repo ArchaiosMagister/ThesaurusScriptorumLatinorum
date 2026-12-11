@@ -303,6 +303,7 @@ document.addEventListener('click', async event => {
     const list = document.createElement('div');
     list.className = 'atl-exam-bank-list';
     panel.className = 'atl-exam-bank-picker';
+    panel.append(search);
     const picker = exam.modal('Banco de textos', panel, [{ label: 'Cerrar' }]);
     const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
     const groups = corpus.groups ?? groupPauDuplicates(corpus.texts, pauCvIdentity);
@@ -320,7 +321,7 @@ document.addEventListener('click', async event => {
     const filters = createBankFilters(entries.map(entry => entry.text), catalogue,
       { ...searchFields, grammarOpen: {} }, resetResults, { showPending: false });
     grammar.append(grammarTitle, filters.panel);
-    panel.append(search, filters.examLabel, grammar, status, list);
+    panel.append(filters.examLabel, grammar, status, list);
 
     const grammarMatches = new Map();
     function matchesCached(tag, filter) {
@@ -452,6 +453,7 @@ document.addEventListener('click', async event => {
         });
         const card = document.createElement('div');
         card.className = 'atl-exam-bank-result';
+        card.dataset.sourceId = text.id;
         const actions = document.createElement('div');
         actions.className = 'atl-exam-bank-actions';
         const badge = document.createElement('span');
