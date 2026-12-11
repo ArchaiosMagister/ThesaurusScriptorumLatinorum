@@ -387,3 +387,37 @@ test('retirar archivos sin registro docente conserva los exámenes completos y e
   expect(state.conflict).toBe(true);
   expect(state.other).toEqual({ texto: 'Milites redeunt.' });
 });
+
+test('el selector real admite .examen y .json de repaso sin filtrar tipos desconocidos en iPadOS', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true');
+  const saved = await root.evaluate(() => ({
+    ...M.newExam(), examinator: 1, documento: 'repaso', tipo: 'Texto de repaso',
+    titulo: 'Ficha de repaso', texto: 'Caesar venit.', textAnalyzed: 'Caesar venit.',
+    atlArchiveId: 'regression-file-picker-review'
+  }));
+  async function importFile(name, mimeType, content) {
+    const open = frame.locator('#btnOpen');
+    if (!await open.isVisible()) await frame.getByRole('button', { name: 'Abrir menú de acciones' }).click();
+    const pending = page.waitForEvent('filechooser');
+    await open.click();
+    const chooser = await pending;
+    // The native Files sheet is not emulated by Playwright; this checks its
+    // actual input contract rather than replacing window.api.openFile.
+    expect(await chooser.element().getAttribute('accept')).toBeNull();
+    await chooser.setFiles({ name, mimeType, buffer: Buffer.from(content) });
+  }
+  await importFile('repaso.examen', 'application/octet-stream', JSON.stringify(saved));
+  await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue(saved.texto);
+  await expect.poll(() => root.evaluate(() => [M.S.documento, M.S.titulo])).toEqual(['repaso', saved.titulo]);
+  await expect(frame.getByText('Examen abierto.', { exact: true })).toBeVisible();
+  await importFile('repaso.json', 'application/json', JSON.stringify({ ...saved, titulo: 'Ficha JSON' }));
+  await expect.poll(() => root.evaluate(() => [M.S.documento, M.S.titulo])).toEqual(['repaso', 'Ficha JSON']);
+  await expect.poll(() => root.evaluate(() => M.atlReusePending())).toBe(false);
+  await importFile('archivo-ajeno.txt', 'text/plain', 'Esto no es un examen.');
+  await expect(frame.locator('.toast')).toContainText('No se pudo abrir el examen');
+  await expect.poll(() => root.evaluate(() => [M.S.documento, M.S.titulo, M.S.texto]))
+    .toEqual(['repaso', 'Ficha JSON', saved.texto]);
+});

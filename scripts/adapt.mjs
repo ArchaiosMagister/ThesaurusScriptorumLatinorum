@@ -712,7 +712,18 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const shim = await readFile(shimPath, 'utf8');
     const pdfCall = '        const blob = await window.EXPdf.generate(html);';
     if (shim.split(pdfCall).length !== 2) throw new Error('Revisar la exportación PDF de Examinator.');
-    await writeFile(shimPath, shim.replace(pdfCall, '        await window.atlLoadPdfExporter();\n' + pdfCall));
+    // iOS/iPadOS maps accept extensions to UTTypes. Our private .examen
+    // extension is not registered, so valid documents can be disabled in Files.
+    // Accept any file in the picker; openExam validates the JSON and its schema.
+    const compatibleShim = requiredPatches(shim, [
+      ["const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.examen,.json';",
+        "const inp = document.createElement('input'); inp.type = 'file'; inp.hidden = true; document.body.appendChild(inp);"],
+      ["        finished = true;\n        if (error) reject(error); else resolve(result);",
+        "        finished = true;\n        inp.remove();\n        if (error) reject(error); else resolve(result);"],
+      ["      inp.click();", "      try { inp.click(); } catch (error) { finish(null, error); }"]
+    ], 'Selector de archivos .examen compatible con iPadOS');
+    const integratedShim = compatibleShim.replace(pdfCall, '        await window.atlLoadPdfExporter();\n' + pdfCall);
+    await writeFile(shimPath, integratedShim);
     await writeFile(join(directory, 'js', 'atl-pdf-loader.js'),
       await readFile(new URL('./lazy-pdf-loader.js', import.meta.url), 'utf8'));
     // JSZip solo se necesita en el momento de exportar un DOCX, no al abrir
@@ -1051,7 +1062,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const vocabularyPath = join(directory, 'js', 'vocabulario.js');
     await writeFile(motorPath, editorialMotor(await readFile(motorPath, 'utf8')));
     await writeFile(vocabularyPath, editorialVocabulary(await readFile(vocabularyPath, 'utf8')));
-    examRevision = createHash('sha256').update(editor).update(morphology).update(bankScript).update(start).update(usage).update(lists).update(library)
+    examRevision = createHash('sha256').update(integratedShim).update(editor).update(morphology).update(bankScript).update(start).update(usage).update(lists).update(library)
       .update(filters).update(proposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
       .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
