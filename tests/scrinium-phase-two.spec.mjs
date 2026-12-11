@@ -829,3 +829,32 @@ test('Historial impide sobrescribir un registro editado mientras el formulario e
   await dialog.getByRole('button', { name: 'Cancelar' }).click();
   await expect(card).toContainText('Cambio concurrente');
 });
+
+
+test('el filtro compartido de Examinator oculta las etiquetas no coincidentes y mantiene la selección', { tag: '@banco-docente' }, async ({ page }) => {
+  const { exam } = await seed(page);
+  await page.getByRole('tab', { name: 'Examinator' }).click();
+  await expect(exam.locator('html')).toHaveAttribute('data-atl-exam-ready', 'true');
+  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  const picker = exam.locator('.atl-exam-bank-picker');
+  await picker.locator('.atl-exam-bank-grammar > summary').click();
+  const search = picker.getByRole('searchbox', { name: 'Buscar etiquetas gramaticales' });
+  await search.fill('ABLÁTIVO absoluto');
+  const label = picker.getByRole('checkbox', { name: 'Ablativo absoluto', exact: true });
+  await expect(label).toBeVisible();
+  await expect(picker.locator('.atl-filter-family[data-family="participle"]')).toHaveAttribute('open','');
+  await expect(picker.getByRole('checkbox', { name: 'Pronombre relativo', exact: true, includeHidden: true })).toBeHidden();
+  await label.check();
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(1);
+  await expect(picker.locator('.atl-exam-bank-result')).toContainText('Pasaje PAU');
+  await search.fill('etiqueta que no existe zzzzz');
+  await expect(picker.getByText('No hay etiquetas con esa búsqueda.', { exact: true })).toBeVisible();
+  await expect(label).toBeHidden();
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(1);
+  await search.fill('ablativo absoluto');
+  await expect(label).toBeChecked();
+  await search.fill('');
+  await expect(picker.locator('.atl-tag-subgroup')).toHaveCount(0);
+  await picker.getByRole('button', { name: 'Limpiar etiquetas' }).click();
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(3);
+});

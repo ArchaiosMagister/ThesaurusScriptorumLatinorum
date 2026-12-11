@@ -92,3 +92,5 @@ Antes de sustituir datos, Scrinium guarda y verifica la copia anterior en el lad
 El [formato JSON de las copias parciales](docs/copias-parciales.md) incluye el flujo de ida y vuelta para revisar etiquetas gramaticales externamente.
 
 La separación entre el filete inferior de cada título y el comienzo del latín es compacta y fija; no crece al aumentar el interlineado. En Word se exporta el interlineado efectivo en puntos que muestra el editor, también para los antiguos multiplicadores, sin modificar los archivos `.examen`.
+
+Los filtros gramaticales de Banco y Examinator comparten familias lingüísticas, sin desplegables intermedios vacíos ni duplicación de equivalencias. El buscador admite términos en cualquier orden, mayúsculas, tildes y puntuación, sin alterar la selección de etiquetas ni el catálogo original.

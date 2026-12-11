@@ -2375,3 +2375,6 @@
   }
   #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions { justify-content: end; }
 }
+
+/* Explicitly hide all nonmatching rows and the now-empty families in both selectors. */
+.atl-grammar-filters [hidden] { display: none !important; }

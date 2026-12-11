@@ -1109,6 +1109,12 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 .atl-exam-bank-grammar .atl-grammar-filters { display: grid; gap: .4rem; margin-top: .5rem; }
 .atl-exam-bank-grammar .atl-tag-groups { max-height: 16rem; overflow: auto; overscroll-behavior: contain; }
 .atl-exam-bank-grammar .atl-tag-option, .atl-exam-bank-picker > .atl-tag-option { display: flex; gap: .45rem; align-items: center; overflow-wrap: anywhere; }
+.atl-exam-bank-grammar [hidden] { display: none !important; }
+.atl-exam-bank-grammar .atl-filter-family { border: 1px solid var(--rule, #999); border-radius: 7px; margin-block: .25rem; }
+.atl-exam-bank-grammar .atl-filter-family-heading { cursor: pointer; padding: .5rem; }
+.atl-exam-bank-grammar .atl-filter-family-heading .atl-family-count { float: right; }
+.atl-exam-bank-grammar .atl-filter-family-options { padding: .25rem .55rem; }
+.atl-exam-bank-grammar .atl-filter-family-options .atl-tag-option { display: grid; grid-template-columns: auto minmax(0,1fr) auto; padding-block: .25rem; }
 .atl-exam-bank-picker input[type=checkbox] { width: auto; flex: none; }
 .atl-exam-bank-grammar .atl-family-count, .atl-exam-bank-grammar .atl-tag-text-count { margin-inline-start: .4rem; opacity: .8; font-size: .85em; }
 .atl-exam-bank-grammar .atl-grammar-actions { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }

@@ -384,7 +384,7 @@ test('agrupa los infinitivos y aplica tiempo y voz sobre la misma forma', async 
   await openBankFilters(bank, 'grammar');
   await bank.getByRole('button', { name: 'Desplegar todas' }).click();
   await expect(bank.getByRole('checkbox', { name: 'Forma de infinitivo', exact: true })).toHaveCount(1);
-  const forms = bank.locator('.atl-filter-family[data-family="gram.formas"]');
+  const forms = bank.locator('.atl-filter-family[data-family="infinitive"]');
   await expect(forms.getByRole('checkbox', { name: 'Forma de infinitivo', exact: true })).toBeVisible();
   await expect(bank.getByRole('checkbox', { name: 'Oración de infinitivo', exact: true })).toBeVisible();
   const tagSearch = bank.getByRole('searchbox', { name: 'Buscar etiquetas gramaticales' });
