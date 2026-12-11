@@ -55,6 +55,33 @@ export async function savedExam(id) {
   return record?.usageOnly ? undefined : record?.snapshot;
 }
 
+// The central history needs the complete archive, not the per-passage
+// deduplicated index used to warn about reuse. It never writes to the archive.
+export async function loadArchivedExamUsages() {
+  const rows = await examArchive('readonly', store => store.getAll());
+  return rows.filter(row => !row.syncSuppressed).flatMap(row => {
+    const saved = row.usage ?? row.snapshot;
+    const passages = examPassages(saved);
+    return passages.length ? [{ id: row.id, title: row.title, mode: saved.documento,
+      usageOnly: Boolean(row.usageOnly), passages }] : [];
+  });
+}
+
+export async function loadUsageSourceTitles(ids) {
+  const wanted = new Set(ids);
+  if (!wanted.size) return new Map();
+  const [historical, editorial] = await Promise.allSettled([
+    new IndexedDbCorpusRepository().load(), new WorkspaceRepository().loadCorpus()
+  ]);
+  const titles = new Map();
+  for (const result of [historical, editorial]) {
+    if (result.status !== 'fulfilled') continue;
+    for (const text of result.value.corpus.texts)
+      if (wanted.has(text.id)) titles.set(text.id, text.title);
+  }
+  return titles;
+}
+
 export async function loadUsageIndex() {
   const [editions, historical, exams] = await Promise.all([
     new WorkspaceRepository().listEditions(),

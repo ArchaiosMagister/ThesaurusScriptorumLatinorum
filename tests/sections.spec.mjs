@@ -74,7 +74,7 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
     expect(activeColor).not.toBe(restingColor);
     selectedColors.add(activeColor);
   }
-  expect(selectedColors.size).toBe(3);
+  expect(selectedColors.size).toBe(4);
 });
 
 test('arrancan los tres módulos reales y se conserva el editor al cambiar de pestaña', async ({ page }) => {
@@ -1134,7 +1134,7 @@ test('Examinator no descarga el motor PDF hasta su primera utilización', async 
   expect(fetched).toHaveLength(1);
 });
 
-test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', { tag: '@banco-docente' }, async ({ page }) => {
+test('la PWA prepara las cuatro pestañas y vuelve a abrir la portada sin red', { tag: '@banco-docente' }, async ({ page }) => {
   const { createServer } = await import('node:http');
   const { once } = await import('node:events');
   const source = test.info().project.use.baseURL;
@@ -1180,7 +1180,7 @@ test('la PWA prepara las tres pestañas y vuelve a abrir la portada sin red', { 
     await search.waitFor();
     await openShellSettings(page);
     await page.getByRole('button', { name: 'Preparar sin conexión' }).click();
-    await expect(page.locator('#app-status')).toHaveText(/tres pestañas están preparadas/, { timeout: 60000 });
+    await expect(page.locator('#app-status')).toHaveText(/cuatro pestañas están preparadas/, { timeout: 60000 });
     expect(expensiveRequests).toBeGreaterThan(0);
     const firstDownload = expensiveRequests;
     await openShellSettings(page);

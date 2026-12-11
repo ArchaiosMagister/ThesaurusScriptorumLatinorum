@@ -40,6 +40,7 @@
       <button type="button" role="tab" id="tab-banco" data-startup-control disabled aria-selected="true" aria-controls="panel-cuaderno" data-section="banco">Banco de textos</button>
       <button type="button" role="tab" id="tab-cuadernos" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-cuaderno" data-section="cuadernos">Cuadernos</button>
       <button type="button" role="tab" id="tab-examinator" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-examinator" data-section="examinator">Examinator</button>
+      <button type="button" role="tab" id="tab-historial" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-historial" data-section="historial">Historial</button>
     </nav>
     <span id="app-status" role="status" aria-live="polite" hidden></span>
   </header>
@@ -51,6 +52,26 @@
       <p id="app-bank-status" role="status" hidden></p>
     </section>
     <section id="panel-examinator" role="tabpanel" aria-labelledby="tab-examinator" data-src="./modulos/examinator/index.html" hidden></section>
+    <section id="panel-historial" role="tabpanel" aria-labelledby="tab-historial" hidden>
+      <div class="history-layout">
+        <h2>Historial de usos</h2>
+        <div id="history-filters" class="history-filters"></div>
+        <p id="history-status" role="status" aria-live="polite"></p>
+        <div id="history-list"></div>
+        <button type="button" id="history-more" hidden>Mostrar más registros</button>
+      </div>
+      <dialog id="history-edit" aria-labelledby="history-edit-title">
+        <h2 id="history-edit-title">Editar registro docente</h2>
+        <form id="history-edit-form">
+          <div class="history-edit-fields"></div>
+          <p id="history-edit-error" role="alert"></p>
+          <div class="history-actions">
+            <button type="button" id="history-cancel">Cancelar</button>
+            <button type="submit" class="history-primary">Guardar cambios</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
   </main>
   <dialog id="backup-dialog" aria-labelledby="backup-title">
     <h2 id="backup-title">Copias de seguridad</h2>
