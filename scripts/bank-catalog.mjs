@@ -42,7 +42,7 @@ export function createInfinitiveAssignment(setTag) {
   return group;
 }
 
-export function createBankFilters(texts, catalogue, state, onChange, { showPending = true } = {}) {
+export function createBankFilters(texts, catalogue, state, onChange, { showPending = true, collapseFamilies = false } = {}) {
   const work = element('select');
   work.setAttribute('aria-label', 'Filtrar textos por obra');
   const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
@@ -169,7 +169,7 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     section.append(heading, options);
     const active = byFamily.get(id).some(tag => state.tags.some(old => preferredFilterId(old) === tag.id)) ||
       id === 'infinitive' && state.tags.some(isInfinitiveTag);
-    section.open = state.grammarOpen[id] ?? (!matchMedia('(max-width: 550px)').matches || active);
+    section.open = state.grammarOpen[id] ?? (!collapseFamilies && !matchMedia('(max-width: 550px)').matches || active);
     section.addEventListener('toggle', () => {
       if (!tagQuery.value.trim() && !beforeSearch) state.grammarOpen[id] = section.open;
     });
@@ -202,7 +202,6 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   }
   for (const [family, tags] of byFamily) {
     if (!groups.has(family)) continue;
-    const familyLabel = filterGrammarFamilies.find(([id]) => id === family)[1];
     const finiteRank = id => {
       const match = /(?:infectum|perfectum)\.(?:indicativo|subjuntivo)\.(?:activa|pasiva)/u.exec(id);
       if (!match) return 99;
@@ -218,7 +217,7 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
       check.setAttribute('aria-describedby', tally.id);
       check.setAttribute('aria-label', tag.label);
       row.append(check, element('span', { textContent: tag.label }), tally);
-      selections.set(tag.id, { check, row, tally, family, terms: grammarSearchTerms([tag.label, ...tag.aliases, familyLabel].join(' ')) });
+      selections.set(tag.id, { check, row, tally, family, terms: grammarSearchTerms([tag.label, ...tag.aliases].join(' ')) });
       check.addEventListener('change', onChange);
       groups.get(family).options.append(row);
     }
@@ -259,14 +258,20 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     const infTerms = grammarSearchTerms('forma de infinitivo tiempo voz ' + infinitiveTenses.join(' ') + ' ' + infinitiveVoices.join(' '));
     infGroup.hidden = !grammarSearchMatches(query, infTerms);
     let found = !infGroup.hidden;
-    for (const { row, terms } of selections.values()) {
-      row.hidden = !grammarSearchMatches(query, terms);
+    // Prefer actual matching labels. Only expand a complete family when its
+    // own name matches and there are no more specific label matches.
+    const direct = [...selections.values()].some(({terms}) => grammarSearchMatches(query, terms));
+    const matchedFamilies = new Set(!query || direct || !infGroup.hidden ? [] :
+      filterGrammarFamilies.filter(([,label]) => grammarSearchMatches(query, grammarSearchTerms(label))).map(([id])=>id));
+    for (const { row, terms, family } of selections.values()) {
+      row.hidden = !grammarSearchMatches(query, terms) && !matchedFamilies.has(family);
       found ||= !row.hidden;
     }
     for (const section of disclosures) {
       section.hidden = ![...section.querySelectorAll('.atl-filter-family-options > .atl-tag-option, .atl-infinitive-filters')].some(item => !item.hidden);
       if (query && !section.hidden) section.open = true;
-      else if (!query && beforeSearch) section.open = beforeSearch.get(section);
+      else if (!query && beforeSearch) section.open = beforeSearch.get(section) ||
+        Boolean(section.querySelector('input[type="checkbox"]:checked'));
     }
     if (!query) beforeSearch = null;
     noTags.hidden = found;

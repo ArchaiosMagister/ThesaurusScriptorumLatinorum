@@ -223,7 +223,8 @@ export function grammarFilterOptions(catalogue) {
 
 export function grammarSearchTerms(value) {
   return String(value ?? '').toLocaleLowerCase('es').replace(/æ/g,'ae').replace(/œ/g,'oe')
-    .normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    .normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ')
+    .replace(/\b(activa|pasiva)\b/gu, word => word.slice(0,-1)+'o').trim();
 }
 
 export function grammarSearchMatches(query, terms) {

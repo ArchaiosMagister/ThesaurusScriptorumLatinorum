@@ -842,6 +842,7 @@ test('el filtro compartido de Examinator oculta las etiquetas no coincidentes y 
   await search.fill('ABLÁTIVO absoluto');
   const label = picker.getByRole('checkbox', { name: 'Ablativo absoluto', exact: true });
   await expect(label).toBeVisible();
+  await expect(picker.getByRole('checkbox', { name: 'Participio concertado', exact: true, includeHidden: true })).toBeHidden();
   await expect(picker.locator('.atl-filter-family[data-family="participle"]')).toHaveAttribute('open','');
   await expect(picker.getByRole('checkbox', { name: 'Pronombre relativo', exact: true, includeHidden: true })).toBeHidden();
   await label.check();

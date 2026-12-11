@@ -30,6 +30,7 @@ test('la fuente PAU versionada proporciona toda la gramática sin archivos exter
   assert.equal(filterOptions.find(t=>t.id==='gram.ratified.inf.aci').family,'infinitive');
   assert.ok(grammarSearchMatches('subJUNTIVO, PASIVA',grammarSearchTerms('Infectum de subjuntivo, voz pasiva')));
   assert.ok(grammarSearchMatches('relativa caracterizacion',grammarSearchTerms('Relativa de subjuntivo de caracterización')));
+  assert.ok(grammarSearchMatches('infinitivo presente activo',grammarSearchTerms('Infinitivo de presente, activa')));
   const aliases=new Set(bundle.commonOptions.map(pair=>pair.aliasId));
   const visible=seed.texts.filter(text=>!aliases.has(text.id));
   // Every canonical filter must return exactly the audited set of visible

@@ -353,7 +353,7 @@ document.addEventListener('click', async event => {
     const grammarTitle = document.createElement('summary');
     grammarTitle.textContent = 'Gramática';
     const filters = createBankFilters(entries.map(entry => entry.text), catalogue,
-      { ...searchFields, grammarOpen: {} }, resetResults, { showPending: false });
+      { ...searchFields, grammarOpen: {} }, resetResults, { showPending: false, collapseFamilies: true });
     grammar.append(grammarTitle, filters.panel);
     panel.append(filters.examLabel, grammar, status, list);
 
