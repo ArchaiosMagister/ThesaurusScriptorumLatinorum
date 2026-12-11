@@ -247,7 +247,7 @@ test('en iPhone los grupos se pliegan, buscar abre coincidencias y limpiar etiqu
   await bank.getByRole('combobox', { name: 'Filtrar textos por curso' }).selectOption('1bach');
   await openBankFilters(bank, 'grammar');
   const panel = bank.locator('.atl-grammar-filters');
-  const forms = panel.locator('[data-family="gram.formas"]');
+  const forms = panel.locator('[data-family="infinitive"]');
   await expect(forms.locator(':scope > summary')).toBeVisible();
   await expect(forms).not.toHaveAttribute('open', '');
   await panel.getByRole('searchbox', { name: 'Buscar etiquetas gramaticales' }).fill('infinitivo de presente');
