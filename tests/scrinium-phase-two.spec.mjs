@@ -19,11 +19,11 @@ function frames(page) {
   };
 }
 
-async function seed(page) {
+async function seed(page, fixtureScope = '') {
   await page.goto(path);
   const { notebook, bank, exam } = frames(page);
   await bank.getByRole('searchbox').waitFor();
-  await notebook.locator('html').evaluate(async (_, { id, latin, partial, other }) => {
+  await notebook.locator('html').evaluate(async (_, { id, latin, partial, other, fixtureScope }) => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     const { upsertText } = await import('../core/editor-operations.js');
     const { attachGrammarTags } = await import('../core/grammar-tags.js');
@@ -34,7 +34,7 @@ async function seed(page) {
       [id, 'Pasaje PAU', latin, true], ['fixture.variant', 'Pasaje paralelo', partial], ['fixture.other', 'Lectura breve', other]
     ]) {
       corpus = upsertText(corpus, {
-        title, latin: passage, author: 'Auctor', work: 'Historiae', reference: title,
+        title, latin: passage, author: 'Auctor', work: 'Historiae', reference: fixtureScope ? fixtureScope + ' ' + title : title,
         ...(official && { selectividad: { year: 2026, community: 'Aragón', session: 'Ordinaria', model: 'Examen oficial' } })
       }, sourceId, '2026-10-01T10:00:00.000Z');
       if (official) corpus = attachGrammarTags(corpus, sourceId, ['gram.ablativo.absoluto']);
@@ -45,7 +45,7 @@ async function seed(page) {
       textFingerprint: fingerprintForMark(latin, 0, exact.length), tagIds: ['gram.ablativo.absoluto']
     }];
     await repo.save(corpus, revision);
-  }, { id, latin, partial, other });
+  }, { id, latin, partial, other, fixtureScope });
   await page.reload();
   await card(bank, 'Pasaje PAU').waitFor();
   return { notebook, bank, exam };
@@ -576,4 +576,293 @@ test('una copia anterior no borra registros que aún no podía contener y una cu
     row: { title: 'Perfil', note: 'Anotación conservada', favorite: true },
     message: 'No hay espacio para guardar el registro docente. Los registros anteriores se conservan.'
   });
+});
+
+
+test('Examinator previsualiza el pasaje completo y registra A y B juntos sin modificar el banco', { tag: '@banco-docente' }, async ({ page }) => {
+  const { notebook, exam } = await seed(page);
+  const sourceId = 'fixture.long-usage';
+  const full = 'Caesar milites in castra reduxit atque pontem refici iussit. Prima luce legiones ex castris profectae sunt et ad flumen pervenerunt. Ibi dux copias constituit et equites ad explorandum iter misit.';
+  const cropped = 'Caesar milites in castra reduxit';
+  const title = 'Pasaje extenso de prueba';
+  const original = await notebook.locator('html').evaluate(async (_, { sourceId, full, title }) => {
+    const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
+    const { upsertText } = await import('../core/editor-operations.js');
+    const repo = new IndexedDbCorpusRepository();
+    const { corpus, revision } = await repo.load();
+    const next = upsertText(corpus, { title, latin: full, author: 'Caesar', work: 'Historiae', reference: 'I' },
+      sourceId, '2026-10-01T10:00:00.000Z');
+    await repo.save(next, revision);
+    return next.texts.find(text => text.id === sourceId);
+  }, { sourceId, full, title });
+  await page.getByRole('tab', { name: 'Examinator' }).click();
+  const field = exam.locator('[data-k="texto"]');
+  const root = exam.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true');
+  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  const row = exam.locator('.atl-exam-bank-result[data-source-id="' + sourceId + '"]');
+  await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(title);
+  await expect(row.locator('.atl-exam-bank-text i')).not.toHaveText(full);
+  await row.getByText('Previsualizar texto completo', { exact: true }).click();
+  await expect(row.locator('.atl-exam-bank-preview i')).toBeVisible();
+  expect(await row.locator('.atl-exam-bank-preview i').textContent()).toBe(full);
+  await expect(field).toHaveValue('');
+  await row.locator('.atl-exam-bank-text').click();
+  await expect(field).toHaveValue(full);
+  await field.fill(cropped);
+  await field.blur();
+  await expect.poll(() => root.evaluate(() => M.atlReusePending())).toBe(false);
+  expect(await root.evaluate(() => M.S.atlBankSource?.id)).toBe(sourceId);
+  await exam.getByRole('button', { name: 'Añadir texto B' }).click();
+  const mark = exam.getByRole('button', { name: 'Marcar ambos textos como hechos…' });
+  await mark.click();
+  await expect(exam.getByText('Completa los textos A y B antes de registrar su uso.', { exact: true })).toBeVisible();
+  expect(await page.evaluate(async () => (await import('./teacher-records.js')).teacherRecordsOf('exam'))).toEqual([]);
+
+  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill('Lectura breve');
+  await exam.locator('.atl-exam-bank-result[data-source-id="fixture.other"] .atl-exam-bank-text').click();
+  await expect(field).toHaveValue(other);
+  await exam.locator('.documentMode').selectOption('final');
+  await mark.click();
+  const form = exam.locator('.atl-teacher-usage-form');
+  await expect(form.getByLabel('Tipo de examen')).toHaveValue('final');
+  await form.getByLabel('Nivel educativo').selectOption('latin-ii');
+  await form.getByLabel('Evaluación').selectOption('1');
+  await form.getByLabel('Fecha del examen (opcional)').fill('2026-12-11');
+  await exam.getByRole('button', { name: 'Guardar registro' }).click();
+  const records = await page.evaluate(async () => (await import('./teacher-records.js')).teacherRecordsOf('exam'));
+  expect(records).toHaveLength(1);
+  expect(records[0][1]).toMatchObject({ type: 'final', status: 'held', date: '2026-12-11', passages: [
+    { latin: cropped, sourceId, position: 'Texto A' },
+    { latin: other, sourceId: 'fixture.other', position: 'Texto B' }
+  ] });
+  // An unrelated subsequent editor change must not rewrite this historical snapshot.
+  await root.evaluate(() => { M.S.texto = 'Aliud exemplum.'; M.persistNow(); });
+  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(title);
+  await row.getByRole('button', { name: 'Historial', exact: true }).click();
+  const exact = exam.locator('.atl-teacher-history .atl-usage-exact-text');
+  await exact.getByText('Ver texto exacto', { exact: true }).click();
+  await expect(exact.locator('i')).toBeVisible();
+  expect(await exact.locator('i').textContent()).toBe(cropped);
+  expect(await notebook.locator('html').evaluate(async (_, sourceId) => {
+    const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
+    return (await new IndexedDbCorpusRepository().load()).corpus.texts.find(text => text.id === sourceId);
+  }, sourceId)).toEqual(original);
+});
+
+test('la ficha de repaso registra sus dos versiones con fecha y no se confunde con un examen', { tag: '@banco-docente' }, async ({ page }) => {
+  const { exam } = await seed(page);
+  await page.getByRole('tab', { name: 'Examinator' }).click();
+  const root = exam.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true');
+  const field = exam.locator('[data-k="texto"]');
+  await field.fill(latin);
+  await field.blur();
+  await expect.poll(() => root.evaluate(() => M.atlReusePending())).toBe(false);
+  await exam.getByRole('button', { name: 'Añadir texto B' }).click();
+  await field.fill(other);
+  await field.blur();
+  await expect.poll(() => root.evaluate(() => M.atlReusePending())).toBe(false);
+  await exam.locator('.documentMode').selectOption('repaso');
+  await root.evaluate(async () => {
+    const { recordExam } = await import('../shared/text-usage.js');
+    M.S.atlArchiveId = 'fixture.review.ab';
+    await recordExam(M.S.atlArchiveId, 'Repaso A y B', structuredClone(M.S));
+  });
+  const archived = await page.evaluate(async () => {
+    const { loadUsageIndex, isRecordedUse } = await import('./modulos/shared/text-usage.js');
+    return (await loadUsageIndex()).filter(entry => entry.document.id === 'fixture.review.ab')
+      .map(entry => [entry.document.type, entry.document.purpose, isRecordedUse(entry)]);
+  });
+  expect(archived).toEqual([['cuaderno', 'repaso', false], ['cuaderno', 'repaso', false]]);
+  await exam.getByRole('button', { name: 'Marcar ambos textos como hechos…' }).click();
+  const form = exam.locator('.atl-teacher-usage-form');
+  await expect(form.getByLabel('Tipo de examen')).toHaveCount(0);
+  await form.getByLabel('Nivel educativo').selectOption('latin-ii');
+  await form.getByLabel('Evaluación').selectOption('2');
+  await form.getByLabel('Fecha del repaso (opcional)').fill('2026-12-10');
+  await exam.getByRole('button', { name: 'Guardar registro' }).click();
+  const result = await page.evaluate(async () => {
+    const t = await import('./teacher-records.js');
+    const { loadUsageIndex, isRecordedUse } = await import('./modulos/shared/text-usage.js');
+    const { readSyncData } = await import('./backup-store.js');
+    const index = (await loadUsageIndex()).filter(entry => entry.document.id === 'fixture.review.ab');
+    const { data } = await readSyncData();
+    return { exams: t.teacherRecordsOf('exam'), reviews: t.teacherRecordsOf('notebook').map(([,row]) => row),
+      usage: index.map(entry => [entry.position, entry.latin, entry.document.purpose, isRecordedUse(entry)]),
+      syncReview: data.teacher.find(([,row]) => row.documentId === 'fixture.review.ab')?.[1],
+      archiveMode: data.usages.find(([id]) => id === 'fixture.review.ab')?.[1].snapshot.documento };
+  });
+  expect(result.exams).toEqual([]);
+  expect(result.reviews).toHaveLength(1);
+  expect(result.reviews[0]).toMatchObject({ purpose: 'repaso', editor: 'examinator', status: 'delivered', date: '2026-12-10',
+    passages: [{ latin, position: 'Texto A' }, { latin: other, position: 'Texto B' }] });
+  expect(result.usage).toEqual([['Texto A', latin, 'repaso', true], ['Texto B', other, 'repaso', true]]);
+  expect(result.syncReview).toEqual(result.reviews[0]);
+  expect(result.archiveMode).toBe('repaso');
+});
+
+
+test('Historial reúne usos A/B, permite corregir su estado y conserva el latín histórico', { tag: '@banco-docente' }, async ({ page }) => {
+  await page.goto(path + '#historial');
+  const panel = page.getByRole('tabpanel', { name: 'Historial' });
+  await expect(panel.getByRole('heading', { name: 'Historial de usos' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
+  const passageA = 'Cæsar in Galliam venit.';
+  const passageB = 'Romani pontem fecerunt et flumen transierunt.';
+  const stamp = '2026-12-01T10:00:00.000Z';
+  await page.evaluate(async ({ passageA, passageB, stamp }) => {
+    const t = await import('./teacher-records.js');
+    const { recordExam, notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    t.putTeacherRecord(t.teacherKey('exam', 'history-test'), {
+      title: 'Examen de otoño', year: '2026-2027', level: 'latin-ii', evaluation: '1', status: 'held',
+      type: 'final', date: '2026-12-01', recordedAt: stamp, documentId: 'history-ab',
+      passages: [{ latin: passageA, position: 'Texto A' }, { latin: passageB, position: 'Texto B' }]
+    });
+    t.putTeacherRecord(t.teacherKey('notebook', 'history-review'), {
+      title: 'Repaso de verano', purpose: 'repaso', year: '2026-2027', level: 'latin-i', evaluation: '1',
+      status: 'delivered', recordedAt: stamp, documentId: 'history-review', passages: [{ latin: 'Puella librum legit.' }]
+    });
+    await recordExam('history-ab', 'Archivo coincidente', { texto: passageA, textoB: { texto: passageB }, documento: 'final' });
+    await recordExam('history-old', 'Archivo anterior', { texto: 'Gallia est omnis divisa.', documento: 'parcial' });
+    notifyUsageChange();
+  }, { passageA, passageB, stamp });
+  const cards = panel.locator('.history-card');
+  await expect(cards).toHaveCount(3);
+  const exam = cards.filter({ has: page.getByRole('heading', { name: 'Examen de otoño', exact: true }) });
+  await expect(exam).toContainText('Examen final · Realizado');
+  await expect(exam.locator('details')).toHaveCount(2);
+  await exam.locator('summary').nth(1).click();
+  expect(await exam.locator('.history-exact').nth(1).textContent()).toBe(passageB);
+  await expect(exam.locator('.history-exact').nth(1)).toBeVisible();
+  const filters = panel.locator('#history-filters');
+  const search = filters.getByRole('searchbox', { name: 'Buscar título o texto latino' });
+  await search.fill('pontem');
+  await expect(cards).toHaveCount(1);
+  await expect(exam).toBeVisible();
+  await search.fill('');
+  await filters.getByLabel('Tipo de uso').selectOption('review');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Repaso de verano');
+  await filters.getByLabel('Tipo de uso').selectOption('');
+  await expect(cards).toHaveCount(3);
+
+  await exam.getByRole('button', { name: 'Editar registro' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Editar registro docente' });
+  await dialog.getByLabel('Estado').selectOption('prepared');
+  await dialog.getByLabel('Fecha de uso').fill('2026-12-11');
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(exam).toContainText('Examen final · Preparado · 2026-12-11');
+  await exam.getByRole('button', { name: 'Editar registro' }).click();
+  await dialog.getByLabel('Tipo de uso').selectOption('review');
+  await dialog.getByLabel('Estado').selectOption('delivered');
+  await dialog.getByLabel('Título del registro').fill('Repaso corregido');
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  const corrected = cards.filter({ has: page.getByRole('heading', { name: 'Repaso corregido', exact: true }) });
+  await expect(corrected).toContainText('Ficha de repaso · Entregado');
+  await expect(cards).toHaveCount(3);
+  const saved = await page.evaluate(async () => {
+    const t = await import('./teacher-records.js');
+    const { readSyncData } = await import('./backup-store.js');
+    const { data } = await readSyncData();
+    return { exams: t.teacherRecordsOf('exam'), review: t.teacherRecordsOf('notebook').find(([,row]) => row.documentId === 'history-ab')?.[1],
+      sync: data.teacher.find(([,row]) => row.documentId === 'history-ab')?.[1],
+      archiveMode: data.usages.find(([id]) => id === 'history-ab')?.[1].snapshot.documento };
+  });
+  expect(saved.exams).toEqual([]);
+  expect(saved.review).toMatchObject({ purpose: 'repaso', editor: 'examinator', status: 'delivered', date: '2026-12-11',
+    recordedAt: stamp, passages: [{ latin: passageA, position: 'Texto A' }, { latin: passageB, position: 'Texto B' }] });
+  expect(saved.sync).toEqual(saved.review);
+  expect(saved.archiveMode).toBe('final');
+  await page.reload();
+  await expect(corrected).toContainText('Ficha de repaso · Entregado');
+  await corrected.locator('summary').nth(0).click();
+  expect(await corrected.locator('.history-exact').nth(0).textContent()).toBe(passageA);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await corrected.getByRole('button', { name: 'Quitar registro' }).click({ trial: true });
+  page.once('dialog', prompt => prompt.accept());
+  await corrected.getByRole('button', { name: 'Quitar registro' }).click();
+  await expect(corrected).toHaveCount(0);
+  const preserved = cards.filter({ has: page.getByRole('heading', { name: 'Archivo coincidente', exact: true }) });
+  await expect(preserved).toContainText('Sin registro docente');
+  await expect(preserved.locator('details')).toHaveCount(2);
+  const legacy = cards.filter({ has: page.getByRole('heading', { name: 'Archivo anterior', exact: true }) });
+  await legacy.getByRole('button', { name: 'Registrar uso' }).click();
+  const registration = page.getByRole('dialog', { name: 'Registrar uso' });
+  await expect(registration.getByLabel('Estado')).toHaveValue('prepared');
+  await registration.getByLabel('Nivel educativo').selectOption('latin-ii');
+  await registration.getByLabel('Evaluación').selectOption('1');
+  await registration.getByLabel('Estado').selectOption('held');
+  await registration.getByRole('button', { name: 'Guardar registro' }).click();
+  await expect(legacy).toContainText('Examen parcial · Realizado');
+  await expect(legacy.getByRole('button', { name: 'Editar registro' })).toBeVisible();
+});
+
+test('Historial impide sobrescribir un registro editado mientras el formulario estaba abierto', { tag: '@banco-docente' }, async ({ page }) => {
+  await page.goto(path + '#historial');
+  const panel = page.getByRole('tabpanel', { name: 'Historial' });
+  await page.evaluate(async () => {
+    const t = await import('./teacher-records.js');
+    const { notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    t.putTeacherRecord(t.teacherKey('exam', 'history-conflict'), { title: 'Examen inicial', year: '2026-2027', level: 'latin-ii',
+      evaluation: '1', status: 'held', type: 'partial', date: '', recordedAt: '2026-12-01T10:00:00.000Z', documentId: 'history-conflict',
+      passages: [{ latin: 'Roma ardet.' }] });
+    notifyUsageChange();
+  });
+  const card = panel.locator('.history-card');
+  await expect(card).toHaveCount(1);
+  await card.getByRole('button', { name: 'Editar registro' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Editar registro docente' });
+  await dialog.getByLabel('Título del registro').fill('Mi cambio');
+  await page.evaluate(async () => {
+    const t = await import('./teacher-records.js');
+    const key = t.teacherKey('exam', 'history-conflict');
+    t.putTeacherRecord(key, { ...t.readTeacherRecord(key), title: 'Cambio concurrente' });
+    const { notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    notifyUsageChange();
+  });
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('El registro cambió');
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(card).toContainText('Cambio concurrente');
+});
+
+
+test('el filtro compartido de Examinator oculta las etiquetas no coincidentes y mantiene la selección', { tag: '@banco-docente' }, async ({ page }) => {
+  // The teaching build also contains the ratified PAU corpus. Scope this
+  // fixture independently, leaving the full-corpus regression in teaching-editorial.
+  const fixtureScope = 'scrinium-regression-grammar-fixture';
+  const { exam } = await seed(page, fixtureScope);
+  await page.getByRole('tab', { name: 'Examinator' }).click();
+  await expect(exam.locator('html')).toHaveAttribute('data-atl-exam-ready', 'true');
+  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  const picker = exam.locator('.atl-exam-bank-picker');
+  await picker.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(fixtureScope);
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(3);
+  expect((await picker.locator('.atl-exam-bank-result').evaluateAll(rows => rows.map(row => row.dataset.sourceId))).sort()).toEqual([id, 'fixture.variant', 'fixture.other'].sort());
+  await picker.locator('.atl-exam-bank-grammar > summary').click();
+  const search = picker.getByRole('searchbox', { name: 'Buscar etiquetas gramaticales' });
+  await search.fill('ABLÁTIVO absoluto');
+  const label = picker.getByRole('checkbox', { name: 'Ablativo absoluto', exact: true });
+  await expect(label).toBeVisible();
+  await expect(picker.getByRole('checkbox', { name: 'Participio concertado', exact: true, includeHidden: true })).toBeHidden();
+  await expect(picker.locator('.atl-filter-family[data-family="participle"]')).toHaveAttribute('open','');
+  await expect(picker.getByRole('checkbox', { name: 'Pronombre relativo', exact: true, includeHidden: true })).toBeHidden();
+  await label.check();
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(1);
+  await expect(picker.locator('.atl-exam-bank-result')).toContainText('Pasaje PAU');
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveAttribute('data-source-id', id);
+  await search.fill('etiqueta que no existe zzzzz');
+  await expect(picker.getByText('No hay etiquetas con esa búsqueda.', { exact: true })).toBeVisible();
+  await expect(label).toBeHidden();
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(1);
+  await search.fill('ablativo absoluto');
+  await expect(label).toBeChecked();
+  await search.fill('');
+  await expect(picker.locator('.atl-tag-subgroup')).toHaveCount(0);
+  await picker.getByRole('button', { name: 'Limpiar etiquetas' }).click();
+  await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(3);
 });

@@ -55,6 +55,33 @@ export async function savedExam(id) {
   return record?.usageOnly ? undefined : record?.snapshot;
 }
 
+// The central history needs the complete archive, not the per-passage
+// deduplicated index used to warn about reuse. It never writes to the archive.
+export async function loadArchivedExamUsages() {
+  const rows = await examArchive('readonly', store => store.getAll());
+  return rows.filter(row => !row.syncSuppressed).flatMap(row => {
+    const saved = row.usage ?? row.snapshot;
+    const passages = examPassages(saved);
+    return passages.length ? [{ id: row.id, title: row.title, mode: saved.documento,
+      usageOnly: Boolean(row.usageOnly), passages }] : [];
+  });
+}
+
+export async function loadUsageSourceTitles(ids) {
+  const wanted = new Set(ids);
+  if (!wanted.size) return new Map();
+  const [historical, editorial] = await Promise.allSettled([
+    new IndexedDbCorpusRepository().load(), new WorkspaceRepository().loadCorpus()
+  ]);
+  const titles = new Map();
+  for (const result of [historical, editorial]) {
+    if (result.status !== 'fulfilled') continue;
+    for (const text of result.value.corpus.texts)
+      if (wanted.has(text.id)) titles.set(text.id, text.title);
+  }
+  return titles;
+}
+
 export async function loadUsageIndex() {
   const [editions, historical, exams] = await Promise.all([
     new WorkspaceRepository().listEditions(),
@@ -70,7 +97,7 @@ export async function loadUsageIndex() {
   for (const [key, record] of records) {
     const kind = key.split(':')[2];
     if (kind !== 'exam' && kind !== 'notebook' && kind !== 'reservation') continue;
-    if (kind === 'notebook') {
+    if (kind === 'notebook' && record.editor !== 'examinator') {
       capturedNotebooks.add(record.documentId);
       const signature = JSON.stringify([record.documentId, record.year, record.level, record.evaluation, record.passages]);
       if (notebookSnapshots.has(signature)) continue;
@@ -78,7 +105,7 @@ export async function loadUsageIndex() {
     }
     const { passages, latin, sourceId, sourceVersion, ...metadata } = record;
     const document = { ...metadata, typeOfExam: record.type, key, id: record.documentId ?? key,
-      usageOnly: kind !== 'notebook' || !liveNotebooks.has(record.documentId),
+      usageOnly: kind !== 'notebook' || record.editor === 'examinator' || !liveNotebooks.has(record.documentId),
       type: kind === 'exam' ? 'examen' : kind === 'notebook' ? 'cuaderno' : 'reserva' };
     for (const item of kind === 'reservation' ? [{ latin, sourceId, sourceVersion }] : passages)
       push(document, item.latin, item.sourceId, item.position, null, item.sourceVersion);
@@ -107,12 +134,15 @@ export async function loadUsageIndex() {
     }
   }
   const examPassageKey = (id, position, latin) => JSON.stringify([id, position, normalizedLatinKey(latin)]);
-  const recordedExams = new Set(entries.filter(entry => entry.document.type === 'examen')
+  const recordedExams = new Set(entries.filter(entry => entry.document.type === 'examen' || entry.document.editor === 'examinator')
     .map(entry => examPassageKey(entry.document.id, entry.position, entry.latin)));
   for (const { id, title, snapshot, usage, usageOnly, syncSuppressed } of exams) {
     if (syncSuppressed) continue;
-    const document = { type: 'examen', id, title, usageOnly };
-    for (const item of examPassages(usage ?? snapshot)) {
+    const saved = usage ?? snapshot;
+    const document = saved.documento === 'repaso'
+      ? { type: 'cuaderno', purpose: 'repaso', editor: 'examinator', status: 'draft', id, title, usageOnly }
+      : { type: 'examen', id, title, usageOnly };
+    for (const item of examPassages(saved)) {
       if (!recordedExams.has(examPassageKey(id, item.position, item.latin)))
         push(document, item.latin, item.sourceId, item.position, null, item.sourceVersion);
     }
@@ -143,8 +173,9 @@ export function possibleTextVariant(first, second) {
 
 export function findTextUses(entries, text, excludeExam, aliases = [], variants = true) {
   const sources = new Map([text, ...aliases].filter(item => item.id).map(item => [item.id,item]));
-  const candidates = entries.filter(entry => !excludeExam || entry.document.type !== 'examen' ||
-    entry.document.id !== excludeExam || entry.document.status === 'held');
+  const candidates = entries.filter(({document: doc}) => !excludeExam || doc.id !== excludeExam ||
+    (doc.type !== 'examen' && doc.editor !== 'examinator') || doc.status === 'held' ||
+    (doc.editor === 'examinator' && ['delivered', 'archived'].includes(doc.status)));
   const input = { latin: text.latin, author: null, work: null, reference: null };
   // No bibliographic fields are passed to the detector: a citation alone is not evidence of use.
   const hits = findPossibleDuplicates(candidates.map((entry, index) => ({
@@ -215,6 +246,7 @@ export function isNotebookUse({ document }) {
 }
 
 export function isRecordedUse(match) {
+  if (match.document.editor === 'examinator' && match.document.status === 'draft') return false;
   return !match.possible && (isNotebookUse(match) ||
     match.document.type === 'examen' && match.document.status !== 'prepared');
 }
@@ -259,6 +291,17 @@ export function usageList(matches, onOpen, { scope, manage } = {}) {
       action.addEventListener('click', () => manage(doc));
       row.append(' ', action);
     }
+    if (doc.type !== 'reserva' && match.latin?.trim()) {
+      const details = document.createElement('details');
+      details.className = 'atl-usage-exact-text';
+      const summary = document.createElement('summary');
+      summary.textContent = 'Ver texto exacto';
+      const latin = document.createElement('i');
+      latin.textContent = match.latin;
+      latin.style.cssText = 'display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--text-font,inherit)';
+      details.append(summary, latin);
+      row.append(details);
+    }
     if (doc.usageOnly) {
       list.append(row);
       continue;
@@ -266,7 +309,7 @@ export function usageList(matches, onOpen, { scope, manage } = {}) {
     const button = document.createElement('button');
     button.className = 'tbtn';
     button.type = 'button';
-    button.textContent = doc.type === 'histórico' ? 'Leer cuaderno histórico' : 'Abrir ' + doc.type;
+    button.textContent = doc.type === 'histórico' ? 'Leer cuaderno histórico' : 'Abrir ' + (doc.purpose === 'repaso' && doc.editor === 'examinator' ? 'repaso' : doc.type);
     button.addEventListener('click', () => onOpen(doc, doc.type === 'histórico' ? position : match.placementId));
     row.append(' ', button);
     list.append(row);

@@ -2,7 +2,7 @@ import { authorityOfText, bibliographyLabel } from '../core/bibliographic-author
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { bankTagIds } from './atl-bank-review.js';
 import { bindLatinContext } from '../../shared/latin-context-menu.js';
-import { bankTagAssignable, bankTagVisible, legacyRatifiedEquivalent, matchesRatifiedGrammarTag, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, matchesInfinitive, selectividadLabel, selectividadMetadata, unedSelectividad, unknownSelectividad } from './atl-bank-curriculum.js';
+import { bankTagAssignable, bankTagVisible, filterGrammarFamilies, grammarFilterOptions, grammarSearchTerms, grammarSearchMatches, matchesRatifiedGrammarTag, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, matchesInfinitive, selectividadLabel, selectividadMetadata, unedSelectividad, unknownSelectividad } from './atl-bank-curriculum.js';
 import { communitySelect } from './atl-bank-pau-editor.js';
 import { GRAMMAR_GROUP_IDS, matchesGrammarTag as matchesLegacyGrammarTag } from '../core/grammar-tags.js';
 import { foldLatin } from '../core/library.js';
@@ -42,7 +42,7 @@ export function createInfinitiveAssignment(setTag) {
   return group;
 }
 
-export function createBankFilters(texts, catalogue, state, onChange, { showPending = true } = {}) {
+export function createBankFilters(texts, catalogue, state, onChange, { showPending = true, collapseFamilies = false } = {}) {
   const work = element('select');
   work.setAttribute('aria-label', 'Filtrar textos por obra');
   const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
@@ -152,87 +152,75 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   list.setAttribute('aria-label', 'Etiquetas gramaticales');
   const selections = new Map();
   const groups = new Map();
-  const narrow = matchMedia('(max-width: 550px)').matches;
   state.grammarOpen ??= {};
   let beforeSearch = null;
-  const groupIds = [...GRAMMAR_GROUP_IDS, 'custom'];
-  for (const id of groupIds) {
+  const { options: filterOptions, preferred: preferredFilterId } = grammarFilterOptions(catalogue);
+  const byFamily = new Map(filterGrammarFamilies.map(([id]) => [id, []]));
+  for (const tag of filterOptions) byFamily.get(tag.family).push(tag);
+  const visibleFamilies = filterGrammarFamilies.filter(([id]) => byFamily.get(id).length || id === 'infinitive');
+  for (const [id, label] of visibleFamilies) {
     const section = element('details', { className: 'atl-filter-family' });
     section.dataset.family = id;
     const heading = element('summary', { className: 'atl-filter-family-heading' });
-    const name = element('span', { textContent: catalogue.find(tag => tag.id === id)?.label ?? 'Otras etiquetas y personalizadas' });
+    const name = element('span', { textContent: label });
     const counter = element('span', { className: 'atl-family-count' });
     heading.append(name, counter);
     const options = element('div', { className: 'atl-filter-family-options' });
     section.append(heading, options);
-    section.open = state.grammarOpen[id] ?? (!narrow || state.tags.some(tag => id === 'gram.formas' && isInfinitiveTag(tag) || (GRAMMAR_GROUP_IDS.find(group => matchesGrammarTag(tag, group, catalogue)) ?? 'custom') === id));
+    const active = byFamily.get(id).some(tag => state.tags.some(old => preferredFilterId(old) === tag.id)) ||
+      id === 'infinitive' && state.tags.some(isInfinitiveTag);
+    section.open = state.grammarOpen[id] ?? (!collapseFamilies && !matchMedia('(max-width: 550px)').matches || active);
     section.addEventListener('toggle', () => {
       if (!tagQuery.value.trim() && !beforeSearch) state.grammarOpen[id] = section.open;
     });
     groups.set(id, { section, options, counter });
     list.append(section);
   }
-  const compareLabels = (a, b) => compare(a.label, b.label);
-  const tagsById = new Map(catalogue.map(tag => [tag.id, tag]));
-  // Keep the ratified control when the two catalogues give an equivalent
-  // concept exactly the same label. Old saved filters and card chips still work.
-  function preferredFilterId(id) {
-    const equivalent = legacyRatifiedEquivalent(id);
-    return equivalent && tagsById.has(equivalent) &&
-      tagsById.get(id)?.label === tagsById.get(equivalent)?.label ? equivalent : id;
-  }
   const countTargets = new Map();
   function countTags(available, tagsFor) {
     const taggedTexts = new Map();
-    const filters = [...selections.keys(), ...GRAMMAR_GROUP_IDS];
+    const filters = [...selections.keys()];
     for (const text of available) {
-      for (const id of tagsFor(text)) {
+      const ids = tagsFor(text);
+      for (const id of ids) {
         let targets = countTargets.get(id);
         if (!targets) {
           targets = filters.filter(filter => matchesGrammarTag(id, filter, catalogue));
-          if (!GRAMMAR_GROUP_IDS.some(group => targets.includes(group))) targets.push('custom');
           countTargets.set(id, targets);
         }
-        // Count a passage once even if multiple annotations satisfy a filter.
         for (const target of targets) {
           if (!taggedTexts.has(target)) taggedTexts.set(target, new Set());
           taggedTexts.get(target).add(text.id);
         }
       }
+      if (matchesInfinitive(ids, '', '')) {
+        if (!taggedTexts.has(infinitiveId)) taggedTexts.set(infinitiveId, new Set());
+        taggedTexts.get(infinitiveId).add(text.id);
+      }
     }
     return taggedTexts;
   }
-  const subgroups = new Map();
-  function tagContainer(id, group) {
-    const tag = tagsById.get(id);
-    if (!tag || id === group || !matchesGrammarTag(id, group, catalogue)) return groups.get(group).options;
-    if (!subgroups.has(id)) {
-      const section = element('details', { className: 'atl-tag-subgroup' });
-      section.append(element('summary', { textContent: tag.label }));
-      section.open = state.grammarOpen[id] ?? state.tags.some(active => matchesGrammarTag(active, id, catalogue));
-      section.addEventListener('toggle', () => {
-        if (!tagQuery.value.trim() && !beforeSearch) state.grammarOpen[id] = section.open;
-      });
-      tagContainer(tag.parentId, group).append(section);
-      subgroups.set(id, section);
+  for (const [family, tags] of byFamily) {
+    if (!groups.has(family)) continue;
+    const finiteRank = id => {
+      const match = /(?:infectum|perfectum)\.(?:indicativo|subjuntivo)\.(?:activa|pasiva)/u.exec(id);
+      if (!match) return 99;
+      const [theme, mood, voice] = match[0].split('.');
+      return Number(theme === 'perfectum') * 4 + Number(mood === 'subjuntivo') * 2 + Number(voice === 'pasiva');
+    };
+    tags.sort((a,b) => (family === 'finite' ? finiteRank(a.id) - finiteRank(b.id) : 0) || compare(a.label,b.label));
+    for (const tag of tags) {
+      const check = element('input', { type: 'checkbox', value: tag.id, checked: state.tags.some(id => preferredFilterId(id) === tag.id) });
+      const row = element('label', { className: 'atl-tag-option' });
+      const tally = element('span', { className: 'atl-tag-text-count' });
+      tally.id = 'atl-tag-count-' + tag.id;
+      check.setAttribute('aria-describedby', tally.id);
+      check.setAttribute('aria-label', tag.label);
+      row.append(check, element('span', { textContent: tag.label }), tally);
+      selections.set(tag.id, { check, row, tally, family, terms: grammarSearchTerms([tag.label, ...tag.aliases].join(' ')) });
+      check.addEventListener('change', onChange);
+      groups.get(family).options.append(row);
     }
-    return subgroups.get(id);
-  }
-  for (const tag of catalogue.filter(tag => bankTagVisible(tag.id) && !isInfinitiveTag(tag.id) &&
-      preferredFilterId(tag.id) === tag.id).sort(compareLabels)) {
-    const check = element('input', { type: 'checkbox', value: tag.id, checked: state.tags.some(id => preferredFilterId(id) === tag.id) });
-    const row = element('label', { className: 'atl-tag-option' });
-    const tally = element('span', { className: 'atl-tag-text-count' });
-    tally.id = 'atl-tag-count-' + tag.id;
-    check.setAttribute('aria-describedby', tally.id);
-    row.append(check, element('span', { textContent: tag.label }));
-    const parent = tagsById.get(tag.parentId);
-    selections.set(tag.id, { check, row, tally, terms: foldLatin([tag.label, parent?.label ?? ''].join(' ')) });
-    check.addEventListener('change', onChange);
-    const group = GRAMMAR_GROUP_IDS.find(id => matchesGrammarTag(tag.id, id, catalogue)) ?? 'custom';
-    tagContainer(tag.parentId, group).append(row);
-    row.append(tally);
-    check.setAttribute('aria-label', tag.label);
   }
   const infinitive = element('input', { type: 'checkbox', checked: state.tags.includes(infinitiveId) });
   const infinitiveLabel = element('label', { className: 'atl-tag-option' });
@@ -254,8 +242,8 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     return label;
   };
   infGroup.append(infinitiveLabel, facetLabel('Tiempo', infTime), facetLabel('Voz', infVoice));
-  groups.get('gram.formas').options.prepend(infGroup);
-  const disclosures = [...[...groups.values()].map(({section}) => section), ...subgroups.values()];
+  groups.get('infinitive').options.prepend(infGroup);
+  const disclosures = [...groups.values()].map(({section}) => section);
   function updateInfinitive() {
     infTime.disabled = infVoice.disabled = !infinitive.checked;
     if (!infinitive.checked) infTime.value = infVoice.value = '';
@@ -265,19 +253,25 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   const noTags = element('p', { className: 'muted small', textContent: 'No hay etiquetas con esa búsqueda.', hidden: true });
   list.append(noTags);
   const findTags = () => {
-    const query = foldLatin(tagQuery.value.trim());
+    const query = grammarSearchTerms(tagQuery.value);
     if (query && !beforeSearch) beforeSearch = new Map(disclosures.map(section => [section, section.open]));
-    const infTerms = foldLatin('forma de infinitivo tiempo voz ' + infinitiveTenses.join(' ') + ' ' + infinitiveVoices.join(' '));
-    infGroup.hidden = !query.split(/\s+/u).every(term => infTerms.includes(term));
+    const infTerms = grammarSearchTerms('forma de infinitivo tiempo voz ' + infinitiveTenses.join(' ') + ' ' + infinitiveVoices.join(' '));
+    infGroup.hidden = !grammarSearchMatches(query, infTerms);
     let found = !infGroup.hidden;
-    for (const { row, terms } of selections.values()) {
-      row.hidden = !query.split(/\s+/u).every(term => terms.includes(term));
+    // Prefer actual matching labels. Only expand a complete family when its
+    // own name matches and there are no more specific label matches.
+    const direct = [...selections.values()].some(({terms}) => grammarSearchMatches(query, terms));
+    const matchedFamilies = new Set(!query || direct || !infGroup.hidden ? [] :
+      filterGrammarFamilies.filter(([,label]) => grammarSearchMatches(query, grammarSearchTerms(label))).map(([id])=>id));
+    for (const { row, terms, family } of selections.values()) {
+      row.hidden = !grammarSearchMatches(query, terms) && !matchedFamilies.has(family);
       found ||= !row.hidden;
     }
     for (const section of disclosures) {
-      section.hidden = !section.querySelector('.atl-tag-option:not([hidden]):not(.atl-infinitive-filters *), .atl-infinitive-filters:not([hidden])');
+      section.hidden = ![...section.querySelectorAll('.atl-filter-family-options > .atl-tag-option, .atl-infinitive-filters')].some(item => !item.hidden);
       if (query && !section.hidden) section.open = true;
-      else if (!query && beforeSearch) section.open = beforeSearch.get(section);
+      else if (!query && beforeSearch) section.open = beforeSearch.get(section) ||
+        Boolean(section.querySelector('input[type="checkbox"]:checked'));
     }
     if (!query) beforeSearch = null;
     noTags.hidden = found;
@@ -311,7 +305,11 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     for (const [id, {section, options, counter}] of groups) {
       const controls = [...options.querySelectorAll('input[type="checkbox"]')];
       const count = controls.filter(check => check.checked).length;
-      const passages = taggedTexts.get(id)?.size ?? 0;
+      const availableIds = new Set();
+      for (const [tag, option] of selections) if (option.family === id)
+        for (const textId of taggedTexts.get(tag) ?? []) availableIds.add(textId);
+      if (id === 'infinitive') for (const textId of taggedTexts.get(infinitiveId) ?? []) availableIds.add(textId);
+      const passages = availableIds.size;
       counter.textContent = count ? count + ' activas · ' + passages + ' textos' : passages + ' textos';
       counter.dataset.selected = String(Boolean(count));
       section.dataset.selected = String(Boolean(count));

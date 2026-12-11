@@ -11,6 +11,9 @@ export const academicYear = (date = new Date()) => {
   const start = date.getFullYear() - Number(date.getMonth() < 8);
   return start + '-' + (start + 1);
 };
+// Calendar day in the teacher's local timezone, not UTC.
+export const localDate = (date = new Date()) => [date.getFullYear(),
+  String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 export const yearKey = value => String(value ?? '').trim().replace(/\s*[-–/]\s*/u, '-');
 export function levelKey(value) {
   const key = String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
@@ -64,6 +67,8 @@ export function validateTeacherRow(key, row) {
       bounded(row.documentId, 400) && snapshot(row) && row.passages.length > 0,
     notebook: () => stamp && scope && has(notebookStatuses.slice(1), row.status) &&
       (row.purpose === undefined || row.purpose === 'repaso') &&
+      (row.date === undefined || row.date === '' || date(row.date)) &&
+      (row.editor === undefined || row.purpose === 'repaso' && row.editor === 'examinator') &&
       bounded(row.documentId, 400) && snapshot(row),
     search: () => row.title.trim() && ['general', 'exams', 'supplements'].includes(row.section) &&
       row.criteria && Object.entries(row.criteria).every(([name, value]) => Object.hasOwn(searchFields, name) &&

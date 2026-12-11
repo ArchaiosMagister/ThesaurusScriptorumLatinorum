@@ -153,6 +153,86 @@ export function matchesRatifiedGrammarTag(tagId, filterId) {
   }
 }
 
+
+/** Visual families for the shared bank filter, independent of stored tag
+ * ancestry and of the curriculum planner. Every selectable ID occurs once. */
+export const filterGrammarFamilies = [
+  ['finite', 'Formas verbales personales'],
+  ['irregular', 'Verbos irregulares, deponentes e impersonales'],
+  ['infinitive', 'Infinitivos: formas y construcciones'],
+  ['participle', 'Participios y ablativo absoluto'],
+  ['relative', 'Oraciones de relativo'],
+  ['subordinate', 'Otras subordinadas'],
+  ['nominal', 'Pronombres, determinantes y adjetivos'],
+  ['cases', 'Casos y funciones sintácticas'],
+  ['other-verbal', 'Otras formas verbales'],
+  ['custom', 'Etiquetas propias'],
+  ['other', 'Otras etiquetas gramaticales']
+];
+
+export function filterGrammarFamily(tag, byId = new Map(), visited = new Set()) {
+  const { id } = tag;
+  if (tag.kind === 'custom') return 'custom';
+  if (id.startsWith(ratifiedPrefix)) {
+    const concept = id.slice(ratifiedPrefix.length);
+    if (/^verb\./u.test(concept)) return 'finite';
+    if (/^(irr\.|deponente$|impersonal$)/u.test(concept)) return 'irregular';
+    if (/^(inf\.|morph\.inf\.|ex\.inf\.)/u.test(concept)) return 'infinitive';
+    if (/^(aa$|part\.|morph\.part\.)/u.test(concept)) return 'participle';
+    if (/^rel\./u.test(concept)) return 'relative';
+    if (/^(sub\.|cum\.)/u.test(concept)) return 'subordinate';
+    if (/^(pronombres$|grado\.|numeral$|concordancia$)/u.test(concept)) return 'nominal';
+    if (/^(dat\.|acc\.|casos$)/u.test(concept)) return 'cases';
+    if (/^(ex\.|supino\.)/u.test(concept)) return 'other-verbal';
+    return 'other';
+  }
+  if (id === 'gram.deponente' || /^gram\.(?:irr\.|impersonal)/u.test(id)) return 'irregular';
+  if (/^gram\.(?:verbo(?:\.|$)|subjuntivo$|voz\.pasiva$)/u.test(id)) return 'finite';
+  if (isInfinitiveTag(id) || id === 'gram.infinitivo') return 'infinitive';
+  if (/^gram\.(?:part(?:\.|$)|participio$|ablativo\.absoluto(?:\.|$))/u.test(id)) return 'participle';
+  if (/^gram\.relativo(?:\.|$)/u.test(id)) return 'relative';
+  if (/^gram\.(?:ut(?:\.|$)|ne\.|cum\.|condicional$|interrogativa\.|oracion$)/u.test(id)) return 'subordinate';
+  if (/^gram\.(?:pron(?:\.|$)|pronombres$|grado\.|concordancia\.|numeral)/u.test(id)) return 'nominal';
+  if (/^gram\.(?:funciones$|agente$|acus\.|dativo\.|doble\.dativo$|genitivo\.)/u.test(id)) return 'cases';
+  if (/^gram\.(?:gerundio$|gerundivo$|supino|formas$)/u.test(id)) return 'other-verbal';
+  if (!visited.has(id) && byId.has(tag.parentId)) {
+    visited.add(id);
+    return filterGrammarFamily(byId.get(tag.parentId), byId, visited);
+  }
+  return 'other';
+}
+
+// Treat only known exact equivalences as aliases. Infinitive facets are a
+// separate aggregate, and canonical infinitive forms remain selectable.
+export function grammarFilterOptions(catalogue) {
+  const byId = new Map(catalogue.map(tag => [tag.id, tag]));
+  const preferred = id => {
+    const equivalent = legacyRatifiedEquivalent(id);
+    return equivalent && byId.has(equivalent) && bankTagVisible(id) ? equivalent : id;
+  };
+  const labels = new Map();
+  for (const tag of byId.values()) {
+    const id = preferred(tag.id);
+    if (!labels.has(id)) labels.set(id, []);
+    labels.get(id).push(tag.label);
+  }
+  const options = [...byId.values()].filter(tag => bankTagVisible(tag.id) && !isInfinitiveTag(tag.id) && preferred(tag.id) === tag.id)
+    .map(tag => ({ ...tag, family: filterGrammarFamily(tag, byId), aliases: labels.get(tag.id) }));
+  return { options, preferred };
+}
+
+export function grammarSearchTerms(value) {
+  return String(value ?? '').toLocaleLowerCase('es').replace(/æ/g,'ae').replace(/œ/g,'oe')
+    .normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ')
+    .replace(/\b(activa|pasiva)\b/gu, word => word.slice(0,-1)+'o').trim();
+}
+
+export function grammarSearchMatches(query, terms) {
+  const normalized = grammarSearchTerms(query);
+  const words = normalized.split(/\s+/u).filter(Boolean);
+  return words.every(word => terms.includes(word));
+}
+
 // Presentation only. The bank and templates continue to use the original IDs.
 export const plannerFiniteFamilies = [
   'Infectum · indicativo activo', 'Infectum · indicativo pasivo',

@@ -2,7 +2,7 @@
 
 Anteriormente Thesaurus Scriptorum Latinorum. Se mantienen la URL, la identidad de instalación y los formatos de almacenamiento existentes.
 
-Aplicación docente con tres secciones. **Banco de textos** reúne el catálogo y las acciones de CuadernoTextosLatinos para pegar un pasaje, importar Word, consultar la biblioteca latina y auditar duplicados. **Cuadernos** abre el editor de cuadernos, donde se pueden seleccionar fuentes al preparar un documento. Ambas pestañas comparten un motor y el mismo banco. **Examinator** abre el editor de exámenes en su propio motor.
+Aplicación docente con cuatro secciones. **Banco de textos** reúne el catálogo y las acciones de CuadernoTextosLatinos para pegar un pasaje, importar Word, consultar la biblioteca latina y auditar duplicados. **Cuadernos** abre el editor de cuadernos, donde se pueden seleccionar fuentes al preparar un documento. Ambas pestañas comparten un motor y el mismo banco. **Examinator** abre el editor de exámenes en su propio motor. **Historial** reúne los registros docentes de examen y repaso.
 
 ## Compilar y probar
 
@@ -40,6 +40,10 @@ En **Cuadernos**, abre un cuaderno y pulsa **Banco propio** para añadir uno o v
 En **Examinator**, pulsa **Banco de textos…** en el apartado **Texto** para incorporar una copia del pasaje. El examen conserva el identificador y la fecha de revisión de la ficha en el archivo `.examen`. **Actualizar desde el banco** copia el latín y la referencia tras confirmarlo y conserva el título docente. Si cambia el latín, Examinator vuelve a analizarlo con su motor habitual. Los exámenes anteriores pueden abrirse con **Abrir…**, incluidos los archivos que nunca se vincularon al banco.
 
 **Listas académicas**, en la cabecera común, edita los repertorios personales para nuevos ejercicios en ambos motores. Los cuatro repertorios de fábrica se compilan en `modulos/academic/teacher-bank.js`, con rutas y SHA cotejados de GeneradorExamenes. En evolución fonética ambos motores seleccionan étimos a partir de todas sus normas. Examinator presenta las listas por fenómenos para editarlas y usa cada étimo una sola vez en el sorteo. Las entradas personales de fonética necesitan un fenómeno reconocido para participar en la generación.
+
+En el selector de Examinator, **Previsualizar texto completo** despliega el pasaje sin seleccionarlo. **Marcar ambos textos como hechos…** registra las opciones A y B de un examen o ficha de repaso juntas, con una única fecha y ficha académica; si falta una opción, no se registra ninguna. Las fichas de repaso se distinguen de los exámenes. **Ver texto exacto** en cada uso muestra el latín conservado al registrar, no la versión actual del banco o editor.
+
+**Historial**, en la cuarta pestaña, reúne todos los registros docentes de examen y repaso y los archivos conocidos que todavía no tienen un registro para esa versión del documento. Busca por título o latín (incluidas las opciones B), filtra por datos académicos y consulta la instantánea de cada pasaje. Editar permite corregir el tipo, estado, fecha y demás datos de todo el registro sin modificar sus textos; también se puede eliminar la marca docente. Si se conserva un archivo de Examinator, seguirá apareciendo como evidencia documental independiente, sin que se haya registrado una nueva realización. Los registros nuevos y corregidos utilizan el almacenamiento y la sincronización docentes existentes.
 
 **Ver usos anteriores**, en el lector del banco, consulta cuadernos y exámenes registrados en este navegador. Examinator registra los archivos al guardarlos o abrirlos y avisa antes de reutilizar un pasaje, con enlaces al documento y, cuando corresponda, a su posición. Los archivos que todavía no se han abierto en la aplicación quedan fuera del historial.
 
@@ -86,3 +90,7 @@ Antes de sustituir datos, Scrinium guarda y verifica la copia anterior en el lad
 **Copias de seguridad → Elegir copia para recuperar** admite copias integrales, parciales, formatos antiguos de Cuaderno y archivos de sincronización de Dropbox. La aplicación verifica la huella y muestra una vista previa antes de escribir. Una copia integral v2 verificada también permite sustituir el espacio local mediante confirmación explícita, incluso si es anterior. La aplicación guarda una copia de recuperación antes de importar.
 
 El [formato JSON de las copias parciales](docs/copias-parciales.md) incluye el flujo de ida y vuelta para revisar etiquetas gramaticales externamente.
+
+La separación entre el filete inferior de cada título y el comienzo del latín es compacta y fija; no crece al aumentar el interlineado. En Word se exporta el interlineado efectivo en puntos que muestra el editor, también para los antiguos multiplicadores, sin modificar los archivos `.examen`.
+
+Los filtros gramaticales de Banco y Examinator comparten familias lingüísticas, sin desplegables intermedios vacíos ni duplicación de equivalencias. El buscador admite términos en cualquier orden, mayúsculas, tildes y puntuación, sin alterar la selección de etiquetas ni el catálogo original.

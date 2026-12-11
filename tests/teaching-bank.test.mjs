@@ -7,7 +7,7 @@ import {evaluatePlacement,degreeConceptIds} from '../scripts/ratified-data.js';
 import {prepareLocalSeed,planRatifiedUpgrade,mergeRatifiedTagJournal} from '../scripts/ratified-bank.js';
 import {validateRatifiedJournal,ratifiedJournalKey} from '../app/ratified-journal.js';
 import {applyDegreeReview} from '../scripts/degree-review.mjs';
-import {matchesRatifiedGrammarTag, matchesInfinitive} from '../scripts/bank-curriculum.js';
+import {matchesRatifiedGrammarTag, matchesInfinitive, grammarFilterOptions, grammarSearchTerms, grammarSearchMatches} from '../scripts/bank-curriculum.js';
 import {assertHistoricalQuarterlySnapshot} from '../scripts/quarterly-edition.js';
 test('la fuente PAU versionada proporciona toda la gramática sin archivos externos',async()=>{
   const sourceBytes=await readFile(new URL('../data/pau/bank.json',import.meta.url));
@@ -21,6 +21,16 @@ test('la fuente PAU versionada proporciona toda la gramática sin archivos exter
   assert.deepEqual(bundle.exchange.bank.payload.corpus,old.exchange.bank.payload.corpus);
   assert.deepEqual(bundle.matrix.program,old.program);
   const seed=prepareLocalSeed(data,bundle.exchange);
+  const filterOptions = grammarFilterOptions(seed.tags).options;
+  assert.equal(filterOptions.length,89);
+  assert.equal(new Set(filterOptions.map(t=>t.id)).size,89);
+  assert.ok(filterOptions.every(t=>!['other','custom'].includes(t.family)));
+  assert.equal(filterOptions.find(t=>t.id==='gram.ratified.grado.comparativo').family,'nominal');
+  assert.equal(filterOptions.find(t=>t.id==='gram.ratified.aa').family,'participle');
+  assert.equal(filterOptions.find(t=>t.id==='gram.ratified.inf.aci').family,'infinitive');
+  assert.ok(grammarSearchMatches('subJUNTIVO, PASIVA',grammarSearchTerms('Infectum de subjuntivo, voz pasiva')));
+  assert.ok(grammarSearchMatches('relativa caracterizacion',grammarSearchTerms('Relativa de subjuntivo de caracterización')));
+  assert.ok(grammarSearchMatches('infinitivo presente activo',grammarSearchTerms('Infinitivo de presente, activa')));
   const aliases=new Set(bundle.commonOptions.map(pair=>pair.aliasId));
   const visible=seed.texts.filter(text=>!aliases.has(text.id));
   // Every canonical filter must return exactly the audited set of visible

@@ -1,0 +1,255 @@
+import { assertTeacherRecord, evaluations, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
+  teacherKey, validateTeacherRow } from './teacher-records.js';
+import { historyRows, filterHistoryRows, historyRecord, historyDefaults, historyKinds, historyStates,
+  statesForMode, historyKindLabel, labelOf, passageSignature } from './usage-history-model.js';
+import { loadArchivedExamUsages, loadUsageSourceTitles, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
+
+const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
+function field(name, input) {
+  const label = node('label');
+  label.append(node('span', name), input);
+  return { label, input };
+}
+function selectField(name, choices, value = '', empty = 'Todos') {
+  const select = node('select');
+  if (empty !== null) select.add(new Option(empty, ''));
+  for (const [key, label] of choices) select.add(new Option(label, key));
+  select.value = value;
+  return field(name, select);
+}
+function inputField(name, type, value = '') {
+  const input = node('input');
+  input.type = type;
+  input.value = value;
+  return field(name, input);
+}
+function button(label, callback) {
+  const control = node('button', label);
+  control.type = 'button';
+  control.addEventListener('click', callback);
+  return control;
+}
+
+export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
+  const filters = panel.querySelector('#history-filters'), list = panel.querySelector('#history-list');
+  const status = panel.querySelector('#history-status'), more = panel.querySelector('#history-more');
+  const dialog = panel.querySelector('#history-edit'), form = panel.querySelector('#history-edit-form');
+  const editTitle = dialog.querySelector('#history-edit-title'), fields = dialog.querySelector('.history-edit-fields');
+  const error = dialog.querySelector('#history-edit-error'), cancel = dialog.querySelector('#history-cancel');
+  const submit = form.querySelector('button[type=submit]');
+  const search = inputField('Buscar título o texto latino', 'search');
+  search.label.className = 'history-search';
+  const controls = {
+    query: search, mode: selectField('Tipo de uso', [['exam', 'Todos los exámenes'], ...historyKinds]),
+    status: selectField('Estado', historyStates),
+    year: selectField('Curso académico', [['unknown', 'Sin especificar']]),
+    level: selectField('Nivel educativo', [...levels, ['unknown', 'Sin especificar']]),
+    evaluation: selectField('Evaluación', [...evaluations, ['unknown', 'Sin especificar']]),
+    order: selectField('Orden', [['newest', 'Más recientes'], ['oldest', 'Más antiguos'], ['title', 'Título']], 'newest', null)
+  };
+  filters.append(...Object.values(controls).map(control => control.label));
+  let rows = [], titles = new Map(), limit = 40, request = 0, pending = false, editing = null, busy = false, loadError = '';
+
+  const filterValues = () => Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.input.value]));
+  const positionLabel = (position, index) => typeof position === 'number' ? 'Texto ' + position : position || 'Texto ' + (index + 1);
+  function card(row) {
+    const article = node('article');
+    article.className = 'history-card' + (row.key ? '' : ' history-archive');
+    if (row.key) article.dataset.recordKey = row.key;
+    else article.dataset.archiveId = row.documentId;
+    article.append(node('h3', row.title));
+    const meta = node('p', [historyKindLabel(row), labelOf(historyStates, row.status), row.date || 'Sin fecha',
+      row.year, labelOf(levels, row.level), row.evaluation && labelOf(evaluations, row.evaluation) + ' evaluación'].filter(Boolean).join(' · '));
+    meta.className = 'history-meta';
+    article.append(meta);
+    const passages = node('ul');
+    passages.className = 'history-passages';
+    row.passages.forEach((passage, index) => {
+      const item = node('li'), details = node('details'), summary = node('summary');
+      const source = titles.get(passage.sourceId);
+      summary.append(node('strong', positionLabel(passage.position, index) + (source ? ' · ' + source : '')),
+        document.createTextNode(' — ' + (passage.latin.length > 120 ? passage.latin.slice(0, 120) + '…' : passage.latin)));
+      const full = node('i', passage.latin);
+      full.className = 'history-exact';
+      details.append(summary, full);
+      item.append(details);
+      passages.append(item);
+    });
+    article.append(passages);
+    if (!row.key) {
+      const note = node('p', 'Archivo conservado; la realización no está confirmada en el registro docente.');
+      note.className = 'history-note';
+      article.append(note);
+    }
+    const actions = node('div');
+    actions.className = 'history-actions';
+    actions.append(button(row.key ? 'Editar registro' : 'Registrar uso', () => openEdit(row)));
+    if (row.key) actions.append(button('Quitar registro', event => void remove(row, event.currentTarget)));
+    article.append(actions);
+    return article;
+  }
+  function render() {
+    const visible = filterHistoryRows(rows, filterValues(), titles);
+    const count = visible.reduce((n, row) => n + row.passages.length, 0);
+    const archived = visible.filter(row => !row.key).length;
+    status.textContent = visible.length + ' registros · ' + count + ' pasajes' +
+      (archived ? ' · ' + archived + ' sin registro docente' : '') + (loadError ? ' · ' + loadError : '');
+    list.replaceChildren(...visible.slice(0, limit).map(card));
+    if (!visible.length && !loadError) list.append(node('p', 'No hay registros que coincidan.'));
+    more.hidden = visible.length <= limit;
+  }
+  for (const control of Object.values(controls)) {
+    control.input.addEventListener(control === search ? 'input' : 'change', () => { limit = 40; render(); });
+  }
+  more.addEventListener('click', () => { limit += 40; render(); });
+
+  function updateYears() {
+    const current = controls.year.input.value;
+    const years = [...new Set(rows.map(row => row.year).filter(Boolean))].sort().reverse();
+    controls.year.input.replaceChildren(new Option('Todos', ''), ...years.map(year => new Option(year, year)),
+      new Option('Sin especificar', 'unknown'));
+    controls.year.input.value = years.includes(current) || current === 'unknown' ? current : '';
+  }
+  async function refresh() {
+    if (panel.hidden || dialog.open || busy) { pending = true; return; }
+    const revision = ++request;
+    pending = false;
+    status.textContent = 'Consultando el historial…';
+    let records, archives;
+    try {
+      records = localTeacherRecords();
+      archives = await loadArchivedExamUsages();
+      loadError = '';
+    } catch (issue) {
+      if (revision !== request || panel.hidden) return;
+      if (!records) {
+        rows = []; titles = new Map(); loadError = 'No se pudieron leer los registros: ' + issue.message;
+        render(); return;
+      }
+      // A failure in the archive does not invalidate the explicit teacher records.
+      archives = [];
+      loadError = 'Archivo no disponible: ' + issue.message;
+    }
+    if (revision !== request || panel.hidden) return;
+    if (dialog.open || busy) { pending = true; return; }
+    rows = historyRows(records, archives);
+    titles = new Map();
+    updateYears();
+    render();
+    try {
+      const names = await loadUsageSourceTitles(rows.flatMap(row => row.passages.map(p => p.sourceId).filter(Boolean)));
+      if (revision !== request || panel.hidden || dialog.open || busy) return;
+      titles = names;
+      // Do not collapse a text opened while the source titles were loading.
+      const identity = detail => {
+        const card = detail.closest('article');
+        return JSON.stringify([card.dataset.recordKey || card.dataset.archiveId, [...card.querySelectorAll('details')].indexOf(detail)]);
+      };
+      const open = new Set([...list.querySelectorAll('details[open]')].map(identity));
+      render();
+      for (const detail of list.querySelectorAll('details')) if (open.has(identity(detail))) detail.open = true;
+    } catch { /* The immutable Latin and record remain readable without the bank. */ }
+  }
+  let timer;
+  function changed() {
+    pending = true;
+    if (panel.hidden || dialog.open || busy) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => void refresh(), 60);
+  }
+  watchUsageChanges(changed);
+  window.addEventListener('storage', event => { if (!event.key || isTeacherKey(event.key)) changed(); });
+
+  function openEdit(row) {
+    if (dialog.open || busy) return;
+    const defaults = historyDefaults(row);
+    editTitle.textContent = row.key ? 'Editar registro docente' : 'Registrar uso';
+    error.textContent = '';
+    const title = inputField('Título del registro', 'text', defaults.title);
+    title.input.required = true; title.input.maxLength = 500; title.label.className = 'history-wide';
+    const mode = selectField('Tipo de uso', historyKinds, defaults.mode, null);
+    const state = selectField('Estado', statesForMode(defaults.mode), defaults.status, null);
+    const year = inputField('Curso académico', 'text', defaults.year); year.input.maxLength = 20;
+    const level = selectField('Nivel educativo', levels, defaults.level, 'Sin especificar');
+    const evaluation = selectField('Evaluación', evaluations, defaults.evaluation, 'Sin especificar');
+    const date = inputField('Fecha de uso', 'date', defaults.date);
+    const edit = { title, mode, status: state, year, level, evaluation, date };
+    function updateMode() {
+      const old = state.input.value;
+      const options = statesForMode(mode.input.value);
+      state.input.replaceChildren(...options.map(([id, label]) => new Option(label, id)));
+      state.input.value = options.some(([id]) => id === old) ? old :
+        mode.input.value === 'review' ? 'delivered' : 'held';
+      const exam = mode.input.value !== 'review';
+      for (const control of [year, level, evaluation]) control.input.required = exam;
+    }
+    mode.input.addEventListener('change', updateMode);
+    updateMode();
+    const note = node('p', row.passages.length + ' pasajes conservados. Los cambios se aplican al registro completo, no al latín.');
+    note.className = 'history-note history-wide';
+    fields.replaceChildren(...Object.values(edit).map(control => control.label), note);
+    editing = { row, edit };
+    submit.textContent = row.key ? 'Guardar cambios' : 'Guardar registro';
+    dialog.showModal();
+  }
+  cancel.addEventListener('click', () => { if (!busy) dialog.close(); });
+  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  dialog.addEventListener('close', () => { editing = null; if (pending) void refresh(); });
+
+  async function save(row, values) {
+    await withWorkspaceLock(async () => {
+      if (row.key) assertTeacherRecord(row.key, row.record);
+      else {
+        const archived = await loadArchivedExamUsages();
+        const current = historyRows(localTeacherRecords(), archived).find(item => !item.key && item.documentId === row.documentId &&
+          passageSignature(item.passages) === passageSignature(row.passages) && item.mode === row.mode);
+        if (!current) throw Error('El archivo cambió o ya se registró. Vuelve a abrir el historial.');
+      }
+      const { kind, record } = historyRecord(row, values);
+      const oldKind = row.key?.split(':')[2];
+      const key = oldKind === kind ? row.key : teacherKey(kind);
+      validateTeacherRow(key, record);
+      if (key !== row.key) assertTeacherRecord(key, null);
+      putTeacherRecord(key, record);
+      if (row.key && key !== row.key) {
+        try { localStorage.removeItem(row.key); }
+        catch (issue) { localStorage.removeItem(key); throw issue; }
+      }
+    });
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!editing || busy) return;
+    const { row, edit } = editing;
+    const values = Object.fromEntries(Object.entries(edit).map(([key, control]) => [key, control.input.value]));
+    error.textContent = '';
+    busy = true;
+    for (const control of [...form.elements]) control.disabled = true;
+    try {
+      await save(row, values);
+      notifyUsageChange();
+      pending = true;
+      dialog.close();
+      setStatus('Registro docente guardado.');
+    } catch (issue) { error.textContent = issue.message; }
+    finally {
+      busy = false;
+      for (const control of [...form.elements]) control.disabled = false;
+      if (!dialog.open && pending) void refresh();
+    }
+  });
+  async function remove(row, control) {
+    if (busy || !row.key) return;
+    if (!window.confirm('¿Quitar la marca docente de este registro y sus ' + row.passages.length +
+      ' pasajes? No se modificará el banco ni se borrará ningún archivo de Examinator.' +
+      (row.archive ? ' El archivo seguirá constando como evidencia documental.' : ''))) return;
+    busy = true; control.disabled = true;
+    try {
+      await withWorkspaceLock(() => { assertTeacherRecord(row.key, row.record); localStorage.removeItem(row.key); });
+      notifyUsageChange();
+      setStatus('Registro docente eliminado.');
+    } catch (issue) { setStatus(issue.message); }
+    finally { busy = false; control.disabled = false; await refresh(); }
+  }
+  return refresh;
+}

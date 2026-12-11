@@ -52,7 +52,7 @@ nav, .app-actions {
   padding-inline: max(.75rem, var(--app-safe-left)) max(.75rem, var(--app-safe-right));
 }
 nav {
-  grid-template-columns: repeat(3, minmax(0, 8.5rem));
+  grid-template-columns: repeat(4, minmax(0, 8.5rem));
   gap: clamp(.625rem, 2vw, 1rem);
   padding-block: .5rem;
   border-block-start: 1px solid var(--rule);
@@ -80,6 +80,7 @@ nav button, .app-actions button {
 #tab-banco { --section-color: #315c49; }
 #tab-cuadernos { --section-color: #45604e; }
 #tab-examinator { --section-color: #405579; }
+#tab-historial { --section-color: #79532e; }
 nav button {
   border-color: color-mix(in srgb, var(--section-color) 35%, var(--rule));
   background: color-mix(in srgb, var(--section-color) 10%, var(--panel));
@@ -528,4 +529,46 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
   :root[data-app-keyboard] body > header,
   :root[data-app-keyboard] #app-bank-status { display: none !important; }
   :root[data-app-keyboard] main { padding-block-end: 0; }
+}
+
+
+/* Historial docente: las instantáneas y sus datos académicos son independientes. */
+#panel-historial { overflow: auto; overscroll-behavior: contain; }
+.history-layout { max-width: 62rem; margin-inline: auto; padding: clamp(.65rem, 2vw, 1.4rem); }
+.history-layout h2, #history-edit h2 { margin: 0 0 .75rem; font: 600 1.35rem/1.2 var(--atl-display-font); }
+.history-filters, .history-edit-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .55rem; }
+.history-filters label, .history-edit-fields label { display: grid; gap: .2rem; min-width: 0; font-size: .82rem; font-weight: 600; }
+.history-filters .history-search, .history-edit-fields .history-wide { grid-column: 1 / -1; }
+#panel-historial :is(button,input,select) { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--atl-control-radius); min-height: 36px; padding: .35rem .5rem; min-width: 0; max-width: 100%; }
+#panel-historial button { cursor: pointer; font-size: .875rem; }
+#panel-historial button.history-primary { background: var(--accent); color: var(--panel); border-color: var(--accent); font-weight: 650; }
+#panel-historial button:disabled { opacity: .6; cursor: wait; }
+#panel-historial :is(button,input,select,summary):focus-visible { outline: var(--atl-focus); outline-offset: 2px; }
+#history-status { font-size: .85rem; margin-block: .75rem .4rem; overflow-wrap: anywhere; }
+#history-list { display: grid; gap: .55rem; }
+.history-card { border: 1px solid var(--rule); border-radius: var(--atl-panel-radius); background: var(--panel); padding: .7rem .8rem; min-width: 0; overflow-wrap: anywhere; }
+.history-card h3 { margin: 0; font: 600 1.1rem/1.25 var(--atl-display-font); }
+.history-meta { margin: .25rem 0 .5rem; font-size: .82rem; }
+.history-actions { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-top: .55rem; }
+.history-passages { display: grid; gap: .3rem; padding: 0; margin: .5rem 0; list-style: none; }
+.history-passages li { border-top: 1px solid var(--rule); padding-top: .3rem; }
+.history-passages summary { cursor: pointer; font: .95rem/1.4 var(--atl-display-font); overflow-wrap: anywhere; }
+.history-passages summary strong { font-family: var(--atl-ui-font); font-size: .8rem; }
+.history-passages details > i { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font: italic 1.06rem/1.6 var(--atl-display-font); padding: .4rem .1rem; }
+.history-archive { border-inline-start: 3px solid var(--rule); }
+.history-note { font-size: .8rem; opacity: .82; margin: .3rem 0; }
+#history-more { margin-top: .7rem; }
+#history-edit { width: min(36rem, calc(100% - 1rem)); max-height: calc(var(--app-viewport-height, 100dvh) - 1rem); color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--atl-dialog-radius); box-shadow: var(--atl-dialog-shadow); overflow: auto; padding: 1rem; }
+#history-edit::backdrop { background: rgb(0 0 0 / 45%); }
+#history-edit-form { display: grid; gap: .45rem; }
+#history-edit-error { margin: 0; font-size: .85rem; overflow-wrap: anywhere; }
+#history-edit .history-actions { justify-content: flex-end; }
+@media (pointer: coarse) {
+  #panel-historial :is(button,input,select) { min-height: 44px; }
+  #panel-historial :is(input,select) { font-size: 16px; }
+  .history-passages summary { padding-block: .3rem; }
+}
+
+@media (max-width: 380px) {
+  nav button { font-size: .75rem; padding-inline: .15rem; }
 }

@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { historyRows, filterHistoryRows, historyRecord, passageSignature } from '../app/usage-history-model.js';
+import { validateTeacherRow } from '../app/teacher-records.js';
+
+const passages = [{ latin: 'Cæsar in Galliam venit.', position: 'Texto A', sourceId: 'caesar' },
+  { latin: 'Romani pontem fecerunt.', position: 'Texto B', sourceId: 'bridge' }];
+const key = 'atl-v1:docente:exam:test';
+const record = { title: 'Prueba', year: '2026-2027', level: 'latin-ii', evaluation: '1', type: 'final', status: 'held',
+  date: '2026-12-01', recordedAt: '2026-12-01T10:00:00.000Z', documentId: 'doc', passages };
+test('el historial distingue usos explícitos, repeticiones y archivos con versiones distintas', () => {
+  const archive = { id: 'doc', title: 'Archivo', mode: 'final', passages };
+  assert.equal(historyRows([[key, record]], [archive]).length, 1);
+  const revised = { ...archive, passages: [passages[0], { ...passages[1], latin: 'Roma ardet.' }] };
+  const rows = historyRows([[key, record], [key + '2', { ...record, date: '2026-12-02' }]], [revised]);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[2].status, 'unregistered');
+  assert.equal(rows[2].passages.length, 2);
+  assert.equal(filterHistoryRows(rows, { query: 'caesar pontem', status: 'held' }).length, 2);
+  assert.equal(filterHistoryRows(rows, { query: 'puente' }, new Map([['bridge', 'El puente']])).length, 3);
+  assert.equal(filterHistoryRows(rows, { mode: 'exam', year: 'unknown' }).length, 1);
+  assert.equal(filterHistoryRows(rows, { order: 'oldest' })[2].status, 'unregistered');
+  assert.notEqual(passageSignature(passages), passageSignature(revised.passages));
+});
+test('corregir un uso cambia sus datos académicos y conserva íntegra la instantánea A/B', () => {
+  const [row] = historyRows([[key, record]], []);
+  const fields = { title: 'Repaso', mode: 'review', year: record.year, level: record.level,
+    evaluation: '2', status: 'delivered', date: '2026-12-05' };
+  const converted = historyRecord(row, fields);
+  assert.equal(converted.kind, 'notebook');
+  validateTeacherRow('atl-v1:docente:notebook:test', converted.record);
+  assert.deepEqual(converted.record.passages, passages);
+  assert.notEqual(converted.record.passages, passages);
+  assert.equal(converted.record.recordedAt, record.recordedAt);
+  assert.equal(converted.record.documentId, record.documentId);
+  assert.equal(converted.record.purpose, 'repaso');
+  assert.equal(converted.record.type, undefined);
+  const [review] = historyRows([['atl-v1:docente:notebook:test', converted.record]], []);
+  const exam = historyRecord(review, { ...fields, mode: 'partial', status: 'prepared' });
+  validateTeacherRow(key, exam.record);
+  assert.equal(exam.record.purpose, undefined);
+  assert.deepEqual(exam.record.passages, passages);
+});

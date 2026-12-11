@@ -605,6 +605,7 @@ function examUsage(row) {
   const snapshot = row.usage ?? row.snapshot;
   return {
     ...examPassageUsage(snapshot),
+    ...(['parcial', 'final', 'repaso'].includes(snapshot.documento) && { documento: snapshot.documento }),
     ...(typeof snapshot.textoB?.texto === 'string' && { textoB: examPassageUsage(snapshot.textoB) }),
     ...(typeof snapshot.literatura?.texto === 'string' && { literatura: { texto: snapshot.literatura.texto } })
   };

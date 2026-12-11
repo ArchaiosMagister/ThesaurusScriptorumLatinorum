@@ -5,6 +5,7 @@ import { withWorkspaceLock } from './dropbox-plan.js';
 // to coordinate a destructive write with backups and synchronisation.
 window.atlWithWorkspaceLock = work => withWorkspaceLock(work);
 import { setupBackup } from './backup-ui.js';
+import { setupUsageHistory } from './usage-history.js';
 import { installApplication, prepareOffline, runningRevision, startApplicationWorker, updateApplication } from './pwa.js';
 
 // A slow module graph can finish after the independent recovery action began.
@@ -115,6 +116,7 @@ function setStatus(message, options = {}) {
   showStatus(message, { ...options, duration });
 }
 const closeSettings = bindShellSettings();
+const refreshUsageHistory = setupUsageHistory(document.getElementById('panel-historial'), { setStatus, withWorkspaceLock });
 const showBankStatus = createTransientStatus(bankStatus);
 let lastBankState;
 function refreshBankStatus() {
@@ -141,6 +143,11 @@ function openSection(section) {
   });
   panel.setAttribute('aria-labelledby', tab.id);
   panel.dataset.view = tab.dataset.section;
+  if (panel.id === 'panel-historial') {
+    void refreshUsageHistory();
+    refreshBankStatus();
+    return;
+  }
   let frame = panel.querySelector('iframe');
   if (!frame) {
     frame = document.createElement('iframe');
@@ -175,6 +182,7 @@ async function flushEditor(runtime) {
 }
 
 async function prepareReload() {
+  if (document.getElementById('history-edit').open) throw Error('Cierra el formulario abierto en Historial antes de continuar.');
   for (const frame of document.querySelectorAll('iframe')) {
     const runtime = frame.parentElement.id === 'panel-examinator'
       ? await waitForRuntime(frame, child => ['true', 'failed'].includes(child?.document.documentElement?.dataset.atlExamReady),
@@ -210,13 +218,13 @@ function headerAction(button, pending, run) {
 
 headerAction(update, 'Comprobando actualizaciones…', () => updateApplication(prepareReload, message => setStatus(message, { pending: true })));
 headerAction(document.getElementById('app-install'), '', installApplication);
-headerAction(document.getElementById('app-offline'), 'Descargando recursos de las tres pestañas…', async () => {
+headerAction(document.getElementById('app-offline'), 'Descargando recursos de las cuatro pestañas…', async () => {
   const summary = await prepareOffline(({ downloaded, reused, total }) =>
     setStatus('Preparando el modo sin conexión · ' + (downloaded + reused) + ' de ' + total + ' recursos verificados…', { pending: true }));
   const detail = Number.isInteger(summary?.downloaded)
     ? ' (' + summary.downloaded + ' recursos descargados; ' + summary.reused + ' reutilizados).'
     : '.';
-  return 'Las tres pestañas están preparadas para funcionar sin conexión' + detail;
+  return 'Las cuatro pestañas están preparadas para funcionar sin conexión' + detail;
 });
 
 function syncView(panel, frame) {
@@ -236,6 +244,8 @@ async function navigate(tab, push = true) {
   if (previous !== tab) {
     const runtime = activePanel().querySelector('iframe')?.contentWindow;
     try {
+      if (activePanel().id === 'panel-historial' && document.getElementById('history-edit').open)
+        throw Error('Cierra el formulario de Historial antes de cambiar de sección.');
       if (runtime) {
         if (findBlockingEditorDialog(runtime.document, { visibleOnly: true, navigating: true }))
           throw Error('Espera a que termine el guardado antes de cambiar de sección.');
@@ -317,7 +327,7 @@ window.atlUseBankText = async (destination, text, options) => {
 };
 
 window.atlOpenRelated = async (related, placementId) => {
-  const isExam = related.type === 'examen';
+  const isExam = related.type === 'examen' || related.editor === 'examinator';
   const runtime = await openRuntime(isExam ? 'examinator' : 'cuadernos', child => child.atlOpenRelated &&
     (isExam ? child.M?.S : child.document.getElementById('editor')?.dataset.atlReady));
   try {
