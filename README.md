@@ -90,3 +90,5 @@ Antes de sustituir datos, Scrinium guarda y verifica la copia anterior en el lad
 **Copias de seguridad → Elegir copia para recuperar** admite copias integrales, parciales, formatos antiguos de Cuaderno y archivos de sincronización de Dropbox. La aplicación verifica la huella y muestra una vista previa antes de escribir. Una copia integral v2 verificada también permite sustituir el espacio local mediante confirmación explícita, incluso si es anterior. La aplicación guarda una copia de recuperación antes de importar.
 
 El [formato JSON de las copias parciales](docs/copias-parciales.md) incluye el flujo de ida y vuelta para revisar etiquetas gramaticales externamente.
+
+La separación entre el filete inferior de cada título y el comienzo del latín es compacta y fija; no crece al aumentar el interlineado. En Word se exporta el interlineado efectivo en puntos que muestra el editor, también para los antiguos multiplicadores, sin modificar los archivos `.examen`.

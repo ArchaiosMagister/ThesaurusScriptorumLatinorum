@@ -256,3 +256,65 @@ test('la pregunta sintáctica usa redonda para opción y elipsis sin cambiar el 
     expect(row.filter(r=>!r.italic).map(r=>r.text).join('')).toMatch(/^[AB]\. …\.\.\.$/);
   }
 });
+
+
+test('la separación entre el filete inferior y el latín no depende del interlineado de A y B', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true');
+  const result = await root.evaluate(async () => {
+    const state = structuredClone(M.S);
+    const text = 'Caesar in Galliam venit. Romani pontem fecerunt. Milites ad castra pervenerunt. Dux copias reduxit.';
+    Object.assign(state, { titulo: 'Título A', texto: text, textoB: { titulo: 'Título B', texto: text, tokens: [], subr: [], vocabItems: [] },
+      tamano: 11, tokens: [], subr: [], vocabItems: [], literatura: { texto: '' } });
+    // The print DOM shares the preview CSS. Measure text range geometry, not
+    // the paragraph box, whose leading intentionally changes with line height.
+    const sample = document.createElement('div');
+    sample.style.cssText = 'position:fixed;left:-10000px;top:0;width:400px;visibility:hidden';
+    document.body.append(sample);
+    const values = [];
+    try {
+      for (const pt of [18, 30, 48]) {
+        state.interlineadoPuntos = pt;
+        sample.innerHTML = '<style>' + M.Exam.pageCss(state) + '</style>' + M.Exam.html(state);
+        const texts = [...sample.querySelectorAll('.txt')];
+        const distances = texts.map(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const line = range.getClientRects()[0];
+          return line.top - el.previousElementSibling.getBoundingClientRect().bottom;
+        });
+        const zip = await JSZip.loadAsync(await M.Exam.docx(state), { base64: true });
+        const xml = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
+        const paragraphs = [...xml.getElementsByTagName('w:p')].filter(el => el.textContent === text);
+        values.push({ pt, distances, word: paragraphs.map(el => {
+          const spacing = el.getElementsByTagName('w:spacing')[0];
+          return [spacing.getAttribute('w:before'), spacing.getAttribute('w:line'), spacing.getAttribute('w:lineRule'),
+            Number(el.getElementsByTagName('w:position')[0]?.getAttribute('w:val') || 0)];
+        }) });
+      }
+      delete state.interlineadoPuntos;
+      state.interlineado = 3;
+      const zip = await JSZip.loadAsync(await M.Exam.docx(state), { base64: true });
+      const xml = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
+      return { values, legacy: [...xml.getElementsByTagName('w:p')].filter(el => el.textContent === text)
+        .map(el => el.getElementsByTagName('w:spacing')[0].getAttribute('w:line')) };
+    } finally { sample.remove(); }
+  });
+  const first = result.values[0].distances[0];
+  expect(first).toBeGreaterThan(0);
+  expect(first).toBeLessThan(14);
+  let previousRaise = -1;
+  for (const { pt, distances, word } of result.values) {
+    expect(distances).toHaveLength(2);
+    for (const distance of distances) expect(Math.abs(distance - first)).toBeLessThan(2);
+    expect(word).toHaveLength(2);
+    for (const [before, line, rule, raise] of word) {
+      expect([before, line, rule]).toEqual(['80', String(pt * 20), 'exact']);
+      expect(raise).toBeGreaterThan(previousRaise);
+    }
+    previousRaise = word[0][3];
+  }
+  expect(result.legacy).toEqual(['660', '660']);
+});

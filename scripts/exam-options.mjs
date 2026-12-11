@@ -243,6 +243,13 @@ export function optionStart(source) {
 
 export function optionRender(source) {
   const fix = (anchor, replacement) => { source = patch(source, anchor, replacement, 'Opciones A y B · ' + anchor); };
+  // A fixed title-to-text distance must not inherit the Latin line height.
+  // CSS distributes extra leading around the first line; cancel its upper half
+  // with the margin, keeping the requested baseline-to-baseline distance.
+  fix('  E.pageCss = function (S) {', `  const titleGapPt = 6;
+  E.pageCss = function (S) {
+    const titleMarginPt = titleGapPt - (E.latinLineSpacingPt(S) - E.fontSize(S)) / 2;`);
+  fix('margin: 12pt 0 6pt; hyphens: manual;', 'margin: ${titleMarginPt}pt 0 6pt; hyphens: manual;');
   fix('  E.html = function (S) {', `  const optionLabel = k => 'AB'[k];
   const passages = S => S.textoB ? [S, S.textoB] : [S];
   const titleOf = (passage, label) => [label && 'OPCIÓN ' + label, passage.titulo].filter(Boolean).join(': ');
@@ -270,9 +277,18 @@ export function optionRender(source) {
   fix('${k === 1 && E.syntaxText(S) ? `<p class="syntaxSentence">${runsHtml(E.syntaxRuns(E.syntaxText(S)))}</p>` : \'\'}',
     '${optionSyntax(S, k).map(({ label, exact }) => `<p class="syntaxSentence">${label ? `<strong>${label}.</strong> ` : \'\'}${runsHtml(E.syntaxRuns(exact))}</p>`).join(\'\')}');
   fix('    const refRuns = [];', `    const vocab = vocabColumns(S), hasVocab = vocab.some(column => column.length);
-    const exactPt = E.exactLatinLineSpacingPt(S);
-    const lh = exactPt === null ? Math.round(240 * E.legacyLatinLineSpacing(S)) : Math.round(20 * exactPt);
-    const lineRule = exactPt === null ? 'auto' : 'exact';
+    // Use the effective spacing shown in Settings, also for legacy documents.
+    // Auto/multiplier spacing recalculates line height for raised runs in
+    // some Word-compatible editors. Exact spacing keeps the text editable
+    // and its baseline-to-baseline distance intact.
+    const wordLinePt = E.latinLineSpacingPt(S);
+    const lh = Math.round(20 * wordLinePt);
+    const lineRule = 'exact';
+    // Word places more than half of the extra leading above the glyphs.
+    // Keep a small fixed paragraph gap and compensate the extra leading
+    // in the runs (half-points), without splitting words or wrapped lines.
+    const raise = Math.round(1.4 * Math.max(0, wordLinePt - E.fontSize(S) * 1.15));
+    const latinPosition = raise ? '<w:position w:val="' + raise + '"/>' : '';
     passages(S).forEach((passage, index) => {
     const title = titleOf(passage, S.textoB && optionLabel(index));
     const refRuns = [];`);
@@ -281,7 +297,11 @@ export function optionRender(source) {
     "    if (passage.refCita) { if (refRuns.length) refRuns.push({ t: ' ' }); refRuns.push({ t: passage.refCita }); }");
   fix('    if (S.titulo) tl.push([{ t: S.titulo, b: true }]);', '    if (title) tl.push([{ t: title, b: true }]);');
   fix(/    \/\/ Texto latino: Word[^\n]+\n[\s\S]+?(?=    \/\/ vocabulario)/, section => {
-    const latin = section.match(/^    body \+= para\(E\.textRuns.*$/m)[0].replace('E.textRuns(S)', 'E.textRuns(passage)');
+    const latin = section.match(/^    body \+= para\(E\.textRuns.*$/m)[0]
+      .replace('E.textRuns(S)', 'E.textRuns(passage)')
+      .replace('w:before="240"', 'w:before="80"')
+      .replace('<w:jc w:val="both"/>\x60);', '<w:jc w:val="both"/>\x60, latinPosition);');
+    if (!latin.includes('latinPosition') || !latin.includes('w:before="80"')) throw Error('Separación fija de título en Word no aplicada.');
     return '    const afterLatin = hasVocab && index === vocab.length - 1 ? Math.round(20 * E.vocabGapPt(S)) : 120;\n' + latin + '\n    });\n';
   });
   fix("    if (voc.length) {\n      const ps = [para([{ t: 'Vocabulario', b: true }]", `    if (hasVocab) {
