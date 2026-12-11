@@ -22,8 +22,8 @@ async function examArchive(mode, operation) {
       tx.oncomplete = resolve;
       tx.onabort = () => reject(tx.error ?? Error('No se pudo consultar o guardar el historial de exámenes.'));
     });
-    const result = requestResult(operation(tx.objectStore('exams')));
-    const [value] = await Promise.all([result, completion]);
+    const result = operation(tx.objectStore('exams'));
+    const [value] = await Promise.all([result instanceof Promise ? result : requestResult(result), completion]);
     return value;
   } finally {
     database.close();
@@ -55,16 +55,39 @@ export async function savedExam(id) {
   return record?.usageOnly ? undefined : record?.snapshot;
 }
 
+function archivedExamUsage(row) {
+  if (!row || row.syncSuppressed) return null;
+  const saved = row.usage ?? row.snapshot;
+  const passages = examPassages(saved);
+  return passages.length ? { id: row.id, title: row.title, mode: saved.documento,
+    usageOnly: Boolean(row.usageOnly), passages } : null;
+}
+
 // The central history needs the complete archive, not the per-passage
-// deduplicated index used to warn about reuse. It never writes to the archive.
+// deduplicated index used to warn about reuse.
 export async function loadArchivedExamUsages() {
   const rows = await examArchive('readonly', store => store.getAll());
-  return rows.filter(row => !row.syncSuppressed).flatMap(row => {
-    const saved = row.usage ?? row.snapshot;
-    const passages = examPassages(saved);
-    return passages.length ? [{ id: row.id, title: row.title, mode: saved.documento,
-      usageOnly: Boolean(row.usageOnly), passages }] : [];
-  });
+  return rows.map(archivedExamUsage).filter(Boolean);
+}
+
+// Withdraw the reference, not the local document. Dropbox already understands
+// syncSuppressed; a remote-only row contains no complete local document.
+export async function removeArchivedExamUsage(expected) {
+  return examArchive('readwrite', store => new Promise((resolve, reject) => {
+    const read = store.get(expected.id);
+    read.onerror = () => reject(read.error);
+    read.onsuccess = () => {
+      try {
+        const row = read.result;
+        if (JSON.stringify(archivedExamUsage(row)) !== JSON.stringify(expected))
+          throw Error('El archivo cambió o ya se retiró. Vuelve a abrir el historial.');
+        // Schedule the write during the read event, while the IDB transaction
+        // is active, including on WebKit.
+        const write = row.usageOnly ? store.delete(row.id) : store.put({ ...row, syncSuppressed: true });
+        requestResult(write).then(resolve, reject);
+      } catch (issue) { reject(issue); }
+    };
+  }));
 }
 
 export async function loadUsageSourceTitles(ids) {

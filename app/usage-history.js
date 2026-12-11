@@ -2,7 +2,7 @@ import { assertTeacherRecord, evaluations, isTeacherKey, levels, localTeacherRec
   teacherKey, validateTeacherRow } from './teacher-records.js';
 import { historyRows, filterHistoryRows, historyRecord, historyDefaults, historyKinds, historyStates,
   statesForMode, historyKindLabel, labelOf, passageSignature } from './usage-history-model.js';
-import { loadArchivedExamUsages, loadUsageSourceTitles, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
+import { loadArchivedExamUsages, removeArchivedExamUsage, loadUsageSourceTitles, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
 
 const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
 function field(name, input) {
@@ -84,7 +84,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const actions = node('div');
     actions.className = 'history-actions';
     actions.append(button(row.key ? 'Editar registro' : 'Registrar uso', () => openEdit(row)));
-    if (row.key) actions.append(button('Quitar registro', event => void remove(row, event.currentTarget)));
+    actions.append(button(row.key ? 'Quitar registro' : 'Quitar del historial', event => void remove(row, event.currentTarget)));
     article.append(actions);
     return article;
   }
@@ -239,15 +239,30 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     }
   });
   async function remove(row, control) {
-    if (busy || !row.key) return;
-    if (!window.confirm('¿Quitar la marca docente de este registro y sus ' + row.passages.length +
-      ' pasajes? No se modificará el banco ni se borrará ningún archivo de Examinator.' +
-      (row.archive ? ' El archivo seguirá constando como evidencia documental.' : ''))) return;
+    if (busy) return;
+    const message = row.key
+      ? '¿Quitar la marca docente de este registro y sus ' + row.passages.length +
+        ' pasajes? No se modificará el banco ni se borrará ningún archivo de Examinator.' +
+        (row.archive ? ' El archivo seguirá constando como evidencia documental.' : '')
+      : '¿Quitar esta entrada y sus ' + row.passages.length +
+        ' pasajes del historial de usos? Se retirará también de las referencias compartidas al sincronizar. ' +
+        'No se borrará ningún examen guardado ni ningún texto del banco.';
+    if (!window.confirm(message)) return;
     busy = true; control.disabled = true;
     try {
-      await withWorkspaceLock(() => { assertTeacherRecord(row.key, row.record); localStorage.removeItem(row.key); });
+      await withWorkspaceLock(async () => {
+        if (row.key) {
+          assertTeacherRecord(row.key, row.record);
+          localStorage.removeItem(row.key);
+        } else {
+          // A teacher record may have been added after this card was drawn.
+          if (!historyRows(localTeacherRecords(), [row.archive]).some(item => !item.key && item.documentId === row.documentId))
+            throw Error('El uso ya tiene un registro docente. Vuelve a abrir el historial.');
+          await removeArchivedExamUsage(row.archive);
+        }
+      });
       notifyUsageChange();
-      setStatus('Registro docente eliminado.');
+      setStatus(row.key ? 'Registro docente eliminado.' : 'Entrada retirada del historial.');
     } catch (issue) { setStatus(issue.message); }
     finally { busy = false; control.disabled = false; await refresh(); }
   }

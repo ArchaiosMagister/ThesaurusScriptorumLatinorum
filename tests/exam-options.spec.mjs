@@ -320,3 +320,70 @@ test('la separación entre el filete inferior y el latín no depende del interli
   }
   expect(result.legacy).toEqual(['660', '660']);
 });
+
+test('retirar archivos sin registro docente conserva los exámenes completos y elimina las referencias de uso', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#historial');
+  await expect(page.getByRole('tab', { name: 'Historial', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.evaluate(async () => {
+    const { recordExam, notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    const { openLocalDatabase } = await import('./recovery-history.js');
+    await recordExam('history-local', 'Archivo local A/B', {
+      titulo: 'Archivo local A/B', texto: 'Caesar venit.', textoB: { texto: 'Roma ardet.' }, extra: 'Documento íntegro'
+    });
+    await recordExam('history-other', 'Archivo no seleccionado', { texto: 'Milites pugnant.' });
+    const db = await openLocalDatabase('atl-v1:exam-archive', db => db.createObjectStore('exams', { keyPath: 'id' }), 'Archivo bloqueado.');
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('exams', 'readwrite');
+        tx.oncomplete = resolve; tx.onabort = () => reject(tx.error);
+        tx.objectStore('exams').put({ id: 'history-remote', title: 'Referencia de otro dispositivo',
+          usageOnly: true, snapshot: { documento: 'repaso', texto: 'Hostes fugiunt.' } });
+      });
+    } finally { db.close(); }
+    notifyUsageChange();
+  });
+  const local = page.locator('.history-card[data-archive-id="history-local"]');
+  const remote = page.locator('.history-card[data-archive-id="history-remote"]');
+  const other = page.locator('.history-card[data-archive-id="history-other"]');
+  await expect(local).toContainText('Sin registro docente');
+  await expect(local.locator('.history-passages li')).toHaveCount(2);
+  await expect(remote).toBeVisible();
+  const withdraw = local.getByRole('button', { name: 'Quitar del historial', exact: true });
+  page.once('dialog', dialog => dialog.dismiss());
+  await withdraw.click();
+  await expect(local).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await withdraw.click();
+  await expect(local).toHaveCount(0);
+  page.once('dialog', dialog => dialog.accept());
+  await remote.getByRole('button', { name: 'Quitar del historial', exact: true }).click();
+  await expect(remote).toHaveCount(0);
+  await expect(other).toBeVisible();
+
+  await page.reload();
+  await expect(other).toBeVisible();
+  await expect(local).toHaveCount(0);
+  await expect(remote).toHaveCount(0);
+  const state = await page.evaluate(async () => {
+    const { savedExam, loadArchivedExamUsages, loadUsageIndex, recordExam, removeArchivedExamUsage } = await import('./modulos/shared/text-usage.js');
+    const { readSyncData } = await import('./backup-store.js');
+    const saved = await savedExam('history-local');
+    const archives = await loadArchivedExamUsages();
+    const indexed = await loadUsageIndex();
+    const synced = await readSyncData();
+    const stale = archives.find(row => row.id === 'history-other');
+    await recordExam('history-other', stale.title, { texto: 'Milites redeunt.' });
+    let conflict = false;
+    try { await removeArchivedExamUsage(stale); } catch { conflict = true; }
+    return { saved, archives: archives.map(row => row.id),
+      indexed: indexed.filter(row => row.document.type === 'examen' || row.document.editor === 'examinator').map(row => row.document.id),
+      synced: synced.data.usages.map(([id]) => id), conflict,
+      other: await savedExam('history-other') };
+  });
+  expect(state.saved).toEqual({ titulo: 'Archivo local A/B', texto: 'Caesar venit.', textoB: { texto: 'Roma ardet.' }, extra: 'Documento íntegro' });
+  expect(state.archives).toEqual(['history-other']);
+  expect(state.indexed).toEqual(['history-other']);
+  expect(state.synced).toEqual(['history-other']);
+  expect(state.conflict).toBe(true);
+  expect(state.other).toEqual({ texto: 'Milites redeunt.' });
+});
