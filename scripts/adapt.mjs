@@ -128,7 +128,8 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
   let examRevision;
   const examAssets = [
     './atl-exam-bank.js', './atl-exam-morphology.js', './js/atl-exam-context.js', './js/atl-exam-context-academic.js',
-    '../shared/text-usage.js', '../shared/latin-context-edit.js', '../shared/latin-context-menu.js', '../shared/latin-context-academic.js',
+    '../shared/text-usage.js', '../shared/teacher-forms.js', '../shared/latin-context-edit.js', '../shared/latin-context-menu.js', '../shared/latin-context-academic.js',
+    ...['atl-bank-catalog', 'atl-bank-review', 'atl-bank-context', 'atl-bank-curriculum', 'atl-bank-pau-editor', 'atl-bank-difficulty', 'atl-bank-vocabulary', 'atl-notebook-context-academic', 'atl-teacher-bank'].map(path => '../cuaderno-integrado/ui/' + path + '.js'),
     ...['storage/indexeddb-corpus-repository', 'core/errors', 'core/model', 'core/validation',
       'core/edition-validation', 'core/morph-categories', 'core/edition-model', 'core/library',
       'storage/workspace-repository', 'storage/workspace-backup', 'core/grammar-tags', 'core/editor-operations',
@@ -1103,6 +1104,20 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 .atl-exam-bank-list { display: grid; gap: .5rem; }
 .atl-exam-bank-text { display: grid; gap: .25rem; text-align: start; white-space: normal; }
 .atl-exam-bank-text i { font-family: var(--text-font); }
+.atl-exam-bank-picker { display: grid; gap: .55rem; min-width: 0; }
+.atl-exam-bank-grammar > summary { cursor: pointer; font-weight: 600; }
+.atl-exam-bank-grammar .atl-grammar-filters { display: grid; gap: .4rem; margin-top: .5rem; }
+.atl-exam-bank-grammar .atl-tag-groups { max-height: 16rem; overflow: auto; overscroll-behavior: contain; }
+.atl-exam-bank-grammar .atl-tag-option, .atl-exam-bank-picker > .atl-tag-option { display: flex; gap: .45rem; align-items: center; overflow-wrap: anywhere; }
+.atl-exam-bank-picker input[type=checkbox] { width: auto; flex: none; }
+.atl-exam-bank-grammar .atl-family-count, .atl-exam-bank-grammar .atl-tag-text-count { margin-inline-start: .4rem; opacity: .8; font-size: .85em; }
+.atl-exam-bank-grammar .atl-grammar-actions { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
+.atl-exam-bank-grammar .atl-filter-family-options, .atl-exam-bank-grammar .atl-tag-subgroup { padding-inline-start: .5rem; }
+.atl-exam-bank-grammar .atl-infinitive-facet { display: flex; gap: .5rem; align-items: center; }
+.atl-exam-bank-result { display: grid; gap: .25rem; min-width: 0; }
+.atl-exam-bank-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+.atl-exam-bank-use:empty { display: none; }
+.atl-exam-bank-picker .atl-exam-bank-text { width: 100%; }
 #editor .subr .sw { white-space: normal; }
 #editor .subr .atl-morph-actions { display: flex; flex-wrap: wrap; gap: 5px; max-width: 100%; }
 .morph-reading, .morph-replacement { min-width: 0; max-width: 100%; }

@@ -2,7 +2,7 @@ import { openShellSettings } from './scrinium-ui.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { openActions } from './scrinium-ui.mjs';
+import { openActions, openBankFilters, closeBankFilters } from './scrinium-ui.mjs';
 
 test.describe('Copias durante el arranque de Examinator', () => {
   test.use({ serviceWorkers: 'block' });
@@ -201,4 +201,133 @@ test('la cabecera del banco docente no solapa el título, sus acciones ni el bus
       }
     }
   }
+});
+
+
+test('el banco PAU real encuentra las etiquetas ratificadas, sus equivalencias y las combinaciones', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.locator('.cuaderno-home-bank[data-phase-one]');
+  await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  const inventory = await frame.locator('html').evaluate(async () => {
+    const { loadRatifiedRelease } = await import('/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/ui/ratified-install.js');
+    const { data, commonOptions } = await loadRatifiedRelease();
+    const hidden = new Set(commonOptions.map(pair => pair.aliasId));
+    const visible = [...data.annotations.values()].filter(row => row.PAU && !hidden.has(row.id));
+    return {
+      total: visible.length,
+      concepts: [...data.concepts.values()].map(({id,label}) => ({id:'gram.ratified.'+id,label,
+        ids:visible.filter(row=>row.candidateTagIds.includes(id)).map(row=>row.id).sort()}))
+    };
+  });
+  expect(inventory.concepts).toHaveLength(89);
+  const status = bank.locator('.cuaderno-bank-result-count');
+  await expect(status).toHaveText('Mostrando '+inventory.total+' de '+inventory.total+' textos',{timeout:30000});
+  await bank.getByRole('group',{name:'Corpus'}).getByRole('button',{name:'Selectividad',exact:true}).click();
+  await openBankFilters(bank,'grammar');
+  const drawer=bank.getByRole('dialog',{name:'Filtros'});
+  const tagSearch=drawer.getByRole('searchbox',{name:'Buscar etiquetas gramaticales'});
+  // Check all facet counts against the actual audited source, not a toy bank.
+  await expect.poll(async()=>await drawer.locator('input[value^="gram.ratified."]').evaluateAll(controls=>Object.fromEntries(controls.map(control=>[control.value,document.getElementById(control.getAttribute('aria-describedby'))?.textContent]))),{timeout:30000}).toEqual(
+    Object.fromEntries(inventory.concepts.map(({id,ids})=>[id,String(ids.length)])));
+  const concept = suffix => inventory.concepts.find(row=>row.id==='gram.ratified.'+suffix);
+  const resultIds = () => frame.locator('html').evaluate(()=>window.atlBankExportScope().filtered.slice().sort());
+  async function toggle(suffix, checked) {
+    const row=concept(suffix);
+    await tagSearch.fill(row.label);
+    const box=drawer.locator('input[value="'+row.id+'"]');
+    await expect(box).toBeVisible();
+    await box.setChecked(checked);
+  }
+  const aa=concept('aa'), participle=concept('part.concertado');
+  await tagSearch.fill(aa.label);
+  await expect(drawer.getByRole('checkbox',{name:aa.label,exact:true})).toHaveCount(1);
+  await toggle('aa',true);
+  await expect.poll(resultIds).toEqual(aa.ids);
+  await toggle('part.concertado',true);
+  await expect.poll(resultIds).toEqual(aa.ids.filter(id=>participle.ids.includes(id)));
+  await drawer.getByRole('combobox',{name:'Coincidencia gramatical'}).selectOption('any');
+  await expect.poll(resultIds).toEqual([...new Set([...aa.ids,...participle.ids])].sort());
+  await drawer.getByRole('button',{name:'Limpiar etiquetas'}).click();
+  await drawer.getByRole('combobox',{name:'Coincidencia gramatical'}).selectOption('all');
+  for(const suffix of ['inf.aci','cum.historico','grado.comparativo','grado.superlativo','morph.inf.perfecto.pasiva','morph.inf.futuro.pasiva']){
+    await toggle(suffix,true);
+    await expect.poll(resultIds).toEqual(concept(suffix).ids);
+    await toggle(suffix,false);
+  }
+  await tagSearch.fill('forma de infinitivo');
+  await drawer.getByRole('checkbox',{name:'Forma de infinitivo',exact:true}).check();
+  await drawer.getByRole('combobox',{name:'Tiempo del infinitivo'}).selectOption('presente');
+  await drawer.getByRole('combobox',{name:'Voz del infinitivo'}).selectOption('activo');
+  await expect.poll(resultIds).toEqual(concept('morph.inf.presente.activa').ids);
+  await closeBankFilters(bank);
+});
+
+
+test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin cambiar el pasaje activo', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true', {timeout:30000});
+  const inventory = await root.evaluate(async () => {
+    const { loadRatifiedRelease } = await import('/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/ui/ratified-install.js');
+    const { data, commonOptions } = await loadRatifiedRelease();
+    const hidden = new Set(commonOptions.map(pair=>pair.aliasId));
+    const visible = [...data.annotations.values()].filter(row=>row.PAU && !hidden.has(row.id));
+    const entry = id => ({id:'gram.ratified.'+id,label:[...data.concepts.values()].find(c=>c.id===id).label,
+      ids:visible.filter(row=>row.candidateTagIds.includes(id)).map(row=>row.id)});
+    return {aa:entry('aa'),part:entry('part.concertado'),inf:entry('morph.inf.presente.activa')};
+  });
+  const initial = await root.evaluate(()=>M.editPassage().texto);
+  await frame.locator('[data-act="atlBank"]').click();
+  const picker = frame.locator('.atl-exam-bank-picker');
+  await expect(picker).toBeVisible({timeout:30000});
+  await picker.getByRole('checkbox',{name:'Solo Selectividad',exact:true}).check();
+  await picker.locator('.atl-exam-bank-grammar > summary').click();
+  const search = picker.getByRole('searchbox',{name:'Buscar etiquetas gramaticales'});
+  const status = picker.getByRole('status');
+  async function toggle(concept,checked) {
+    await search.fill(concept.label);
+    await picker.locator('input[value="'+concept.id+'"]').setChecked(checked);
+  }
+  await toggle(inventory.aa,true);
+  await expect(status).toHaveText(inventory.aa.ids.length+' textos');
+  await toggle(inventory.part,true);
+  const intersection = inventory.aa.ids.filter(id=>inventory.part.ids.includes(id));
+  await expect(status).toHaveText(intersection.length+' textos');
+  const cards = picker.locator('.atl-exam-bank-result');
+  expect((await cards.evaluateAll(rows=>rows.map(row=>row.dataset.sourceId))).every(id=>intersection.includes(id))).toBe(true);
+  await picker.getByRole('combobox',{name:'Coincidencia gramatical'}).selectOption('any');
+  await expect(status).toHaveText(new Set([...inventory.aa.ids,...inventory.part.ids]).size+' textos');
+  await picker.getByRole('button',{name:'Limpiar etiquetas',exact:true}).click();
+  await search.fill('forma de infinitivo');
+  await picker.getByRole('checkbox',{name:'Forma de infinitivo',exact:true}).check();
+  await picker.getByRole('combobox',{name:'Tiempo del infinitivo'}).selectOption('presente');
+  await picker.getByRole('combobox',{name:'Voz del infinitivo'}).selectOption('activo');
+  await expect(status).toHaveText(inventory.inf.ids.length+' textos');
+  await picker.locator('.atl-exam-bank-grammar > summary').click();
+  const card = cards.first();
+  const sourceId = await card.getAttribute('data-source-id');
+  expect(inventory.inf.ids).toContain(sourceId);
+  await card.getByRole('button',{name:'Marcar usado en examen',exact:true}).click();
+  const dialog = frame.locator('.modal').last();
+  await expect(dialog.getByRole('heading',{name:'Registro académico de examen',exact:true})).toBeVisible();
+  await dialog.getByLabel('Nivel educativo').selectOption('latin-ii');
+  await dialog.getByLabel('Evaluación').selectOption('1');
+  await dialog.getByRole('button',{name:'Guardar registro',exact:true}).click();
+  await expect(card.locator('.atl-exam-bank-use')).toHaveText('Usado en examen');
+  await card.getByRole('button',{name:'Marcar usado en repaso',exact:true}).click();
+  await expect(dialog.getByRole('heading',{name:'Registro académico de repaso',exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'Guardar registro',exact:true}).click();
+  await expect(card.locator('.atl-exam-bank-use')).toHaveText('Usado en examen · Usado en repaso');
+  const stored = await root.evaluate(async (_,id)=>{
+    const { localTeacherRecords } = await import('/ThesaurusScriptorumLatinorum/teacher-records.js');
+    const records = localTeacherRecords().filter(([,row])=>row.passages?.some(p=>p.sourceId===id));
+    return {uses:records.map(([key,row])=>[key.split(':')[2],row.status,row.purpose??null]).sort(),
+      text:M.editPassage().texto};
+  },sourceId);
+  expect(stored.uses).toEqual([['exam','held',null],['notebook','delivered','repaso']]);
+  expect(stored.text).toBe(initial);
 });

@@ -247,7 +247,7 @@ export function usageList(matches, onOpen, { scope, manage } = {}) {
     const row = document.createElement('li');
     const { document: doc, position } = match;
     const version = match.differentRevision && match.kind !== 'Misma ficha · versión distinta' ? ' · revisión anterior de la ficha' : '';
-    const label = match.kind + ' · ' + doc.type + ' «' + doc.title + '»' + version +
+    const label = match.kind + ' · ' + (doc.purpose === 'repaso' ? 'repaso' : doc.type) + ' «' + doc.title + '»' + version +
       (typeof position === 'number' ? ' · texto ' + position : position ? ' · ' + position : '');
     const cohort = sameCohort(scope, doc) && doc.type !== 'examen' ? ' · Mismo curso académico y nivel' : '';
     row.append(label + ' · ' + usageDetails(doc) + cohort);

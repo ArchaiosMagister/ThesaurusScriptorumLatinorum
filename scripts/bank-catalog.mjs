@@ -2,12 +2,18 @@ import { authorityOfText, bibliographyLabel } from '../core/bibliographic-author
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { bankTagIds } from './atl-bank-review.js';
 import { bindLatinContext } from '../../shared/latin-context-menu.js';
-import { bankTagAssignable, bankTagVisible, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, matchesInfinitive, selectividadLabel, selectividadMetadata, unedSelectividad, unknownSelectividad } from './atl-bank-curriculum.js';
+import { bankTagAssignable, bankTagVisible, legacyRatifiedEquivalent, matchesRatifiedGrammarTag, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, matchesInfinitive, selectividadLabel, selectividadMetadata, unedSelectividad, unknownSelectividad } from './atl-bank-curriculum.js';
 import { communitySelect } from './atl-bank-pau-editor.js';
-import { GRAMMAR_GROUP_IDS, matchesGrammarTag } from '../core/grammar-tags.js';
+import { GRAMMAR_GROUP_IDS, matchesGrammarTag as matchesLegacyGrammarTag } from '../core/grammar-tags.js';
 import { foldLatin } from '../core/library.js';
 import { difficultyEvidence, difficultyText } from './atl-bank-difficulty.js';
 import { sourceVocabulary } from './atl-bank-vocabulary.js';
+
+// The list, facet counts and highlighted reading evidence use the same matcher.
+export function matchesBankGrammarTag(tagId, filterId, catalogue) {
+  return matchesRatifiedGrammarTag(tagId, filterId) || matchesLegacyGrammarTag(tagId, filterId, catalogue);
+}
+const matchesGrammarTag = matchesBankGrammarTag;
 
 function element(tag, options = {}) {
   return Object.assign(document.createElement(tag), options);
@@ -36,7 +42,7 @@ export function createInfinitiveAssignment(setTag) {
   return group;
 }
 
-export function createBankFilters(texts, catalogue, state, onChange) {
+export function createBankFilters(texts, catalogue, state, onChange, { showPending = true } = {}) {
   const work = element('select');
   work.setAttribute('aria-label', 'Filtrar textos por obra');
   const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
@@ -168,18 +174,29 @@ export function createBankFilters(texts, catalogue, state, onChange) {
   }
   const compareLabels = (a, b) => compare(a.label, b.label);
   const tagsById = new Map(catalogue.map(tag => [tag.id, tag]));
+  // Keep the ratified control when the two catalogues give an equivalent
+  // concept exactly the same label. Old saved filters and card chips still work.
+  function preferredFilterId(id) {
+    const equivalent = legacyRatifiedEquivalent(id);
+    return equivalent && tagsById.has(equivalent) &&
+      tagsById.get(id)?.label === tagsById.get(equivalent)?.label ? equivalent : id;
+  }
+  const countTargets = new Map();
   function countTags(available, tagsFor) {
     const taggedTexts = new Map();
+    const filters = [...selections.keys(), ...GRAMMAR_GROUP_IDS];
     for (const text of available) {
       for (const id of tagsFor(text)) {
-        // Count a passage once per ancestor even when it carries several subtypes.
-        let tag = tagsById.get(id);
-        const seen = new Set();
-        while (tag && !seen.has(tag.id)) {
-          seen.add(tag.id);
-          if (!taggedTexts.has(tag.id)) taggedTexts.set(tag.id, new Set());
-          taggedTexts.get(tag.id).add(text.id);
-          tag = tagsById.get(tag.parentId);
+        let targets = countTargets.get(id);
+        if (!targets) {
+          targets = filters.filter(filter => matchesGrammarTag(id, filter, catalogue));
+          if (!GRAMMAR_GROUP_IDS.some(group => targets.includes(group))) targets.push('custom');
+          countTargets.set(id, targets);
+        }
+        // Count a passage once even if multiple annotations satisfy a filter.
+        for (const target of targets) {
+          if (!taggedTexts.has(target)) taggedTexts.set(target, new Set());
+          taggedTexts.get(target).add(text.id);
         }
       }
     }
@@ -201,8 +218,9 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     }
     return subgroups.get(id);
   }
-  for (const tag of catalogue.filter(tag => bankTagVisible(tag.id) && !isInfinitiveTag(tag.id)).sort(compareLabels)) {
-    const check = element('input', { type: 'checkbox', value: tag.id, checked: state.tags.includes(tag.id) });
+  for (const tag of catalogue.filter(tag => bankTagVisible(tag.id) && !isInfinitiveTag(tag.id) &&
+      preferredFilterId(tag.id) === tag.id).sort(compareLabels)) {
+    const check = element('input', { type: 'checkbox', value: tag.id, checked: state.tags.some(id => preferredFilterId(id) === tag.id) });
     const row = element('label', { className: 'atl-tag-option' });
     const tally = element('span', { className: 'atl-tag-text-count' });
     tally.id = 'atl-tag-count-' + tag.id;
@@ -300,7 +318,8 @@ export function createBankFilters(texts, catalogue, state, onChange) {
     }
   }
   grammarActions.append(selectedCount, expand, collapse, clear);
-  toolbar.append(tagQuery, modeLabel, pendingLabel);
+  toolbar.append(tagQuery, modeLabel);
+  if (showPending) toolbar.append(pendingLabel);
   panel.append(toolbar, grammarActions, list);
   refresh();
   findTags();
@@ -342,13 +361,13 @@ export function createBankFilters(texts, catalogue, state, onChange) {
       onChange();
       return;
     }
-    const control = selections.get(id)?.check;
+    const control = selections.get(preferredFilterId(id))?.check;
     if (!control) return;
     control.checked = !control.checked;
     onChange();
   }
   function isActive(id) {
-    if (!isInfinitiveTag(id)) return selections.get(id)?.check.checked ?? false;
+    if (!isInfinitiveTag(id)) return selections.get(preferredFilterId(id))?.check.checked ?? false;
     const [, , first, second] = id.split('.');
     const tense = infinitiveTenses.includes(first) ? first : '';
     const voice = second || (infinitiveVoices.includes(first) ? first : '');

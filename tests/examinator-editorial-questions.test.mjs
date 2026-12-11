@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { editorialQuestions } from '../scripts/exam-editorial-improvements.mjs';
+import { editorialQuestions, syntaxSentenceRuns } from '../scripts/exam-editorial-improvements.mjs';
 
 // Ejecuta la misma función que se inserta en el renderizador del navegador.
 const renderQuestions = vm.runInNewContext('(' + editorialQuestions.toString() + ')');
@@ -39,4 +39,17 @@ test('Examen ordinario mantiene preguntas y puntuaciones, con o sin oración sel
 test('Repaso ordinario elimina las puntuaciones y conserva la selección sintáctica', () => {
   assert.deepEqual(editorialQuestions({documento:'repaso',selected:'Puer aquam portat.'},E),
     [translation,syntax,morphology,lexicon]);
+});
+
+test('La selección sintáctica suprime únicamente omisiones entre corchetes y deja las elipsis en redonda', () => {
+  const original = 'Pons [...] tempestate … interruptus erat... [Caesar]';
+  assert.deepEqual(syntaxSentenceRuns(original), [
+    {t:'Pons tempestate ',i:true}, {t:'…'}, {t:' interruptus erat',i:true},
+    {t:'...'}, {t:' [Caesar]',i:true}
+  ]);
+  assert.equal(syntaxSentenceRuns('[…] Caesar [...] venit [...] , dixit. [...]').map(r => r.t).join(''), 'Caesar venit, dixit.');
+  assert.deepEqual(syntaxSentenceRuns(''), [{t:'Todo el texto'}]);
+  assert.equal(original, 'Pons [...] tempestate … interruptus erat... [Caesar]');
+  const compiled = vm.runInNewContext('(' + syntaxSentenceRuns.toString() + ')');
+  assert.equal(JSON.stringify(compiled(original)), JSON.stringify(syntaxSentenceRuns(original)));
 });

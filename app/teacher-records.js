@@ -63,6 +63,7 @@ export function validateTeacherRow(key, row) {
       has(examStatuses, row.status) && has(examTypes, row.type) && (row.date === '' || date(row.date)) &&
       bounded(row.documentId, 400) && snapshot(row) && row.passages.length > 0,
     notebook: () => stamp && scope && has(notebookStatuses.slice(1), row.status) &&
+      (row.purpose === undefined || row.purpose === 'repaso') &&
       bounded(row.documentId, 400) && snapshot(row),
     search: () => row.title.trim() && ['general', 'exams', 'supplements'].includes(row.section) &&
       row.criteria && Object.entries(row.criteria).every(([name, value]) => Object.hasOwn(searchFields, name) &&

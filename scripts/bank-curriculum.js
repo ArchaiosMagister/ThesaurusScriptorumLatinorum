@@ -69,6 +69,90 @@ const infinitiveForm = /^gram\.inf\.(presente|perfecto|futuro)(?:\.(activo|pasiv
 const infinitiveVoice = /^gram\.inf\.(activo|pasivo|deponente)$/u;
 export const isInfinitiveTag = id => id === infinitiveId || infinitiveForm.test(id) || infinitiveVoice.test(id);
 export const bankTagAssignable = id => !isGrammarGrouping(id) && (bankTagVisible(id) || Boolean(finiteForm.test(id))) && (!isInfinitiveTag(id) || Boolean(infinitiveForm.exec(id)?.[2]));
+// Read-only compatibility between historical editor labels and the audited
+// PAU catalogue. Never infer a narrower concept from a broader annotation.
+// These aliases are for searching, not for modifying the stored tag IDs.
+const ratifiedPrefix = 'gram.ratified.';
+const equivalentRatifiedConcepts = new Map([
+  ['gram.ablativo.absoluto', 'aa'],
+  ['gram.participio', 'part.concertado'],
+  ['gram.infinitivo', 'inf.aci'],
+  ['gram.relativo.enlace', 'rel.enlace'],
+  ['gram.cum.historico', 'cum.historico'],
+  ['gram.ut.final', 'sub.ut.final'],
+  ['gram.ut.completiva', 'sub.ut.completiva'],
+  ['gram.ut.consecutiva', 'sub.ut.consecutiva'],
+  ['gram.ne.final', 'sub.ne.final'],
+  ['gram.ne.completiva', 'sub.ne.completiva'],
+  ['gram.condicional', 'sub.condicional'],
+  ['gram.doble.dativo', 'dat.doble'],
+  ['gram.deponente', 'deponente'],
+  ['gram.gerundio', 'ex.gerundio'],
+  ['gram.gerundivo', 'ex.gerundivo'],
+  ['gram.interrogativa.indirecta', 'sub.interrogativa'],
+  ['gram.concordancia.nominal', 'concordancia'],
+  ['gram.part.presente.activo', 'morph.part.presente.activa'],
+  ['gram.part.perfecto.pasivo', 'morph.part.perfecto.pasiva'],
+  ['gram.part.perfecto.deponente', 'morph.part.perfecto.deponente'],
+  ['gram.part.futuro.activo', 'morph.part.futuro.activa']
+]);
+
+export function legacyRatifiedEquivalent(id) {
+  const concept = equivalentRatifiedConcepts.get(id);
+  return concept ? ratifiedPrefix + concept : undefined;
+}
+
+const ratifiedInfinitive = /^gram\.ratified\.morph\.inf\.(presente|perfecto|futuro)\.(activa|pasiva|deponente)$/u;
+const toLegacyVoice = voice => voice === 'activa' ? 'activo' : voice === 'pasiva' ? 'pasivo' : voice;
+const toRatifiedVoice = voice => voice === 'activo' ? 'activa' : voice === 'pasivo' ? 'pasiva' : voice;
+
+export function matchesRatifiedGrammarTag(tagId, filterId) {
+  const auditedTag = tagId.startsWith(ratifiedPrefix);
+  const auditedFilter = filterId.startsWith(ratifiedPrefix);
+  // Preserve the exact audit matrix for every one of the official concepts.
+  if (auditedTag && auditedFilter) return tagId === filterId;
+  if (!auditedTag && !auditedFilter) return false;
+
+  if (auditedFilter) {
+    if (legacyRatifiedEquivalent(tagId) === filterId) return true;
+    if (filterId === ratifiedPrefix + 'deponente' && matchesGrammarGrouping(tagId, 'gram.deponente')) return true;
+    const inf = infinitiveForm.exec(tagId);
+    if (inf?.[2]) return filterId === ratifiedPrefix + 'morph.inf.' + inf[1] + '.' + toRatifiedVoice(inf[2]);
+    // The audited finite families deliberately exclude future and imperative.
+    const finite = /^gram\.verbo\.(presente|imperfecto|perfecto|pluscuamperfecto)\.(indicativo|subjuntivo)\.(activo|pasivo)$/u.exec(tagId);
+    if (finite) {
+      const [, tense, mood, voice] = finite;
+      const theme = ['presente', 'imperfecto'].includes(tense) ? 'infectum' : 'perfectum';
+      return filterId === ratifiedPrefix + 'verb.' + theme + '.' + mood + '.' + toRatifiedVoice(voice);
+    }
+    return false;
+  }
+
+  if (legacyRatifiedEquivalent(filterId) === tagId) return true;
+  const concept = tagId.slice(ratifiedPrefix.length);
+  const inf = ratifiedInfinitive.exec(tagId);
+  if (inf) {
+    const [, tense, voice] = inf;
+    if (filterId === infinitiveId || filterId === 'gram.inf.' + tense ||
+        filterId === 'gram.inf.' + toLegacyVoice(voice) ||
+        filterId === 'gram.inf.' + tense + '.' + toLegacyVoice(voice)) return true;
+  }
+  switch (filterId) {
+    case 'gram.relativo': return concept.startsWith('rel.');
+    case 'gram.ut': return concept.startsWith('sub.ut.');
+    case 'gram.acus.ext': return concept === 'acc.temporal' || concept === 'acc.espacial';
+    case 'gram.subjuntivo': return /^verb\.[^.]+\.subjuntivo\./u.test(concept);
+    case 'gram.voz.pasiva': return /^verb\.[^.]+\.[^.]+\.pasiva$/u.test(concept) || inf?.[2] === 'pasiva';
+    case 'gram.part.forma': return concept.startsWith('morph.part.');
+    case 'gram.verbo': return concept.startsWith('verb.');
+    case 'gram.oracion': return /^(rel\.|sub\.|cum\.|inf\.|part\.concertado$|aa$)/u.test(concept);
+    case 'gram.formas': return /^(verb\.|morph\.|irr\.|ex\.|supino\.|grado\.|deponente$|concordancia$)/u.test(concept);
+    case 'gram.pronombres': return concept === 'pronombres';
+    case 'gram.funciones': return /^(dat\.|acc\.|casos$)/u.test(concept);
+    default: return false;
+  }
+}
+
 // Presentation only. The bank and templates continue to use the original IDs.
 export const plannerFiniteFamilies = [
   'Infectum · indicativo activo', 'Infectum · indicativo pasivo',
@@ -184,8 +268,10 @@ export const curriculumTags = catalogue => catalogue.filter(tag => tag.kind === 
   (tag.id === infinitiveId || (bankTagVisible(tag.id) && !isInfinitiveTag(tag.id))));
 
 export function matchesInfinitive(ids, tense, voice) {
-  if (!tense && !voice) return ids.some(isInfinitiveTag);
+  if (!tense && !voice) return ids.some(id => isInfinitiveTag(id) || ratifiedInfinitive.test(id));
   return ids.some(id => {
+    const audited = ratifiedInfinitive.exec(id);
+    if (audited) return (!tense || audited[1] === tense) && (!voice || toLegacyVoice(audited[2]) === voice);
     const form = infinitiveForm.exec(id);
     if (form) return (!tense || form[1] === tense) && (!voice || form[2] === voice);
     return !tense && infinitiveVoice.exec(id)?.[1] === voice;

@@ -7,6 +7,7 @@ import {evaluatePlacement,degreeConceptIds} from '../scripts/ratified-data.js';
 import {prepareLocalSeed,planRatifiedUpgrade,mergeRatifiedTagJournal} from '../scripts/ratified-bank.js';
 import {validateRatifiedJournal,ratifiedJournalKey} from '../app/ratified-journal.js';
 import {applyDegreeReview} from '../scripts/degree-review.mjs';
+import {matchesRatifiedGrammarTag, matchesInfinitive} from '../scripts/bank-curriculum.js';
 import {assertHistoricalQuarterlySnapshot} from '../scripts/quarterly-edition.js';
 test('la fuente PAU versionada proporciona toda la gramática sin archivos externos',async()=>{
   const sourceBytes=await readFile(new URL('../data/pau/bank.json',import.meta.url));
@@ -20,6 +21,32 @@ test('la fuente PAU versionada proporciona toda la gramática sin archivos exter
   assert.deepEqual(bundle.exchange.bank.payload.corpus,old.exchange.bank.payload.corpus);
   assert.deepEqual(bundle.matrix.program,old.program);
   const seed=prepareLocalSeed(data,bundle.exchange);
+  const aliases=new Set(bundle.commonOptions.map(pair=>pair.aliasId));
+  const visible=seed.texts.filter(text=>!aliases.has(text.id));
+  // Every canonical filter must return exactly the audited set of visible
+  // witnesses, including legitimate zero-result concepts.
+  for(const id of data.concepts.keys()){
+    const expected=visible.filter(text=>data.annotations.get(text.id).candidateTagIds.includes(id)).map(text=>text.id);
+    const actual=visible.filter(text=>text.tagIds.some(tag=>matchesRatifiedGrammarTag(tag,'gram.ratified.'+id))).map(text=>text.id);
+    assert.deepEqual(actual,expected,id);
+  }
+  for(const [legacy,id] of [['gram.ablativo.absoluto','aa'],['gram.participio','part.concertado'],['gram.infinitivo','inf.aci'],['gram.cum.historico','cum.historico'],['gram.ut.final','sub.ut.final']]){
+    assert.deepEqual(visible.filter(text=>text.tagIds.some(tag=>matchesRatifiedGrammarTag(tag,legacy))).map(text=>text.id),
+      visible.filter(text=>data.annotations.get(text.id).candidateTagIds.includes(id)).map(text=>text.id),legacy);
+    assert.ok(matchesRatifiedGrammarTag(legacy,'gram.ratified.'+id),legacy);
+  }
+  for(const [tense,voice] of [['presente','activo'],['perfecto','pasivo'],['futuro','deponente']]){
+    const id='morph.inf.'+tense+'.'+({activo:'activa',pasivo:'pasiva',deponente:'deponente'}[voice]);
+    assert.deepEqual(visible.filter(text=>matchesInfinitive(text.tagIds,tense,voice)).map(text=>text.id),
+      visible.filter(text=>data.annotations.get(text.id).candidateTagIds.includes(id)).map(text=>text.id),id);
+  }
+  // An aggregate or a syntactic construction must not be used to fabricate
+  // narrower morphological evidence.
+  assert.equal(matchesRatifiedGrammarTag('gram.ratified.verb.perfectum.indicativo.pasiva','gram.verbo.perfecto.indicativo.pasivo'),false);
+  assert.equal(matchesRatifiedGrammarTag('gram.relativo','gram.ratified.rel.ordinaria'),false);
+  assert.equal(matchesRatifiedGrammarTag('gram.ratified.rel.final','gram.ut.final'),false);
+  assert.equal(matchesInfinitive(['gram.ratified.inf.aci'],'',''),false);
+  assert.equal(matchesRatifiedGrammarTag('gram.verbo.futuro.indicativo.activo','gram.ratified.verb.infectum.indicativo.activa'),false);
   assert.equal(seed.tags.find(t=>t.id==='gram.ratified.grado.comparativo').label,'Comparativo');
   assert.equal(seed.tags.find(t=>t.id==='gram.ratified.grado.superlativo').label,'Superlativo');
   // Exercise the real 87 -> 89 catalogue and a projected historical journal

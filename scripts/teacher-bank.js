@@ -174,11 +174,11 @@ export function changeReservation(text, reservations) {
 }
 
 export function usageIndicators(text, matches, reservations, open) {
-  const documents = new Set(), realizations = new Set();
+  const documents = new Set(), realizations = new Set(), reviews = new Set();
   for (const { document: doc, possible } of matches) {
     if (possible) continue;
     if (isNotebookUse({ document: doc })) {
-      documents.add(JSON.stringify([doc.type, doc.id]));
+      (doc.purpose === 'repaso' ? reviews : documents).add(JSON.stringify([doc.type, doc.id]));
     } else if (doc.type === 'examen' && doc.status === 'held') realizations.add(doc.key ?? doc.id);
   }
   const favorite = profileFor(text).favorite;
@@ -186,6 +186,7 @@ export function usageIndicators(text, matches, reservations, open) {
     favorite && ['★', 'Favorito'],
     reservations.length > 0 && ['⚑', 'Reserva activa'],
     documents.size > 0 && [documents.size + ' C', documents.size + (documents.size === 1 ? ' cuaderno' : ' cuadernos')],
+    reviews.size > 0 && [reviews.size + ' R', reviews.size === 1 ? '1 texto de repaso' : reviews.size + ' textos de repaso'],
     realizations.size > 0 && [realizations.size + ' E', realizations.size === 1 ? '1 examen realizado' : realizations.size + ' exámenes realizados']
   ].filter(Boolean).map(([compact, label]) => {
     const indicator = button(compact, open);
@@ -205,7 +206,7 @@ export function compareLastUse(first, second) {
   return Number(a !== null) - Number(b !== null) || (b ?? '').localeCompare(a ?? '');
 }
 
-export function showTeacherHistory({ text, matches, modal, open, updated, report, register }) {
+export function showTeacherHistory({ text, matches, modal, open, updated, report, register, registerReview }) {
   const panel = node('div');
   panel.className = 'atl-teacher-history';
   const profile = profileFor(text);
@@ -251,6 +252,7 @@ export function showTeacherHistory({ text, matches, modal, open, updated, report
     open(document, placement);
   }, { manage });
   panel.append(list, button('Registrar uso en examen', () => { reader.close(); register(); }));
+  if (registerReview) panel.append(button('Registrar uso en repaso', () => { reader.close(); registerReview(); }));
   if (!matches.some(({ document }) => document.type === 'reserva' && !document.endedAt)) {
     panel.append(button('Reservar para examen', () => {
       try {
@@ -282,6 +284,16 @@ export async function registerBankExam(text, aliases, modal, saved, report) {
         documentId: crypto.randomUUID(), recordedAt: new Date().toISOString(), status: 'held',
         passages: [{ latin: text.latin, sourceId: text.id, sourceVersion: text.updatedAt }] } });
   } catch (error) { report('No se pudo consultar el historial académico. ' + error.message); }
+}
+
+// A review is an actual study use, not an examination or a created notebook.
+export function registerBankReview(text, modal, saved, report) {
+  const { level = '', evaluation = '' } = lastExamOptions();
+  return editUsage({ modal, key: teacherKey('notebook'), exam: false,
+    onSaved: () => { saved(); report('Uso en repaso registrado.'); },
+    record: { year: academicYear(), level, evaluation, title: text.title, purpose: 'repaso',
+      documentId: crypto.randomUUID(), recordedAt: new Date().toISOString(), status: 'delivered',
+      passages: [{ latin: text.latin, sourceId: text.id, sourceVersion: text.updatedAt }] } });
 }
 
 export function teacherUsageIndex(entries) {
