@@ -228,7 +228,9 @@ test('la pregunta sintáctica usa redonda para opción y elipsis sin cambiar el 
     html.innerHTML = M.Exam.html(S);
     const rows = [...html.querySelectorAll('.syntaxSentence')];
     const printed = new DOMParser().parseFromString(M.Exam.printDoc(S), 'text/html');
-    const zip = await JSZip.loadAsync(await M.Exam.docx(S), {base64:true});
+    // docx() loads JSZip lazily: await the export before looking up the library.
+    const encoded = await M.Exam.docx(S);
+    const zip = await window.JSZip.loadAsync(encoded, {base64:true});
     const doc = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'),'application/xml');
     const paragraphs = [...doc.getElementsByTagName('w:p')].filter(p => /^[AB]\. Pons/.test(p.textContent));
     return {

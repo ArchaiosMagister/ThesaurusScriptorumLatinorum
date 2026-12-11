@@ -315,7 +315,7 @@ test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin c
   const dialog = frame.locator('.modal').last();
   await expect(dialog.getByRole('heading',{name:'Registro académico de examen',exact:true})).toBeVisible();
   await dialog.getByLabel('Nivel educativo').selectOption('latin-ii');
-  await dialog.getByLabel('Evaluación',{exact:true}).selectOption('1');
+  await dialog.getByLabel('Evaluación').selectOption('1');
   await dialog.getByRole('button',{name:'Guardar registro',exact:true}).click();
   await expect(card.locator('.atl-exam-bank-use')).toHaveText('Usado en examen');
   await card.getByRole('button',{name:'Marcar usado en repaso',exact:true}).click();
