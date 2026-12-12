@@ -173,3 +173,25 @@ export function withPauPassageConflicts(pairs, texts) {
   }
   return result;
 }
+
+/** Classify documentary pairs by membership in the visible PAU groups.
+ * A hidden witness can still coincide with an unrelated PAU or a personal text.
+ */
+export const isDuplicateAuditPau = text => isPauPassage(text) || isPauModel(text);
+
+export function classifyDuplicateAuditPairs(pairs, sources, groups) {
+  return pairs.flatMap(pair => {
+    const first = sources.get(pair.firstId), second = sources.get(pair.secondId);
+    if (!first || !second) return [];
+    const firstPau = isDuplicateAuditPau(first), secondPau = isDuplicateAuditPau(second);
+    const origin = firstPau && secondPau ? 'pau' : firstPau || secondPau ? 'mixed' : 'own';
+    const unified = origin === 'pau' &&
+      Boolean(groups.membersById.get(first.id)?.some(member => member.id === second.id));
+    return [{ ...pair, origin, unified }];
+  });
+}
+
+export function filterDuplicateAuditPairs(pairs, { scope = 'all', showUnified = false } = {}) {
+  return pairs.filter(pair => (showUnified || !pair.unified) &&
+    (scope === 'all' || (scope === 'without-pau' ? pair.origin !== 'pau' : pair.origin === scope)));
+}

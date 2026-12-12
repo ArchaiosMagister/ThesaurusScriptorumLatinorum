@@ -78,7 +78,8 @@ async function scripts(directory) {
 // Explicit pipeline: the ordering is part of the integration contract.
 function projectPauBankView(source) {
   // Restrict only the visible bank; historical lookups, backups and the
-  // duplicate audit continue to use the complete logical corpus.
+  // duplicate audit continue to use the complete logical corpus (the audit
+  // filters its documentary pairs against the same visible groups).
   const start = source.indexOf('function renderBank() {');
   const end = source.indexOf('\nlet bankView;', start);
   if (start < 0 || end < 0) throw Error('Revisar el límite de la vista del banco PAU.');

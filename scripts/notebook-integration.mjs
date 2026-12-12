@@ -130,7 +130,7 @@ function renderHome() {`);
 }
 `;
   source = "import { importNationalPau } from './pau-national-import.js';\n" +
-    "import { appendNationalPassages, isPauModel, groupPauPassages, samePauPassage } from './pau-national-storage.js';\n" + source;
+    "import { appendNationalPassages, isPauModel, groupPauPassages, samePauPassage, classifyDuplicateAuditPairs, filterDuplicateAuditPairs, isDuplicateAuditPau } from './pau-national-storage.js';\n" + source;
   source += `\nfunction openNationalPauImport() {
     importNationalPau({modal:(...args)=>M.modal(...args),toast:message=>M.toast(message),
       save:records=>writeSource(async()=>{
@@ -828,20 +828,88 @@ window.addEventListener('atl-view', () => {
   if ([...editorSave.matchAll(saveFinally)].length !== 1) throw Error('Revisar fin de guardado de ficha.');
   source = source.slice(0, editorSaveStart) + editorSave.replace(saveFinally,
     'finally { save.disabled = false; form.inert = false; actions.inert = false; destination = null; tagDestination = null; }') + source.slice(editorSaveEnd);
-  replace('function openDuplicateAudit() {', "function openDuplicateAudit({ type = 'all', query: previousQuery = '', limit = 30 } = {}) {");
-  replace("        ' No se cambia ni se borra ningún texto. Comprueba los pasajes antes de editar.'));",
-    "        ' Comprueba los pasajes antes de editar las fichas.'));");
-  replace('    let close = () => { }, visible = 30;',
-    "    filter.value = type;\n    search.value = previousQuery;\n    let close = () => { }, visible = limit;");
-  const firstPair = source.indexOf('        for (const pair of chosen.slice(0, visible)) {');
-  const afterPairs = source.indexOf('        if (chosen.length > visible)', firstPair);
-  if (firstPair < 0 || afterPairs < 0) throw new Error('Revisar las tarjetas de la auditoría.');
-  source = source.slice(0, firstPair) + `        appendDuplicateCards(results, chosen.slice(0, visible), sources, {
-            kindLabel, sourceReference, referencedIn, passage,
+  // Keep the upstream detector and comparison helpers; change only the audit view.
+  const auditStart = source.indexOf('function openDuplicateAudit() {');
+  const auditEnd = source.indexOf('\n}', auditStart) + 2;
+  const helpersStart = source.indexOf('    const kindLabel = {', auditStart);
+  const helpersEnd = source.indexOf('    let close = () => { }, visible = 30;', helpersStart);
+  if (auditStart < 0 || helpersStart < auditStart || helpersEnd < helpersStart || auditEnd <= helpersEnd ||
+      !source.slice(auditStart, auditEnd).includes('close = modal.close;'))
+    throw Error('Revisar los límites de la auditoría de textos repetidos.');
+  const auditHelpers = source.slice(helpersStart, helpersEnd).replace(
+    '[text.source.author, text.source.work, text.source.reference]',
+    '[selectividadMetadata(text) ? selectividadLabel(text) : null, text.source.author, text.source.work, text.source.reference]');
+  const auditView = `function openDuplicateAudit({ type = 'all', query: previousQuery = '', limit = 30, scope = 'all', showUnified = false } = {}) {
+    const all = corpus.texts;
+    const sources = new Map(all.map(text => [text.id, text]));
+    const pairs = classifyDuplicateAuditPairs(auditLibraryDuplicates(all), sources, pauGroups);
+    const panel = el('div', 'cuaderno-duplicate-audit');
+    const unifiedCount = pairs.filter(pair => pair.unified).length;
+    panel.append(el('p', 'small muted', all.length + ' textos revisados · ' +
+        (pairs.length - unifiedCount) + ' coincidencias pendientes · ' + unifiedCount + ' ya unificadas'));
+    const controls = el('div', 'cuaderno-duplicate-controls');
+    const originLabel = el('label', 'field'), originFilter = el('select');
+    originFilter.setAttribute('aria-label', 'Procedencia de las coincidencias');
+    originFilter.append(new Option('Todos los bancos', 'all'),
+        new Option('Sin duplicados internos de Selectividad', 'without-pau'),
+        new Option('Banco propio ↔ Selectividad', 'mixed'),
+        new Option('Solo banco propio', 'own'),
+        new Option('Solo Selectividad', 'pau'));
+    originLabel.append(el('span', '', 'Procedencia'), originFilter);
+    const filterLabel = el('label', 'field'), filter = el('select');
+    filter.setAttribute('aria-label', 'Tipo de coincidencia');
+    filter.append(new Option('Todas las coincidencias', 'all'), new Option('Textos idénticos', 'identical'),
+        new Option('Fragmentos compartidos', 'overlap'), new Option('Misma referencia bibliográfica', 'citation'));
+    filterLabel.append(el('span', '', 'Tipo de coincidencia'), filter);
+    const findLabel = el('label', 'field'), search = el('input');
+    search.type = 'search';
+    search.placeholder = 'Buscar título, autor, obra o convocatoria';
+    search.setAttribute('aria-label', 'Buscar en coincidencias');
+    findLabel.append(el('span', '', 'Buscar'), search);
+    controls.append(originLabel, filterLabel, findLabel);
+    panel.append(controls);
+    const unifiedLabel = el('label', 'atl-duplicate-unified-toggle');
+    const unified = el('input');
+    unified.type = 'checkbox';
+    unified.checked = showUnified;
+    unifiedLabel.append(unified, document.createTextNode(' Mostrar duplicados ya unificados'));
+    panel.append(unifiedLabel);
+    const stats = el('p', 'small muted');
+    const count = el('p', 'small muted'), results = el('div', 'cuaderno-duplicate-results');
+    count.setAttribute('role', 'status');
+    panel.append(stats, count, results);
+    __ORIGINAL_HELPERS__
+    originFilter.value = scope;
+    filter.value = type;
+    search.value = previousQuery;
+    let close = () => { }, visible = limit;
+    const renderResults = () => {
+        results.replaceChildren();
+        const eligible = filterDuplicateAuditPairs(pairs, { scope: originFilter.value, showUnified: unified.checked });
+        stats.textContent = 'Textos idénticos: ' + eligible.filter(pair => pair.kind === 'identical').length +
+            ' · Fragmentos compartidos: ' + eligible.filter(pair => pair.kind === 'overlap').length +
+            ' · Misma referencia: ' + eligible.filter(pair => pair.kind === 'citation').length;
+        const query = foldLatin(search.value.trim());
+        const chosen = eligible.filter(pair => {
+            if (filter.value !== 'all' && pair.kind !== filter.value) return false;
+            if (!query) return true;
+            return [pair.firstTitle, pair.secondTitle].some(title => foldLatin(title).includes(query))
+                || [pair.firstId, pair.secondId].some(id => {
+                    const text = sources.get(id);
+                    return Boolean(text && foldLatin(sourceReference(text)).includes(query));
+                });
+        });
+        const pending = chosen.filter(pair => !pair.unified);
+        const resolved = chosen.filter(pair => pair.unified);
+        count.textContent = pending.length + ' pendientes' + (unified.checked ? ' · ' + resolved.length + ' ya unificadas' : '') + ' con el filtro actual';
+        if (!chosen.length) results.append(el('p', 'muted', 'No hay coincidencias para este filtro.'));
+        const cardOptions = {
+            kindLabel, sourceReference, referencedIn, passage, isProtected: isDuplicateAuditPau,
             edit(text) {
-                const state = { type: filter.value, query: search.value, limit: visible };
+                const state = { type: filter.value, query: search.value, limit: visible,
+                    scope: originFilter.value, showUnified: unified.checked };
                 close();
-                if (selectividadMetadata(text)) {
+                if (isDuplicateAuditPau(text)) {
                     const readOnly = () => { throw Error('La ficha de Selectividad es de solo lectura.'); };
                     openBankReader({ texts: [text], selected: text, catalogue: allGrammarTags(corpus),
                         modal: (...args) => M.modal(...args), edit: readOnly, tag: readOnly, remove: readOnly,
@@ -852,8 +920,35 @@ window.addEventListener('atl-view', () => {
                         onClose: () => openDuplicateAudit(state), onError: error => M.toast(error.message, 7000) });
                 } else openBankTextEditor(text, () => openDuplicateAudit(state));
             }
-        });
-` + source.slice(afterPairs);
+        };
+        if (pending.length) {
+            const section = el('section', 'atl-duplicate-pending');
+            if (unified.checked) section.append(el('h3', '', 'Pendientes de revisión'));
+            appendDuplicateCards(section, pending.slice(0, visible), sources, cardOptions);
+            results.append(section);
+        }
+        if (resolved.length) {
+            const section = el('section', 'atl-duplicate-resolved');
+            section.append(el('h3', '', 'Ya unificados'));
+            appendDuplicateCards(section, resolved.slice(0, visible), sources, cardOptions);
+            results.append(section);
+        }
+        const remaining = Math.max(0, pending.length - visible) + Math.max(0, resolved.length - visible);
+        if (remaining) results.append(button('Mostrar más coincidencias (' + remaining + ')', () => {
+            visible += 30;
+            renderResults();
+        }, 'tbtn'));
+    };
+    const resetResults = () => { visible = 30; renderResults(); };
+    originFilter.addEventListener('change', resetResults);
+    filter.addEventListener('change', resetResults);
+    unified.addEventListener('change', resetResults);
+    search.addEventListener('input', resetResults);
+    renderResults();
+    const modal = M.modal('Auditoría de textos repetidos', panel, [{ label: 'Cerrar' }], { width: 'min(900px, 96vw)', noFocus: true });
+    close = modal.close;
+}`;
+  source = source.slice(0, auditStart) + auditView.replace('    __ORIGINAL_HELPERS__\n', () => auditHelpers) + source.slice(auditEnd);
   replace('            if (matches.length)\n                card.append(', `            for (const match of matches) {
                 const existing = corpus.texts.find(text => text.id === match.textId);
                 if (!existing) continue;
