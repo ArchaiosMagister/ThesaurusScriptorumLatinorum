@@ -1,9 +1,16 @@
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
-  teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
+  notebookPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
 import { historyRows, filterHistoryRows, historyRecord, historyDefaults, historyKinds, historyStates,
-  statesForMode, historyKindLabel, labelOf, passageSignature } from './usage-history-model.js';
-import { loadArchivedExamUsages, removeArchivedExamUsage, loadUsageSourceTitles, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
+  statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
+  groupHistoryMonths, historyDay, historyUseCounts } from './usage-history-model.js';
+import { loadArchivedExamUsages, loadHistoryExamDocuments, removeArchivedExamUsage,
+  loadUsageSourceBibliography, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
+import { WorkspaceRepository } from './modulos/cuaderno-integrado/storage/workspace-repository.js';
+import { normalizedLatinKey } from './modulos/cuaderno-integrado/core/text-duplicates.js';
+import { questionDisplayText } from './modulos/cuaderno-integrado/core/edition-operations.js';
+import { displayedAcademicSlotValue } from './modulos/cuaderno-integrado/core/academic-engine.js';
+import { formattedVocabularyMeaning } from './modulos/cuaderno-integrado/core/vocabulary-format.js';
 
 const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
 function field(name, input) {
@@ -31,6 +38,56 @@ function button(label, callback) {
   return control;
 }
 
+const monthFormat = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+function displayMonth(month) {
+  if (!month) return 'Sin fecha';
+  const label = monthFormat.format(new Date(month + '-01T00:00:00Z'));
+  return label[0].toUpperCase() + label.slice(1);
+}
+const notebookMatches = (row, edition) => documentPassageSignature(row.passages) ===
+  documentPassageSignature(notebookPassages(edition));
+const positionLabel = (position, index) => typeof position === 'number' ? 'Texto ' + position : position || 'Texto ' + (index + 1);
+const excerptOf = (latin, length) => latin.length > length
+  ? latin.slice(0, length).replace(/\s+\S*$/u, '').trimEnd() + '…' : latin;
+
+function notebookAcademicContent(placement) {
+  const content = node('div');
+  content.className = 'history-academic';
+  const vocabulary = placement.vocabulary.filter(entry => entry.included);
+  if (vocabulary.length) {
+    const list = node('ul');
+    for (const entry of vocabulary) {
+      const item = node('li');
+      item.append(node('i', entry.headword), ' · ' + (entry.meaning
+        ? formattedVocabularyMeaning(entry.meaning, entry.glossesSeparated) : 'Significado pendiente'),
+      entry.note ? ' (' + entry.note + ')' : '');
+      list.append(item);
+    }
+    content.append(node('strong', 'Vocabulario'), list);
+  }
+  const questions = placement.questions.filter(question => question.enabled);
+  if (questions.length) {
+    const list = node('ol');
+    for (const question of questions) {
+      const item = node('li', questionDisplayText(question));
+      if (question.kind === 'choice') {
+        const options = node('ol');
+        options.type = 'a';
+        for (const option of question.options.filter(item => item.enabled)) {
+          const words = option.kind === 'preverb' ? [] :
+            option.slots.map(slot => displayedAcademicSlotValue(option.kind, slot));
+          options.append(node('li', [option.statement.value, words.join(', ')].filter(Boolean).join(' ')));
+        }
+        item.append(options);
+      }
+      list.append(item);
+    }
+    content.append(node('strong', 'Preguntas'), list);
+  }
+  if (!content.childElementCount) content.append(node('p', 'El pasaje se guardó sin vocabulario ni preguntas.'));
+  return content;
+}
+
 export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   const filters = panel.querySelector('#history-filters'), list = panel.querySelector('#history-list');
   const status = panel.querySelector('#history-status'), more = panel.querySelector('#history-more');
@@ -39,14 +96,14 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   const error = dialog.querySelector('#history-edit-error'), cancel = dialog.querySelector('#history-cancel');
   const submit = form.querySelector('button[type=submit]');
   const search = inputField('Buscar título o texto latino', 'search');
-  search.label.className = 'history-search';
+  const view = selectField('Vista', [['cards', 'Tarjetas'], ['list', 'Lista compacta']], 'cards', null);
   const controls = {
     query: search, mode: selectField('Tipo de uso', [['exam', 'Todos los exámenes'], ...historyKinds]),
     status: selectField('Estado', historyStates),
     year: selectField('Curso académico', [['unknown', 'Sin especificar']]),
     level: selectField('Nivel educativo', [...levels, ['unknown', 'Sin especificar']]),
     evaluation: selectField('Evaluación', [...evaluations, ['unknown', 'Sin especificar']]),
-    order: selectField('Orden', [['newest', 'Más recientes'], ['oldest', 'Más antiguos'], ['title', 'Título']], 'newest', null)
+    order: selectField('Orden', [['newest', 'Más recientes'], ['oldest', 'Más antiguos'], ['title', 'Título dentro del mes']], 'newest', null)
   };
   function downloadRecovery(records, filename) {
     const payload = { format: 'scrinium-teacher-recovery', version: 1,
@@ -57,7 +114,10 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
-  filters.append(...Object.values(controls).map(control => control.label));
+  const toolbar = node('div');
+  toolbar.className = 'history-toolbar';
+  toolbar.append(search.label, view.label);
+  filters.append(toolbar, ...Object.values(controls).slice(1).map(control => control.label));
   filters.append(button('Originales recuperados', async event => {
     const control = event.currentTarget;
     control.disabled = true;
@@ -69,34 +129,134 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     } catch (issue) { setStatus(issue.message); }
     finally { control.disabled = false; }
   }));
-  let rows = [], titles = new Map(), limit = 40, request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
+  const workspace = new WorkspaceRepository();
+  let rows = [], sources = new Map(), titles = new Map(), counts = new Map(), editions = new Map(), limit = 40;
+  let request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
+  let latinKeys = new Map();
+  const keyOf = ({ latin }) => {
+    if (!latinKeys.has(latin)) latinKeys.set(latin, normalizedLatinKey(latin));
+    return latinKeys.get(latin);
+  };
 
   const filterValues = () => Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.input.value]));
-  const positionLabel = (position, index) => typeof position === 'number' ? 'Texto ' + position : position || 'Texto ' + (index + 1);
-  function card(row) {
+  function sourceFor(row, passage, index) {
+    const stored = row.bibliography?.[index];
+    const bank = sources.get(passage.sourceId);
+    return { title: stored?.title || bank?.title,
+      attribution: [stored?.author || bank?.author || 'Autor sin identificar',
+        stored?.work || bank?.work, stored?.reference || bank?.reference].filter(Boolean).join(' · ') };
+  }
+
+  function disclosure(summary, identity, fill) {
+    const details = node('details');
+    details.dataset.historyDisclosure = identity;
+    details.append(summary);
+    details.addEventListener('toggle', () => {
+      if (details.open && details.childElementCount === 1) fill(details);
+    });
+    return details;
+  }
+
+  function passageItem(row, passage, index, compact, identity) {
+    const item = node('li');
+    item.className = 'history-passage';
+    const { title, attribution } = sourceFor(row, passage, index);
+    const position = positionLabel(passage.position, index);
+    const uses = counts.get(keyOf(passage)) ?? 0;
+    const count = node('small', uses === 1 ? '1 uso registrado' : uses + ' usos registrados');
+    count.className = 'history-count';
+    const summary = node('summary');
+    if (compact) {
+      const snippet = node('span', ' — ' + excerptOf(passage.latin, 120));
+      snippet.lang = 'la';
+      summary.append(node('strong', [position, title].filter(Boolean).join(' · ')), snippet, count);
+    } else {
+      const heading = node('h5', title || (row.passages.length > 1 ? position : ''));
+      const meta = node('div');
+      meta.className = 'history-passage-meta';
+      if (row.passages.length > 1 && title) meta.append(node('strong', position));
+      meta.append(count);
+      item.append(meta);
+      if (heading.textContent) item.append(heading);
+      const author = node('p', attribution);
+      author.className = 'history-attribution';
+      item.append(author);
+      const preview = node('p', excerptOf(passage.latin, 520));
+      preview.className = 'history-excerpt';
+      preview.lang = 'la';
+      item.append(preview);
+      const context = node('span', ' · ' + (title || position));
+      context.className = 'history-visually-hidden';
+      summary.append(node('span', 'Leer texto completo'), node('span', 'Plegar texto'), context);
+    }
+    const details = disclosure(summary, identity + ':text:' + index, element => {
+      const full = node('p', passage.latin);
+      full.lang = 'la';
+      full.className = 'history-exact';
+      element.append(full);
+    });
+    item.append(details);
+    return item;
+  }
+
+  function notebookMaterials(row, identity) {
+    return disclosure(node('summary', 'Vocabulario y preguntas'), identity + ':materials', async details => {
+      const content = node('div', 'Consultando la entrega guardada…');
+      content.className = 'history-materials';
+      content.setAttribute('aria-live', 'polite');
+      details.append(content);
+      try {
+        const edition = editions.get(row.documentId);
+        const saved = edition?.updatedAt === row.recordedAt && notebookMatches(row, edition) ? edition :
+          (await workspace.history(row.documentId)).find(event => event.timestamp === row.recordedAt &&
+            event.command === 'ui.edit-notebook-metadata' && notebookMatches(row, event.after))?.after;
+        if (!saved) {
+          content.textContent = 'Se conserva el texto de la entrega. El vocabulario y las preguntas de esa versión no están disponibles.';
+          return;
+        }
+        content.replaceChildren();
+        for (const placement of saved.placements) {
+          if (!placement.text.latin.trim()) continue;
+          const passage = node('details');
+          passage.open = saved.placements.length === 1;
+          passage.append(node('summary', [placement.text.title, placement.text.author].filter(Boolean).join(' · ')),
+            notebookAcademicContent(placement));
+          content.append(passage);
+        }
+      } catch {
+        content.textContent = 'No se pudo consultar la entrega guardada.';
+      }
+    });
+  }
+
+  function card(row, compact) {
     const article = node('article');
-    article.className = 'history-card' + (row.key ? '' : ' history-archive');
+    const identity = row.key || 'archive:' + row.documentId;
+    article.className = 'history-card ' + (compact ? 'history-compact' : 'history-reading') + (row.key ? '' : ' history-archive');
     if (row.key) article.dataset.recordKey = row.key;
     else article.dataset.archiveId = row.documentId;
-    article.append(node('h3', row.title));
-    const meta = node('p', [historyKindLabel(row), labelOf(historyStates, row.status), row.date || 'Sin fecha',
+    if (row.font) article.style.setProperty('--history-latin-font', JSON.stringify(row.font) + ', var(--atl-display-font)');
+    article.append(node('h4', row.title));
+    const date = historyDay(row);
+    const meta = node('p', [historyKindLabel(row), labelOf(historyStates, row.status), row.date || (date ? 'Registro del ' + date : 'Sin fecha'),
       row.year, labelOf(levels, row.level), row.evaluation && labelOf(evaluations, row.evaluation) + ' evaluación'].filter(Boolean).join(' · '));
     meta.className = 'history-meta';
     article.append(meta);
-    const passages = node('ul');
-    passages.className = 'history-passages';
-    row.passages.forEach((passage, index) => {
-      const item = node('li'), details = node('details'), summary = node('summary');
-      const source = titles.get(passage.sourceId);
-      summary.append(node('strong', positionLabel(passage.position, index) + (source ? ' · ' + source : '')),
-        document.createTextNode(' — ' + (passage.latin.length > 120 ? passage.latin.slice(0, 120) + '…' : passage.latin)));
-      const full = node('i', passage.latin);
-      full.className = 'history-exact';
-      details.append(summary, full);
-      item.append(details);
-      passages.append(item);
-    });
-    article.append(passages);
+    function passageList(first, end, pair = false) {
+      const passages = node('ul');
+      passages.className = 'history-passages' + (pair ? ' history-paired' : '');
+      for (let index = first; index < end; index++)
+        passages.append(passageItem(row, row.passages[index], index, compact, identity));
+      return passages;
+    }
+    const pair = row.passages[0]?.position === 'Texto A' && row.passages[1]?.position === 'Texto B';
+    const end = row.mode === 'notebook' && !compact ? Math.min(2, row.passages.length) : row.passages.length;
+    article.append(passageList(0, end, pair));
+    if (row.passages.length > end) {
+      article.append(disclosure(node('summary', 'Ver otros pasajes (' + (row.passages.length - end) + ')'),
+        identity + ':more', details => details.append(passageList(end, row.passages.length))));
+    }
+    if (row.mode === 'notebook') article.append(notebookMaterials(row, identity));
     if (!row.key) {
       const note = node('p', 'Archivo conservado; la realización no está confirmada en el registro docente.');
       note.className = 'history-note';
@@ -104,18 +264,47 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     }
     const actions = node('div');
     actions.className = 'history-actions';
+    if (row.related) {
+      const open = button(row.mode === 'notebook' ? 'Abrir cuaderno actual' : 'Abrir documento guardado', async event => {
+        const control = event.currentTarget;
+        control.disabled = true;
+        try { await window.atlOpenRelated(row.related); }
+        catch (issue) { setStatus(issue.message); }
+        finally { control.disabled = false; }
+      });
+      if (row.mode !== 'notebook') open.title = 'Consultar el vocabulario y las preguntas del documento guardado';
+      actions.append(open);
+    }
     actions.append(button(row.key ? 'Editar registro' : 'Registrar uso', () => openEdit(row)));
     actions.append(button(row.key ? 'Quitar registro' : 'Quitar del historial', event => void remove(row, event.currentTarget)));
     article.append(actions);
     return article;
   }
   function render() {
-    const visible = filterHistoryRows(rows, filterValues(), titles);
+    const values = filterValues();
+    const visible = filterHistoryRows(rows, values, titles);
     const count = visible.reduce((n, row) => n + row.passages.length, 0);
     const archived = visible.filter(row => !row.key).length;
     status.textContent = visible.length + ' registros · ' + count + ' pasajes' +
       (archived ? ' · ' + archived + ' sin registro docente' : '') + (loadError ? ' · ' + loadError : '');
-    list.replaceChildren(...visible.slice(0, limit).map(card));
+    const opened = new Set([...list.querySelectorAll('details[data-history-disclosure][open]')]
+      .map(detail => detail.dataset.historyDisclosure));
+    const sections = [];
+    let remaining = limit;
+    for (const [month, entries] of groupHistoryMonths(visible, values.order)) {
+      if (remaining <= 0) break;
+      const section = node('section');
+      section.className = 'history-month';
+      const heading = node('h3', displayMonth(month));
+      heading.className = 'history-month-title';
+      section.append(heading, ...entries.slice(0, remaining).map(row => card(row, view.input.value === 'list')));
+      sections.push(section);
+      remaining -= entries.length;
+    }
+    list.replaceChildren(...sections);
+    for (const detail of list.querySelectorAll('details[data-history-disclosure]')) {
+      if (opened.has(detail.dataset.historyDisclosure)) detail.open = true;
+    }
     if (damaged.length) {
       const warning = node('section');
       warning.className = 'history-card';
@@ -170,6 +359,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   for (const control of Object.values(controls)) {
     control.input.addEventListener(control === search ? 'input' : 'change', () => { limit = 40; render(); });
   }
+  view.input.addEventListener('change', render);
   more.addEventListener('click', () => { limit += 40; render(); });
 
   function updateYears() {
@@ -184,45 +374,58 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const revision = ++request;
     pending = false;
     status.textContent = 'Consultando el historial…';
-    let records, archives, observedDamage = [], observedError = '';
+    let records, documents, observedDamage = [], observedError = '';
     try {
       const inspected = inspectTeacherRecords();
       records = inspected.records;
       observedDamage = inspected.invalid;
-      archives = await loadArchivedExamUsages();
+      documents = await loadHistoryExamDocuments();
       observedError = observedDamage.length ? observedDamage.length + ' registros requieren recuperación' : '';
     } catch (issue) {
       if (revision !== request || panel.hidden) return;
       if (!records) {
-        rows = []; titles = new Map(); damaged = []; loadError = 'No se pudieron leer los registros: ' + issue.message;
+        rows = []; damaged = []; loadError = 'No se pudieron leer los registros: ' + issue.message;
         render(); return;
       }
       // A failure in the archive does not invalidate the explicit teacher records.
-      archives = [];
+      documents = [];
       observedError = (observedDamage.length ? observedDamage.length + ' registros requieren recuperación · ' : '') +
         'Archivo no disponible: ' + issue.message;
     }
     if (revision !== request || panel.hidden) return;
     if (dialog.open || busy) { pending = true; return; }
+    const updated = historyRows(records, documents.map(entry => entry.archive));
+    const [bibliography, notebooks] = await Promise.allSettled([
+      loadUsageSourceBibliography(updated.flatMap(row => row.passages.map(p => p.sourceId).filter(Boolean))),
+      updated.some(row => row.mode === 'notebook') ? workspace.listEditions() : []
+    ]);
+    if (revision !== request || panel.hidden) return;
+    if (dialog.open || busy) { pending = true; return; }
+    sources = bibliography.status === 'fulfilled' ? bibliography.value : new Map();
+    titles = new Map([...sources].map(([id, source]) => [id, source.title]));
+    editions = new Map((notebooks.status === 'fulfilled' ? notebooks.value : []).map(({ edition }) => [edition.id, edition]));
+    const archiveById = new Map(documents.map(entry => [entry.archive.id, entry]));
+    for (const row of updated) {
+      if (row.mode === 'notebook') {
+        const edition = editions.get(row.documentId);
+        if (!edition) continue;
+        row.related = { id: edition.id, type: 'cuaderno' };
+        if (!notebookMatches(row, edition)) continue;
+        row.bibliography = edition.placements.filter(placement => placement.text.latin.trim()).map(placement => placement.text);
+        row.font = edition.format.fontFamily;
+      } else {
+        const entry = archiveById.get(row.documentId);
+        if (!entry || documentPassageSignature(row.passages) !== documentPassageSignature(entry.archive.passages)) continue;
+        Object.assign(row, { bibliography: entry.bibliography, font: entry.font, related: entry.related });
+      }
+    }
     damaged = observedDamage;
     loadError = observedError;
-    rows = historyRows(records, archives);
-    titles = new Map();
+    rows = updated;
+    latinKeys = new Map();
+    counts = historyUseCounts(rows, keyOf);
     updateYears();
     render();
-    try {
-      const names = await loadUsageSourceTitles(rows.flatMap(row => row.passages.map(p => p.sourceId).filter(Boolean)));
-      if (revision !== request || panel.hidden || dialog.open || busy) return;
-      titles = names;
-      // Do not collapse a text opened while the source titles were loading.
-      const identity = detail => {
-        const card = detail.closest('article');
-        return JSON.stringify([card.dataset.recordKey || card.dataset.archiveId, [...card.querySelectorAll('details')].indexOf(detail)]);
-      };
-      const open = new Set([...list.querySelectorAll('details[open]')].map(identity));
-      render();
-      for (const detail of list.querySelectorAll('details')) if (open.has(identity(detail))) detail.open = true;
-    } catch { /* The immutable Latin and record remain readable without the bank. */ }
   }
   let timer;
   function changed() {
@@ -241,7 +444,8 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     error.textContent = '';
     const title = inputField('Título del registro', 'text', defaults.title);
     title.input.required = true; title.input.maxLength = 500; title.label.className = 'history-wide';
-    const mode = selectField('Tipo de uso', historyKinds, defaults.mode, null);
+    const mode = selectField('Tipo de uso',
+      historyKinds.filter(([kind]) => (kind === 'notebook') === (row.mode === 'notebook')), defaults.mode, null);
     const state = selectField('Estado', statesForMode(defaults.mode), defaults.status, null);
     const year = inputField('Curso académico', 'text', defaults.year); year.input.maxLength = 20;
     const level = selectField('Nivel educativo', levels, defaults.level, 'Sin especificar');
@@ -254,7 +458,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       state.input.replaceChildren(...options.map(([id, label]) => new Option(label, id)));
       state.input.value = options.some(([id]) => id === old) ? old :
         mode.input.value === 'review' ? 'delivered' : 'held';
-      const exam = mode.input.value !== 'review';
+      const exam = ['partial', 'final'].includes(mode.input.value);
       for (const control of [year, level, evaluation]) control.input.required = exam;
     }
     mode.input.addEventListener('change', updateMode);
@@ -314,7 +518,9 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   });
   async function remove(row, control) {
     if (busy) return;
-    const message = row.key
+    const message = row.mode === 'notebook'
+      ? '¿Quitar la marca docente de esta entrega? El cuaderno seguirá disponible.'
+      : row.key
       ? '¿Quitar la marca docente de este registro y sus ' + row.passages.length +
         ' pasajes? No se modificará el banco ni se borrará ningún archivo de Examinator.' +
         (row.archive ? ' El archivo seguirá constando como evidencia documental.' : '')
