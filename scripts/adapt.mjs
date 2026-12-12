@@ -432,6 +432,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         'groupRatifiedPau(corpus.texts)', 'Proyección del banco activo');
       integrated = requiredReplaceAll(integrated, 'groupPauDuplicates(latest.texts, pauCvIdentity)',
         'groupRatifiedPau(latest.texts)', 'Proyección en selección y progreso PAU');
+      integrated = requiredPatch(integrated, 'groupPauDuplicates(combined.texts, pauCvIdentity)',
+        'groupRatifiedPau(combined.texts)', 'Equivalencias PAU al usar directamente en Cuadernos');
       integrated = requiredPatch(integrated, "    const difficultySelect = el('select');", `    const literaryFormSelect = el('select');
     literaryFormSelect.setAttribute('aria-label', 'Forma literaria');
     literaryFormSelect.append(new Option('Todas las formas', ''), new Option('Prosa', 'prose'),
@@ -773,7 +775,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const texts = await Promise.all(combined.texts.map(async stored => {
       const canonical = release.data.texts.get(stored.id);
       if (!canonical) return stored;
-      return projectAuditedTags(await projectR29OfficialWitness(stored, canonical), canonical);
+      const witness = await projectR29OfficialWitness(stored, canonical);
+      const audited = projectAuditedTags(witness, canonical);
+      return { ...audited, bankProvenance: canonical.bankProvenance,
+        ...(canonical.latin === witness.latin && { literaryForm: canonical.literaryForm }) };
     }));
     return { ...combined, texts, groups: project(texts, groupPauDuplicates(texts, pauCvIdentity)) };
   }

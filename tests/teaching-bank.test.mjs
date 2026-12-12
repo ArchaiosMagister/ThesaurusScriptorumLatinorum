@@ -9,6 +9,9 @@ import {validateRatifiedJournal,ratifiedJournalKey} from '../app/ratified-journa
 import {applyDegreeReview} from '../scripts/degree-review.mjs';
 import {matchesRatifiedGrammarTag, matchesInfinitive, grammarFilterOptions, grammarSearchTerms, grammarSearchMatches} from '../scripts/bank-curriculum.js';
 import {assertHistoricalQuarterlySnapshot} from '../scripts/quarterly-edition.js';
+import {prepareCommonOptions} from '../scripts/r30-common-options.js';
+import {groupPauDuplicates} from '../scripts/pau-national-storage.js';
+import {pauCvIdentity} from '../scripts/pau-cv-seed.js';
 test('la fuente PAU versionada proporciona toda la gramática sin archivos externos',async()=>{
   const sourceBytes=await readFile(new URL('../data/pau/bank.json',import.meta.url));
   const old=JSON.parse(sourceBytes);
@@ -33,6 +36,23 @@ test('la fuente PAU versionada proporciona toda la gramática sin archivos exter
   assert.ok(grammarSearchMatches('infinitivo presente activo',grammarSearchTerms('Infinitivo de presente, activa')));
   const aliases=new Set(bundle.commonOptions.map(pair=>pair.aliasId));
   const visible=seed.texts.filter(text=>!aliases.has(text.id));
+  // Exercise the real PAU bank as well as a restored historical view.
+  // Extra local non-grammatical tags must not resurrect the B records.
+  const project=await prepareCommonOptions(seed.texts,bundle.commonOptions);
+  const canonicalIds=new Set(bundle.commonOptions.map(pair=>pair.canonicalId));
+  const affected=new Set([...canonicalIds,...aliases]);
+  const historical=seed.texts.map(text=>affected.has(text.id) ?
+    {...text,bankProvenance:undefined,tagIds:[...text.tagIds,'custom.historical']} : text);
+  const historicalProjection=project(historical,groupPauDuplicates(historical,pauCvIdentity));
+  assert.equal(historicalProjection.active.length,1194);
+  assert.equal(historicalProjection.active.filter(row=>row.selectividad?.community==='Cataluña').length,82);
+  assert.equal(historicalProjection.hiddenIds.size,25);
+  for (const pair of bundle.commonOptions) {
+    const representative=historicalProjection.active.find(row=>row.id===pair.canonicalId);
+    assert.equal(representative.selectividad.option,'Común A/B');
+    assert.ok(representative.tagIds.includes('custom.historical'));
+    assert.equal(historicalProjection.membersById.get(pair.aliasId).length,2);
+  }
   // Every canonical filter must return exactly the audited set of visible
   // witnesses, including legitimate zero-result concepts.
   for(const id of data.concepts.keys()){
