@@ -141,12 +141,12 @@ export function wordCount(latin) {
 }
 export function effectiveUsage({ document, possible }) {
   return !possible && (document.type === 'histórico' || document.type === 'cuaderno' && document.status !== 'draft' ||
-    document.type === 'examen' && document.status !== 'prepared');
+    document.type === 'examen' && document.status === 'held');
 }
 
 export function excludeForExam(matches, scope, notebooks, exams, excludeUnknown = true) {
   return matches.some(({ document }) => {
-    const eligible = document.type === 'examen' ? exams && document.status !== 'prepared'
+    const eligible = document.type === 'examen' ? exams && (document.status === 'held' || !document.status && excludeUnknown)
       : notebooks && (document.type === 'histórico' || document.type === 'cuaderno' && document.status !== 'draft');
     if (!eligible) return false;
     if (sameCohort(scope, document)) return true;

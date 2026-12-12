@@ -50,9 +50,53 @@ export async function recordExam(id, title, snapshot) {
   return result;
 }
 
-export async function savedExam(id) {
+// Match the exact ordered passages (including B and literature) and source
+// revisions, not a normalized Latin string. A Dropbox reference can differ
+// from the complete local document without either being wrong.
+function usageSignature(snapshot) {
+  return JSON.stringify([snapshot.documento ?? null, examPassages(snapshot).map(p =>
+    [p.position ?? null, p.latin, p.sourceId ?? null, p.sourceVersion ?? null])]);
+}
+function archiveSignature(row) {
+  return JSON.stringify([row.title, usageSignature(row.usage ?? row.snapshot)]);
+}
+function matchingLocalArchive(row) {
+  return !row.usageOnly && usageSignature(row.snapshot) === usageSignature(row.usage ?? row.snapshot) &&
+    (!row.snapshot.titulo || row.snapshot.titulo === row.title);
+}
+
+// Opening an existing file is not an explicit save. Never replace a complete
+// archive or reactivate a withdrawn reference just because it was imported.
+export async function importArchivedExam(id, title, snapshot) {
+  const result = await examArchive('readwrite', store => new Promise((resolve, reject) => {
+    const read = store.get(id);
+    read.onerror = () => reject(read.error);
+    read.onsuccess = () => {
+      try {
+        const existing = read.result;
+        if (!existing) {
+          requestResult(store.add({ id, title, snapshot })).then(() => resolve('created'), reject);
+        } else if (existing.usageOnly && !existing.syncSuppressed &&
+            existing.title === title && usageSignature(existing.usage ?? existing.snapshot) === usageSignature(snapshot)) {
+          // Restore a complete local copy without changing the shared reference.
+          requestResult(store.put({ ...existing, usageOnly: false, usage: existing.usage ?? existing.snapshot, snapshot }))
+            .then(() => resolve('hydrated'), reject);
+        } else {
+          resolve('preserved');
+        }
+      } catch (error) { reject(error); }
+    };
+  }));
+  if (result !== 'preserved') notifyUsageChange();
+  return result;
+}
+
+export async function savedExam(id, expectedSignature) {
   const record = await examArchive('readonly', store => store.get(id));
-  return record?.usageOnly ? undefined : record?.snapshot;
+  if (!record || record.usageOnly) return undefined;
+  if (expectedSignature !== undefined && (record.syncSuppressed ||
+      archiveSignature(record) !== expectedSignature || !matchingLocalArchive(record))) return undefined;
+  return record.snapshot;
 }
 
 function archivedExamUsage(row) {
@@ -156,15 +200,19 @@ export async function loadUsageIndex() {
       push({ type: 'histórico', id: book.id, title: book.title }, text?.latin, text?.id, index + 1, null, text?.updatedAt);
     }
   }
-  const examPassageKey = (id, position, latin) => JSON.stringify([id, position, normalizedLatinKey(latin)]);
+  const examPassageKey = (id, position, latin) => JSON.stringify([id, position ?? null, latin]);
   const recordedExams = new Set(entries.filter(entry => entry.document.type === 'examen' || entry.document.editor === 'examinator')
     .map(entry => examPassageKey(entry.document.id, entry.position, entry.latin)));
-  for (const { id, title, snapshot, usage, usageOnly, syncSuppressed } of exams) {
+  for (const row of exams) {
+    const { id, title, snapshot, usage, syncSuppressed } = row;
     if (syncSuppressed) continue;
     const saved = usage ?? snapshot;
+    const localMatches = matchingLocalArchive(row);
+    const archive = { id, title, usageOnly: !localMatches, archiveSignature: archiveSignature(row),
+      archiveMismatch: !row.usageOnly && !localMatches };
     const document = saved.documento === 'repaso'
-      ? { type: 'cuaderno', purpose: 'repaso', editor: 'examinator', status: 'draft', id, title, usageOnly }
-      : { type: 'examen', id, title, usageOnly };
+      ? { type: 'cuaderno', purpose: 'repaso', editor: 'examinator', status: 'draft', ...archive }
+      : { type: 'examen', ...archive };
     for (const item of examPassages(saved)) {
       if (!recordedExams.has(examPassageKey(id, item.position, item.latin)))
         push(document, item.latin, item.sourceId, item.position, null, item.sourceVersion);
@@ -271,7 +319,7 @@ export function isNotebookUse({ document }) {
 export function isRecordedUse(match) {
   if (match.document.editor === 'examinator' && match.document.status === 'draft') return false;
   return !match.possible && (isNotebookUse(match) ||
-    match.document.type === 'examen' && match.document.status !== 'prepared');
+    match.document.type === 'examen' && match.document.status === 'held');
 }
 
 export function sortUsage(matches, scope) {
@@ -326,6 +374,7 @@ export function usageList(matches, onOpen, { scope, manage } = {}) {
       row.append(details);
     }
     if (doc.usageOnly) {
+      if (doc.archiveMismatch) row.append(' · La copia local no coincide con esta referencia histórica.');
       list.append(row);
       continue;
     }

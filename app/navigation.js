@@ -331,7 +331,7 @@ window.atlOpenRelated = async (related, placementId) => {
   const runtime = await openRuntime(isExam ? 'examinator' : 'cuadernos', child => child.atlOpenRelated &&
     (isExam ? child.M?.S : child.document.getElementById('editor')?.dataset.atlReady));
   try {
-    return await runtime.atlOpenRelated(related.id, placementId, related.type);
+    return await runtime.atlOpenRelated(related.id, placementId, related.type, related.archiveSignature);
   } catch (error) {
     setStatus(error.message);
     throw error;

@@ -421,3 +421,60 @@ test('el selector real admite .examen y .json de repaso sin filtrar tipos descon
   await expect.poll(() => root.evaluate(() => [M.S.documento, M.S.titulo, M.S.texto]))
     .toEqual(['repaso', 'Ficha JSON', saved.texto]);
 });
+
+
+test('abrir archivos antiguos no sobrescribe el historial y una referencia distinta no abre la copia local', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#historial');
+  await expect(page.getByRole('tab', { name: 'Historial', exact: true })).toHaveAttribute('aria-selected', 'true');
+  const result = await page.evaluate(async () => {
+    const { recordExam, importArchivedExam, savedExam, loadArchivedExamUsages, removeArchivedExamUsage,
+      loadUsageIndex, isRecordedUse } = await import('./modulos/shared/text-usage.js');
+    const { openLocalDatabase } = await import('./recovery-history.js');
+    const newest = { titulo:'Archivo', documento:'final', texto:'Caesar venit.', textoB:{texto:'Roma ardet.'} };
+    const older = { ...newest, textoB:{texto:'Roma manet.'} };
+    await recordExam('versioned', 'Archivo', newest);
+    const imported = await importArchivedExam('versioned', 'Archivo', older);
+    const retained = await savedExam('versioned');
+    const original = (await loadArchivedExamUsages()).find(row=>row.id==='versioned');
+    await removeArchivedExamUsage(original);
+    const reopened = await importArchivedExam('versioned', 'Archivo', older);
+    const hidden = !(await loadArchivedExamUsages()).some(row=>row.id==='versioned');
+    await recordExam('remote-difference','Archivo',newest);
+    const db = await openLocalDatabase('atl-v1:exam-archive', db=>db.createObjectStore('exams',{keyPath:'id'}),'Archivo bloqueado.');
+    try {
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction('exams','readwrite');
+        tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+        tx.objectStore('exams').put({id:'remote-difference',title:'Archivo',snapshot:newest,usage:older});
+      });
+    } finally {db.close();}
+    const entries = (await loadUsageIndex()).filter(row=>row.document.id==='remote-difference');
+    const doc = entries[0].document;
+    const exact = await savedExam('remote-difference', doc.archiveSignature);
+    return {imported,retained,reopened,hidden,mismatch:doc.archiveMismatch,usageOnly:doc.usageOnly,
+      exact: exact ?? null,confirmed:entries.some(isRecordedUse),
+      held:isRecordedUse({document:{type:'examen',status:'held'}})};
+  });
+  expect(result).toEqual({imported:'preserved',retained:{titulo:'Archivo',documento:'final',texto:'Caesar venit.',textoB:{texto:'Roma ardet.'}},
+    reopened:'preserved',hidden:true,mismatch:true,usageOnly:true,exact:null,confirmed:false,held:true});
+});
+
+test('Examinator no sobrescribe el guardado de otra ventana al ocultarse ni al editar una sesión obsoleta', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+  const result = await root.evaluate(() => {
+    M.S.titulo='Original';
+    const initial=M.persistNow();
+    const newer={...M.S,titulo:'Guardado externo'};
+    localStorage.setItem('atl-v1:examinator.current',JSON.stringify(newer));
+    const clean=M.persistNow();
+    const afterClean=JSON.parse(localStorage.getItem('atl-v1:examinator.current')).titulo;
+    M.S.titulo='Edición obsoleta';
+    const dirty=M.persistNow();
+    const afterDirty=JSON.parse(localStorage.getItem('atl-v1:examinator.current')).titulo;
+    return {initial,clean,afterClean,dirty,afterDirty,local:M.S.titulo};
+  });
+  expect(result).toEqual({initial:true,clean:true,afterClean:'Guardado externo',dirty:false,afterDirty:'Guardado externo',local:'Edición obsoleta'});
+});

@@ -1,0 +1,11 @@
+# Auditoría de integridad — primera tanda
+
+Base: `1e22a070506bbe7d3bbc7787ef224e622054e755`. Correcciones aisladas de Examinator y del historial. No se modifican los textos PAU, etiquetas, bancos ni diccionarios.
+
+- El guardado automático compara la revisión leída al abrir el editor con la almacenada y no escribe cuando la sesión está limpia. Ante conflicto, conserva la edición en memoria y pide exportarla antes de recargar. No es una transacción distribuida; quedan por tratar dos escrituras estrictamente simultáneas entre procesos y una interfaz de resolución de conflictos.
+- Abrir un archivo nuevo crea su referencia; abrir un identificador ya archivado no sustituye la instantánea ni reactiva una baja. Una referencia remota idéntica puede recibir su documento local completo. El guardado explícito mantiene su semántica anterior.
+- Las referencias que no coinciden exactamente con el pasaje, la opción y el origen de la copia local no permiten abrirla como si fuera el documento histórico. Se conserva el latín de la referencia.
+- Los distintivos de uso confirmado exigen realización docente; el filtro de exclusión conserva la opción expresa de incluir usos desconocidos.
+- El selector de .examen rechaza archivos de más de 16 MiB antes de leerlos.
+
+Pendientes de auditoría: validación profunda de importaciones y recuperación de registros docentes dañados, concurrencia de vocabulario A/B, identidades lexicográficas, restablecimientos atómicos, conservación de copias de recuperación, compatibilidad de Dropbox y pruebas físicas iPadOS. El límite de 16 MiB es preventivo, no una medición de memoria del dispositivo.
