@@ -264,3 +264,38 @@
     html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .xbtn { width: var(--atl-vocab-reset); min-width: var(--atl-vocab-reset); max-width: var(--atl-vocab-reset); }
   }
 }
+
+/* Tanda 3: dialogue and library controls are sized to their available space. */
+@media screen {
+  .modal .ltabs.seg { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .3rem; width: 100%; max-width: 100%; border: 0; overflow: visible; }
+  .modal .ltabs.seg > button { min-width: 0; max-width: 100%; min-height: 36px; border: 1px solid var(--rule); border-radius: var(--atl-control-radius); padding: .35rem .45rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+  .modal .ltxt { display: block; box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 9rem; resize: vertical; }
+  .modal .lhelp { overflow-wrap: anywhere; }
+  .modal .lcount { font-variant-numeric: tabular-nums; }
+  .modal .lcount ~ button { white-space: normal; max-width: 100%; }
+  #lib .lhead > :is(b,.muted) { min-width: 0; overflow-wrap: anywhere; }
+  #lib .lhead > button { flex-shrink: 0; }
+  #lib :is(.lcat,.lread,.lfil,.lacts,.rhead,.llist,.rtext) { min-width: 0; }
+  #lib .lfil select { min-width: 0; max-width: 100%; }
+  #lib .lacts > button { flex: 1 1 8rem; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  #lib .lacts .lprog { flex: 1 0 100%; overflow-wrap: anywhere; }
+  #lib .lacts .lprog:empty { display: none; }
+  #lib .atl-library-author > summary { overflow-wrap: anywhere; }
+  #lib .lrow .li { overflow-wrap: anywhere; }
+  #lib .rhead :is(.rt,.rsel) { min-width: 0; overflow-wrap: anywhere; }
+  #lib .rtext .rl { grid-template-columns: minmax(0,clamp(4.5rem,9vw,6.5rem)) minmax(0,1fr); }
+  #lib .rtext .rl > :is(.rc,.rx) { min-width: 0; overflow-wrap: anywhere; }
+  #lib .rtext .rc { padding-inline-end: .1rem; }
+  @media (max-width: 600px) {
+    .modal .ltabs.seg { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @media (any-pointer: coarse) {
+    .modal .ltabs.seg > button, #lib .atl-library-author > summary { min-height: 44px; box-sizing: border-box; }
+  }
+  /* A short viewport has one scroll region per visible library pane. The existing
+     data-mobile-pane selectors still choose which pane is visible on mobile. */
+  @media (max-height: 420px) {
+    #lib .lcat, #lib .lread { display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    #lib :is(.llist,.rtext) { overflow: visible; max-height: none; }
+  }
+}

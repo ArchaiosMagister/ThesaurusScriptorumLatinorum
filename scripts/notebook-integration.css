@@ -2454,3 +2454,16 @@
     html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > :is(.edition-vocab-include,.edition-vocab-headword,.edition-vocab-meaning,.edition-vocab-note,.edition-vocab-save,.edition-vocab-reset,.edition-vocab-remove) { grid-area: auto; }
   }
 }
+
+/* The notebook library keeps both panes visible. Give the catalogue and the
+   reader useful minimum tracks instead of a fixed percentage split on phones. */
+@media screen and (max-width: 700px) {
+  #lib .lbody { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(21rem,45fr) minmax(16rem,55fr); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  #lib .lcat { grid-template-rows: auto auto minmax(8rem,1fr); }
+  #lib .lread { grid-template-rows: auto minmax(6rem,1fr); }
+}
+@media screen and (max-width: 700px) and (max-height: 420px) {
+  #lib .lbody { display: block; }
+  #lib :is(.lcat,.lread) { display: block; overflow: visible; }
+  #lib :is(.llist,.rtext) { overflow: visible; max-height: none; }
+}

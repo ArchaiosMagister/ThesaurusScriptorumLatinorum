@@ -661,3 +661,71 @@ test('Cuadernos adapta el vocabulario al ancho del panel y conserva el espacio d
   expect(metrics.actionsSeparate).toBe(true);
   expect(metrics.fits).toBe(true);
 });
+
+test('las listas académicas y el pie de Dropbox permanecen utilizables a 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const exam = page.frameLocator('#panel-examinator iframe');
+  const root = exam.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true', {timeout:30000});
+  await root.evaluate(() => M.openLists());
+  const tabs = exam.locator('.ltabs');
+  await expect(tabs).toBeVisible();
+  await expect(tabs.locator('button')).toHaveCount(4);
+  const metrics = await tabs.evaluate(tabs => {
+    const bounds = node => node.getBoundingClientRect();
+    const box = bounds(tabs), buttons = [...tabs.querySelectorAll('button')];
+    return { rows: new Set(buttons.map(b => Math.round(bounds(b).top))).size,
+      fits: buttons.every(b => bounds(b).left >= box.left - 1 && bounds(b).right <= box.right + 1 &&
+        b.scrollWidth <= b.clientWidth + 2),
+      widths: buttons.map(b => bounds(b).width),
+      touch: matchMedia('(any-pointer: coarse)').matches,
+      heights: buttons.map(b => bounds(b).height) };
+  });
+  expect(metrics.rows).toBe(2);
+  expect(metrics.fits).toBe(true);
+  expect(Math.max(...metrics.widths) - Math.min(...metrics.widths)).toBeLessThan(2);
+  expect(metrics.heights.every(height => height >= (metrics.touch ? 44 : 36))).toBe(true);
+  await tabs.getByRole('button', { name: 'Latinismos', exact: true }).click();
+  await expect(tabs.getByRole('button', { name: 'Latinismos', exact: true })).toHaveClass(/\bon\b/);
+  await exam.locator('.modal .mf').getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await openShellSettings(page);
+  await page.locator('#app-backup').click();
+  await page.locator('#app-dropbox').click();
+  const footer = page.locator('#dropbox-dialog .dropbox-footer');
+  await expect(footer).toBeVisible();
+  const buttons = await footer.evaluate(footer => [...footer.querySelectorAll('button')].map(button => {
+    const r = button.getBoundingClientRect(), p = footer.getBoundingClientRect();
+    return {top: r.top, fits: r.left >= p.left - 1 && r.right <= p.right + 1 && button.scrollWidth <= button.clientWidth + 2};
+  }));
+  expect(buttons).toHaveLength(2);
+  expect(Math.abs(buttons[0].top - buttons[1].top)).toBeLessThan(2);
+  expect(buttons.every(button => button.fits)).toBe(true);
+});
+
+test('la biblioteca conserva altura útil del catálogo y separa las referencias del latín', async ({ page }) => {
+  await page.setViewportSize({width:320,height:760});
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const notebook = page.frameLocator('#panel-cuaderno iframe');
+  const bank = notebook.locator('.cuaderno-home-bank[data-phase-one]');
+  await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  await openActions(bank, 'atl-add-menu');
+  await bank.getByRole('button', { name: 'Biblioteca latina', exact: true }).click();
+  const lib = notebook.locator('#lib');
+  await expect(lib.locator('.atl-library-author').first()).toBeVisible({timeout:30000});
+  const height = await lib.locator('.llist').evaluate(list => list.getBoundingClientRect().height);
+  expect(height).toBeGreaterThanOrEqual(90);
+  const fits = await lib.evaluate(library => {
+    const row = document.createElement('div');
+    row.className = 'rl';
+    row.innerHTML = '<span class="rc">12.145.168</span><span class="rx">Cæsar in Galliam profectus est.</span>';
+    library.querySelector('.rtext').append(row);
+    try {
+      const citation = row.querySelector('.rc'), latin = row.querySelector('.rx');
+      return citation.getBoundingClientRect().right <= latin.getBoundingClientRect().left + 1 &&
+        citation.scrollWidth <= citation.clientWidth + 2;
+    } finally { row.remove(); }
+  });
+  expect(fits).toBe(true);
+  await lib.getByRole('button', { name: 'Volver al banco', exact: true }).click();
+});

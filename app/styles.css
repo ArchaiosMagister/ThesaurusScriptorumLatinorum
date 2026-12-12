@@ -647,3 +647,30 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
     #panel-historial .history-repair textarea { font-size: 16px; }
   }
 }
+
+/* Tanda 3: recovery rows and sync dialog geometry, screen only. */
+@media screen {
+  :is(#backup-dialog,#dropbox-dialog) :is(.backup-primary,.backup-secondary,.dropbox-primary,.dropbox-secondary) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  #dropbox-dialog .dropbox-heading > h2 { min-width: 0; overflow-wrap: anywhere; }
+  #dropbox-dialog .dropbox-footer { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: stretch; gap: .45rem; }
+  #dropbox-dialog .dropbox-footer > button { padding-inline: .55rem; }
+  #dropbox-dialog .dropbox-actions { align-items: stretch; }
+  #dropbox-dialog .dropbox-actions > button:not([hidden]) { flex: 1 1 11rem; }
+  #dropbox-dialog #dropbox-conflict { min-width: 0; padding: .7rem; margin-block-start: .7rem; border: 1px solid var(--rule); border-radius: var(--atl-panel-radius); background: var(--paper); }
+  #dropbox-conflict-title { margin-block: 0 .45rem; font-size: 1rem; line-height: 1.3; }
+  #dropbox-conflict > p { overflow-wrap: anywhere; margin-block: .4rem; font-size: .875rem; line-height: 1.45; }
+  #dropbox-conflict > p > strong { display: block; }
+  #backup-history-list { list-style: none; margin: .45rem 0 0; padding: 0; display: grid; gap: .45rem; }
+  #backup-history-list > li { min-width: 0; padding: .5rem; border: 1px solid var(--rule); border-radius: var(--atl-control-radius); background: var(--panel); font-size: .8rem; line-height: 1.4; overflow-wrap: anywhere; }
+  #backup-history-list .backup-history-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: .3rem; margin-block-start: .35rem; }
+  #backup-history-list .backup-history-actions > button { flex: 1 1 7rem; min-width: 0; max-width: 100%; padding: .35rem .45rem; font-size: .78rem; min-height: 34px; }
+  #history-edit :is(input,select,textarea,button) { min-width: 0; max-width: 100%; }
+  #history-edit .history-edit-fields .history-wide { overflow-wrap: anywhere; }
+  #history-edit :is(input,select,textarea) { box-sizing: border-box; width: 100%; }
+  #history-edit .history-actions { align-items: stretch; }
+  #history-edit .history-actions > button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  @media (pointer: coarse) {
+    #backup-history-list .backup-history-actions > button, #history-edit .history-actions > button { min-height: 44px; }
+    #history-edit :is(input,select,textarea) { font-size: max(16px,1em); }
+  }
+}
