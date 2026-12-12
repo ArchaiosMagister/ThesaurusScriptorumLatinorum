@@ -139,10 +139,9 @@ export function projectPauPassages(texts, groups) {
     members.sort((a, b) => Number(b.id === representative.id) - Number(a.id === representative.id) || byId(a, b));
     for (const member of members) membersById.set(member.id, members);
     for (const alias of aliases) hiddenIds.add(alias.id);
-    const preferred = members.reduce((best, text) => byTitlePreference(text, best) < 0 ? text : best);
-    const curated = !valencian(preferred) && members.map(text => reviewedTitles.get(text.id)).find(Boolean);
-    const title = curated || (titleRank(preferred) === 2
-      ? preferred.latin.trim().split(/\s+/u).slice(0, 7).join(' ') + '…' : preferred.title);
+    const curated = !valencian(representative) && members.map(text => reviewedTitles.get(text.id)).find(Boolean);
+    const title = curated || (titleRank(representative) === 2
+      ? representative.latin.trim().split(/\s+/u).slice(0, 7).join(' ') + '…' : representative.title);
     display.set(representative.id, { ...representative, title,
       tagIds: [...new Set(members.flatMap(text => text.tagIds ?? []))] });
   }

@@ -152,8 +152,10 @@ test('agrupa una antigua importación PAU sin borrar su nota, su identificador n
   await expect(bank.getByRole('checkbox',{name:/Hecho: Escaramuzas entre César y Ariovisto/})).toBeChecked();
   await primary.click();
   const reader=frame.locator('.modal').last();
-  await reader.getByRole('button',{name:'Importaciones anteriores (1)',exact:true}).click();
-  await expect(frame.locator('.modal').last()).toContainText('Mi anotación conservada');
+  const sessions=reader.locator('.atl-pau-sessions');
+  await sessions.locator('summary').click();
+  await sessions.getByRole('button',{name:/Importación docente anterior/u}).click();
+  await expect(reader).toContainText('Mi anotación conservada');
   await frame.locator('.modal').last().getByRole('button',{name:'Volver al listado'}).click();
   await primary.click();
   await frame.locator('.modal').last().getByRole('button',{name:'Ver usos anteriores'}).click();

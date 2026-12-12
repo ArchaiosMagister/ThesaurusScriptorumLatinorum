@@ -39,6 +39,14 @@ test('una acción docente aplica el estado a los miembros sin cambiar otros regi
  assert.equal(rows[0][1].done,true);
 });
 
+test('una copia histórica de la misma convocatoria conserva su título sin reemplazar el título oficial',()=>{
+ const official={...source,title:'Escaramuzas entre César y Ariovisto',tagIds:[]};
+ const historical={...copy,title:'Importación docente anterior'};
+ const result=groupPauPassages([historical,official],pauCvIdentity);
+ assert.deepEqual(result.active.map(row=>row.title),[official.title]);
+ assert.deepEqual(result.membersById.get(copy.id),[official,historical]);
+});
+
 test('una nueva convocatoria se añade a la ficha por igualdad completa y conserva sus propios filtros',()=>{
  const first={...source,title:'Roma permanece en pie',latin:'Rōma est.\nPopulus adest.',tagIds:['custom.old']};
  const imported={...first,id:'doc.new',title:'El pueblo está presente en Roma',latin:'Ro\u0304ma est. Populus adest.',
