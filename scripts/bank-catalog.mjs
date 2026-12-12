@@ -42,11 +42,12 @@ export function createInfinitiveAssignment(setTag) {
   return group;
 }
 
-export function createBankFilters(texts, catalogue, state, onChange, { showPending = true, collapseFamilies = false } = {}) {
+export function createBankFilters(texts, catalogue, state, onChange, { showPending = true, collapseFamilies = false,
+  membersFor = text => [text] } = {}) {
   const work = element('select');
   work.setAttribute('aria-label', 'Filtrar textos por obra');
   const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
-  const works = [...new Set(texts.map(text => authorityOfText(text).work).filter(Boolean))].sort(compare);
+  const works = [...new Set(texts.flatMap(text => membersFor(text).map(item => authorityOfText(item).work)).filter(Boolean))].sort(compare);
   work.append(new Option('Todas las obras', ''));
   for (const title of works) work.append(new Option(title, title));
   if (state.work && !works.includes(state.work)) work.append(new Option(state.work, state.work));
@@ -81,7 +82,8 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   excludeExamLabel.append(excludeExam, ' Excluir Selectividad');
   const examYear = element('select');
   examYear.setAttribute('aria-label', 'Filtrar por año de Selectividad');
-  const exams = texts.map(selectividadMetadata).filter(Boolean);
+  const examsByPassage = texts.map(text => [text, ...membersFor(text)].map(selectividadMetadata).filter(Boolean));
+  const exams = examsByPassage.flat();
   const years = [...new Set([...exams.map(exam => exam.year), Number(state.examYear)].filter(Boolean))].sort((a, b) => b - a);
   examYear.append(new Option('Todos los años', ''), ...years.map(year => new Option(String(year), String(year))));
   examYear.append(new Option('Año sin indicar', unknownSelectividad));
@@ -100,6 +102,7 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   const options = [...new Set(exams.map(exam => exam.option).filter(Boolean))].sort(compare);
   examOption.append(new Option('Todas las opciones', ''),
     ...options.map(option => new Option('Opción ' + option, option)));
+  examOption.setAttribute('aria-label', 'Filtrar por opción de Selectividad');
   examOption.value = state.examOption ?? '';
   const examProgress = element('select');
   examProgress.setAttribute('aria-label', 'Filtrar por estado de Selectividad');
@@ -109,9 +112,9 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   examCommunity.setAttribute('aria-label', 'Filtrar por comunidad autónoma');
   {
     const counts = new Map();
-    for (const exam of exams) {
-      const key = exam.community ?? unknownSelectividad;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+    for (const group of examsByPassage) {
+      for (const key of new Set(group.map(exam => exam.community ?? unknownSelectividad)))
+        counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     if (counts.has(unedSelectividad)) examCommunity.append(new Option(unedSelectividad, unedSelectividad));
     examCommunity.append(new Option('Comunidad sin indicar', unknownSelectividad));
@@ -453,14 +456,38 @@ export function appendDuplicateCards(target, pairs, sources, { kindLabel, source
   }
 }
 
+export function pauSessionsDisclosure(members, choose, chosen) {
+  const details = element('details', { className: 'atl-pau-sessions' });
+  details.append(element('summary', { textContent: 'Convocatorias (' + members.length + ')' }));
+  const list = element('ul');
+  for (const witness of members) {
+    const item = element('li');
+    const title = element('strong', { textContent: witness.title });
+    const source = element('span', { textContent: selectividadLabel(witness) });
+    if (choose) {
+      const button = element('button', { type: 'button', className: 'hbtn' });
+      button.dataset.sourceId = witness.id;
+      if (chosen) button.setAttribute('aria-pressed', String(chosen.id === witness.id));
+      button.append(title, source);
+      button.addEventListener('click', () => choose(witness, button));
+      item.append(button);
+    } else item.append(title, source);
+    list.append(item);
+  }
+  details.append(list);
+  return details;
+}
+
 export function openBankReader(options) {
-  const { texts, selected, catalogue, modal, edit, tag, remove, usage, pendingTags, automaticFor = () => [], difficultyFor, isProtected, onClose, onError, consultLatin, useExam, useNotebook, relatedTexts, constructions, teacherNote, verifiedSpans } = options;
+  const { texts, selected, catalogue, modal, edit, tag, remove, usage, pendingTags, automaticFor = () => [], difficultyFor, isProtected, onClose, onError, consultLatin, useExam, useNotebook, membersFor = text => [text], constructions, teacherNote, verifiedSpans } = options;
   let index = texts.findIndex(text => text.id === selected.id);
   if (index < 0) return;
   const content = element('div', { className: 'atl-bank-reader' });
   const tools = element('nav', { className: 'atl-reader-nav' });
   tools.setAttribute('aria-label', 'Navegar por los resultados del banco');
   const position = element('span');
+  const sessions = element('div');
+  let witness = membersFor(texts[index])[0];
   position.setAttribute('role', 'status');
   const makeButton = (label, action) => {
     const button = element('button', { type: 'button', className: 'hbtn', textContent: label });
@@ -470,6 +497,7 @@ export function openBankReader(options) {
   const move = offset => {
     if (texts[index + offset]) {
       index += offset;
+      witness = membersFor(texts[index])[0];
       render();
     }
   };
@@ -501,7 +529,7 @@ export function openBankReader(options) {
   const editCurrent = action => async () => {
     reader.close();
     try {
-      await action(texts[index]);
+      await action(witness);
     } catch (error) {
       onError(error);
     }
@@ -512,13 +540,7 @@ export function openBankReader(options) {
   actions.append(editButton, tagButton, makeButton('Ver usos anteriores', editCurrent(usage)), removeButton);
   if (useExam) actions.append(makeButton('Usar como examen', editCurrent(useExam)));
   if (useNotebook) actions.append(makeButton('Usar para cuaderno', editCurrent(useNotebook)));
-  const historyButton = relatedTexts ? makeButton('Importaciones anteriores', editCurrent(text => {
-    const copies = relatedTexts(text);
-    if (!copies.length) return;
-    openBankReader({...options, texts:copies, selected:copies[0], relatedTexts:undefined, useExam:undefined, useNotebook:undefined});
-  })) : null;
-  if (historyButton) actions.append(historyButton);
-  content.append(tools, title, reference, exam, sourceLink, difficulty, latin, evidenceStatus, courses, tagSection, automaticSection, pending, notes, privateNote, glossary, actions);
+  content.append(tools, title, reference, exam, sessions, sourceLink, difficulty, latin, evidenceStatus, courses, tagSection, automaticSection, pending, notes, privateNote, glossary, actions);
   const reader = modal('Lectura del texto', content, [{ label: 'Volver al listado' }],
     { width: 'min(760px, 96vw)', onClose });
   if (consultLatin) {
@@ -527,18 +549,28 @@ export function openBankReader(options) {
       academic: (range, point) => consultLatin(latin, range, point) });
   }
   const labels = new Map(catalogue.map(tag => [tag.id, tag.label]));
-  function render() {
-    const text = texts[index];
+  function render(witnessChanged = false) {
+    const text = witness;
     position.textContent = (index + 1) + ' de ' + texts.length;
     const focused = document.activeElement;
     previous.disabled = index === 0;
     next.disabled = index === texts.length - 1;
     if (focused === previous && previous.disabled) next.focus();
     if (focused === next && next.disabled) previous.focus();
-    title.textContent = text.title;
+    title.textContent = texts[index].title;
     reference.textContent = bibliographyLabel(text);
     exam.textContent = selectividadLabel(text);
     exam.hidden = !exam.textContent;
+    if (!witnessChanged) {
+      const members = membersFor(texts[index]);
+      sessions.replaceChildren();
+      if (members.length > 1) sessions.append(pauSessionsDisclosure(members, (item, button) => {
+        witness = item;
+        sessions.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
+        render(true);
+      }, witness));
+    }
     const url = text.selectividad?.sourceUrl;
     sourceLink.hidden = typeof url !== 'string' || !/^https?:\/\//i.test(url);
     if (sourceLink.hidden) sourceLink.removeAttribute('href');
@@ -599,17 +631,12 @@ export function openBankReader(options) {
       element('dt', { textContent: entry.headword, lang: 'la' }),
       element('dd', { textContent: [entry.meaning, entry.note].filter(Boolean).join(' · ') })
     ]));
-    if (historyButton) {
-      const count = relatedTexts(text).length;
-      historyButton.hidden = !count;
-      historyButton.textContent = 'Importaciones anteriores (' + count + ')';
-    }
     editButton.hidden = tagButton.hidden = removeButton.hidden = Boolean(selectividadMetadata(text));
     removeButton.disabled = Boolean(selectividadMetadata(text)) || isProtected(text);
-    reader.body.scrollTop = 0;
+    if (!witnessChanged) reader.body.scrollTop = 0;
   }
   reader.el.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+    if (sessions.contains(event.target) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
     event.preventDefault();
     move(event.key === 'ArrowLeft' ? -1 : 1);

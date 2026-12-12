@@ -53,7 +53,7 @@ export function pauDocumentaryKey(text, cvIdentity) {
   const exam=text?.selectividad;
   if (!exam?.community || !Number.isInteger(exam.year) || isPauModel(text) ||
       typeof text.latin!=='string' || !text.latin.trim()) return '';
-  const latin=text.latin.normalize('NFC').replace(/\s+/gu,' ').trim();
+  const latin=pauLatinKey(text.latin);
   if (exam.community==='Comunidad Valenciana') {
     const key=cvIdentity(text);
     if (!key || !new RegExp('^'+exam.year+' (?:junio|julio|septiembre)(?: reserva)? [ab]$','u').test(key)) return '';
@@ -83,4 +83,93 @@ export function groupPauDuplicates(texts, cvIdentity) {
     for(const text of items.slice(1))hiddenIds.add(text.id);
   }
   return {active:texts.filter(text=>!isPauModel(text)&&!hiddenIds.has(text.id)),membersById,hiddenIds};
+}
+
+export function pauLatinKey(latin) {
+  return typeof latin === 'string' ? latin.normalize('NFC').replace(/\s+/gu, ' ').trim() : '';
+}
+
+export function isPauPassage(text) {
+  return !isPauModel(text) && Boolean(text.selectividad || text.pauCv || text.teacherDocx?.pauCv ||
+    text.teacherDocx?.nationalPau || text.bankProvenance === 'selectividad');
+}
+
+const genericTitle = /^(?:(?:texto|traducci[oó]n|pasaje|fragmento)(?:\s+(?:[a-d]|\d+|de\s+(?:traducci[oó]n|lat[ií]n)))?\.?$|.+\s·\s(?:19|20)\d\d\s·\s)/iu;
+const reviewedTitles = new Map([
+  ['pau.national.ampliacion.15b9944d7939015ba2a6-p01-l019', 'César marcha contra Roma y Pompeyo huye'],
+  ['r30.candidate.la-rioja-2016-ordinaria.b', 'Numa Pompilio, soberano benefactor del pueblo romano'],
+  ['pau.national.r30.murcia-2010-extraordinaria.b', 'Píramo encuentra el velo ensangrentado de Tisbe'],
+  ['pau.national.r30.murcia-2011-ordinaria.a', 'Varias ciudades itálicas se pasan a Aníbal'],
+  ['pau.national.r30.murcia-2011-ordinaria.b', 'La cabaña de Filemón y Baucis se convierte en templo'],
+  ['pau.national.r30.murcia-2013-ordinaria.b', 'Aracne y Minerva comienzan a tejer'],
+  ['pau.national.r30.murcia-2014-extraordinaria.a', 'Los Fabios emprenden la guerra contra Veyes'],
+  ['pau.national.r30.murcia-2016-ordinaria.b', 'Lélex empieza el relato de Filemón y Baucis'],
+  ['R30-doc-35-p03-A', 'César envía a Bruto y a Fabio'],
+  ['R30-doc-35-p03-B', 'Catilina corrompe a la juventud'],
+  ['R30-doc-35-p05-B', 'Las hormigas llevan grano a Midas'],
+]);
+
+const byId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+const valencian = text => text.selectividad?.community
+  ? text.selectividad.community === 'Comunidad Valenciana' : Boolean(text.pauCv || text.teacherDocx?.pauCv);
+const titleRank = text => !text.title?.trim() || genericTitle.test(text.title) ? 2 : text.title.trim().split(/\s+/u).length === 1 ? 1 : 0;
+const byTitlePreference = (a, b) => Number(valencian(b)) - Number(valencian(a)) || titleRank(a) - titleRank(b) ||
+  a.title.length - b.title.length || byId(a, b);
+
+/** Project the national catalogue after resolving documentary copies and authenticated A/B options. */
+export function projectPauPassages(texts, groups) {
+  const buckets = new Map();
+  for (const text of groups.active) {
+    const key = isPauPassage(text) && pauLatinKey(text.latin);
+    if (!key) continue;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(text);
+  }
+  const originals = new Map(texts.map(text => [text.id, text]));
+  const hiddenIds = new Set(groups.hiddenIds);
+  const membersById = new Map(groups.membersById);
+  const display = new Map();
+  for (const items of buckets.values()) {
+    const members = items.flatMap(text => membersById.get(text.id) ?? [originals.get(text.id)]);
+    if (members.length < 2) continue;
+    items.sort(byTitlePreference);
+    const [representative, ...aliases] = items;
+    // Keep the original record first when opening a card. Every selection
+    // still uses the original object, including its own offsets and exercises.
+    members.sort((a, b) => Number(b.id === representative.id) - Number(a.id === representative.id) || byId(a, b));
+    for (const member of members) membersById.set(member.id, members);
+    for (const alias of aliases) hiddenIds.add(alias.id);
+    const curated = !valencian(representative) && members.map(text => reviewedTitles.get(text.id)).find(Boolean);
+    const title = curated || (titleRank(representative) === 2
+      ? representative.latin.trim().split(/\s+/u).slice(0, 7).join(' ') + '…' : representative.title);
+    display.set(representative.id, { ...representative, title,
+      tagIds: [...new Set(members.flatMap(text => text.tagIds ?? []))] });
+  }
+  return { hiddenIds, membersById, active: groups.active.filter(text => !hiddenIds.has(text.id))
+    .map(text => display.get(text.id) ?? text) };
+}
+
+export function groupPauPassages(texts, cvIdentity, commonOptions) {
+  const groups = groupPauDuplicates(texts, cvIdentity);
+  return projectPauPassages(texts, commonOptions?.(texts, groups) ?? groups);
+}
+
+export function samePauPassage(text, latin, sourceId, aliases = []) {
+  if ([text, ...aliases].some(item => item.id === sourceId)) return true;
+  const key = isPauPassage(text) && pauLatinKey(text.latin);
+  return Boolean(key && key === pauLatinKey(latin));
+}
+
+export function withPauPassageConflicts(pairs, texts) {
+  const result = new Set(pairs);
+  const byLatin = new Map();
+  for (const text of texts) {
+    const key = isPauPassage(text) && pauLatinKey(text.latin);
+    if (!key) continue;
+    const previous = byLatin.get(key) ?? [];
+    for (const id of previous) result.add(JSON.stringify([id, text.id].sort()));
+    previous.push(text.id);
+    byLatin.set(key, previous);
+  }
+  return result;
 }

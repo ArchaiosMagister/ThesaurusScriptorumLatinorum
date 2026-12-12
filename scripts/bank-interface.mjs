@@ -273,10 +273,6 @@ export function modernizeBank(source) {
   replace("        selectedButton.textContent = isFiltered ? 'Seleccionar resultados (' + matching.length + ')' :\n            'Seleccionar todo el banco (' + matching.length + ')';",
     "        selectedButton.textContent = 'Seleccionar resultados (' + matching.length + ')';");
   replace("        const isFiltered = Boolean(search.value.trim() || difficultySelect.value || criteria.work || criteria.reference.trim() || criteria.origin || criteria.usage || criteria.course || criteria.exam || criteria.excludeExam || criteria.examYear || criteria.examCommunity || criteria.examProgress || criteria.examSession || criteria.examModel ||\n            criteria.tags.length || criteria.includePending) || authorSelect.value !== 'all';", "");
-  replace('examSession, examModel, infTime, infVoice } = filters.read();', 'examSession, examModel, examOption, infTime, infVoice } = filters.read();');
-  replace('            if (examSession || examModel) {', '            if (examSession || examModel || examOption) {');
-  replace("                if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;",
-    "                if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;\n                if (examOption && metadata?.option !== examOption && !(metadata?.option === 'Común A/B' && ['A', 'B'].includes(examOption))) return false;");
   replace('    bank.append(bulk);', '    resultsHeader.append(bulk);');
   replace(`    bulk.append(el('p', 'small muted', 'Selecciona los resultados de la búsqueda o marca textos individuales. ' +
         'Los cuadernos editoriales no se borrarán. Los textos de cuadernos históricos están protegidos.'));`, '');
@@ -740,7 +736,8 @@ ${options}        });
   source = requiredPatch(source, '    bankActions.append(addActions);', `    bankActions.append(addActions);
     if (!administration && ratifiedRelease?.data.teachingBank) {
         const statistics = button('Estadísticas gramaticales', () => showGrammarStatistics({
-            texts: pauGroups.active,
+            texts: pauGroups.active.filter(text => bankProvenance(text) === 'selectividad'),
+            membersFor,
             data: ratifiedRelease.data,
             modal: (...args) => M.modal(...args),
             open: texts => openResultsReader(texts[0], { results: () => texts }, () => statistics.focus({ preventScroll: true }))

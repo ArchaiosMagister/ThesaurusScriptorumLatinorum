@@ -130,7 +130,7 @@ function renderHome() {`);
 }
 `;
   source = "import { importNationalPau } from './pau-national-import.js';\n" +
-    "import { appendNationalPassages, isPauModel, groupPauDuplicates } from './pau-national-storage.js';\n" + source;
+    "import { appendNationalPassages, isPauModel, groupPauPassages, samePauPassage } from './pau-national-storage.js';\n" + source;
   source += `\nfunction openNationalPauImport() {
     importNationalPau({modal:(...args)=>M.modal(...args),toast:message=>M.toast(message),
       save:records=>writeSource(async()=>{
@@ -148,10 +148,10 @@ function renderHome() {`);
     });
 }
 `;
-  source = "import { bankTagAssignable, bankTagVisible, isGrammarGrouping, isRetiredTag, compactGrammarTags, infinitiveId, isInfinitiveTag, matchesInfinitive, matchesSelectividad, selectividadLabel, selectividadMetadata, selectividadSession, unknownSelectividad, compareSelectividadYear } from './atl-bank-curriculum.js';\n" + source;
+  source = "import { bankTagAssignable, bankTagVisible, isGrammarGrouping, isRetiredTag, compactGrammarTags, infinitiveId, isInfinitiveTag, matchesInfinitive, matchesPauFilters, selectividadLabel, selectividadMetadata, selectividadSession, compareSelectividadYear } from './atl-bank-curriculum.js';\n" + source;
   source = "import { selectividadEditor } from './atl-bank-pau-editor.js';\nimport { showBankPlanner } from './atl-bank-planner.js';\n" + source;
   source = "import { assessBankDifficulty, difficultyEvidence, difficultyText } from './atl-bank-difficulty.js';\n" + source;
-  source = "import { appendDuplicateCards, bankGrammarChip, createBankFilters, createInfinitiveAssignment, matchesBankGrammarTag, openBankReader } from './atl-bank-catalog.js';\n" + source;
+  source = "import { appendDuplicateCards, bankGrammarChip, createBankFilters, createInfinitiveAssignment, matchesBankGrammarTag, openBankReader, pauSessionsDisclosure } from './atl-bank-catalog.js';\n" + source;
   source = "import { contextualBankAnalysis, rulesVersion } from './atl-bank-context.js';\n" + source;
   source = "import { analyzeBankText, bankAnalysisIndex, bankReviewKey, carryBankReview, readBankReview, visibleBankAnalysis } from './atl-bank-review.js';\n" + source;
   source = "import { vocabularyEditor } from './atl-bank-vocabulary.js';\n" + source;
@@ -197,8 +197,8 @@ function renderHome() {`);
                 if (currentId !== id || edition?.id !== id) throw Error('No se pudo abrir el cuaderno.');
                 if (edition.excludedCourse && (latest.courseIds ?? []).includes(edition.excludedCourse))
                     throw Error('El curso de este texto está excluido del cuaderno.');
-                const equivalents = new Set((groupPauDuplicates(combined.texts, pauCvIdentity).membersById.get(latest.id) ?? [latest]).map(item => item.id));
-                const existing = edition.placements.find(p => equivalents.has(p.source.sourceId));
+                const aliases = groupPauPassages(combined.texts, pauCvIdentity).membersById.get(latest.id);
+                const existing = edition.placements.find(p => samePauPassage(latest, p.text.latin, p.source.sourceId, aliases));
                 if (existing) {
                     await composer.selectPlacement(existing.id);
                     M.toast('El texto ya estaba incluido; se ha abierto su versión del cuaderno.');
@@ -346,7 +346,8 @@ function updateUseBadges(view) {
 
 // Progress is a separate teacher-owned preference; no corpus writes.
 let pauProgress = new Map();
-let pauGroups = groupPauDuplicates([], pauCvIdentity);
+let pauGroups = groupPauPassages([], pauCvIdentity);
+const membersFor = text => pauGroups.membersById.get(text.id) ?? [text];
 function pauIsDone(text) {
     const members = pauGroups.membersById.get(text.id) ?? [text];
     // Preserve all old marks. A group is done if any original was done;
@@ -355,7 +356,7 @@ function pauIsDone(text) {
 }
 async function setPauDone(id, done) {
     const latest = await loadCombinedCorpus();
-    const groups = groupPauDuplicates(latest.texts, pauCvIdentity);
+    const groups = groupPauPassages(latest.texts, pauCvIdentity);
     const aliases = (groups.membersById.get(id) ?? []).map(item => item.id);
     const next = updatePauProgress(readPauProgress(localStorage, latest.texts), latest.texts, id, done, aliases);
     writePauProgress(localStorage, next);
@@ -440,7 +441,7 @@ window.addEventListener('atl-view', () => {
 });`);
   replace('    [corpus, notebooks] = await Promise.all([loadCombinedCorpus(), workspace.listEditions()]);', `    const previous = corpus;
     [corpus, notebooks] = await Promise.all([loadCombinedCorpus(), workspace.listEditions()]);
-    pauGroups = groupPauDuplicates(corpus.texts, pauCvIdentity);
+    pauGroups = groupPauPassages(corpus.texts, pauCvIdentity);
     pauProgress = new Map(readPauProgress(localStorage, corpus.texts));
     if (previous) {
         const latinById = new Map(previous.texts.map(text => [text.id, text.latin]));
@@ -869,7 +870,7 @@ window.addEventListener('atl-view', () => {
     "(m.kind === 'citation' ? 'misma referencia con contenido distinto' : m.kind === 'identical' ? 'texto idéntico' : 'coincidencia parcial')");
   replace('en el banco general de Inicio.', 'en la pestaña Banco de textos.');
   replace("    bankToolbar.append(bankField('Buscar', search, 'cuaderno-bank-search'), bankField('Autor', authorSelect, ''), bankField('Ordenar por', sortSelect, ''), bankField('Ver', viewSelect, ''));", `    const catalogue = allGrammarTags(corpus);
-    const filters = createBankFilters(scopedTexts, catalogue, bankState, populate);
+    const filters = createBankFilters(scopedTexts, catalogue, bankState, populate, { membersFor });
     refreshBankUses = () => { if (bank.isConnected && bankState.usage) populate(); };
     const analysisIndex = new Map();
     const pendingIndex = new Map();
@@ -898,8 +899,8 @@ window.addEventListener('atl-view', () => {
     function searchText(text) {
         let result = searchable.get(text);
         if (result === undefined) {
-            const copies = pauGroups.membersById.get(text.id) ?? [text];
-            result = foldLatin(copies.flatMap(item => [item.title, item.latin, item.source.author ?? '', item.source.work ?? '', item.source.reference ?? '']).join(' '));
+            result = foldLatin([text.title, ...membersFor(text).flatMap(item =>
+                [item.title, item.latin, item.source.author ?? '', item.source.work ?? '', item.source.reference ?? '', selectividadLabel(item)])].join(' '));
             searchable.set(text, result);
         }
         return result;
@@ -1043,16 +1044,13 @@ window.addEventListener('atl-view', () => {
   replace("        viewSelect.value = 'all';\n        populate();", "        difficultySelect.value = '';\n        filters.reset();\n        populate();");
   replace("return !needle || foldLatin([t.title, t.latin, t.source.author ?? '', t.source.work ?? '', t.source.reference ?? ''].join(' ')).includes(needle);", "return !needle || searchText(t).includes(needle);");
   replace('    function currentResults() {', `    function currentResults() {
-        const { work, reference, origin, course, usage, mode, tags, exam, excludeExam, examYear, examCommunity, examProgress, examSession, examModel, infTime, infVoice } = filters.read();
+        const filterCriteria = filters.read();
+        const { work, reference, origin, course, usage, mode, tags, exam, examProgress, infTime, infVoice } = filterCriteria;
+        const examCriteria = { ...filterCriteria, exam: dedicated || exam };
         const referenceNeedle = foldLatin(reference);`);
   replace("            const author = t.source.author?.trim() ?? '';", `            const author = t.source.author?.trim() ?? '';
             if (difficultySelect.value && String(difficultyFor(t).level) !== difficultySelect.value) return false;
-            if (isPauModel(t) || !matchesSelectividad(t, examYear, examCommunity, dedicated || exam, excludeExam)) return false;
-            if (examSession || examModel) {
-                const metadata = selectividadMetadata(t);
-                if (examSession && (metadata?.session ?? unknownSelectividad) !== examSession) return false;
-                if (examModel && (metadata?.model ?? unknownSelectividad) !== examModel) return false;
-            }
+            if (isPauModel(t) || ![t, ...membersFor(t)].some(item => matchesPauFilters(item, examCriteria))) return false;
             if (examProgress && (!selectividadMetadata(t) || pauIsDone(t) !== (examProgress === 'done'))) return false;
             if (work && t.source.work?.trim() !== work) return false;
             if (course === 'unassigned' ? (t.courseIds ?? []).length > 0 :
@@ -1147,7 +1145,7 @@ window.addEventListener('atl-view', () => {
                 pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 isProtected: item => protectedIds.has(item.id),
                 useExam: item => useBankText(item, 'examinator'), useNotebook: item => useBankText(item, 'cuadernos'),
-                relatedTexts: item => pauGroups.membersById.get(item.id)?.filter(copy => copy.id !== item.id) ?? [],
+                membersFor,
                 onClose: restoreFocus,
                 onError: error => M.toast(String(error), 7000)
             }));
@@ -1197,6 +1195,8 @@ window.addEventListener('atl-view', () => {
             usage.hidden = !usedSourceIds.has(text.id);
             chips.append(usage);
             row.append(chips);
+            const members = membersFor(text);
+            if (members.length > 1) row.append(pauSessionsDisclosure(members));
 ` + source.slice(end);
   const listingStart = source.indexOf('        const addLazyRows =');
   const listingEnd = source.indexOf("    search.addEventListener('input', populate);", listingStart);

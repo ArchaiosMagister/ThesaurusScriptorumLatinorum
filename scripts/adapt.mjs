@@ -126,11 +126,16 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
   const commonUI = await readFile(new URL('../app/ui-tokens.css', import.meta.url), 'utf8') + '\n' +
     await readFile(new URL('./common-ui.css', import.meta.url), 'utf8') + '\n' +
     await readFile(new URL('./latin-context.css', import.meta.url), 'utf8');
+  const pauProjectionRevision = createHash('sha256');
+  for (const file of ['pau-national-storage.js', 'r30-common-options.js', 'bank-catalog.mjs', 'bank-curriculum.js'])
+    pauProjectionRevision.update(await readFile(new URL('./' + file, import.meta.url)));
+  const pauProjection = pauProjectionRevision.digest('hex');
   let notebookRevision;
   let examRevision;
   const examAssets = [
     './atl-exam-bank.js', './atl-exam-morphology.js', './js/atl-exam-context.js', './js/atl-exam-context-academic.js',
     '../shared/text-usage.js', '../shared/teacher-forms.js', '../shared/latin-context-edit.js', '../shared/latin-context-menu.js', '../shared/latin-context-academic.js',
+    '../cuaderno-integrado/ui/pau-national-storage.js',
     ...['atl-bank-catalog', 'atl-bank-review', 'atl-bank-context', 'atl-bank-curriculum', 'atl-bank-pau-editor', 'atl-bank-difficulty', 'atl-bank-vocabulary', 'atl-notebook-context-academic', 'atl-teacher-bank'].map(path => '../cuaderno-integrado/ui/' + path + '.js'),
     ...['storage/indexeddb-corpus-repository', 'core/errors', 'core/model', 'core/validation',
       'core/edition-validation', 'core/morph-categories', 'core/edition-model', 'core/library',
@@ -390,8 +395,7 @@ export function lexicalValuesForDocument(option) {
 let ratifiedJournal;
 let projectCommonOptions;
 function groupRatifiedPau(texts) {
-    const groups = groupPauDuplicates(texts, pauCvIdentity);
-    return ratifiedJournal?.active && projectCommonOptions ? projectCommonOptions(texts, groups) : groups;
+    return groupPauPassages(texts, pauCvIdentity, ratifiedJournal?.active ? projectCommonOptions : undefined);
 }
 async function activateRatified(reactivate = false, staged) {
     let nextRelease;
@@ -428,10 +432,12 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
             literaryForm: (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
             ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
     })) };`, 'Metadatos aditivos de la V1');
-      integrated = requiredPatch(integrated, 'groupPauDuplicates(corpus.texts, pauCvIdentity)',
+      integrated = requiredPatch(integrated, 'groupPauPassages(corpus.texts, pauCvIdentity)',
         'groupRatifiedPau(corpus.texts)', 'Proyección del banco activo');
-      integrated = requiredReplaceAll(integrated, 'groupPauDuplicates(latest.texts, pauCvIdentity)',
+      integrated = requiredReplaceAll(integrated, 'groupPauPassages(latest.texts, pauCvIdentity)',
         'groupRatifiedPau(latest.texts)', 'Proyección en selección y progreso PAU');
+      integrated = requiredPatch(integrated, 'groupPauPassages(combined.texts, pauCvIdentity)',
+        'groupRatifiedPau(combined.texts)', 'Equivalencias PAU al usar directamente en Cuadernos');
       integrated = requiredPatch(integrated, "    const difficultySelect = el('select');", `    const literaryFormSelect = el('select');
     literaryFormSelect.setAttribute('aria-label', 'Forma literaria');
     literaryFormSelect.append(new Option('Todas las formas', ''), new Option('Prosa', 'prose'),
@@ -469,8 +475,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
             appendBankSection('Biblioteca', matching.filter(text => bankProvenance(text) === 'library'));
             appendBankSection('Suplementos didácticos', matching.filter(text => bankProvenance(text) === 'supplement'));
             appendBankSection('Selectividad', matching.filter(text => bankProvenance(text) === 'selectividad'));`, 'Categorías del banco');
-      integrated = requiredPatch(integrated, '    const filters = createBankFilters(scopedTexts, catalogue, bankState, populate);',
-        `    const filters = createBankFilters(scopedTexts, catalogue, bankState, populate);
+      integrated = requiredPatch(integrated, '    const filters = createBankFilters(scopedTexts, catalogue, bankState, populate, { membersFor });',
+        `    const filters = createBankFilters(scopedTexts, catalogue, bankState, populate, { membersFor });
     filters.origin.replaceChildren(new Option('Todas', ''), new Option('Textos personales', 'personal'),
         new Option('Selectividad', 'selectividad'), new Option('Suplementos didácticos', 'supplement'),
         new Option('Biblioteca', 'library'));
@@ -703,7 +709,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .update(await readFile(new URL('./notebook-words.js', import.meta.url)))
       .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
       .update(academicRevision).update(usage).update(personalAcademic).update(academicControls).update(teacherSource)
-      .update(readingCard).update(pauSeedData).update(pauSeedScript)
+      .update(readingCard).update(pauSeedData).update(pauSeedScript).update(pauProjection)
       .digest('hex').slice(0, 12);
   } else {
     // Conservar el generador PDF en caché, pero no ejecutarlo hasta su uso en iOS.
@@ -773,9 +779,12 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const texts = await Promise.all(combined.texts.map(async stored => {
       const canonical = release.data.texts.get(stored.id);
       if (!canonical) return stored;
-      return projectAuditedTags(await projectR29OfficialWitness(stored, canonical), canonical);
+      const witness = await projectR29OfficialWitness(stored, canonical);
+      const audited = projectAuditedTags(witness, canonical);
+      return { ...audited, bankProvenance: canonical.bankProvenance,
+        ...(canonical.latin === witness.latin && { literaryForm: canonical.literaryForm }) };
     }));
-    return { ...combined, texts, groups: project(texts, groupPauDuplicates(texts, pauCvIdentity)) };
+    return { ...combined, texts, groups: groupPauPassages(texts, pauCvIdentity, project) };
   }
   for (const install of`) : bankScript);
     const mainFile = join(directory, 'js', 'exam.js');
@@ -791,6 +800,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace(copy, `    if (d.bank) {
       S.titulo = d.bank.title;
       S.atlBankSource = { id: d.bank.id, updatedAt: d.bank.updatedAt };
+      if (d.bank.pauPassage) S.subr = [];
       delete S.atlPauMorph;
       const previousNational=S.atlNationalPau;
       delete S.atlNationalPau;
@@ -1077,7 +1087,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .update(filters).update(proposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
       .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
-      .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI)
+      .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI).update(pauProjection)
       .digest('hex').slice(0, 12);
   }
   for (const page of pages) {

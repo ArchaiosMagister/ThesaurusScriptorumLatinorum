@@ -7,14 +7,14 @@ import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-rep
 import { combineNotebookCorpora } from '../cuaderno-integrado/storage/workspace-backup.js';
 import { validateCorpus } from '../cuaderno-integrado/core/validation.js';
 import { allGrammarTags } from '../cuaderno-integrado/core/grammar-tags.js';
-import { compareSelectividadYear, infinitiveId, matchesInfinitive, matchesSelectividad,
-  selectividadLabel, selectividadMetadata, unknownSelectividad } from '../cuaderno-integrado/ui/atl-bank-curriculum.js';
-import { createBankFilters, matchesBankGrammarTag } from '../cuaderno-integrado/ui/atl-bank-catalog.js';
+import { compareSelectividadYear, infinitiveId, matchesInfinitive, matchesPauFilters,
+  selectividadLabel, selectividadMetadata } from '../cuaderno-integrado/ui/atl-bank-curriculum.js';
+import { createBankFilters, matchesBankGrammarTag, pauSessionsDisclosure } from '../cuaderno-integrado/ui/atl-bank-catalog.js';
 import { bankTagIds } from '../cuaderno-integrado/ui/atl-bank-review.js';
 import { registerBankExam, registerBankReview, showTeacherHistory } from '../cuaderno-integrado/ui/atl-teacher-bank.js';
 import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pau-cv-seed.js';
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
-import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-national-storage.js';
+import { isPauModel, isPauPassage, groupPauPassages, samePauPassage } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
 import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, usageList, watchUsageChanges } from '../shared/text-usage.js';
 
@@ -173,27 +173,39 @@ async function loadBank() {
 
 function sourceData(text) {
   const bib = authorityOfText(text);
+  const doc = text.teacherDocx;
+  const national = doc && !doc.pauCv && (doc.nationalPau || isPauPassage(text) &&
+    (doc.underlines?.length || doc.preverbBases?.length || doc.vocabulary?.length ||
+      Object.values(doc.lexical ?? {}).some(items => items.length)));
   return {
     urn: '', text: text.latin, author: bib.author.kind === 'uncredited' ? '' : bib.author.label,
     obra: bib.work ?? '', cita: bib.reference ?? '',
-    bank: { id: text.id, updatedAt: text.updatedAt, title: text.title,
-      underlines: text.teacherDocx?.pauCv ? [] : text.editorialUnderlines ?? text.teacherDocx?.underlines ?? [],
-      ...(text.teacherDocx?.pauCv ? { pau: text.teacherDocx } : {}),
-      ...(text.teacherDocx?.nationalPau ? { national: text.teacherDocx } : {}),
-      ...(text.teacherDocx?.textTemplate ? { textTemplate: text.teacherDocx } : {}) }
+    bank: { id: text.id, updatedAt: text.updatedAt, title: text.title, pauPassage: isPauPassage(text),
+      underlines: doc?.pauCv ? [] : text.editorialUnderlines ?? (national ? [] : doc?.underlines ?? []),
+      ...(doc?.pauCv && { pau: doc }),
+      ...(national && { national: doc }),
+      ...(doc?.textTemplate && { textTemplate: doc }) }
   };
 }
 
 // The editor receives a detached copy, never a writable bank record.
-window.atlUseBankText = async (text, options) => {
+window.atlUseBankText = async (text, options = {}) => {
   const current = exam.S;
   if (isPauModel(text)) throw Error('Los modelos orientativos no pertenecen al banco oficial.');
   if (!current) throw Error('Examinator aún no está preparado.');
   const passage = editPassage();
-  const canApply = () => editPassage() === passage && (options?.canApply?.() ?? true);
+  const canApply = () => editPassage() === passage && (options.canApply?.() ?? true);
+  const checkOtherOption = () => {
+    const other = passage === current ? current.textoB : current;
+    if (isPauPassage(text) && other?.texto?.trim() &&
+        samePauPassage(text, other.texto, other.atlBankSource?.id, options.aliases))
+      throw Error('Este pasaje ya está en la otra opción del examen.');
+  };
+  checkOtherOption();
   if (!(await confirmUses([text], current, { ...options, canApply }))) return false;
   if (passage.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return false;
   if (exam.S !== current || !canApply()) return false;
+  checkOtherOption();
   exam.setTextFromLibrary(sourceData(structuredClone(text)));
   return true;
 };
@@ -380,12 +392,12 @@ document.addEventListener('click', async event => {
       window.removeEventListener('storage', onStorage);
     } });
     const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
-    const groups = corpus.groups ?? groupPauDuplicates(corpus.texts, pauCvIdentity);
+    const groups = corpus.groups ?? groupPauPassages(corpus.texts, pauCvIdentity);
     const aliasesFor = text => groups.membersById.get(text.id) ?? [text];
     const entries = groups.active.map(text => ({
       text, author: authorityOfText(text).author.label,
-      key: foldLatin(aliasesFor(text).flatMap(item =>
-        [item.title, item.latin, bibliographySearch(item), selectividadLabel(item)]).join(' '))
+      key: foldLatin([text.title, ...aliasesFor(text).flatMap(item =>
+        [item.title, item.latin, bibliographySearch(item), selectividadLabel(item)])].join(' '))
     }));
     let limit = 50;
     const catalogue = allGrammarTags(corpus);
@@ -393,8 +405,8 @@ document.addEventListener('click', async event => {
     grammar.className = 'atl-exam-bank-grammar';
     const grammarTitle = document.createElement('summary');
     grammarTitle.textContent = 'Gramática';
-    const filters = createBankFilters(corpus.texts, catalogue,
-      { ...searchFields, grammarOpen: {} }, resetResults, { showPending: false, collapseFamilies: true });
+    const filters = createBankFilters(groups.active, catalogue,
+      { ...searchFields, grammarOpen: {} }, resetResults, { showPending: false, collapseFamilies: true, membersFor: aliasesFor });
     grammar.append(grammarTitle, filters.panel);
     const filterFields = document.createElement('div');
     filterFields.className = 'atl-exam-bank-filters';
@@ -419,6 +431,8 @@ document.addEventListener('click', async event => {
     control('Año de PAU', filters.examYear);
     control('Convocatoria', filters.examSession);
     control('Comunidad', filters.examCommunity);
+    control('Modelo', filters.examModel);
+    control('Opción', filters.examOption);
     const kinds = historyKinds;
     const previous = choice('Uso anterior', [['used', 'Usados'], ['unused', 'Sin uso registrado'], ...kinds], '', 'Cualquier uso');
     const year = choice('Curso académico', [], '', 'Todos los cursos');
@@ -519,12 +533,13 @@ document.addEventListener('click', async event => {
       const criteria = filters.read();
       const mode = criteria.exam ? 'only' : criteria.excludeExam ? 'exclude' : '';
       origin.value = mode;
-      for (const field of [filters.examYear, filters.examSession, filters.examCommunity]) field.disabled = mode === 'exclude';
+      for (const field of [filters.examYear, filters.examSession, filters.examCommunity, filters.examModel, filters.examOption])
+        field.disabled = mode === 'exclude';
       const available = entries.flatMap(entry => {
         if (!entry.key.includes(query) || author.value && author.value !== entry.author) return [];
-        const witness = [entry.text, ...aliasesFor(entry.text)].find(text => matchesSelectividad(text, criteria.examYear,
-          criteria.examCommunity, criteria.exam || Boolean(criteria.examSession), criteria.excludeExam) &&
-          (!criteria.examSession || (selectividadMetadata(text)?.session ?? unknownSelectividad) === criteria.examSession));
+        const members = aliasesFor(entry.text);
+        const witness = members.find(text => matchesPauFilters(text, criteria)) ??
+          (matchesPauFilters(entry.text, criteria) ? members[0] : undefined);
         return witness ? [{ ...entry, witness }] : [];
       });
       const matching = available.filter(({text}) => {
@@ -573,24 +588,19 @@ document.addEventListener('click', async event => {
           row.append(examSource);
         }
         row.append(excerpt);
-        row.addEventListener('click', async () => {
-          const current = exam.S, passage = editPassage();
-          const useText = () => {
-            if (exam.S !== current || editPassage() !== passage) throw new Error('El examen activo cambió. Abre de nuevo el banco.');
-            if (passage.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return;
-            exam.setTextFromLibrary(sourceData(text));
-            picker.close();
-          };
-          row.disabled = true;
+        const members = aliasesFor(text);
+        const choose = async (original, button) => {
+          button.disabled = true;
           try {
-            if (await confirmUses([text], current, { canApply: () => row.isConnected && editPassage() === passage,
-              closePicker: picker.close, aliases: groups.membersById.get(text.id) ?? [] })) useText();
+            if (await window.atlUseBankText(original, { canApply: () => button.isConnected,
+              closePicker: picker.close, aliases: members })) picker.close();
           } catch (error) {
             exam.toast(error.message, 6500);
           } finally {
-            row.disabled = false;
+            button.disabled = false;
           }
-        });
+        };
+        row.addEventListener('click', () => choose(witness, row));
         const card = document.createElement('div');
         card.className = 'atl-exam-bank-result';
         card.dataset.sourceId = text.id;
@@ -613,7 +623,9 @@ document.addEventListener('click', async event => {
         full.textContent = text.latin;
         full.style.cssText = 'display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--text-font,inherit)';
         preview.append(summary, full);
-        card.append(row, preview, badge, actions);
+        card.append(row);
+        if (members.length > 1) card.append(pauSessionsDisclosure(members, choose));
+        card.append(preview, badge, actions);
         list.append(card);
       }
       if (matching.length > limit) {

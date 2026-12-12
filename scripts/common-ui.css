@@ -185,3 +185,11 @@
   :root[data-app-keyboard] #editor :is(input:not([type=checkbox]):not([type=radio]),textarea),
   :root[data-app-keyboard] .modal :is(input:not([type=checkbox]):not([type=radio]),textarea) { font-size: max(16px,1em) !important; }
 }
+.atl-pau-sessions { min-width: 0; font-size: .88rem; }
+.atl-pau-sessions > summary { cursor: pointer; padding: .3rem .5rem; }
+.atl-pau-sessions ul { list-style: none; margin: .15rem 0 .45rem; padding: 0 .5rem; }
+.atl-pau-sessions li { margin-block: .2rem; overflow-wrap: anywhere; }
+.atl-pau-sessions li > span,
+.atl-pau-sessions button > span { display: block; font-size: .9em; }
+.atl-pau-sessions button { width: 100%; text-align: start; white-space: normal; }
+.atl-pau-sessions button[aria-pressed="true"] { border-color: currentColor; }

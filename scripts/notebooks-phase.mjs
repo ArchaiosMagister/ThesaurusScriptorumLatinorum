@@ -25,14 +25,14 @@ export function integrateNotebookWorkflow(source) {
         try {
             await writeSource(async () => {
                 const latest = await loadCombinedCorpus();
-                const groups = groupPauDuplicates(latest.texts, pauCvIdentity);
+                const groups = groupPauPassages(latest.texts, pauCvIdentity);
                 for (const id of ids) {
                     if (!active() || currentId !== editionId) throw Error('Vuelve al cuaderno donde elegiste los textos.');
                     const original = latest.texts.find(text => text.id === id);
                     if (!original || isPauModel(original) || groups.hiddenIds.has(id))
                         throw Error('La selección del banco cambió. Vuelve a abrirla.');
-                    const equivalents = new Set((groups.membersById.get(id) ?? [original]).map(item => item.id));
-                    if (composer.activeEdition()?.placements.some(p => equivalents.has(p.source.sourceId))) {
+                    const aliases = groups.membersById.get(id);
+                    if (composer.activeEdition()?.placements.some(p => samePauPassage(original, p.text.latin, p.source.sourceId, aliases))) {
                         marked.delete(id); incorporated.add(id); continue;
                     }
                     if (original && composer.activeEdition()?.excludedCourse &&
@@ -63,11 +63,12 @@ export function integrateNotebookWorkflow(source) {
   if (!alreadyCount.test(source)) throw Error('Revisar la contabilización de cursos de Cuadernos.');
   source = source.replace(alreadyCount, () => "const alreadyCount = pauGroups.active.filter(alreadyUsed).length;\n    const excludedCount = pauGroups.active.length - alreadyCount - availableTexts.length;\n    if (excludedCount) panel.append(el('p','small muted',\n      excludedCount + ' textos ocultos por el curso excluido del cuaderno.'));");
   source = replaceOnce(source, "    const alreadyUsed = (text) => usedIds.has(text.id) || placements.some(p =>",
-    "    const alreadyUsed = (text) => usedIds.has(text.id) || pauGroups.membersById.get(text.id)?.some(item => usedIds.has(item.id)) || (!text.teacherDocx && placements.some(p => !p.source.sourceId &&");
+    "    const alreadyUsed = (text) => placements.some(p => samePauPassage(text, p.text.latin, p.source.sourceId, pauGroups.membersById.get(text.id))) || (!text.teacherDocx && placements.some(p => !p.source.sourceId &&");
+  source = replaceOnce(source, '    const usedIds = new Set(placements.flatMap(p => p.source.sourceId ? [p.source.sourceId] : []));\n', '');
   source = replaceOnce(source, 'p.text.reference === text.source.reference);', 'p.text.reference === text.source.reference));');
   source = replaceOnce(source, '    panel.append(input, count, filtersPanel, list);', '    panel.append(input, count, filtersPanel, batch, list);');
   source = replaceOnce(source, "foldLatin([t.title, t.source.author ?? '', t.source.work ?? '', t.source.reference ?? '']",
-    "foldLatin((pauGroups.membersById.get(t.id) ?? [t]).flatMap(item => [item.title, item.latin, item.source.author ?? '', item.source.work ?? '', item.source.reference ?? ''])");
+    "foldLatin([t.title, ...(pauGroups.membersById.get(t.id) ?? [t]).flatMap(item => [item.title, item.latin, item.source.author ?? '', item.source.work ?? '', item.source.reference ?? '', selectividadLabel(item)])]");
   source = replaceOnce(source, '        const matching = availableTexts.filter(t => foldLatin(',
     '        const matching = availableTexts.filter(t => !incorporated.has(t.id) && foldLatin(');
   source = replaceOnce(source, "matching.length + ' de ' + availableTexts.length +",
