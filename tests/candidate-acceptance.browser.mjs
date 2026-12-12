@@ -81,7 +81,12 @@ test('la candidata incorpora el banco y conserva las acciones inmutables PAU',as
    expect(actual.states.indeterminado).toBe(0);
  }
  const cards=bank.locator('.atl-bank-card');
- if(r30) await expect(bank.locator('.cuaderno-bank-result-count')).toContainText(String(expected-aliasCount));
+ if(teaching) await expect(bank.locator('.cuaderno-bank-result-count')).toContainText('1157');
+ else if(r30) await expect(bank.locator('.cuaderno-bank-result-count')).toContainText(String(
+   new Set(await frame.locator('html').evaluate(async (_, modules) => {
+     const {loadRatifiedRelease}=await import(modules+'ui/ratified-install.js');
+     return (await loadRatifiedRelease()).seed.texts.map(text=>text.latin.normalize('NFC').replace(/\s+/gu,' ').trim());
+   }, modules)).size));
  await expect(cards.first()).toBeVisible();
  await cards.first().click();
  const reader=frame.locator('.atl-bank-reader');
@@ -293,9 +298,9 @@ test('las estadísticas PAU abren los textos de un concepto y de una combinació
  const concepts = panel.locator('details').filter({hasText:'Textos PAU por concepto'});
  await expect(concepts.locator('li')).toHaveCount(89);
  await concepts.locator('summary').click();
- await expect(concepts.getByRole('button',{name:'Comparativo · 253 textos',exact:true})).toBeVisible();
- await expect(concepts.getByRole('button',{name:'Superlativo · 283 textos',exact:true})).toBeVisible();
- await concepts.getByRole('button',{name:'Comparativo · 253 textos',exact:true}).click();
+ await expect(concepts.getByRole('button',{name:'Comparativo · 244 textos',exact:true})).toBeVisible();
+ await expect(concepts.getByRole('button',{name:'Superlativo · 280 textos',exact:true})).toBeVisible();
+ await concepts.getByRole('button',{name:'Comparativo · 244 textos',exact:true}).click();
  await expect(frame.locator('.atl-bank-reader')).toBeVisible();
  await frame.getByRole('button', {name:'Volver al listado'}).click();
  await statistics.click();

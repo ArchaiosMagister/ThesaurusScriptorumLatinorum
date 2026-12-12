@@ -126,7 +126,7 @@ test('la cabecera del banco docente no solapa el título, sus acciones ni el bus
   const heading = bank.getByRole('heading', { name: 'Banco general', exact: true });
   const actions = bank.locator(':scope > .cuaderno-bank-main-actions');
   const visibleControls = actions.locator(':scope > button, :scope > .atl-bank-action-group > details > summary');
-  // Initial migration and rendering of the full 1,194-card bank is
+  // Initial migration and rendering of the full PAU catalogue is
   // asynchronous on WebKit; measure geometry only after the actual heading exists.
   await expect(heading).toBeVisible({timeout:30000});
   await expect(actions.getByRole('button', { name: 'Estadísticas gramaticales', exact: true })).toBeVisible();
@@ -212,9 +212,15 @@ test('el banco PAU real encuentra las etiquetas ratificadas, sus equivalencias y
   await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
   const inventory = await frame.locator('html').evaluate(async () => {
     const { loadRatifiedRelease } = await import('/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/ui/ratified-install.js');
-    const { data, commonOptions } = await loadRatifiedRelease();
-    const hidden = new Set(commonOptions.map(pair => pair.aliasId));
-    const visible = [...data.annotations.values()].filter(row => row.PAU && !hidden.has(row.id));
+    const root = '/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/ui/';
+    const { groupPauPassages } = await import(root+'pau-national-storage.js');
+    const { prepareCommonOptions } = await import(root+'r30-common-options.js');
+    const { pauCvIdentity } = await import(root+'atl-pau-cv-seed.js');
+    const { data, seed, commonOptions } = await loadRatifiedRelease();
+    const project = await prepareCommonOptions(seed.texts,commonOptions);
+    const { active, membersById } = groupPauPassages(seed.texts,pauCvIdentity,project);
+    const visible = active.map(text => ({id:text.id, candidateTagIds:(membersById.get(text.id)??[text])
+      .flatMap(item=>data.annotations.get(item.id).candidateTagIds)}));
     return {
       total: visible.length,
       concepts: [...data.concepts.values()].map(({id,label}) => ({id:'gram.ratified.'+id,label,
@@ -273,9 +279,15 @@ test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin c
   await expect(root).toHaveAttribute('data-atl-exam-ready', 'true', {timeout:30000});
   const inventory = await root.evaluate(async () => {
     const { loadRatifiedRelease } = await import('/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/ui/ratified-install.js');
-    const { data, commonOptions } = await loadRatifiedRelease();
-    const hidden = new Set(commonOptions.map(pair=>pair.aliasId));
-    const visible = [...data.annotations.values()].filter(row=>row.PAU && !hidden.has(row.id));
+    const root = '/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/ui/';
+    const { groupPauPassages } = await import(root+'pau-national-storage.js');
+    const { prepareCommonOptions } = await import(root+'r30-common-options.js');
+    const { pauCvIdentity } = await import(root+'atl-pau-cv-seed.js');
+    const { data, seed, commonOptions } = await loadRatifiedRelease();
+    const project = await prepareCommonOptions(seed.texts,commonOptions);
+    const { active, membersById } = groupPauPassages(seed.texts,pauCvIdentity,project);
+    const visible = active.map(text => ({id:text.id, candidateTagIds:(membersById.get(text.id)??[text])
+      .flatMap(item=>data.annotations.get(item.id).candidateTagIds)}));
     const entry = id => ({id:'gram.ratified.'+id,label:[...data.concepts.values()].find(c=>c.id===id).label,
       ids:visible.filter(row=>row.candidateTagIds.includes(id)).map(row=>row.id)});
     return {aa:entry('aa'),part:entry('part.concertado'),inf:entry('morph.inf.presente.activa')};
@@ -353,4 +365,120 @@ test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin c
   await expect(picker.getByRole('combobox', { name: 'Año de PAU', exact: true })).toHaveValue('');
   await expect(cards).toHaveCount(0);
 
+});
+
+test('una ficha PAU reúne procedencias y títulos con filtros compatibles con una sola convocatoria', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
+  const search = bank.getByRole('searchbox');
+  await search.fill('Aracne y Minerva comienzan a tejer');
+  await expect(bank.getByRole('button', { name: 'Abrir ficha de «Aracne y Minerva comienzan a tejer»', exact: true })).toBeVisible({timeout:30000});
+  await expect(bank.locator('.atl-bank-card')).toHaveCount(1);
+  await search.fill('Tras informarse sobre la intención de sus soldados');
+  const card = bank.getByRole('button', { name: 'Abrir ficha de «CÉSAR AVANZA HACIA ARÍMINO»', exact: true });
+  await expect(card).toBeVisible({timeout:30000});
+  await expect(bank.locator('.atl-bank-card')).toHaveCount(1);
+  const row = card.locator('xpath=ancestor::article[1]');
+  const sessions = row.locator('.atl-pau-sessions');
+  await sessions.locator('summary').click();
+  await expect(sessions.locator('li')).toHaveCount(2);
+  await expect(sessions).toContainText('La Rioja');
+  await expect(sessions).toContainText('Comunidad Valenciana');
+  await expect(sessions).toContainText('Tras informarse sobre la intención de sus soldados');
+  expect(await sessions.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+
+  await openBankFilters(bank, 'pau');
+  const drawer = bank.getByRole('dialog', { name: 'Filtros' });
+  await drawer.getByLabel('Filtrar por comunidad autónoma').selectOption('La Rioja');
+  await drawer.getByLabel('Filtrar por año de Selectividad').selectOption('2025');
+  await expect(bank.locator('.atl-bank-card')).toHaveCount(0);
+  await drawer.getByLabel('Filtrar por año de Selectividad').selectOption('2006');
+  await closeBankFilters(bank);
+  await expect(card).toBeVisible();
+  await card.click();
+  const reader = frame.locator('.atl-bank-reader');
+  await expect(reader.locator('.atl-reader-latin u')).toHaveCount(4);
+  await reader.locator('.atl-pau-sessions > summary').click();
+  await reader.locator('.atl-pau-sessions').getByRole('button', { name: /Tras informarse/ }).click();
+  await expect(reader.locator('.atl-reader-exam')).toContainText('La Rioja');
+  await expect(reader.locator('.atl-reader-latin u')).toHaveCount(0);
+
+  const notebook = 'Cuaderno de dos convocatorias';
+  const picker = frame.locator('.atl-use-notebook-picker');
+  await reader.getByRole('button', { name: 'Usar para cuaderno', exact: true }).click();
+  page.once('dialog', dialog => dialog.accept(notebook));
+  await picker.getByRole('button', { name: 'Crear nuevo cuaderno', exact: true }).click();
+  const saved = () => frame.locator('html').evaluate(async (_, title) => {
+    const { WorkspaceRepository } = await import('../storage/workspace-repository.js');
+    const { edition } = (await new WorkspaceRepository().listEditions()).find(row => row.edition.title === title) ?? {};
+    return edition?.placements.map(({source,text}) => ({sourceId:source.sourceId, text})) ?? [];
+  }, notebook);
+  const originalId = 'pau.national.ampliacion.eb981fb19b2c714022fb-p01-l014';
+  await expect.poll(async () => (await saved()).map(item => item.sourceId)).toEqual([originalId]);
+  const before = await saved();
+  await page.getByRole('tab', { name: 'Banco de textos' }).click();
+  await card.click();
+  await reader.getByRole('button', { name: 'Usar para cuaderno', exact: true }).click();
+  await picker.locator('.original-open-row').filter({ hasText: notebook }).getByRole('button', { name: 'Añadir', exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect.poll(saved).toEqual(before);
+});
+
+test('Examinator conserva el análisis de cada convocatoria y bloquea la repetición del pasaje en la opción B', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  const picker = frame.locator('.atl-exam-bank-picker');
+  const open = async () => {
+    await frame.locator('[data-act="atlBank"]').click();
+    await expect(picker).toBeVisible({timeout:30000});
+    await picker.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill('Las alforjas de los defectos');
+    await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(1);
+    await picker.locator('.atl-pau-sessions > summary').click();
+    await expect(picker.locator('.atl-pau-sessions li')).toHaveCount(5);
+  };
+  const analysis = () => root.evaluate(() => M.S.subr.filter(mark => mark.toks.length).map(mark => {
+    const tokens = mark.toks.map(index => M.S.tokens[index]);
+    return M.S.texto.slice(tokens[0].s, tokens.at(-1).e);
+  }));
+  const choose = year => picker.locator('.atl-pau-sessions').getByRole('button', { name: new RegExp(year) }).click();
+  await open();
+  await choose('2016');
+  await expect.poll(analysis,{timeout:20000}).toEqual(['Hac re videre nostra mala non possumus']);
+
+  await open();
+  page.once('dialog', dialog => dialog.accept());
+  await choose('2024');
+  await expect.poll(analysis,{timeout:20000}).toEqual(['Peras imposuit Iuppiter nobis duas']);
+  const selected = 'pau.national.ampliacion.5a08a441a62ad8661c1a-p02-l005';
+  await expect.poll(() => root.evaluate(() => M.S.atlBankSource?.id)).toBe(selected);
+  await frame.getByRole('button', { name: 'Añadir texto B', exact: true }).click();
+  await open();
+  await choose('2019');
+  await expect(frame.getByText('Este pasaje ya está en la otra opción del examen.')).toBeVisible();
+  expect(await root.evaluate(() => [M.S.atlBankSource.id, M.S.textoB.texto])).toEqual([selected, '']);
+  await picker.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill('CÉSAR AVANZA HACIA ARÍMINO');
+  await picker.locator('.atl-pau-sessions > summary').click();
+  await picker.locator('.atl-pau-sessions').getByRole('button', { name: /Comunidad Valenciana/ }).click();
+  await expect.poll(() => root.evaluate(() => M.S.textoB.atlBankSource?.id)).toBe('pau.cv.2025.julio.a');
+  await expect(frame.locator('[data-q="evol"]').first()).toHaveValue('causam');
+  const outputs = await root.evaluate(async () => {
+    const snapshot = structuredClone(M.S);
+    const printed = new DOMParser().parseFromString(M.Exam.printDoc(snapshot), 'text/html');
+    const encoded = await M.Exam.docx(snapshot);
+    const archive = await JSZip.loadAsync(encoded, { base64: true });
+    const word = new DOMParser().parseFromString(await archive.file('word/document.xml').async('string'), 'application/xml');
+    return [printed.querySelector('ol.s').textContent, word.documentElement.textContent];
+  });
+  for (const text of outputs) expect(text).toMatch(/B\. Evolución fonética de causam/u);
+  await frame.getByRole('button', { name: 'Texto A', exact: true }).click();
+  await open();
+  page.once('dialog', dialog => dialog.accept());
+  await choose('2026');
+  await expect.poll(() => root.evaluate(() => M.S.atlBankSource?.id)).toBe('pau.national.seed.galicia-2026-ordinaria.texto');
+  await expect.poll(async () => {
+    const words = await analysis();
+    return words.length > 0 && !words.includes('Peras imposuit Iuppiter nobis duas');
+  },{timeout:20000}).toBe(true);
 });

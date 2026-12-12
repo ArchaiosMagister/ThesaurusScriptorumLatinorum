@@ -21,7 +21,8 @@ async function openBank(page, fixtures) {
     let { corpus } = current;
     for (const [index, { tags, automatic, ...row }] of rows.entries()) {
       const id = 'fixture.selectividad.' + index;
-      corpus = upsertText(corpus, { latin: 'Puella aquam portat.', author: 'Autora común', work: 'Obra de prueba', reference: '', ...row },
+      corpus = upsertText(corpus, { latin: 'Puella aquam portat. Annus ' + (index + 1) + '.',
+        author: 'Autora común', work: 'Obra de prueba', reference: '', ...row },
         id, '2026-11-01T12:00:00.000Z');
       if (tags?.length) corpus = attachGrammarTags(corpus, id, tags);
       if (automatic) {

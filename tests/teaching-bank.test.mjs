@@ -10,7 +10,7 @@ import {applyDegreeReview} from '../scripts/degree-review.mjs';
 import {matchesRatifiedGrammarTag, matchesInfinitive, grammarFilterOptions, grammarSearchTerms, grammarSearchMatches} from '../scripts/bank-curriculum.js';
 import {assertHistoricalQuarterlySnapshot} from '../scripts/quarterly-edition.js';
 import {prepareCommonOptions} from '../scripts/r30-common-options.js';
-import {groupPauDuplicates} from '../scripts/pau-national-storage.js';
+import {groupPauDuplicates,groupPauPassages,pauLatinKey,withPauPassageConflicts} from '../scripts/pau-national-storage.js';
 import {pauCvIdentity} from '../scripts/pau-cv-seed.js';
 test('la fuente PAU versionada proporciona toda la gramática sin archivos externos',async()=>{
   const sourceBytes=await readFile(new URL('../data/pau/bank.json',import.meta.url));
@@ -116,8 +116,8 @@ test('la fuente PAU versionada proporciona toda la gramática sin archivos exter
   assert.equal(report.counts.states.no_auditado,0);
   assert.equal(report.counts.states.indeterminado,0);
   assert.equal(report.counts.states.presencia_confirmada+report.counts.states.ausencia_confirmada,report.counts.texts*89);
-  assert.equal(report.visible,report.counts.texts-bundle.commonOptions.length);
-  assert.ok(report.visible>=1194);
+  assert.equal(report.documentaryVisible,report.counts.texts-bundle.commonOptions.length);
+  assert.equal(report.visible,1157);
   assert.ok(report.eligibleProse>0);
   assert.ok(report.eligibleIncludingPoetry>=report.eligibleProse);
   assert.equal(data.productionCertified,false);
@@ -131,4 +131,48 @@ test('la fuente PAU versionada proporciona toda la gramática sin archivos exter
   assert.equal(assertHistoricalQuarterlySnapshot(data,edition,program),true);
   assert.throws(()=>assertHistoricalQuarterlySnapshot(data,{...edition,placements:[{...edition.placements[0],curriculumBlock:999}]},program),/ubicación inválida/);
   assert.throws(()=>assertHistoricalQuarterlySnapshot(data,{...edition,placements:[{...edition.placements[0],literaryForm:'poetry'}]},program),/ubicación inválida/);
+});
+
+test('el catálogo nacional cubre los 1219 originales con 1157 fichas y documentos intactos', async () => {
+  const {data,bundle}=await compileTeachingBank(await readFile(new URL('../data/pau/bank.json',import.meta.url)));
+  const {texts}=prepareLocalSeed(data,bundle.exchange);
+  const before=structuredClone(texts);
+  const project=await prepareCommonOptions(texts,bundle.commonOptions);
+  const groups=groupPauPassages(texts,pauCvIdentity,project);
+  assert.equal(texts.length,1219);
+  assert.equal(groups.active.length,1157);
+  assert.equal(groups.hiddenIds.size,62);
+  assert.equal(groups.membersById.size,119);
+  const originals=new Map(texts.map(text=>[text.id,text]));
+  const projected=new Map();
+  for (const card of groups.active) {
+    const members=groups.membersById.get(card.id)??[card];
+    assert.ok(!projected.has(pauLatinKey(card.latin)),card.id);
+    projected.set(pauLatinKey(card.latin),members.length);
+    for (const member of members) {
+      assert.equal(member,originals.get(member.id));
+      assert.equal(pauLatinKey(member.latin),pauLatinKey(card.latin),member.id);
+      originals.delete(member.id);
+    }
+  }
+  assert.equal(originals.size,0);
+  assert.equal([...projected.values()].filter(count=>count>1).length,57);
+  const rioja=texts.find(text=>text.id.endsWith('eb981fb19b2c714022fb-p01-l014'));
+  const [cv]=groups.membersById.get(rioja.id);
+  assert.equal(cv.id,'pau.cv.2025.julio.a');
+  assert.equal(groups.active.find(text=>text.id===cv.id).title,cv.title);
+  const fedro=groups.membersById.get('pau.national.seed.galicia-2026-ordinaria.texto');
+  assert.equal(fedro.length,5);
+  assert.deepEqual(fedro.filter(text=>[2016,2024].includes(text.selectividad.year))
+    .map(text=>text.teacherDocx.underlines[0].exact).sort(),
+  ['Hac re videre nostra mala non possumus;','Peras imposuit Iuppiter nobis duas']);
+  const piramo=groups.membersById.get('pau.national.r30.murcia-2010-extraordinaria.b');
+  assert.equal(piramo.length,2);
+  assert.notEqual(piramo[0].latin,piramo[1].latin);
+  assert.match(groups.active.find(text=>text.id===piramo[0].id).title,/Píramo.*Tisbe/u);
+  const arachne=groups.active.find(text=>text.id==='pau.national.r30.murcia-2013-ordinaria.b');
+  assert.equal(arachne.title,'Aracne y Minerva comienzan a tejer');
+  assert.equal(groups.membersById.get(arachne.id).length,2);
+  assert.equal(withPauPassageConflicts(data.pairs,texts).size,data.pairs.size+1);
+  assert.deepEqual(texts,before);
 });

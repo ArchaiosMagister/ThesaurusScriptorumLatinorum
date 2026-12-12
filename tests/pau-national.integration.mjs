@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { appendNationalPassages } from '../scripts/pau-national-storage.js';
+import { appendNationalPassages, groupPauPassages } from '../scripts/pau-national-storage.js';
+import { pauCvIdentity } from '../scripts/pau-cv-seed.js';
 import { recognizeNationalExam } from '../scripts/pau-national-profiles.js';
 import { extractNationalPdfPages } from '../scripts/pau-national-pdf.js';
 import { examPdf } from './fixtures/pau-national-pdf.mjs';
@@ -17,11 +18,21 @@ import { createNotebookBackup, readNotebookBackup, importNotebookDependencies } 
 import { fingerprintEditorParts, mergeEditorParts } from '../app/dropbox-plan.js';
 import { createNotebookDocx } from '../dist/modulos/cuaderno-integrado/export/notebook-documents.js';
 import { matchesSelectividad } from '../scripts/bank-curriculum.js';
+import { importPauMarks } from '../dist/modulos/examinator/atl-exam-morphology.js';
 
 const time='2026-06-01T08:00:00.000Z';
 const deps={upsertText,validateCorpus,now:time};
 const assetRoot=new URL('../node_modules/pdfjs-dist/',import.meta.url).pathname;
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+test('el análisis importado conserva todas las palabras de un subrayado con puntuación',()=>{
+  const texto='Milites legionis septimae, testudine facta, locum ceperunt.';
+  const tokens=[...texto.matchAll(/\p{L}+/gu)].map(({0:w,index:s},i)=>({i,w,s,e:s+w.length,cands:[]}));
+  const marks=[{startUtf16:0,endUtf16:texto.length,exact:texto}];
+  const result=importPauMarks({texto,tokens},marks);
+  assert.deepEqual(result.missing,[]);
+  assert.deepEqual(result.marks[0].toks,tokens.map(token=>token.i));
+});
 
 test('PDF, banco, Cuaderno, copia y reconciliación Dropbox conservan solo los ejercicios aportados',async()=>{
   const source=examPdf(['Universidad de Oviedo','Convocatoria ordinaria 2026','LATÍN II',
@@ -65,7 +76,8 @@ test('PDF, banco, Cuaderno, copia y reconciliación Dropbox conservan solo los e
   const retry=await appendNationalPassages(changed,changed,incoming,deps);
   assert.equal(retry.duplicates,2);
   assert.equal(retry.corpus.texts[0].title,'Ficha revisada');
-  const distinct=await appendNationalPassages(changed,changed,[{...incoming[0],digest:'other-document',year:2025}],deps);
+  const distinct=await appendNationalPassages(changed,changed,[{...incoming[0],digest:'other-document',year:2025,
+    doc:{...incoming[0].doc,title:'El muchacho lleva agua',underlines:[{startUtf16:0,endUtf16:4,exact:'Puer'}]}}],deps);
   assert.equal(distinct.saved,1);
   const variants=await appendNationalPassages(empty,empty,[
     {...incoming[0],source:'selección de la primera opción'},
@@ -76,7 +88,13 @@ test('PDF, banco, Cuaderno, copia y reconciliación Dropbox conservan solo los e
   const baseline=await fingerprintEditorParts(editor(saved.corpus),hash);
   const merged=await mergeEditorParts(editor(changed),editor(distinct.corpus),baseline,hash);
   const byId=rows=>Object.fromEntries(rows.map(row=>[row.id,row]));
-  assert.deepEqual(byId(validateCorpus(merged.cv.corpus[0][1].corpus).texts),byId(distinct.corpus.texts));
+  const mergedTexts=validateCorpus(merged.cv.corpus[0][1].corpus).texts;
+  assert.deepEqual(byId(mergedTexts),byId(distinct.corpus.texts));
+  const projection=groupPauPassages(mergedTexts,pauCvIdentity);
+  assert.equal(projection.active.length,2);
+  const witnesses=projection.membersById.get(first.id);
+  assert.deepEqual(witnesses.map(item=>item.selectividad.year).sort(),[2025,2026]);
+  assert.deepEqual(witnesses.map(item=>item.teacherDocx.underlines[0].exact).sort(),['Puer','aquam']);
 });
 
 test('PDF rasterizado, defectuoso y examen incompleto dejan una salida explícita de revisión',async()=>{

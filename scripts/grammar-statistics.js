@@ -1,12 +1,13 @@
-export function grammarStatistics(texts, concepts, annotations) {
+export function grammarStatistics(texts, concepts, annotations, membersFor = text => [text]) {
   const counts = new Map([...concepts].map(([id, concept]) => [id, {
     label: concept.label, texts: []
   }]));
   const pairs = new Map();
   for (const text of texts) {
-    const annotation = annotations.get(text.id);
-    if (!annotation?.PAU) continue;
-    const ids = [...new Set(annotation.candidateTagIds)].filter(id => counts.has(id)).sort();
+    const ids = [...new Set(membersFor(text).flatMap(item => {
+      const annotation = annotations.get(item.id);
+      return annotation?.PAU ? annotation.candidateTagIds : [];
+    }))].filter(id => counts.has(id)).sort();
     for (const [index, id] of ids.entries()) {
       counts.get(id).texts.push(text);
       for (const other of ids.slice(index + 1)) {
@@ -27,13 +28,13 @@ export function grammarStatistics(texts, concepts, annotations) {
   };
 }
 
-export function showGrammarStatistics({ texts, data, modal, open }) {
-  const stats = grammarStatistics(texts, data.concepts, data.annotations);
+export function showGrammarStatistics({ texts, data, modal, open, membersFor }) {
+  const stats = grammarStatistics(texts, data.concepts, data.annotations, membersFor);
   const panel = document.createElement('div');
   panel.className = 'atl-teacher-history';
   const scope = document.createElement('p');
   scope.textContent = 'Presencias confirmadas en ' + texts.length +
-    ' textos PAU del banco visible. Cada opción común cuenta una vez.';
+    ' fichas PAU. Cada pasaje cuenta una vez.';
   panel.append(scope);
   function section(title, rows) {
     const detail = document.createElement('details');

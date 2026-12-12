@@ -5,6 +5,8 @@ import { sha256, teachingSealFormat, validateRatifiedPackage, evaluatePlacement,
 import { assertPublicR30, r30ReleaseConfig } from './r30-public-release.mjs';
 import { prepareLocalSeed } from './ratified-bank.js';
 import { applyDegreeReview } from './degree-review.mjs';
+import { groupPauPassages } from './pau-national-storage.js';
+import { pauCvIdentity } from './pau-cv-seed.js';
 
 // Only the versioned source is required. The digest is an integrity check,
 // never a claim of independent philological certification.
@@ -33,13 +35,14 @@ export async function compileTeachingBank(sourceBytes, degreeReviewBytes) {
   const seal={format:teachingSealFormat,scope:'public-pau',packageSha256:await sha256(bytes),
     manifestSha256:bundle.manifestSha256,matrixSha256:await sha256(JSON.stringify(matrix)),counts,visible:texts.length-commonOptions.length};
   const data=await validateRatifiedPackage(bundle,seal);
-  const visible=await assertPublicR30(bundle,data);
+  const documentaryVisible=await assertPublicR30(bundle,data);
+  const visible=groupPauPassages(texts,pauCvIdentity).active.length;
   const aliases=new Set(commonOptions.map(p=>p.aliasId));
   data.unavailable=aliases;
   const eligible=(allowPoetry)=>[...data.texts.values()].filter(t=>!aliases.has(t.id)&&
     (t.literaryForm==='prose'||(allowPoetry&&t.literaryForm==='poetry'))&&
     data.placements.get(t.id).some(p=>p.status==='admitido_en_modelo')).length;
-  return {bundle,bytes,seal,data,report:{visible,counts,degrees,eligibleProse:eligible(false),eligibleIncludingPoetry:eligible(true)}};
+  return {bundle,bytes,seal,data,report:{visible,documentaryVisible,counts,degrees,eligibleProse:eligible(false),eligibleIncludingPoetry:eligible(true)}};
 }
 export async function packageTeachingBank(source,ui) {
   const {bundle,bytes,seal,data,report}=await compileTeachingBank(await readFile(source));

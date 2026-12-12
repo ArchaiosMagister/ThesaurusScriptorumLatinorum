@@ -57,13 +57,15 @@ export function replaceMark(state, mark, confirmDifferent = () => false) {
 // Never silently replace all four originals because one span is unmappable.
 export function importPauMarks(state, marks) {
   const imported=[], missing=[], occupied=new Set();
+  const punctuation = /^[\p{P}\s]*$/u;
   for(const mark of marks){
     const {startUtf16:start,endUtf16:end,exact}=mark;
     const tokens=state.tokens.filter(t=>t.s>=start&&t.e<=end);
     if(state.texto.slice(start,end)!==exact||!tokens.length||
-      tokens[0].s!==start||tokens.at(-1).e!==end||
+      !punctuation.test(state.texto.slice(start,tokens[0].s))||
+      !punctuation.test(state.texto.slice(tokens.at(-1).e,end))||
       tokens.some((t,i)=>state.texto.slice(t.s,t.e)!==t.w||occupied.has(t.i)||
-        (i>0&&!/^\s+$/u.test(state.texto.slice(tokens[i-1].e,t.s))))){
+        (i>0&&!punctuation.test(state.texto.slice(tokens[i-1].e,t.s))))){
       missing.push(exact);continue;
     }
     tokens.forEach(t=>occupied.add(t.i));

@@ -83,3 +83,56 @@ Hay 27 grupos de latín coincidente con títulos distintos (incluido el grupo ga
 27. UNED 2015 · Ordinaria · serie 09 · opción B — UNED · 2015 · Ordinaria · 09 · B (`R30-doc-35-p05-B`); UNED 2015 · Ordinaria · serie 14 · opción B — UNED · 2015 · Ordinaria · 14 · B (`R30-doc-35-p07-B`)
 
 No se modificaron textos latinos, identificadores, evidencias, revisiones de grado ni metadatos de exámenes. Se mantiene la distinción de fechas, reservas y variantes reales. El siguiente paso es la validación del paquete compilado y de los filtros en navegador, y decidir la agrupación de reutilizaciones interanuales con procedencias independientes.
+
+## Proyección nacional del banco docente
+
+Se cotejaron los **1.219 originales** por el contenido completo del campo `latin`. Tras aplicar NFC y reducir cada secuencia de espacios o saltos de línea a un espacio, hay **1.157 fichas únicas**. Los 57 grupos con más de un testimonio reúnen 119 originales. Los otros 1.100 tienen una sola procedencia. La reducción visible de 62 fichas incluye las 25 parejas catalanas ya autenticadas. Permanecen los 1.219 identificadores, las 23.370 evidencias, las etiquetas por original y la revisión de grados.
+
+Una única pareja necesita la normalización de espacios para coincidir. Murcia 2010 extraordinaria B y 2022 ordinaria B presentan los mismos caracteres, con saltos distintos antes de `tinctam` y `amantes`. Cada convocatoria conserva su disposición original. Las otras 56 agrupaciones coinciden también carácter por carácter. El sello del banco sigue contando 1.194 testimonios en la proyección documental A/B histórica. La compilación informa por separado del censo de fichas de catálogo.
+
+### Decisiones sobre variantes cercanas
+
+Se contrastaron además las secuencias de palabras tras ignorar mayúsculas, puntuación, diacríticos y ligaduras, solo para identificar casos que merecían revisión. Los 21 conjuntos siguientes conservan cada lectura diferenciada en la proyección.
+
+| Pasaje o incipit | Diferencia cotejada |
+|---|---|
+| César envía un mensaje a Craso | Cuatro lecturas con diferencias de ligadura, macrón o puntuación. Las dos convocatorias manchegas coinciden entre sí con macrones. |
+| `Eodem die legati` | La versión valenciana conserva ligaduras y señala una omisión con `[…]`. |
+| `Caesar Fabium` | `sua` y `suā`. |
+| `Regnante Fauno` | Coma ante `atque` en la versión canaria. |
+| `Cum subit illius` | `qua` y `quā` en Andalucía y Castilla-La Mancha. La Rioja presenta además la variante `qua` por `quae` en el segundo verso. |
+| `Castra sunt in Italia` | Coma y punto y coma tras `conlocata`, y coma ante `ducemque` en una lectura. |
+| `Speluncam Dido` | Distinta puntuación tras `deveniunt` y `signum` y distinta caja en `Nymphae`. |
+| `Quicumque ille fuit` | `Is` e `is` al comenzar el tercer verso. La Rioja 2020 presenta además `amantes` por `amantis`. |
+| `Iam iam nulla mora est` | Puntuación distinta y mayúsculas en `Vestrum` y `Cedo`. |
+| `Cum a meridie` | Límite de frase distinto tras `propulerunt`. Un tercer pasaje presenta `coiectis` por `coniectis`. |
+| `Invenit calvus` | Distinta puntuación del diálogo y caja de `In commune`. |
+| `Qui fert malis auxilium` | Distintas comas e intervenciones de diálogo. Los tres testimonios extremeños idénticos forman su propio grupo. |
+| `Ovem rogabat cervus` | Puntuación de la pregunta y del diálogo divergentes. |
+| `Caelo receptus` | `Pater` y `pater`, con comillas distintas. |
+| `Muli gravati` (cargas) | Punto y coma distintos tras `eminens`. El fragmento de los ladrones tiene otra extensión. |
+| `At domus interior` | Distinta puntuación, incluida la elipsis del último verso en un testimonio. |
+| `Post eam pugnam` | Tres puntos frente al signo de elipsis. Los dos testimonios murcianos exactos forman su propio grupo. |
+| `Eisdem temporibus Persarum` | Una versión delimita el ablativo absoluto y la aposición con comas. |
+| `Passer mortuus est` | La Rioja y Madrid difieren en la puntuación y la caja tras `amabat`. Un fragmento más corto termina antes. |
+| `Pallas anum simulat` | Tres lecturas con diferentes signos en el discurso, una con final en elipsis. |
+| `Prima luce hostium` | Distinta puntuación de la omisión en los dos documentos UNED. |
+
+El cotejo de ventanas de ocho palabras encontró también 37 pares con inclusión continua de al menos quince palabras y 32 pares próximos con una proporción de similitud de al menos el 95 % tras retirar ortografía y puntuación. La inclusión continua distingue, entre otros, el pasaje gallego de las alforjas, de 28 palabras, del recorte andaluz de 23. Entre las lecturas casi iguales hay cambios de palabras como `quod / id`, `rursus / prius`, `iis / his`, `exedebat / exesset`, `magnitudine / multitudine`, `testes / testis`, `Afrorum / Africanorum` y `responsumque / et responsum`, además de añadidos como `hoc`, `sacra`, `abiectis armis` o `ad praesidium Italiae`. Ninguno de estos cotejos modifica la clave estricta.
+
+### Ficha, convocatorias y usos docentes
+
+- La proyección reutiliza la agrupación documental y las opciones comunes autenticadas. Los nuevos testimonios entran en la ficha correspondiente por su latín completo. Cada miembro sigue disponible por su identificador de origen.
+- El título visible se elige entre los títulos originales. Se da prioridad a la Comunidad Valenciana y, después, a los títulos descriptivos más breves. En los casos cotejados con títulos genéricos se usa una descripción tomada del pasaje. Los nueve grupos de Murcia y UNED con títulos de plantilla reciben una descripción. Se usan también «César marcha contra Roma y Pompeyo huye» y «Numa Pompilio, soberano benefactor del pueblo romano» para precisar dos títulos nominales. Para futuras fichas agrupadas con títulos genéricos, el comienzo del latín sirve de título visible.
+- Los versos de Murcia 2013 y 2019 que comienzan con `Haud mora, constituunt` reciben el título «Aracne y Minerva comienzan a tejer». El contexto del libro VI identifica a las dos tejedoras. [Ovidio, *Metamorfosis* VI, 1–145, Bibliotheca Classica Selecta](https://bcs.fltr.ucl.ac.be/metam/Met06/M-06-001-145.htm).
+- El desplegable conserva el título y la convocatoria de cada original. La lectura puede mostrar sus subrayados y su referencia por separado. Los filtros de comunidad, año, convocatoria, modelo y opción combinados deben coincidir en un mismo testimonio. Las estadísticas gramaticales reúnen las presencias asociadas y cuentan cada pasaje una vez.
+- Examinator abre una copia del testimonio elegido con el ID, el título original, los ejercicios y los subrayados correspondientes. En las alforjas de Fedro, 2016 y 2019 señalan `Hac re videre nostra mala non possumus;` y 2024 señala `Peras imposuit Iuppiter nobis duas`. Examinator traslada las palabras del análisis aunque el rango documental incluya puntuación antes, después o entre las palabras. La lectura conserva el rango original completo. Si las opciones A y B tienen ejercicios léxicos distintos, la previsualización, la impresión y Word indican a qué opción pertenece cada ejercicio. La selección de un testimonio sin ejercicios conserva las propuestas habituales del editor para ese pasaje.
+- El uso y las reservas de cualquier original se consultan desde la ficha común. La incorporación a un cuaderno y la selección de los textos A y B reconocen también pasajes ya copiados. El creador trimestral mantiene sus evaluaciones por testimonio y añade los conflictos por igualdad literal a las restricciones existentes.
+- Las copias, los documentos guardados, el Historial y Dropbox siguen usando IDs, documentos y formatos de origen. La agrupación se calcula al leer el banco y no requiere migrar registros docentes ni documentos históricos.
+
+### Validación local
+
+- Se verificaron los blobs originales del banco y la revisión de grados. Las 1.157 fichas se reconstruyen en cada compilación docente a partir de los 1.219 originales.
+- Pasaron 527 pruebas unitarias, 28 de integración y las 312 pruebas de Cuadernos. Se verificaron las compilaciones docente, legada, ratificada y sintética.
+- Pasaron las matrices de aceptación docente y las pruebas de búsqueda, filtros, Historial, prevención de repeticiones, selección de ejercicios, Word, importación PDF, copias y Dropbox simulado en Chromium y WebKit. Se usaron perfiles de escritorio, iPad e iPhone.
+- Pasaron las cinco pruebas de actualización PWA en cada motor. La prueba de perfil persistente de WebKit se ejecutó en una copia temporal con Playwright 1.58.2 por un fallo de arranque de Playwright 1.56.1 en macOS. El repositorio conserva su versión fijada para CI. [Incidencia del perfil persistente de WebKit](https://github.com/microsoft/playwright/issues/37909).

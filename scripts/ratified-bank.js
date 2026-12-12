@@ -1,6 +1,7 @@
 import { quarterlyAuthor, legacyQuarterlyAuthor } from './quarterly-readings.js';
 import { present, sha256 } from './ratified-data.js';
 import { applyR29DocumentaryCorrection, assertR29DocumentaryCoverage } from './r29-documentary.js';
+import { withPauPassageConflicts } from './pau-national-storage.js';
 
 export function bankProvenance(text, auditedPau = false) {
   if (auditedPau || text.selectividad || text.pauCv || text.teacherDocx?.pauCv ||
@@ -107,7 +108,8 @@ export function bindLocalRatifiedTexts(data, liveTexts) {
   }));
   const auditedAuthors = data.auditedAuthors ?? new Map([...data.texts].map(([id, text]) => [id, quarterlyAuthor(text)]));
   const legacyAuditedAuthors = data.legacyAuditedAuthors ?? new Map([...data.texts].map(([id, text]) => [id, legacyQuarterlyAuthor(text)]));
-  return { ...data, texts, unavailable, auditedAuthors, legacyAuditedAuthors };
+  const pairs = withPauPassageConflicts(data.pairs, [...texts.values()].filter(text => !unavailable.has(text.id)));
+  return { ...data, texts, unavailable, pairs, auditedAuthors, legacyAuditedAuthors };
 }
 
 // Compare only selected live rows using the same editorial normalization.

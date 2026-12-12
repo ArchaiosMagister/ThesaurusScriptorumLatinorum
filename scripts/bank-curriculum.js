@@ -431,6 +431,14 @@ export function matchesSelectividad(text, year, community, only, exclude = false
     (!community || (metadata.community ?? unknownSelectividad) === community));
 }
 
+export function matchesPauFilters(text, { examYear, examCommunity, exam, excludeExam, examSession, examModel, examOption }) {
+  if (!matchesSelectividad(text, examYear, examCommunity, exam || Boolean(examSession || examModel || examOption), excludeExam)) return false;
+  const metadata = selectividadMetadata(text);
+  return (!examSession || (metadata?.session ?? unknownSelectividad) === examSession) &&
+    (!examModel || (metadata?.model ?? unknownSelectividad) === examModel) &&
+    (!examOption || metadata?.option === examOption);
+}
+
 const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
 const levelOf = row => row.level ?? 6;
 const byDifficulty = (a, b) => levelOf(a) - levelOf(b) || compare(a.text.title, b.text.title) ||

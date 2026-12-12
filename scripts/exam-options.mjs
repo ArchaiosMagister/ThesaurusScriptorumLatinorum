@@ -42,6 +42,7 @@ export function optionEditor(source) {
   fix('  let anaSeq = 0;', `  let editingB = false;
   M.editPassage = () => editingB && M.S?.textoB ? M.S.textoB : M.S;
   const belongsToExam = S => S === M.S || S === M.S?.textoB;
+  const lexicalPassage = () => M.editPassage()?.atlPauLexical ? M.editPassage() : M.S;
   const analyses = new WeakMap();
   const syncBusy = () => $('#busy').classList.toggle('hidden', !analyses.has(M.editPassage()));
   function switchPassage(useB) {
@@ -255,7 +256,7 @@ export function optionEditor(source) {
   fix("    $('.qty', ed).value = S.qty;", "    $('.qty', ed).value = passage.qty;");
   fix("S.qty = e.target.value; M.store.set('qty', S.qty); await requantify(); renderVocab(); changed();",
     "passage.qty = e.target.value; M.store.set('qty', passage.qty); await requantify(passage);");
-  fix('    if (d.bank) {\n      S.titulo = d.bank.title;', `    if (S !== M.S) {
+  fix('    if (d.bank) {\n      S.titulo = d.bank.title;', `    if (S !== M.S && !d.bank?.pauPassage && !S.atlPauLexical && !S.atlNationalPau) {
       delete S.atlPauMorph;
       if (d.bank) {
         const document = d.bank.national || d.bank.textTemplate || d.bank.pau;
@@ -290,7 +291,10 @@ export function optionEditor(source) {
     }`);
   const q4 = source.indexOf("    if (act === 'evolFilter')");
   const words = source.indexOf('  /* ---------- palabras del texto ---------- */', q4);
-  source = source.slice(0, q4) + source.slice(q4, words).replace(/\(S([,)])/g, '(M.S$1') + source.slice(words);
+  source = source.slice(0, q4) + source.slice(q4, words).replace(/\(S([,)])/g, '(lexicalPassage()$1') + source.slice(words);
+  fix("    const S = M.S, box = $('#editor .q4');", "    const S = lexicalPassage(), box = $('#editor .q4');");
+  fix('    const S = M.S, F = M.LexicalFilters;', '    const S = lexicalPassage(), F = M.LexicalFilters;');
+  fix('    const F = M.LexicalFilters, S = M.S;', '    const F = M.LexicalFilters, S = lexicalPassage();');
   fix("    ++anaSeq; // invalidar respuestas pendientes del examen anterior\n    $('#busy').classList.add('hidden');\n    M.S = S;", "    editingB = false;\n    M.S = S;\n    syncBusy();");
   fix('    if (S.atlContextPending === S.texto || S.texto && S.texto !== S.textAnalyzed) M.analyzeNow(true);', `    if (S.textoB && (S.textoB.texto !== S.textoB.textAnalyzed || S.textoB.atlContextPending === S.textoB.texto))
       void M.analyzeNow(true, S.textoB);
@@ -357,6 +361,24 @@ export function optionStart(source) {
 
 export function optionRender(source) {
   const fix = (anchor, replacement) => { source = patch(source, anchor, replacement, 'Opciones A y B · ' + anchor); };
+  fix('  E.q4 = function (S) {', '  function lexicalQuestions(S) {');
+  fix('  };\n  E.questions = [', `  }
+  E.optionLexical = S => {
+    if (!S.textoB?.atlPauLexical) return [];
+    const b = lexicalQuestions(S.textoB);
+    return JSON.stringify(b) === JSON.stringify(lexicalQuestions(S)) ? [] : b;
+  };
+  E.q4 = S => {
+    const a = lexicalQuestions(S), b = E.optionLexical(S);
+    if (!b.length) return a;
+    return [
+      ...a.map(question => [{ t: 'A. ', b: true }, ...question]),
+      ...b.map(question => [{ t: 'B. ', b: true }, ...question])
+    ];
+  };
+  E.questions = [`);
+  fix("const last = k === (S.atlNationalPau ? E.q4(S).length - 1 : 3);", "const last = k === E.q4(S).length - 1;");
+  fix("{ t: 'abcd'[k] + '.' }", "{ t: String.fromCharCode(97 + k) + '.' }");
   // A fixed title-to-text distance must not inherit the Latin line height.
   // CSS distributes extra leading around the first line; cancel its upper half
   // with the margin, keeping the requested baseline-to-baseline distance.

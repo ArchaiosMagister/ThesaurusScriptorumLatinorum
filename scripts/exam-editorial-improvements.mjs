@@ -37,12 +37,12 @@ export function editorialQuestions(S, E) {
       'Traducción de uno de los dos textos.',
       'Análisis sintáctico de la oración correspondiente al texto traducido.',
       'Análisis morfológico de las palabras subrayadas en el texto traducido.',
-      ...(E.q4(S).length ? ['Léxico.'] : [])
+      ...(E.q4(S).length ? [E.optionLexical?.(S).length ? 'Léxico de la opción traducida.' : 'Léxico.'] : [])
     ] : [
       'Traducción de uno de los dos textos. (4p.)',
       'Análisis sintáctico de la oración correspondiente al texto traducido. (1p.)',
       'Análisis morfológico de las palabras subrayadas en el texto traducido. (1p.)',
-      E.questions[3]
+      E.optionLexical?.(S).length ? 'Elige dos preguntas de léxico de la opción traducida (2p.).' : E.questions[3]
     ];
     return S.documento === 'repaso' ? questions.map(q => q.replace(/\s*\(\d+p\.\)/g, '')) : questions;
   }
