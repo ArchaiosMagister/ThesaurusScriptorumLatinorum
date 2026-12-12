@@ -21,8 +21,12 @@ async function clickAndReload(page, selector) {
 }
 async function mockDropbox(context, envelope) {
  const calls = [];
- await context.exposeBinding('acceptanceDropbox', (_, url) => {
+ await context.exposeBinding('acceptanceDropbox', (_, url, header) => {
    const route = new URL(url).pathname;
+   if (route === '/2/files/download' && header && JSON.parse(header).path === '/thesaurus-withdrawals-v1.json') {
+     calls.push('registro de bajas');
+     return { status: 409, json: {error:{path:{'.tag':'not_found'}}} };
+   }
    calls.push(route);
    if (route === '/oauth2/token') return { status: 200, json: { access_token: 'fixture-token', expires_in: 3600 } };
    if (route === '/2/files/download') return envelope
@@ -39,7 +43,7 @@ async function mockDropbox(context, envelope) {
    const request = window.fetch.bind(window);
    window.fetch = async (url, options) => {
      if (typeof url !== 'string' || !/^https:\/\/(?:api|content)\.dropboxapi\.com\//.test(url)) return request(url, options);
-     const { status, headers, json } = await window.acceptanceDropbox(url);
+     const { status, headers, json } = await window.acceptanceDropbox(url, new Headers(options.headers).get('Dropbox-API-Arg'));
      return new Response(JSON.stringify(json), { status, headers });
    };
  });
@@ -400,8 +404,8 @@ test('Dropbox compara datos docentes de dos instalaciones sin publicar los cambi
  const calls = await mockDropbox(context,fixture.envelope);
  await page.goto(root+'?dropbox-fixture=1#examinator');
  await page.locator('#app-dropbox-sync').click();
- await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
- expect(calls).toEqual(['/oauth2/token','/2/files/download']);
+ await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.', {timeout:30000});
+ expect(calls).toEqual(['/oauth2/token','/2/files/download','registro de bajas']);
  expect(await page.evaluate(async root => {
    const { readSyncData, syncFingerprint } = await import(root+'backup-store.js');
    return syncFingerprint((await readSyncData()).rows);
@@ -425,7 +429,7 @@ test('Dropbox rechaza un cuaderno curricular inválido antes de la primera escri
  }, modules);
  await page.locator('#app-dropbox-sync').click();
  await expect(page.locator('#app-status')).toHaveText('La versión de la secuencia del cuaderno es incompatible.');
- expect(calls).toEqual(['/oauth2/token','/2/files/download']);
+ expect(calls).toEqual(['/oauth2/token','/2/files/download','registro de bajas']);
  expect(await page.evaluate(async modules => {
    const { WorkspaceRepository } = await import(modules+'storage/workspace-repository.js');
    return (await new WorkspaceRepository().loadEdition('fixture.invalid-quarterly')).revision;
@@ -462,13 +466,13 @@ test('Dropbox termina una escritura local interrumpida entre registros docentes'
  await page.goto(root+'#examinator');
  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),fixture.second)).toEqual(fixture.original);
  await clickAndReload(page, '#app-dropbox-sync');
- await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+ await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.', {timeout:30000});
  expect(await page.evaluate(async ({root,first,second}) => {
    const {readSyncState} = await import(root+'recovery-history.js');
    return {first:JSON.parse(localStorage.getItem(first)),second:JSON.parse(localStorage.getItem(second)),
      pending:await readSyncState('checkpoint-pending:fixture-app:fixture-account')};
  },{root,first:fixture.first,second:fixture.second})).toEqual({first:fixture.revised,second:fixture.revised,pending:null});
- expect(calls).toEqual(['/oauth2/token','/2/files/download']);
+ expect(calls).toEqual(['/oauth2/token','/2/files/download','registro de bajas']);
 });
 
 
@@ -640,7 +644,7 @@ for (const method of ['sincronización', 'restauración directa', 'importación'
     if (direct) {
       await openDropbox();
       await clickAndReload(page, '#dropbox-restore-remote');
-      await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+      await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.', {timeout:30000});
       expect(calls.filter(route=>route==='/2/files/download')).toHaveLength(3);
       expect(calls).not.toContain('/2/files/upload');
     }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { retainKnownAbsences, validCheckpointRows, mapInBatches, editorForComparison, fingerprintEditorParts, mergeEditorParts, isRecoverableSync, isRecoverablePreferenceCollection, mergeUsages, selectEditor, applyBankReviewDecision, unchangedCheckpoint, withWorkspaceLock } from '../app/dropbox-plan.js';
+import { retainKnownAbsences, validCheckpointRows, mapInBatches, editorForComparison, fingerprintEditorParts, mergeEditorParts, isRecoverableSync, isRecoverablePreferenceCollection, mergeUsages, selectEditor, applyBankReviewDecision, unchangedCheckpoint, withWorkspaceLock, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from '../app/dropbox-plan.js';
 
 test('Dropbox solo sustituye el espacio editorial si sigue la revisión conocida o está vacío', () => {
   assert.equal(selectEditor('a', 'a', null, false), 'same');
@@ -205,4 +205,22 @@ test('un punto de control perdido no acredita que un registro unilateral sea nue
   assert.equal(validCheckpointRows([['x','invalid']]),null);
   assert.equal(validCheckpointRows([['x',null],['x',null]]),null);
   assert.deepEqual(validCheckpointRows([['x',null],['y','a'.repeat(64)]]),[['x',null],['y','a'.repeat(64)]]);
+});
+
+test('dos revisiones del examen compiten aunque sus pasajes y su título coincidan', () => {
+  const snapshot = { texto:'Roma ardet.', atlArchiveId:'exam', atlArchiveRevision:'primera' };
+  const entry = revision => ({ id:'exam', title:'Examen', snapshot:{ ...snapshot, atlArchiveRevision:revision } });
+  const fingerprint = JSON.stringify;
+  const previous = new Map([['exam', fingerprint(entry('primera'))]]);
+  assert.throws(() => mergeUsages([['exam', entry('local')]], [['exam', entry('remota')]], previous, fingerprint), /cambió/);
+});
+
+test('la proyección de una copia antigua respeta las bajas con o sin colección docente', () => {
+  const protectedRows = unionWithdrawals({usages:['exam']}, {teacher:['teacher']}, {usages:['exam']});
+  assert.throws(() => validateWithdrawals({usages:['exam','exam']}), /identificadores/);
+  const old = {usages:[['exam', {}], ['active', {}]]};
+  assert.deepEqual(withoutWithdrawn(old, protectedRows, [['teacher',{}], ['new',{}]]), {
+    withdrawn: protectedRows, usages:[['active',{}]], teacher:[['new',{}]]
+  });
+  assert.equal(old.usages.length, 2);
 });

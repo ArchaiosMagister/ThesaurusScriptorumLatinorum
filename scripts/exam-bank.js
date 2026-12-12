@@ -75,10 +75,10 @@ function registerExam(direct = false) {
         passageState(current) !== version || !exam.atlRequireReviewed())
       throw Error('El documento cambió. Vuelve a abrir el registro académico.');
   };
-  const onSaved = () => {
+  const onSaved = async () => {
     current.atlArchiveId = documentId;
     notifyUsageChange();
-    const persisted = exam.persistNow();
+    const persisted = await exam.persistNow();
     exam.toast(persisted === false ? 'Uso registrado. No se pudo guardar el editor activo.' :
       review ? 'Uso en repaso registrado.' : 'Registro docente guardado.');
   };

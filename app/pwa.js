@@ -138,6 +138,23 @@ export function runningRevision(worker, limit = 3000) {
   });
 }
 
+export function supportsExclusiveActivation(worker, limit = 1500) {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const timeout = setTimeout(() => finish(false), limit);
+    function finish(supported) {
+      clearTimeout(timeout);
+      channel.port1.close();
+      channel.port2.close();
+      resolve(supported);
+    }
+    channel.port1.onmessage = ({ data }) => finish(data?.policy === 'exclusive-window-v1');
+    channel.port1.onmessageerror = () => finish(false);
+    try { worker.postMessage('activation-policy', [channel.port2]); }
+    catch { finish(false); }
+  });
+}
+
 function reloadUpdatedApplication() {
   try { sessionStorage.setItem('atl-v1:app-updated', '1'); } catch { /* Optional display state. */ }
   location.reload();
@@ -195,6 +212,8 @@ export async function updateApplication(prepareReload, report = () => {}) {
       });
     return confirmPublishedRevision();
   }
+  if (!await supportsExclusiveActivation(registration.waiting))
+    return 'Actualización pendiente. Cierra todas las ventanas de Scrinium y vuelve a abrir la aplicación.';
   if (!window.confirm('¿Aplicar la actualización y recargar la aplicación?')) return 'Actualización pendiente.';
   const activate = async () => {
     const roots = [document.body, ...Array.from(document.querySelectorAll('iframe'),
@@ -208,21 +227,28 @@ export async function updateApplication(prepareReload, report = () => {}) {
         reloadUpdatedApplication();
         return 'Recargando Scrinium…';
       }
+      if (!await supportsExclusiveActivation(waiting))
+        return 'Actualización pendiente. Cierra todas las ventanas de Scrinium y vuelve a abrir la aplicación.';
       const channel = new MessageChannel();
       // Keep the write lock until the controller changes or activation is refused.
       return await new Promise((resolve, reject) => {
+        let completed = false;
         const timeout = setTimeout(() => finish(new Error('No se pudo confirmar la actualización. Vuelve a intentarlo.')), 30000);
         const changed = () => {
+          if (completed || navigator.serviceWorker.controller !== waiting) return;
           finish(null, 'Aplicando actualización…');
           reloadUpdatedApplication();
         };
         function finish(error, message) {
+          if (completed) return;
+          completed = true;
           clearTimeout(timeout);
           channel.port1.close();
+          channel.port2.close();
           navigator.serviceWorker.removeEventListener('controllerchange', changed);
           if (error) reject(error); else resolve(message);
         }
-        navigator.serviceWorker.addEventListener('controllerchange', changed, { once: true });
+        navigator.serviceWorker.addEventListener('controllerchange', changed);
         channel.port1.onmessage = ({ data }) => {
           if (!data?.ok) finish(new Error(data?.message || 'No se pudo activar la actualización.'));
         };

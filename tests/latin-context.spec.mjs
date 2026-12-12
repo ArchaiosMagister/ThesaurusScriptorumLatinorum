@@ -160,8 +160,9 @@ test('Examinator opera sobre una aparición exacta y exporta Word y HTML de impr
   expect(exported.flags).toContainEqual(['[…]', false, false]);
   expect(exported.print).toBe('Afranius Petreiusque');
   expect(exported.menu).toBe(false);
-  await body.evaluate(() => window.M.persistNow());
+  expect(await body.evaluate(() => window.M.persistNow())).toBe(true);
   await page.reload();
+  await expect(frame.locator('html')).toHaveAttribute('data-atl-exam-ready', 'true', { timeout: 15000 });
   await expect(lit).toHaveValue('[Afranius Petreiusque] […] copias reduxerunt.');
   await expect(frame.locator('.litLatin u')).toHaveText('Afranius Petreiusque');
 });

@@ -49,6 +49,8 @@ export async function restoreNotebookVocabulary({placementId,entryId,getEdition,
   if (matches.length > 1) throw Error('Hay varias lecturas del lema. Elige la correcta antes de restablecer.');
   const candidate = matches[0];
   if (!candidate) throw Error('Collatinus no encuentra este lema.');
+  if (entry.collatinusLid === undefined && candidate.preferredLemmaUnique === false)
+    throw Error('El lema tiene homónimos. La entrada antigua se conserva hasta que se identifique su lectura.');
   // Collatinus can return empty strings; the edition schema requires null
   // for absent glosses and notes. Use the same normalisation as generation.
   const restored = {
@@ -71,7 +73,7 @@ export async function restoreNotebookVocabulary({placementId,entryId,getEdition,
   invalidate();
   if (await commit(next,edition) !== true)
     throw Error('No se pudo guardar el cuaderno. La corrección preferente se conserva.');
-  try { forget(); }
+  try { await forget(); }
   catch (error) { throw Error('Entrada restablecida en el cuaderno; la corrección preferente se conserva. ' + error.message); }
   return true;
 }
@@ -157,12 +159,12 @@ export async function restoreExamVocabulary({passage,item,belongs,analyze,captur
     eHead:false,eTrad:false,eNote:false};
   passage.vocabItems[index]=restored;
   try {
-    if(save()!==true)throw Error('No se pudo guardar el examen. La corrección preferente se conserva.');
+    if(await save()!==true)throw Error('No se pudo guardar el examen. La corrección preferente se conserva.');
   } catch(error) {
     if(passage.vocabItems[index]===restored)passage.vocabItems[index]=item;
     throw error;
   }
-  try {forget();}
+  try {await forget();}
   catch(error){throw Error('Entrada restablecida en el examen; la corrección preferente se conserva. '+error.message);}
   finally{changed(passage);}
   return true;
@@ -172,7 +174,7 @@ export function examCorrections(source){
   source=patch(source,'  const vocabularyRows = new WeakMap();',()=>restoreExamVocabulary.toString()+'\n  const vocabularyRows = new WeakMap();','Restablecimiento protegido de Examinator');
   source=patch(source,"preferred: !!e.preferred, glosasSeparadas: e.glosasSeparadas === true","preferred: !!e.preferred, atlAutomaticHead: e.atlAutomaticHead === true, glosasSeparadas: e.glosasSeparadas === true","Examinator: conservar origen del enunciado");
   source=patch(source,"v.preferred = !!e.preferred;","v.preferred = !!e.preferred;\n      if (!v.eHead) v.atlAutomaticHead = e.atlAutomaticHead === true;","Examinator: actualizar origen del enunciado");
-  source=patch(source,"M.Vocabulary.saveCorrection(v);","const automaticHead = globalThis.ScriniumVerbHeads.examAutomatic(v);\n        M.Vocabulary.saveCorrection({...v, atlAutomaticHead: automaticHead}, S.tokens);\n        v.atlAutomaticHead = automaticHead;","Examinator: guardar corrección sin inmovilizar formato");
+  source=patch(source,"M.Vocabulary.saveCorrection(v);","const automaticHead = globalThis.ScriniumVerbHeads.examAutomatic(v);\n        await M.Vocabulary.saveCorrection({...v, atlAutomaticHead: automaticHead}, S.tokens);\n        v.atlAutomaticHead = automaticHead;","Examinator: guardar corrección sin inmovilizar formato");
   source=patch(source,"if (e.target.classList.contains('vh')) { v.head = e.target.value; v.eHead = true; }","if (e.target.classList.contains('vh')) {\n        if (e.target.value === globalThis.ScriniumVerbHeads.examHead(S, v)) return;\n        v.head = e.target.value; v.eHead = true; v.atlAutomaticHead = false;\n      }","Examinator: detectar una modificación efectiva de enunciado");
   source=patch(source,"const [e2] = await M.vocabEntries({ lids: [v.lid], mode: S.qty });\n      if (e2) Object.assign(v, { head: e2.head, trad: e2.trad, note: e2.note, eHead: false, eTrad: false, eNote: false });\n      renderVocab(); changed();","try {\n        const restored=await restoreExamVocabulary({\n          passage:S,item:v,belongs:belongsToExam,\n          analyze:async(lid,qty,tokens)=>(await M.vocabEntries({lids:[lid],mode:qty},tokens,true))[0],\n          capturePreferences:M.Vocabulary.rows,\n          prepareForget:M.Vocabulary.prepareForgetCorrection,\n          save:()=>M.persistNow(),\n          changed:passage=>{if(M.editPassage()===passage)renderVocab(); changed();}\n        });\n        if(!restored&&belongsToExam(S))M.toast('La entrada ha cambiado. Vuelve a pulsar Restablecer.');\n      }catch(error){M.toast('No se pudo completar el restablecimiento: '+error.message,7000);}","Examinator: guardar antes de olvidar la corrección");
   source=patch(source,'title="Restablecer la entrada en este examen"','title="Restablecer Collatinus y olvidar la corrección guardada de este lema"',"Examinator: alcance del reinicio");

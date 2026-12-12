@@ -61,6 +61,42 @@ export function validCheckpointRows(rows) {
     new Set(rows.map(([id]) => id)).size === rows.length ? rows : null;
 }
 
+export const withdrawalCollections = ['teacher', 'usages'];
+
+export function validateWithdrawals(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).some(name => !withdrawalCollections.includes(name)))
+    throw Error('El registro de bajas de Dropbox no es válido.');
+  for (const ids of Object.values(value)) {
+    if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length)
+      throw Error('El registro de bajas de Dropbox contiene identificadores inválidos.');
+  }
+  return value;
+}
+
+export function unionWithdrawals(...sources) {
+  const result = {};
+  for (const name of withdrawalCollections) {
+    const ids = new Set();
+    for (const source of sources) for (const id of source?.[name] ?? []) ids.add(id);
+    if (ids.size) result[name] = [...ids].sort();
+  }
+  return result;
+}
+
+export function withoutWithdrawn(data, withdrawn, localTeacher) {
+  const result = { ...data };
+  if (Object.keys(withdrawn).length) result.withdrawn = withdrawn;
+  for (const name of withdrawalCollections) {
+    if (!withdrawn[name]?.length) continue;
+    const rows = data[name] ?? (name === 'teacher' ? localTeacher : undefined);
+    if (!rows) continue;
+    const ids = new Set(withdrawn[name]);
+    result[name] = rows.filter(([id]) => !ids.has(id));
+  }
+  return result;
+}
+
 function describeSyncRecord(record,id,newRecord) {
   if (!record) return 'Eliminado o ausente';
   if (typeof record.done === 'boolean') return record.done ? 'Hecho' : 'Pendiente';

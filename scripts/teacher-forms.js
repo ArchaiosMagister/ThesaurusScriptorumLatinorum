@@ -1,5 +1,5 @@
 import { academicYear, evaluations, examStatuses, examTypes, levels, notebookStatuses,
-  assertTeacherRecord, putTeacherRecord, readTeacherRecord, yearKey } from '../../teacher-records.js';
+  assertTeacherRecord, putTeacherRecord, readTeacherRecord, withdrawTeacherRecord, yearKey } from '../../teacher-records.js';
 
 export function choiceField(label, choices, current = '', empty = 'Sin especificar') {
   const select = document.createElement('select');
@@ -54,13 +54,12 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
   if (remove) actions.push({ label: 'Eliminar registro', onclick: () => {
     if (!window.confirm('¿Eliminar este registro del historial académico?')) return false;
     try {
-      assertTeacherRecord(key, original);
-      localStorage.removeItem(key);
+      withdrawTeacherRecord(key, original);
       onSaved?.();
       return true;
     } catch (issue) { error.textContent = issue.message; return false; }
   } });
-  actions.push({ label: 'Guardar registro', primary: true, onclick: () => {
+  actions.push({ label: 'Guardar registro', primary: true, onclick: async () => {
     const scope = { year: yearKey(year.input.value), level: level.input.value, evaluation: evaluation.input.value };
     try {
       canSave?.();
@@ -72,7 +71,7 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
         try { localStorage.setItem(lastExamKey, JSON.stringify({ ...scope, type: type.input.value })); }
         catch { /* The academic record has already been saved. */ }
       }
-      onSaved?.();
+      await onSaved?.();
       return true;
     } catch (issue) {
       error.textContent = issue.message;

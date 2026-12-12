@@ -1,5 +1,5 @@
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
-  teacherKey, validateTeacherRow, repairTeacherRecord } from './teacher-records.js';
+  teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
 import { historyRows, filterHistoryRows, historyRecord, historyDefaults, historyKinds, historyStates,
   statesForMode, historyKindLabel, labelOf, passageSignature } from './usage-history-model.js';
@@ -286,7 +286,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       if (key !== row.key) assertTeacherRecord(key, null);
       putTeacherRecord(key, record);
       if (row.key && key !== row.key) {
-        try { localStorage.removeItem(row.key); }
+        try { withdrawTeacherRecord(row.key, row.record); }
         catch (issue) { localStorage.removeItem(key); throw issue; }
       }
     });
@@ -326,8 +326,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     try {
       await withWorkspaceLock(async () => {
         if (row.key) {
-          assertTeacherRecord(row.key, row.record);
-          localStorage.removeItem(row.key);
+          withdrawTeacherRecord(row.key, row.record);
         } else {
           // A teacher record may have been added after this card was drawn.
           if (!historyRows(localTeacherRecords(), [row.archive]).some(item => !item.key && item.documentId === row.documentId))

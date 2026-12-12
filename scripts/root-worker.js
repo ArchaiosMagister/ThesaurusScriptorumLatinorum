@@ -121,23 +121,28 @@ self.addEventListener('message', event => {
     event.ports[0]?.postMessage({ revision });
     return;
   }
+  if (event.data === 'activation-policy') {
+    event.ports[0]?.postMessage({ policy: 'exclusive-window-v1' });
+    return;
+  }
   if (event.data === 'activate') {
     event.waitUntil((async () => {
-      // An explicit activation changes the controller of all clients. Do not
-      // switch another editing window to a new runtime behind its back.
+      // The requester has finished saving. Every other editing window,
+      // including a legacy shell that cannot coordinate, retains its version.
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const rootPaths = new Set([new URL('./', self.registration.scope).pathname,
-        new URL('./index.html', self.registration.scope).pathname]);
-      const otherWindow = windows.some(client => {
-        if (client.id === event.source?.id || !client.url.startsWith(self.registration.scope)) return false;
-        if (client.frameType === 'nested' || client.frameType === 'none') return false;
-        // Some WebKit versions do not expose frameType. Only the root shell
-        // represents a separate editing window in that case.
-        return client.frameType === 'top-level' || client.frameType === 'auxiliary' ||
-          rootPaths.has(new URL(client.url).pathname);
-      });
-      if (otherWindow) {
-        event.ports[0]?.postMessage({ ok: false, message: 'Cierra las otras ventanas de Scrinium antes de actualizar.' });
+      const requester = windows.find(client => client.id === event.source?.id);
+      const shellPaths = new Set(['./', './index.html', './recuperar.html']
+        .map(path => new URL(path, self.registration.scope).pathname));
+      const inScope = client => client.url.startsWith(self.registration.scope);
+      const topLevel = client => {
+        if (client.frameType === 'nested') return false;
+        if (client.frameType === 'top-level' || client.frameType === 'auxiliary') return true;
+        const path = new URL(client.url).pathname;
+        return shellPaths.has(path) || /\/modulos\/.*\.html$/u.test(path);
+      };
+      if (!requester || !inScope(requester) || !shellPaths.has(new URL(requester.url).pathname) ||
+          windows.some(client => client !== requester && inScope(client) && topLevel(client))) {
+        event.ports[0]?.postMessage({ ok: false, message: 'Actualización pendiente. Cierra las otras ventanas de Scrinium y vuelve a pulsar Actualizar.' });
         return;
       }
       await self.skipWaiting();

@@ -1,5 +1,5 @@
 import { academicYear, levels, putTeacherRecord, readTeacherRecord,
-  sameCohort, searchCriteria, searchFields, teacherKey, teacherRecordsOf } from '../../../teacher-records.js';
+  sameCohort, searchCriteria, searchFields, teacherKey, teacherRecordsOf, withdrawTeacherRecord } from '../../../teacher-records.js';
 import { choiceField, editUsage, inputField, lastExamOptions } from '../../shared/teacher-forms.js';
 import { findTextUses, indexTextUses, isNotebookUse, loadUsageIndex, usageList } from '../../shared/text-usage.js';
 
@@ -96,8 +96,10 @@ export function savedSearches({ section, state, load, report }) {
   const remove = button('Eliminar búsqueda', () => {
     const row = readTeacherRecord(select.value);
     if (row && window.confirm('¿Eliminar la búsqueda «' + row.title + '»?')) {
-      localStorage.removeItem(select.value);
-      refresh();
+      try {
+        withdrawTeacherRecord(select.value, row);
+        refresh();
+      } catch (error) { report(error.message); }
     }
   });
   function toggle() { use.disabled = remove.disabled = !select.value; }
@@ -237,7 +239,8 @@ export function showTeacherHistory({ text, matches, modal, open, updated, report
         putTeacherRecord(doc.key, { ...previous, endedAt: new Date().toISOString() });
       } else {
         if (!window.confirm('¿Eliminar esta reserva del historial?')) return;
-        localStorage.removeItem(doc.key);
+        try { withdrawTeacherRecord(doc.key, previous); }
+        catch (error) { report(error.message); return; }
       }
       reader.close();
       updated(true);

@@ -30,7 +30,8 @@ test('both pinned engines expose dictionary-wide uniqueness without changing the
   for(const path of ['../vendor/examinator/js/motor.js','../vendor/cuaderno/reference/examinator2/js/motor.js']){
     const source=await readFile(new URL(path,import.meta.url),'utf8');
     const integrated=identityMotor(source);
-    assert.match(integrated,/preferredLemmaUnique: atlUniquePreferredKeys\.has/);
+    assert.match(integrated,/preferredLemmaUnique: atlPreferredDictionary\.get/);
+    assert.match(integrated,/vocabularyIdentities\(\{lemmas\}\)/);
     assert.doesNotThrow(()=>new Function(integrated));
   }
 });

@@ -180,11 +180,26 @@ async function syncStateAccess(mode, work) {
 
 const legacyStateKey = name => 'atl-v1:dropbox:' + name;
 
-export async function readSyncState(name) {
+export function readLocalWithdrawalLedgers() {
+  const keys = IDBKeyRange.bound('withdrawn:', 'withdrawn;', false, true);
+  return syncStateAccess('readonly', store => store.getAll(keys));
+}
+
+export async function readSyncState(name, {ignoreInvalidLegacy = false} = {}) {
   const existing = await syncStateAccess('readonly', store => store.get(name));
   const legacy = localStorage.getItem(legacyStateKey(name));
   if (legacy === null) return existing ?? null;
-  const previous = JSON.parse(legacy);
+  let previous;
+  try { previous = JSON.parse(legacy); }
+  catch (error) {
+    if (!ignoreInvalidLegacy) throw error;
+    if (localStorage.getItem(legacyStateKey(name)) !== legacy) throw error;
+    const recoveryKey = legacyStateKey('damaged-' + name);
+    if (localStorage.getItem(recoveryKey) === null) localStorage.setItem(recoveryKey, legacy);
+    else if (localStorage.getItem(recoveryKey) !== legacy) throw error;
+    localStorage.removeItem(legacyStateKey(name));
+    return existing ?? null;
+  }
   if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(previous))
     throw Error('El estado de Dropbox cambió desde una versión anterior. Cierra las otras pestañas antes de continuar.');
   if (existing === undefined) await syncStateAccess('readwrite', store => store.put(previous, name));

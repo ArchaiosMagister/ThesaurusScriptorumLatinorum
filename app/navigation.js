@@ -178,7 +178,7 @@ function openSection(section) {
 
 async function flushEditor(runtime) {
   if (runtime?.atlNotebookFlush && !await runtime.atlNotebookFlush()) throw new Error('El cuaderno tiene cambios pendientes.');
-  if (runtime?.M?.S && !runtime.M.persistNow()) throw new Error('El examen tiene cambios pendientes.');
+  if (runtime?.M?.S && !await runtime.M.persistNow()) throw new Error('El examen tiene cambios pendientes.');
 }
 
 async function prepareReload() {

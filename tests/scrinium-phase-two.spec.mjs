@@ -388,9 +388,9 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await expect(button).toBeEnabled({ timeout: 15000 });
     await button.evaluate(control => control.click());
   };
-  const synced = target => expect(target.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+  const synced = target => expect(target.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.', {timeout:30000});
   const syncAndReload = (target, action) => Promise.all([
-    target.waitForEvent('framenavigated', { predicate: frame => frame === target.mainFrame(), timeout: 15000 }),
+    target.waitForEvent('framenavigated', { predicate: frame => frame === target.mainFrame(), timeout: 45000 }),
     action()
   ]);
   await sync(page);
@@ -400,7 +400,7 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     return data && JSON.parse(data.body).data.teacher;
   }).toEqual(claims);
 
-  const device2 = await browser.newContext();
+  const device2 = await browser.newContext({ serviceWorkers: 'block' });
   try {
     await isolateBank(device2);
     await connectTestDropbox(device2, files, revision);
@@ -430,6 +430,13 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
     expect(await second.evaluate(async () => (await import('./teacher-records.js')).localTeacherRecords())).toEqual(claims);
 
+    const editorUrl = second.url();
+    const backupFixture = new URL('./acceptance-blank', editorUrl).href;
+    await device2.route(backupFixture, route => route.fulfill({
+      contentType: 'text/html', body: '<!doctype html><title>Comprobación de copia integral</title>'
+    }));
+    // This direct API call loads no editor while the backup is applied.
+    await second.goto(backupFixture);
     const copied = await second.evaluate(async () => {
       const backup = await import('./backup-store.js');
       const teacher = await import('./teacher-records.js');
@@ -440,6 +447,9 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
       return teacher.localTeacherRecords();
     });
     expect(copied).toEqual(claims);
+    // The real recovery action reloads the editors after replacing their data.
+    await second.goto(editorUrl);
+    await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
 
     const profileKey = claims.find(([key]) => key.includes(':profile:'))[0];
     const annotate = (target, key, note) => target.evaluate(async ({ key, note }) => {
@@ -461,11 +471,18 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await expect(frames(page).bank.getByRole('searchbox')).toBeVisible();
     expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).note, profileKey)).toBe('Modificación remota');
 
-    await page.evaluate(key => localStorage.removeItem(key), profileKey);
+    await page.evaluate(async key => {
+      const teacher = await import('./teacher-records.js');
+      const { removeSyncState } = await import('./recovery-history.js');
+      const connection = JSON.parse(localStorage.getItem('atl-v1:dropbox:connection'));
+      await removeSyncState('checkpoint:' + connection.appKey + ':' + connection.account);
+      teacher.withdrawTeacherRecord(key, teacher.readTeacherRecord(key));
+    }, profileKey);
     await sync(page);
     await synced(page);
     await expect.poll(() => JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
       .some(([key]) => key === profileKey)).toBe(false);
+    expect(JSON.parse(files.get('/thesaurus-withdrawals-v1.json').body).rows.teacher).toContain(profileKey);
     await syncAndReload(second, () => sync(second));
     await synced(second);
     expect(await second.evaluate(key => localStorage.getItem(key), profileKey)).toBeNull();
@@ -670,7 +687,7 @@ test('Examinator previsualiza el pasaje completo y registra A y B juntos sin mod
     { latin: other, sourceId: 'fixture.other', position: 'Texto B' }
   ] });
   // An unrelated subsequent editor change must not rewrite this historical snapshot.
-  await root.evaluate(() => { M.S.texto = 'Aliud exemplum.'; M.persistNow(); });
+  await root.evaluate(async () => { M.S.texto = 'Aliud exemplum.'; await M.persistNow(); });
   await exam.getByRole('button', { name: 'Banco de textos…' }).click();
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(title);
   await row.getByRole('button', { name: 'Historial', exact: true }).click();

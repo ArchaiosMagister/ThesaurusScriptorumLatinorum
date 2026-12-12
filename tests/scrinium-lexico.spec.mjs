@@ -77,7 +77,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
     const parsed = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
     const html = new DOMParser().parseFromString(print, 'text/html');
     return [html.querySelector('.voc').textContent, parsed.documentElement.textContent,
-      html.querySelector('.scrinium-lexical-extension') === null, M.persistNow()];
+      html.querySelector('.scrinium-lexical-extension') === null, await M.persistNow()];
   });
   expect(exports[0]).toContain('"al día siguiente"');
   expect(exports[1]).toContain('"al día siguiente"');
@@ -142,7 +142,9 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
   await expect(card.locator('.scrinium-gaffiot-definition')).toHaveText(['suivant posterus Cic. 1', 'qui vient après']);
   const copy = await body.evaluate(async () => {
-    await M.atlRecordExam('lexical-browser-test', 'Examen léxico', M.S);
+    const id = 'lexical-browser-test';
+    const snapshot = { ...M.S, atlArchiveId: id, atlArchiveRevision: crypto.randomUUID() };
+    await M.atlRecordExam(id, 'Examen léxico', snapshot, null);
     const { captureBackup, readSyncData, validateSyncData } = await import('/ThesaurusScriptorumLatinorum/backup-store.js');
     const sync = validateSyncData((await readSyncData()).data);
     const backup = await captureBackup({ track: false });
@@ -209,4 +211,45 @@ test('Cuaderno conserva la expresión confirmada al recargar la vista del pasaje
   });
   expect(portable.print).toContain('"al día siguiente"');
   expect(portable.word).toBe(true);
+});
+
+test('las correcciones antiguas de homónimos esperan asignación docente y respetan una revisión concurrente', async ({ page }) => {
+  await page.goto(root + '#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const html = frame.locator('html');
+  await expect(html).toHaveAttribute('data-atl-exam-ready', 'true');
+  const readings = await html.evaluate(async () => {
+    const matches = new Map(await M.call('vocabularyIdentities', {lemmas:['liber']}));
+    const readings = matches.get('liber');
+    localStorage.setItem('atl-v1:examinator.vocabulario', JSON.stringify([
+      { lema:'liber', head:'liber', trad:'Corrección docente antigua', formas:[], note:'Nota conservada' }
+    ]));
+    M.openVocabulary();
+    return readings.map(row => row.lid);
+  });
+  expect(readings.length).toBeGreaterThan(1);
+  await frame.getByText('Revisar correcciones homónimas', {exact:true}).click();
+  const choice = frame.getByRole('combobox', {name:'liber · Corrección docente antigua · Nota conservada'});
+  const assign = frame.getByRole('button', {name:'Asignar lectura'});
+  await expect(choice).toHaveValue('');
+  await expect(assign).toBeDisabled();
+  await choice.selectOption(String(readings[0]));
+  await html.evaluate(() => {
+    const key = 'atl-v1:examinator.vocabulario';
+    const rows = JSON.parse(localStorage.getItem(key));
+    rows[0].trad = 'Corrección de otra ventana';
+    localStorage.setItem(key, JSON.stringify(rows));
+  });
+  await assign.click();
+  await expect(frame.getByRole('status').filter({hasText:'La corrección cambió en otra ventana'})).toBeVisible();
+  expect(await html.evaluate(() => M.Vocabulary.rows()[0].collatinusLid)).toBeUndefined();
+  await frame.getByRole('button', {name:'Cancelar', exact:true}).click();
+  await html.evaluate(() => M.openVocabulary());
+  await frame.getByText('Revisar correcciones homónimas', {exact:true}).click();
+  await frame.getByRole('combobox', {name:'liber · Corrección de otra ventana · Nota conservada'}).selectOption(String(readings[1]));
+  await assign.click();
+  await expect(frame.getByText('Lectura asignada.', {exact:true})).toBeVisible();
+  expect(await html.evaluate(() => M.Vocabulary.rows()[0])).toMatchObject({
+    collatinusLid: readings[1], trad:'Corrección de otra ventana', note:'Nota conservada'
+  });
 });

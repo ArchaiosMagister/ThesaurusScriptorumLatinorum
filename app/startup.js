@@ -10,6 +10,14 @@
   const sw = navigator.serviceWorker;
   const startupControls = [...document.querySelectorAll('[data-startup-control]')];
   let busy = false;
+  const bootController = sw?.controller;
+  sw?.addEventListener('controllerchange', () => {
+    const state = root.dataset.scriniumStartup;
+    if (bootController && bootController !== sw.controller && ['checking', 'loading'].includes(state)) {
+      root.dataset.scriniumStartup = 'recovering';
+      openApplication();
+    }
+  });
 
   let noticeTimer;
   function show(message, failed = false, pending = false) {
@@ -85,7 +93,27 @@
 
   // The worker refuses activation if a different editing window is open.
   // Never start the editor after an activation request of uncertain outcome.
-  function activate(item, worker) {
+  async function activate(item, worker) {
+    const compatible = await new Promise(resolve => {
+      const probe = new MessageChannel();
+      const timeout = setTimeout(() => finish(false), 1500);
+      function finish(result) {
+        clearTimeout(timeout);
+        probe.port1.close();
+        probe.port2.close();
+        resolve(result);
+      }
+      probe.port1.onmessage = ({ data }) => finish(data?.policy === 'exclusive-window-v1');
+      probe.port1.onmessageerror = () => finish(false);
+      try { worker.postMessage('activation-policy', [probe.port2]); }
+      catch { finish(false); }
+    });
+    if (!compatible) return { ok:false, message:'Actualización pendiente. Cierra todas las ventanas de Scrinium y vuelve a abrir la aplicación.' };
+    const activateExclusively = () => requestActivation(item, worker);
+    return navigator.locks?.request('atl-v1:dropbox', activateExclusively) ?? activateExclusively();
+  }
+
+  function requestActivation(item, worker) {
     return new Promise((resolve, reject) => {
       const channel = new MessageChannel();
       let done = false;
@@ -192,6 +220,7 @@
         }
       }
     }
+    if (root.dataset.scriniumStartup === 'recovering') return;
     busy = false;
     root.dataset.scriniumStartup = 'loading';
     show('Abriendo Scrinium…', false, true);

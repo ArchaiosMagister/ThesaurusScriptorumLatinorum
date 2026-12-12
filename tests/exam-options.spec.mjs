@@ -157,7 +157,7 @@ test('Examinator conserva las opciones y exporta el vocabulario en dos columnas'
       syntax: [...doc.getElementsByTagName('w:p')].map(p => p.textContent).filter(text => /^[AB]\. /.test(text)),
       spacing: [...doc.getElementsByTagName('w:spacing')].filter(s => s.getAttribute('w:line') === '630').length,
       print: [...print.querySelectorAll('.vocOptions > div')].map(column => column.textContent),
-      saved: M.persistNow()
+      saved: await M.persistNow()
     };
   });
   expect(exported.word).toEqual(['Vocabulario Apons: ‘puente’', 'Vocabulario Burbs: ‘ciudad’']);
@@ -481,15 +481,15 @@ test('Examinator no sobrescribe el guardado de otra ventana al ocultarse ni al e
   const frame = page.frameLocator('#panel-examinator iframe');
   const root = frame.locator('html');
   await expect(root).toHaveAttribute('data-atl-exam-ready','true');
-  const result = await root.evaluate(() => {
+  const result = await root.evaluate(async () => {
     M.S.titulo='Original';
-    const initial=M.persistNow();
+    const initial=await M.persistNow();
     const newer={...M.S,titulo:'Guardado externo'};
     localStorage.setItem('atl-v1:examinator.current',JSON.stringify(newer));
-    const clean=M.persistNow();
+    const clean=await M.persistNow();
     const afterClean=JSON.parse(localStorage.getItem('atl-v1:examinator.current')).titulo;
     M.S.titulo='Edición obsoleta';
-    const dirty=M.persistNow();
+    const dirty=await M.persistNow();
     const afterDirty=JSON.parse(localStorage.getItem('atl-v1:examinator.current')).titulo;
     return {initial,clean,afterClean,dirty,afterDirty,local:M.S.titulo};
   });
@@ -497,13 +497,36 @@ test('Examinator no sobrescribe el guardado de otra ventana al ocultarse ni al e
 });
 
 
+test('dos ventanas que parten del mismo borrador tienen un único guardado ganador', async ({page, context}) => {
+  const url = '/ThesaurusScriptorumLatinorum/#examinator';
+  await page.goto(url);
+  const a = page.frameLocator('#panel-examinator iframe').locator('html');
+  await expect(a).toHaveAttribute('data-atl-exam-ready', 'true');
+  await a.evaluate(async () => { M.S.titulo = 'Borrador común'; await M.persistNow(); });
+  const second = await context.newPage();
+  try {
+    await second.goto(url);
+    const b = second.frameLocator('#panel-examinator iframe').locator('html');
+    await expect(b).toHaveAttribute('data-atl-exam-ready', 'true');
+    const attempts = [[a, 'Ventana A'], [b, 'Ventana B']];
+    const results = await Promise.all(attempts.map(([frame, title]) => frame.evaluate(async (_, title) => {
+      M.S.titulo = title;
+      return { title, saved: await M.persistNow(), displayed: M.S.titulo };
+    }, title)));
+    expect(results.filter(result => result.saved)).toHaveLength(1);
+    expect(results.map(result => result.displayed)).toEqual(['Ventana A', 'Ventana B']);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('atl-v1:examinator.current')).titulo);
+    expect(stored).toBe(results.find(result => result.saved).title);
+  } finally { await second.close(); }
+});
+
 test('una importación con candidatos morfológicos dañados conserva el examen abierto', async ({page})=>{
   await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
   const frame=page.frameLocator('#panel-examinator iframe'), root=frame.locator('html');
   await expect(root).toHaveAttribute('data-atl-exam-ready','true');
-  await root.evaluate(()=>{
+  await root.evaluate(async ()=>{
     M.S.titulo='Documento intacto';
-    M.persistNow();
+    await M.persistNow();
     const broken={...M.newExam(),examinator:1,titulo:'No debe abrirse',texto:'Roma',textAnalyzed:'Roma',
       tokens:[{i:0,s:0,e:4,w:'Roma',cands:[null],sel:null}]};
     window.api.openFile=async()=>({text:JSON.stringify(broken)});

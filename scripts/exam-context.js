@@ -268,7 +268,7 @@ export function addExamLexicalControls(card, hit, exam, section, analysis, curre
   const sectionName = hit.literature ? 'literatura' : section === exam.textoB ? 'textoB' : null;
   const activeTokens = section.tokens;
   const valid = () => current() && section.tokens === activeTokens;
-  function save(snapshot, previous) {
+  async function save(snapshot, previous) {
     if (!valid()) throw new Error('El texto o el análisis del examen ha cambiado.');
     const stored = window.M.store.get('current', null);
     const persistedSection = sectionName ? stored?.[sectionName] : stored;
@@ -277,10 +277,13 @@ export function addExamLexicalControls(card, hit, exam, section, analysis, curre
         JSON.stringify(readLexicalRevision(persistedSection, latin)) !== JSON.stringify(previous))
       throw new Error('Las decisiones del examen han cambiado en otra pestaña. Abre de nuevo el examen.');
     const before = section.scriniumLexical;
-    section.scriniumLexical = updateLexicalRevisions(section, snapshot, previous);
-    if (!window.M.persistNow()) {
-      if (before === undefined) delete section.scriniumLexical;
-      else section.scriniumLexical = before;
+    const updated = updateLexicalRevisions(section, snapshot, previous);
+    section.scriniumLexical = updated;
+    if (!await window.M.persistNow()) {
+      if (section.scriniumLexical === updated) {
+        if (before === undefined) delete section.scriniumLexical;
+        else section.scriniumLexical = before;
+      }
       throw new Error('No se pudo guardar la decisión léxica.');
     }
     window.M.preview();

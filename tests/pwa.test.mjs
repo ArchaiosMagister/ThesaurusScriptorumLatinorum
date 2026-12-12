@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { buildRootWorker } from '../scripts/root-pwa.mjs';
 
 const shell = ['index.html', 'manifest.webmanifest', 'navigation.js', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
-  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'exam-file-validation.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
+  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
 
 function memoryCaches(network) {
   const databases = new Map();
@@ -147,10 +147,14 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     const newCache = await caches.open(names[1]);
     assert.equal(await (await newCache.match(new URL(unchanged, scope).href)).text(),
       'contenido de ' + unchanged);
-    const otherWindows = [{ id: 'other', url: scope, frameType: 'top-level' }];
+    const otherWindows = [{ id: 'other', url: scope, frameType: 'top-level' },
+      { id: 'current', url: scope, frameType: 'top-level' }];
     const guarded = simulatedWorker(newSource, caches, scope, network, otherWindows);
     const blocked = await guarded('message', 'activate');
     assert.equal(blocked.ok, false);
+    otherWindows[0] = { id: 'legacy', url: new URL('modulos/examinator/index.html', scope).href };
+    assert.equal((await guarded('message', 'activate')).ok, false);
+    assert.equal((await guarded('message', 'activation-policy')).policy, 'exclusive-window-v1');
     otherWindows[0].frameType = 'nested';
     assert.equal((await guarded('message', 'activate')).ok, true);
     const foreignName = 'atl-app:https://example.test/ScholaClassica/:otra-revision';

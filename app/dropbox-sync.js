@@ -1,14 +1,18 @@
+import { clearTeacherWithdrawals } from './teacher-records.js';
 import { findBlockingEditorDialog } from './shell-ui.js';
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
 import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
-import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock } from './dropbox-plan.js';
+import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock, withdrawalCollections, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from './dropbox-plan.js';
 
 const key = 'atl-v1:dropbox';
 const file = '/thesaurus-sync-v1.json';
+const withdrawalFile = '/thesaurus-withdrawals-v1.json';
+const withdrawalFormat = 'thesaurus-withdrawals-v1';
 const redirect = new URL('./', location.href).href;
 const format = 'thesaurus-dropbox-v1';
 const preferenceCollections = ['bankReviews', 'templates', 'teacher'];
 class RevisionConflict extends Error {}
+class LocalSyncChanged extends Error {}
 const tokenEndpoint = 'https://api.dropboxapi.com/oauth2/token';
 
 function randomCode() {
@@ -192,6 +196,38 @@ async function publish(session, data, revision, hash) {
   }, body);
 }
 
+async function readWithdrawalLedger(session) {
+  const response = await content(session, 'download', { path: withdrawalFile });
+  if (!response) return { rows: {}, revision: null };
+  const revision = JSON.parse(response.headers.get('Dropbox-API-Result'))?.rev;
+  const blob = await response.blob();
+  if (!revision || blob.size > maxBackupSize) throw Error('El registro de bajas de Dropbox no se puede leer.');
+  const envelope = JSON.parse(await blob.text());
+  if (envelope?.format !== withdrawalFormat || envelope.hash !== await syncFingerprint(envelope.rows))
+    throw Error('La huella del registro de bajas de Dropbox es incorrecta.');
+  return { rows: validateWithdrawals(envelope.rows), revision };
+}
+
+async function persistWithdrawalLedger(session, known, ledger) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rows = unionWithdrawals(ledger.rows, known);
+    const hash = await syncFingerprint(rows);
+    if (hash === await syncFingerprint(ledger.rows)) return rows;
+    const body = new Blob([JSON.stringify({ format: withdrawalFormat, rows, hash })]);
+    if (body.size > maxBackupSize) throw Error('El registro de bajas de Dropbox supera el límite de tamaño.');
+    try {
+      await content(session, 'upload', {
+        path: withdrawalFile, autorename: false, strict_conflict: true, mute: true,
+        mode: ledger.revision ? { '.tag': 'update', update: ledger.revision } : 'add'
+      }, body);
+    } catch (error) {
+      if (!(error instanceof RevisionConflict)) throw error;
+    }
+    ledger = await readWithdrawalLedger(session);
+  }
+  throw Error('El registro de bajas cambió en Dropbox. Vuelve a sincronizar.');
+}
+
 async function archiveRemote(session, remote) {
   // Deduplicación por contenido: dos dispositivos o un reintento no generan
   // varias copias de la misma versión. Nunca se sobrescribe una recuperación.
@@ -219,14 +255,18 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   const scope = session.appKey + ':' + session.account;
   const checkpointKey = 'checkpoint:' + scope;
   const pendingKey = 'checkpoint-pending:' + scope;
-  const checkpoint = await readSyncState(checkpointKey);
+  const checkpoint = await readSyncState(checkpointKey, { ignoreInvalidLegacy: true });
   let pending = await readSyncState(pendingKey);
   await prepareReload();
   const local = await readSyncData();
   const localHash = await syncFingerprint(local.data);
   const localComparison = await syncComparisonFingerprint(local.data);
   const checkpointCandidate = checkpoint?.comparisonHash === undefined ? localHash : localComparison;
-  if (automatic && checkpoint?.revision && (checkpoint.comparisonHash ?? checkpoint.hash) === checkpointCandidate &&
+  const unsyncedWithdrawals = withdrawalCollections.some(name => {
+    const hashes = new Map(validCheckpointRows(checkpoint?.[name]) ?? []);
+    return local.withdrawals[name].some(([id]) => hashes.get(id) !== null);
+  });
+  if (automatic && !unsyncedWithdrawals && checkpoint?.revision && (checkpoint.comparisonHash ?? checkpoint.hash) === checkpointCandidate &&
       !pending && !restoreFromCloud && !resolution) {
     const revision = await remoteRevision(session);
     if (unchangedCheckpoint(checkpoint, checkpointCandidate, revision, pending)) {
@@ -252,6 +292,20 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   }
   if (!remote && checkpoint) throw new Error('El archivo de sincronización ya no está en Dropbox. Recupéralo desde Dropbox antes de continuar.');
   if (remote) assertSyncJournalCompatible(remote.data, local.rows);
+  const localLedgerKey = 'withdrawn:' + scope;
+  const [ledger, storedWithdrawals] = await Promise.all([
+    readWithdrawalLedger(session), readSyncState(localLedgerKey)
+  ]);
+  const checkpointWithdrawals = Object.fromEntries(withdrawalCollections.map(name => [
+    name, (validCheckpointRows(checkpoint?.[name]) ?? []).filter(([, hash]) => hash === null).map(([id]) => id)
+  ]));
+  const known = unionWithdrawals(ledger.rows, storedWithdrawals && validateWithdrawals(storedWithdrawals),
+    remote?.data.withdrawn, checkpointWithdrawals);
+  if (Object.keys(known).length) await saveSyncState(localLedgerKey, known);
+  const projectedRemote = remote && withoutWithdrawn(remote.data, known, local.rows.teacher);
+  const localDeletions = Object.fromEntries(withdrawalCollections.map(name =>
+    [name, local.withdrawals[name].map(([id]) => id)]));
+  const restoreData = remote && withoutWithdrawn(remote.data, unionWithdrawals(known, localDeletions), local.rows.teacher);
   const names = Object.keys(local.rows);
   const fingerprints = async rows => Object.fromEntries(await Promise.all(
     names.map(async name => [name, await syncFingerprint(rows[name])])));
@@ -281,7 +335,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   if (restoreFromCloud) {
     if (!remote) throw new Error('No existe una copia de Scrinium en Dropbox. No se han modificado los datos locales.');
     const before = await fingerprints(local.rows);
-    const after = syncTargetRows(remote.data, local.rows);
+    const after = syncTargetRows(restoreData, local.rows);
     await lockLocal();
     await protectLocal('Antes de sustituir este dispositivo por la copia de Dropbox');
     const current = await readSyncData();
@@ -293,11 +347,11 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     const target = await fingerprints(after);
     // Conserva el diario hasta verificar la aplicación y actualizar el punto de control.
     await saveSyncState(pendingKey, {
-      hash: remote.hash, applyLocal: true, revision: remote.revision, previousHash: remote.hash,
+      hash: remote.hash, applyLocal: true, restore: true, revision: remote.revision, previousHash: remote.hash,
       before, after: target, preferences: await preferenceFingerprints(local.rows, after)
     });
-    await applySyncData(remote.data, current.rows);
-    await saveCheckpoint(remote.data, remote.revision);
+    await applySyncData(restoreData, current.rows);
+    await saveCheckpoint(projectedRemote, remote.revision);
     await removeSyncState(pendingKey);
     report('Sincronización con Dropbox completada.');
     reloadAfterSync('completed');
@@ -330,24 +384,32 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
           history && isRecoverablePreferenceCollection(await fingerprintRows(current[name]), history.before, history.after))
         observed[name] = pending.before[name];
     }
-    const target = pending.applyLocal === false ? current : syncTargetRows(remote.data, current);
+    const recovered = pending.restore === true ? restoreData : projectedRemote;
+    const target = pending.applyLocal === false ? current : syncTargetRows(recovered, current);
     if (!isRecoverableSync(observed, pending.before ?? {}, pending.after ?? {}) ||
         !isRecoverableSync(await fingerprints(target), pending.after ?? {}, pending.after ?? {}))
       throw new Error('Se detectaron cambios durante una sincronización interrumpida. Conserva los datos locales y revisa ambas copias.');
-    if (pending.applyLocal !== false) await applySyncData(remote.data, current);
-    await saveCheckpoint(remote.data, remote.revision);
+    if (pending.restore !== true) await persistWithdrawalLedger(session, known, ledger);
+    if (pending.applyLocal !== false) await applySyncData(recovered, current);
+    await saveCheckpoint(projectedRemote, remote.revision);
+    if (pending.restore !== true) clearTeacherWithdrawals(known.teacher ?? []);
     await removeSyncState(pendingKey);
     report('Sincronización con Dropbox completada.');
     if (pending.applyLocal !== false) reloadAfterSync('completed');
     return;
   }
   const remoteComparison = remote ? await syncComparisonFingerprint(remote.data) : null;
-  if (!resolution && remoteComparison === localComparison) {
+  const withdrawalHash = await syncFingerprint([known, local.withdrawals]);
+  const embeddedLedgerMatches = remote && await syncFingerprint(remote.data.withdrawn ?? {}) === await syncFingerprint(known);
+  const retiredRemoteRows = remote && withdrawalCollections.some(name =>
+    (projectedRemote[name]?.length ?? 0) < (remote.data[name]?.length ?? 0));
+  if (!resolution && !unsyncedWithdrawals && remoteComparison === localComparison && embeddedLedgerMatches && !retiredRemoteRows) {
+    await persistWithdrawalLedger(session, known, ledger);
     if (!unchangedCheckpoint(checkpoint, localComparison, remote.revision, pending)) await saveCheckpoint(remote.data, remote.revision);
     report('Sincronización con Dropbox completada.', false);
     return;
   }
-  const comparison = { connection: session.id, localHash, revision: remote?.revision, remoteHash: remote?.hash };
+  const comparison = { connection: session.id, localHash, withdrawalHash, revision: remote?.revision, remoteHash: remote?.hash };
   const sameComparison = resolution && Object.keys(comparison).every(name => comparison[name] === resolution[name]);
   const choices = sameComparison ? resolution.choices : {};
   const preference = choices.editor;
@@ -386,12 +448,17 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
           hashes.set(row, await syncFingerprint(row));
         });
       }
+      const deletionBases = Object.fromEntries(await Promise.all(withdrawalCollections.map(async name =>
+        [name, await fingerprintRows(local.withdrawals[name])])));
       const merge = (name, conflict) => {
         try {
           const previous = baseline(name);
           const base = new Map(previous ?? []);
-          const protectAbsences = name === 'teacher' || name === 'usages';
-          return mergeUsages(local.data[name] ?? [], remote.data[name] ?? [], base,
+          for (const [id, hash] of deletionBases[name] ?? []) base.set(id, hash);
+          const protectAbsences = withdrawalCollections.includes(name);
+          const ids = new Set(known[name] ?? []);
+          const active = rows => (rows ?? []).filter(([id]) => !ids.has(id));
+          return mergeUsages(active(local.data[name]), active(remote.data[name]), base,
             row => hashes.get(row), conflict, id => choices[JSON.stringify([name, id])],
             { requireKnownBase: protectAbsences && previous === null });
         } catch (error) {
@@ -429,9 +496,18 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   if (resolution && !sameComparison) {
     throw new Error('Una copia cambió desde la comparación. Pulsa «Sincronizar ahora» para volver a comparar.');
   }
+  const newWithdrawals = Object.fromEntries(withdrawalCollections.map(name => {
+    const liveIds = new Set((data[name] ?? []).map(([id]) => id));
+    const previousIds = [...(baseline(name) ?? []).map(([id]) => id),
+      ...(local.data[name] ?? []).map(([id]) => id), ...(remote?.data[name] ?? []).map(([id]) => id),
+      ...local.withdrawals[name].map(([id]) => id)];
+    return [name, previousIds.filter(id => !liveIds.has(id))];
+  }));
+  const withdrawn = unionWithdrawals(known, newWithdrawals);
+  data = withoutWithdrawn(data, withdrawn, local.rows.teacher);
   const comparisonHash = await syncComparisonFingerprint(data);
   const localChanges = comparisonHash !== localComparison;
-  const remoteChanges = comparisonHash !== remoteComparison;
+  const remoteChanges = comparisonHash !== remoteComparison || !embeddedLedgerMatches;
   let verifiedRevision = remote?.revision;
   if (localChanges || remoteChanges) {
     await verifySyncData(data);
@@ -445,7 +521,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     const current = await readSyncData();
     const before = await fingerprints(local.rows);
     if (!isRecoverableSync(await fingerprints(current.rows), before, before))
-      throw Error('Los datos locales cambiaron durante la preparación. Vuelve a sincronizar.');
+      throw new LocalSyncChanged('Los datos locales cambiaron durante la preparación. Vuelve a sincronizar.');
     await saveSyncState(pendingKey, {
       hash, applyLocal: localChanges, revision: remote?.revision ?? null, previousHash: remote?.hash ?? null,
       before, after: await fingerprints(after),
@@ -466,9 +542,16 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
       throw Error('Dropbox cambió antes de verificar la sincronización. Se ha conservado la copia local.');
     }
     verifiedRevision = saved.revision;
+    const committedWithdrawals = await persistWithdrawalLedger(session, withdrawn, ledger);
+    if (Object.keys(committedWithdrawals).length) await saveSyncState(localLedgerKey, committedWithdrawals);
+    // If another device added withdrawals after the comparison, recompute
+    // locally from the committed remote snapshot on the next attempt.
+    if (await syncFingerprint(committedWithdrawals) !== await syncFingerprint(withdrawn))
+      throw Error('Otro dispositivo retiró registros durante la sincronización. Vuelve a comparar las copias.');
     if (localChanges) await applySyncData(data, local.rows);
   }
   await saveCheckpoint(data, verifiedRevision);
+  clearTeacherWithdrawals(withdrawn.teacher ?? []);
   await removeSyncState(pendingKey);
   report('Sincronización con Dropbox completada.', localChanges || remoteChanges);
   if (localChanges) reloadAfterSync('completed');
@@ -711,7 +794,16 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
         prepareReload: prepare, lockLocal: () => lockForApply(automatic),
         report: notify, resolution, restoreFromCloud, automatic
       });
-      await withWorkspaceLock(work);
+      await withWorkspaceLock(async () => {
+        try { await work(); }
+        catch (error) {
+          // A delayed local write can race with the first snapshot. Start
+          // from a fresh comparison only before committing the sync journal.
+          if (!(error instanceof LocalSyncChanged) || resolution || restoreFromCloud) throw error;
+          releaseLocal?.();
+          await work();
+        }
+      });
     }, automatic).finally(() => { if (!automatic) scheduleAuto(autoInterval); });
   }
   syncButton.addEventListener('click', () => syncNow());

@@ -126,6 +126,34 @@ export function assertTeacherRecord(key, expected) {
   if (JSON.stringify(readTeacherRecord(key)) !== JSON.stringify(expected))
     throw Error('El registro cambió en otra pestaña. Vuelve a abrirlo antes de guardar.');
 }
+const withdrawalPrefix = 'atl-v1:docente-retirado:';
+
+export function withdrawTeacherRecord(key, expected, storage = localStorage) {
+  const marker = withdrawalPrefix + key;
+  if (!isTeacherKey(key) || !expected) throw Error('No se puede identificar el registro que se quiere retirar.');
+  const raw = storage.getItem(key);
+  if (!raw || JSON.stringify(validateTeacherRow(key, JSON.parse(raw))) !== JSON.stringify(expected))
+    throw Error('El registro cambió en otra ventana. Vuelve a abrir el historial.');
+  storage.setItem(marker, raw);
+  if (storage.getItem(key) !== raw) {
+    if (storage.getItem(marker) === raw) storage.removeItem(marker);
+    throw Error('El registro cambió en otra ventana. Vuelve a abrir el historial.');
+  }
+  storage.removeItem(key);
+}
+
+export function pendingTeacherWithdrawals(storage = localStorage) {
+  return Object.keys(storage).filter(key => key.startsWith(withdrawalPrefix)).flatMap(marker => {
+    const key = marker.slice(withdrawalPrefix.length);
+    const raw = storage.getItem(marker);
+    return raw !== null && storage.getItem(key) === null ? [[key, validateTeacherRow(key, JSON.parse(raw))]] : [];
+  });
+}
+
+export function clearTeacherWithdrawals(published, storage = localStorage) {
+  for (const id of published) storage.removeItem(withdrawalPrefix + id);
+}
+
 export function putTeacherRecord(key, row) {
   const value = JSON.stringify(validateTeacherRow(key, row));
   try { localStorage.setItem(key, value); }
