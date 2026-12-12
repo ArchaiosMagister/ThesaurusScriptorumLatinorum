@@ -244,3 +244,74 @@ test('un análisis retrasado no repinta el texto activo ni aplica decisiones de 
   await expect.poll(async () => (await readStored(frame)).placements.map(p => p.text.latin))
     .toEqual(['Interim ' + first, latest]);
 });
+
+test('Cuadernos mantiene estable el guardado y accesibles los controles de organización y portada', async ({ page }) => {
+  test.setTimeout(120000);
+  const frame = await setup(page);
+  await page.setViewportSize({ width: 320, height: 760 });
+  const header = frame.locator('header.atl-notebook-header');
+  await expect(header).toBeVisible();
+  const status = header.locator('.cuaderno-header-save-state');
+  await expect(status).toBeVisible();
+  const widths = await status.evaluate(node => {
+    const previous = node.textContent, previousState = node.getAttribute('data-state');
+    try {
+      return [['pending','Pendiente'], ['saving','Guardando…'], ['saved','Guardado'], ['error','Error']].map(([state,label]) => {
+        node.dataset.state = state;
+        node.textContent = label;
+        return node.getBoundingClientRect().width;
+      });
+    } finally {
+      node.textContent = previous;
+      if (previousState === null) node.removeAttribute('data-state');
+      else node.setAttribute('data-state', previousState);
+    }
+  });
+  expect(Math.min(...widths)).toBeGreaterThan(0);
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+  const bounds = await header.evaluate(root => {
+    const box = root.getBoundingClientRect();
+    return [...root.querySelectorAll('#btnOpen,#btnNew,#btnSave,#btnSettings,.atl-notebook-add > summary,.cuaderno-header-exports > summary')].map(control => {
+      const r = control.getBoundingClientRect();
+      return { label: control.textContent, fits: r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1 };
+    });
+  });
+  expect(bounds).toHaveLength(6);
+  for (const control of bounds) expect(control.fits, control.label).toBe(true);
+  await frame.getByRole('button', { name: 'Organizar cuaderno', exact: true }).click();
+  const organizer = frame.locator('.atl-organize-main');
+  await expect(organizer).toBeVisible();
+  const rows = await organizer.locator('.atl-organize-row').evaluateAll(rows => rows.map(row => {
+    const box = row.getBoundingClientRect(), touch = matchMedia('(any-pointer: coarse)').matches;
+    return [...row.querySelectorAll('button,select')].map(control => {
+      const r = control.getBoundingClientRect();
+      return { label: control.textContent, fits: r.left >= box.left - 1 && r.right <= box.right + 1,
+        touchSize: !touch || r.height >= 43 };
+    });
+  }).flat());
+  expect(rows.length).toBeGreaterThan(0);
+  for (const control of rows) {
+    expect(control.fits, control.label).toBe(true);
+    expect(control.touchSize, control.label).toBe(true);
+  }
+  const format = frame.locator('.atl-organize-format');
+  await format.locator(':scope > summary').click();
+  const cover = format.locator('.edition-cover-editor');
+  await expect(cover).toBeVisible();
+  if (await cover.getAttribute('open') === null) await cover.locator(':scope > summary').click();
+  const gallery = cover.locator('.edition-cover-options');
+  await expect(gallery).toBeVisible();
+  const photos = await gallery.evaluate(root => {
+    const touch = matchMedia('(any-pointer: coarse)').matches;
+    return [...root.querySelectorAll('.edition-cover-choice')].map(card => {
+      const box = card.getBoundingClientRect(), control = card.querySelector('button'), r = control.getBoundingClientRect();
+      return { label: control.textContent, fits: r.left >= box.left - 1 && r.right <= box.right + 1,
+        touchSize: !touch || r.height >= 43 };
+    });
+  });
+  expect(photos).toHaveLength(3);
+  for (const photo of photos) {
+    expect(photo.fits, photo.label).toBe(true);
+    expect(photo.touchSize, photo.label).toBe(true);
+  }
+});

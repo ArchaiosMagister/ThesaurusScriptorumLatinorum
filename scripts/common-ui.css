@@ -299,3 +299,10 @@
     #lib :is(.llist,.rtext) { overflow: visible; max-height: none; }
   }
 }
+
+/* Tanda 4: legible secondary screen text, without changing printed colours. */
+@media screen {
+  :root:not([data-theme="dark"]):not([data-theme="oled"]):not([data-cuaderno-theme="dark"]):not([data-cuaderno-theme="oled"]) {
+    --ink-3: #5f6668;
+  }
+}

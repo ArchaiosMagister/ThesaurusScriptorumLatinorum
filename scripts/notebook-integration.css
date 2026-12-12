@@ -2467,3 +2467,70 @@
   #lib :is(.lcat,.lread) { display: block; overflow: visible; }
   #lib :is(.llist,.rtext) { overflow: visible; max-height: none; }
 }
+
+/* Tanda 4: organisation, cover and preview controls, never the printed sheet. */
+@media screen {
+  #editor .atl-organize-main,
+  #editor .atl-organize-section-body,
+  #editor .edition-cover-editor { min-width: 0; }
+  #editor .atl-organize-list > .atl-organize-row { align-items: start; }
+  #editor .atl-organize-info > :is(button,span) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  #editor .atl-organize-controls { flex: 0 1 auto; min-width: 0; max-width: 100%; align-self: center; }
+  #editor .atl-organize-order { flex-wrap: nowrap; min-width: 0; max-width: 100%; }
+  #editor .atl-organize-position { min-width: 0; max-width: 100%; font-variant-numeric: tabular-nums; }
+  #editor .atl-organize-controls button { white-space: normal; overflow-wrap: anywhere; }
+  #editor .atl-organize-section > summary,
+  #editor .edition-cover-editor > summary { min-width: 0; display: flex; align-items: center; padding-block: .4rem; overflow-wrap: anywhere; cursor: pointer; }
+  #editor .atl-organize-section > summary::before,
+  #editor .edition-cover-editor > summary::before { content: '\25b8'; margin-inline-end: .45rem; flex: none; }
+  #editor .atl-organize-section[open] > summary::before,
+  #editor .edition-cover-editor[open] > summary::before { content: '\25be'; }
+  #editor .atl-organize-section > summary::-webkit-details-marker,
+  #editor .edition-cover-editor > summary::-webkit-details-marker { display: none; }
+  #editor .edition-format-group-fields :is(.edition-field,.field-control),
+  #editor .edition-cover-editor :is(.edition-field,.field-control) { min-width: 0; max-width: 100%; }
+  #editor .edition-format-group-fields .edition-field-label,
+  #editor .edition-cover-editor .edition-field-label { overflow-wrap: anywhere; }
+  #editor .edition-format-group-fields input[type="number"] { font-variant-numeric: tabular-nums; text-align: end; }
+  #editor .edition-cover-options { grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
+  #editor .edition-cover-choice { grid-template-rows: auto minmax(2.75rem,auto) auto; align-items: stretch; }
+  #editor .edition-cover-choice .btn { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  #editor .edition-cover-editor input[type="file"] { width: 100%; }
+  #editor .edition-preview .edition-preview-bar > :is(button,label,div) { min-width: 0; max-width: 100%; }
+  #editor .edition-preview-bar .edition-preview-mode { white-space: normal; overflow-wrap: anywhere; }
+  #editor .edition-preview-bar .edition-zoom-controls { min-width: 0; max-width: 100%; }
+  body[data-has-editor="true"] > header.atl-notebook-header .cuaderno-header-save-state {
+    flex: 0 0 88px; width: 88px; min-width: 88px; max-width: 88px;
+  }
+  body[data-has-editor="true"] > header.atl-notebook-header .atl-notebook-header-actions { min-width: 0; max-width: 100%; }
+  body[data-has-editor="true"] > header.atl-notebook-header .atl-notebook-header-actions > * { min-width: 0; max-width: 100%; }
+  @media (max-width: 700px) {
+    body[data-has-editor="true"] > header.atl-notebook-header { display: grid; grid-template-columns: minmax(0, .46fr) minmax(0, .54fr); align-items: stretch; gap: .3rem; padding-inline: .5rem; }
+    body[data-has-editor="true"] > header.atl-notebook-header .cuaderno-header-nav,
+    body[data-has-editor="true"] > header.atl-notebook-header .cuaderno-header-save { min-width: 0; padding: 0; border: 0; gap: .25rem; }
+    body[data-has-editor="true"] > header.atl-notebook-header :is(#btnOpen,#btnSave) { flex: 1 1 0; min-width: 0; padding-inline: .3rem; white-space: normal; overflow-wrap: anywhere; }
+    body[data-has-editor="true"] > header.atl-notebook-header #btnNew { flex: 0 1 50%; min-width: 44px; padding-inline: .25rem; white-space: normal; overflow-wrap: anywhere; }
+    body[data-has-editor="true"] > header.atl-notebook-header .atl-notebook-header-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .3rem; }
+    body[data-has-editor="true"] > header.atl-notebook-header .atl-notebook-header-add:empty { display: none; }
+    body[data-has-editor="true"] > header.atl-notebook-header .atl-notebook-header-actions :is(.atl-notebook-add,.cuaderno-header-exports) { width: 100%; }
+    body[data-has-editor="true"] > header.atl-notebook-header .atl-notebook-header-actions :is(#btnSettings,summary) { min-width: 0; max-width: 100%; width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+    body[data-has-editor="true"] > header.atl-notebook-header .atl-notebook-header-actions summary { display: flex; justify-content: center; align-items: center; }
+    body[data-has-editor="true"] > header.atl-notebook-header .cuaderno-header-exports .atl-actions-panel { inset-inline: auto 0; }
+  }
+  @media (max-width: 365px) {
+    body[data-has-editor="true"] > header.atl-notebook-header { grid-template-columns: minmax(0,1fr); }
+    body[data-has-editor="true"] > header.atl-notebook-header #btnNew { flex: 1 1 0; }
+  }
+  @media (any-pointer: coarse) {
+    body[data-has-editor="true"] { grid-template-rows: auto minmax(0,1fr); }
+    #editor .atl-organize-list :is(button,select),
+    #editor .atl-organize-section > summary,
+    #editor .edition-format-group > summary,
+    #editor .edition-menu-format :is(button,select,input[type="file"]),
+    #editor .edition-cover-editor > summary,
+    #editor .edition-preview-bar :is(button,select),
+    body[data-has-editor="true"] > header.atl-notebook-header :is(.cuaderno-header-nav,.atl-notebook-header-actions) :is(button,summary) { min-height: 44px; box-sizing: border-box; }
+    #editor .atl-organize-order > button { min-width: 44px; }
+    #editor .edition-preview .edition-preview-bar .edition-zoom-controls .edition-zoom-step { flex-basis: 44px; min-width: 44px; min-height: 44px; }
+  }
+}
