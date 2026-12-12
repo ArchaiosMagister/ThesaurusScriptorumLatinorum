@@ -55,7 +55,8 @@ test('Cuadernos incorpora un PAU reciente y mantiene las marcas y el léxico en 
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  await expect(bank.getByText('Mostrando 88 de 88 textos',{exact:true})).toBeVisible({timeout:30000});
  await page.getByRole('tab',{name:'Cuadernos'}).click();
- page.once('dialog',d=>d.accept('Auditoría PAU exportación'));
+ const notebookTitle='Auditoría PAU exportación';
+ page.once('dialog',d=>d.accept(notebookTitle));
  await frame.getByRole('button',{name:'Nuevo cuaderno',exact:true}).click();
  await openNotebookAdd(frame);
  await frame.getByRole('button',{name:'Banco propio',exact:true}).click();
@@ -64,6 +65,13 @@ test('Cuadernos incorpora un PAU reciente y mantiene las marcas y el léxico en 
  await picker.getByRole('checkbox',{name:'Seleccionar «'+recent.title+'»',exact:true}).check();
  await picker.getByRole('button',{name:'Añadir seleccionados (1)'}).click();
  await expect(picker).toBeHidden();
+ // The saved Collatinus entries finish the imported passage before export
+ // captures a revision for approval.
+ await expect.poll(() => frame.locator('html').evaluate(async (_, title) => {
+   const { WorkspaceRepository } = await import('../storage/workspace-repository.js');
+   const notebook = (await new WorkspaceRepository().listEditions()).find(({ edition }) => edition.title === title);
+   return notebook?.edition.placements[0]?.vocabulary.some(entry => entry.collatinusSource === true) ?? false;
+ }, notebookTitle), { timeout: 30000 }).toBe(true);
  await frame.locator('html').evaluate(()=>{window.print=()=>{document.body.dataset.printOpened='true';};});
  await openActions(frame, 'cuaderno-header-exports');
  await frame.locator('#btnPdf').click();
@@ -71,7 +79,7 @@ test('Cuadernos incorpora un PAU reciente y mantiene las marcas y el léxico en 
  await expect(draft.or(frame.locator('body[data-print-opened]'))).toBeVisible();
  if(await draft.isVisible())await draft.click();
  const print=frame.locator('.edition-print-root');
- await expect(print).toContainText(recent.title);
+ await expect(print).toContainText(recent.title, { timeout: 20000 });
  for(const value of [...recent.preverbBases,...recent.lexical.phonetics,...recent.lexical.prefix,...recent.lexical.latinism])await expect(print).toContainText(value);
  await expect(print).toContainText('missi sunt');
 });
