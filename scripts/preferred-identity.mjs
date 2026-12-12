@@ -35,6 +35,19 @@ export function forgetPreference(rows,names,lid,uniqueKey) {
     return !(uniqueKey && keys.has(uniqueKey) && k===uniqueKey);
   });
 }
+// Prepare the deletion before the asynchronous document commit. Another
+// tab may update the preferred gloss while that commit is in progress.
+export function planPreferenceRemoval(read,write,names,lid,uniqueKey) {
+  const before=read();
+  const retained=forgetPreference(before,names,lid,uniqueKey);
+  const expected=new Set(before.filter(row=>!retained.includes(row)).map(row=>JSON.stringify(row)));
+  return ()=>{
+    const latest=read(), remaining=forgetPreference(latest,names,lid,uniqueKey);
+    if (latest.some(row=>!remaining.includes(row) && !expected.has(JSON.stringify(row))))
+      throw Error('La corrección preferente cambió mientras se guardaba. Se conserva la versión más reciente.');
+    if (remaining.length!==latest.length) write(remaining);
+  };
+}
 export function uniquePreferredKeys(lemmas,headOf) {
   const counts=new Map();
   for (const lemma of lemmas) {
@@ -80,9 +93,8 @@ export function identityExamPreferences(source) {
 export function identityNotebookPreferences(source) {
   const fix=(a,b)=>{source=patch(source,a,b,'Identidad del vocabulario de Cuadernos');};
   source=helpers()+'\n'+source;
-  fix('const key = vocabularyKey(lemma);',
-    "if (r.collatinusLid !== undefined && (!Number.isSafeInteger(r.collatinusLid) || r.collatinusLid <= 0)) throw Error('Identidad de Collatinus inválida.');\n        const key = preferenceRowKey(lemma,r.collatinusLid);");
-  fix('if (!key || !headword || !meaning || seen.has(key)', 'if (!vocabularyKey(lemma) || !headword || !meaning || seen.has(key)');
+  fix(/const key = vocabularyKey\(lemma\);\s*if \(!key \|\| !headword \|\| !meaning \|\| seen\.has\(key\)/,
+    "if (r.collatinusLid !== undefined && (!Number.isSafeInteger(r.collatinusLid) || r.collatinusLid <= 0)) throw Error('Identidad de Collatinus inválida.');\n        const key = preferenceRowKey(lemma,r.collatinusLid);\n        if (!vocabularyKey(lemma) || !headword || !meaning || seen.has(key)");
   fix('return { lemma, headword, meaning, note,', 'return { lemma, headword, meaning, note, ...(r.collatinusLid===undefined?{}:{collatinusLid:r.collatinusLid}),');
   fix('const key = vocabularyKey(validated[0].lemma);','const key = preferenceRowKey(validated[0].lemma,validated[0].collatinusLid);');
   fix('const rest = rows.filter(v => vocabularyKey(v.lemma) !== key);','const rest = rows.filter(v=>preferenceRowKey(v.lemma,v.collatinusLid)!==key);');
@@ -102,9 +114,14 @@ export function identityNotebookEditor(source) {
   fix('const saved = preferredFor(preferred, v.lemma);','const saved = preferredFor(preferred,v.lemma,v.collatinusLid);');
   fix('lemma: current.lemma, headword: current.headword, meaning: current.meaning,',
     'lemma: current.lemma, headword: current.headword, meaning: current.meaning,\n                            ...(current.collatinusLid===undefined?{}:{collatinusLid:current.collatinusLid}),');
-  fix(/forget:lemma=>\{[\s\S]*?\n\s*\},\n\s*invalidate:/,
-    'forget:(entry,candidate)=>{\n                                        const previous=parsePreferredVocabulary(localStorage.getItem(PREFERRED_VOCABULARY_KEY));\n                                        const remaining=('+forgetPreference.toString()+') (previous,[entry.lemma,candidate.preferredLemmaKey],entry.collatinusLid,candidate.preferredLemmaUnique===true?candidate.preferredLemmaKey:undefined);\n                                        if(remaining.length!==previous.length)localStorage.setItem(PREFERRED_VOCABULARY_KEY,JSON.stringify(remaining));\n                                    },\n                                    invalidate:');
-  // In the embedded helper forgetPreference needs the same spelling key.
-  fix('const remaining=(function forgetPreference', 'const preferredLemmaKey='+preferredLemmaKey.toString()+';\n                                        const remaining=(function forgetPreference');
+  fix(/prepareForget:lemma=>\{[\s\S]*?\n\s*\},\n\s*invalidate:/,()=>
+    'prepareForget:(entry,candidate)=>{\n'+
+    '                                        const preferredLemmaKey='+preferredLemmaKey.toString()+';\n'+
+    '                                        const forgetPreference='+forgetPreference.toString()+';\n'+
+    '                                        const planPreferenceRemoval='+planPreferenceRemoval.toString()+';\n'+
+    '                                        return planPreferenceRemoval(()=>parsePreferredVocabulary(localStorage.getItem(PREFERRED_VOCABULARY_KEY)),\n'+
+    '                                            rows=>localStorage.setItem(PREFERRED_VOCABULARY_KEY,JSON.stringify(rows)),\n'+
+    '                                            [entry.lemma,candidate.preferredLemmaKey],entry.collatinusLid,candidate.preferredLemmaUnique===true?candidate.preferredLemmaKey:undefined);\n'+
+    '                                    },\n                                    invalidate:');
   return source;
 }

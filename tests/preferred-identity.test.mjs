@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {preferredLemmaKey,preferenceRowKey,resolvePreference,forgetPreference,uniquePreferredKeys,identityMotor} from '../scripts/preferred-identity.mjs';
+import {preferredLemmaKey,preferenceRowKey,resolvePreference,forgetPreference,planPreferenceRemoval,uniquePreferredKeys,identityMotor} from '../scripts/preferred-identity.mjs';
 import {readFile} from 'node:fs/promises';
 
 test('homonyms have independent preference identities; unresolved legacy rows are kept',()=>{
@@ -33,4 +33,18 @@ test('both pinned engines expose dictionary-wide uniqueness without changing the
     assert.match(integrated,/preferredLemmaUnique: atlUniquePreferredKeys\.has/);
     assert.doesNotThrow(()=>new Function(integrated));
   }
+});
+
+test('deferred removal preserves concurrent preference changes and unrelated rows',()=>{
+  const a={lemma:'liber',collatinusLid:41,meaning:'libro'};
+  const b={lemma:'liber',collatinusLid:42,meaning:'libre'};
+  let rows=[a,b];
+  const remove=planPreferenceRemoval(()=>rows,next=>{rows=next;},['liber'],41);
+  rows=[{...a,meaning:'códice'},b];
+  assert.throws(remove,/corrección preferente cambió/);
+  assert.deepEqual(rows,[{...a,meaning:'códice'},b]);
+  const remove2=planPreferenceRemoval(()=>rows,next=>{rows=next;},['liber'],41);
+  const c={lemma:'malum',collatinusLid:43,meaning:'manzana'};
+  rows=[...rows,c];remove2();
+  assert.deepEqual(rows,[b,c]);
 });

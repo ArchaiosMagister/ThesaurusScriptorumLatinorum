@@ -25,7 +25,7 @@ export function notebookProvider(source){
   return patch(source,"headword: saved?.headword ?? x.head","headword: saved?.automaticHead ? x.head : saved?.headword ?? x.head","Cuadernos: mantener enunciado original del motor");
 }
 
-export async function restoreNotebookVocabulary({placementId,entryId,getEdition,getPlacement,analyze,validate,now,key,forget,invalidate,commit}) {
+export async function restoreNotebookVocabulary({placementId,entryId,getEdition,getPlacement,analyze,validate,now,key,prepareForget,invalidate,commit}) {
   // A reset is independent of other entries and of the presentation switch.
   // Never apply an asynchronous result to a different reading, text or edition.
   const read = () => {
@@ -59,17 +59,19 @@ export async function restoreNotebookVocabulary({placementId,entryId,getEdition,
     ...(candidate.lid === undefined ? {} : {collatinusLid:candidate.lid}),
     collatinusProper:Boolean(candidate.proper),provenance:null,reviewState:'needs-review'
   };
-  // Validate the entire updated edition BEFORE writing the preferences.
-  // apply() normally reports errors without throwing; do not rely on it
-  // to detect a failed reset after the saved correction has been deleted.
+  // Validate both the document and the preference removal plan before
+  // changing either. The preference is removed only after a durable save.
   const next = validate({
     ...edition,updatedAt:now(),placements:edition.placements.map(p => p.id !== placementId ? p : {
       ...p,vocabulary:p.vocabulary.map(row => row.id !== entryId ? row : restored)
     })
   });
-  forget(entry,candidate);
+  const forget = prepareForget(entry,candidate);
   invalidate();
-  commit(next);
+  if (await commit(next,edition) !== true)
+    throw Error('No se pudo guardar el cuaderno. La corrección preferente se conserva.');
+  try { forget(); }
+  catch (error) { throw Error('Entrada restablecida en el cuaderno; la corrección preferente se conserva. ' + error.message); }
   return true;
 }
 
@@ -92,19 +94,25 @@ export function notebookCorrections(source){
                                     getEdition:()=>draft,getPlacement:selection,
                                     analyze:analyzeNotebookVocabulary,validate:validateEdition,now,
                                     key:vocabularyKey,
-                                    forget:lemma=>{
+                                    prepareForget:lemma=>{
                                         const previous = parsePreferredVocabulary(localStorage.getItem(PREFERRED_VOCABULARY_KEY));
                                         const remaining = previous.filter(entry => vocabularyKey(entry.lemma) !== vocabularyKey(lemma));
                                         if (remaining.length !== previous.length)
                                             localStorage.setItem(PREFERRED_VOCABULARY_KEY, JSON.stringify(remaining));
                                     },
                                     invalidate:()=>{ ++vocabularyRequest; },
-                                    commit:next=>{
-                                        apply((_edition,at)=>({...next,updatedAt:at}));
-                                        paint();
+                                    commit:async(next,expected)=>{
+                                        let applied=false;
+                                        apply((previous,at)=>{
+                                            if(previous!==expected)throw Error('El cuaderno ha cambiado.');
+                                            applied=true;
+                                            return {...next,updatedAt:at};
+                                        });
+                                        return applied && await flush();
                                     }
                                 });
-                                if (!restored && selection()?.id === p.id)
+                                if (restored) paint();
+                                else if (selection()?.id === p.id)
                                     setMessage('La entrada ha cambiado. Vuelve a pulsar Restablecer.', true);
                             } catch(error) {
                                 setMessage('No se pudo restablecer: ' + (error.message || String(error)), true);

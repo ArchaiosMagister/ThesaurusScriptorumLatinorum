@@ -27,3 +27,7 @@ La validación de la primera tanda encontró tres fallos del mismo test antiguo 
 - El validador de archivos se incorpora al inventario estático del shell PWA. La omisión provocó los fallos de compilación y una prueba unitaria de la segunda tanda; se conserva el control estricto de dependencias offline.
 - Las preferencias nuevas de lemas reconocidos incorporan el identificador de Collatinus; las listas antiguas se mantienen. El motor calcula la unicidad de la clave normalizada sobre todo su repertorio, de modo que una glosa histórica sin identidad no se aplica automáticamente a dos homónimos. Los identificadores son propios de cada motor fijado, no se traducen entre diccionarios.
 - Restablecer una lectura conserva las preferencias de sus homónimos y rechaza una elección ambigua sin identidad. La conservación de correcciones previas no equivale aún a una interfaz completa de revisión de legados; quedan pendientes esa interfaz y la eliminación de las últimas agrupaciones por grafía en Cuadernos.
+
+### Protección del restablecimiento
+
+Cuadernos prepara la retirada de una preferencia, guarda de forma duradera la edición mediante flush y solo entonces elimina la preferencia correspondiente. Si falla el guardado, se conserva la preferencia; si falla su eliminación o ha sido modificada en otra pestaña, se informa del resultado parcial y no se pierde la corrección. No se afirma una transacción atómica entre localStorage e IndexedDB. Se corrige el anclaje doble de la transformación de preferencias y el inventario del fixture de actualización PWA.
