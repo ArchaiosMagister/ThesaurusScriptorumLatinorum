@@ -851,7 +851,7 @@ window.addEventListener('atl-view', () => {
     const originLabel = el('label', 'field'), originFilter = el('select');
     originFilter.setAttribute('aria-label', 'Procedencia de las coincidencias');
     originFilter.append(new Option('Todos los bancos', 'all'),
-        new Option('Sin duplicados internos de Selectividad', 'without-pau'),
+        new Option('Sin duplicados PAU–PAU', 'without-pau'),
         new Option('Banco propio ↔ Selectividad', 'mixed'),
         new Option('Solo banco propio', 'own'),
         new Option('Solo Selectividad', 'pau'));

@@ -117,8 +117,15 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   const toolbar = node('div');
   toolbar.className = 'history-toolbar';
   toolbar.append(search.label, view.label);
-  filters.append(toolbar, ...Object.values(controls).slice(1).map(control => control.label));
-  filters.append(button('Originales recuperados', async event => {
+  const moreFilters = node('details');
+  moreFilters.className = 'history-more-filters';
+  moreFilters.open = false;
+  const secondary = node('div');
+  secondary.className = 'history-secondary-filters';
+  secondary.append(controls.status.label, controls.year.label, controls.level.label, controls.evaluation.label);
+  moreFilters.append(node('summary', 'Más filtros y opciones'), secondary);
+  filters.append(toolbar, controls.mode.label, controls.order.label, moreFilters);
+  const originalsButton = button('Originales recuperados', async event => {
     const control = event.currentTarget;
     control.disabled = true;
     try {
@@ -128,7 +135,9 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         'Scrinium-originales-docentes.json');
     } catch (issue) { setStatus(issue.message); }
     finally { control.disabled = false; }
-  }));
+  });
+  originalsButton.className = 'history-recovery-download';
+  moreFilters.append(originalsButton);
   const workspace = new WorkspaceRepository();
   let rows = [], sources = new Map(), titles = new Map(), counts = new Map(), editions = new Map(), limit = 40;
   let request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
@@ -325,8 +334,11 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         downloadRecovery(damaged.map(({key,raw}) => [key,raw]), 'Scrinium-registros-docentes-danados.json');
       }));
       const repair = node('details');
+      repair.className = 'history-repair';
       repair.append(node('summary','Reparar un registro'));
-      const selector = selectField('Registro', damaged.map(item => [item.key,item.key]), damaged[0].key, null);
+      const selector = selectField('Registro', damaged.map((item,index) => [item.key, 'Registro ' + (index + 1)]), damaged[0].key, null);
+      const identifier = node('p');
+      identifier.className = 'history-recovery-id';
       const raw = node('textarea');
       raw.rows = 7; raw.spellcheck = false;
       const explanation = node('p','Corrige únicamente los datos que puedas verificar. Se conservará una copia exacta del original antes de sustituirlo.');
@@ -334,6 +346,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       result.setAttribute('role','status');
       function selectRecord() {
         const item = damaged.find(entry => entry.key === selector.input.value);
+        identifier.textContent = item?.key ?? '';
         raw.value = item?.raw ?? '';
         result.textContent = item?.message ?? '';
       }
@@ -356,7 +369,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
           if (pending) await refresh();
         }
       });
-      repair.append(explanation, selector.label, field('JSON del registro',raw).label, result, apply);
+      repair.append(explanation, selector.label, identifier, field('JSON del registro',raw).label, result, apply);
       warning.append(repair);
       list.prepend(warning);
     }

@@ -490,7 +490,7 @@ test('la auditoría de repetidos distingue PAU unificadas y cruces con el banco 
   await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
   const firstId = 'pau.national.ampliacion.a92e3903942f5f39ee2e-p01-l012';
   const secondId = 'pau.national.ampliacion.a92e3903942f5f39ee2e-p04-l011';
-  const ownTitle = 'Cruce docente de auditoría';
+  const ownTitle = 'Cruce docente de auditoría con un título deliberadamente largo para comprobar que todos los botones de navegación permanecen dentro de sus tarjetas';
   const title = await frame.locator('html').evaluate(async (_element, ids) => {
     const root = '/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/';
     const { loadRatifiedRelease } = await import(root+'ui/ratified-install.js');
@@ -528,6 +528,15 @@ test('la auditoría de repetidos distingue PAU unificadas y cruces con el banco 
   await expect(audit.locator('.atl-duplicate-pending')).toContainText(title);
   await expect(audit.getByRole('button', { name: 'Consultar «' + title + '»', exact: true }).first()).toBeVisible();
   await expect(audit.getByRole('button', { name: 'Editar «' + ownTitle + '»', exact: true }).first()).toBeVisible();
+  const longButtons = await audit.locator('.atl-duplicate-pending .atl-duplicate-card').evaluateAll(cards => {
+    for (const card of cards) card.querySelector(':scope > details').open = true;
+    return cards.flatMap(card => [...card.querySelectorAll('.atl-duplicate-next button')].map(button => ({
+      fits: button.getBoundingClientRect().right <= card.getBoundingClientRect().right + 1 &&
+        button.scrollWidth <= button.clientWidth + 1
+    })));
+  });
+  expect(longButtons.length).toBeGreaterThan(0);
+  expect(longButtons.every(button => button.fits)).toBe(true);
   await scope.selectOption('own');
   await expect(audit.locator('.atl-duplicate-card')).toHaveCount(0);
   await scope.selectOption('mixed');
@@ -539,4 +548,36 @@ test('la auditoría de repetidos distingue PAU unificadas y cruces con el banco 
   await expect(scope).toHaveValue('mixed');
   await expect(unified).toBeChecked();
   await expect(search).toHaveValue(ownTitle);
+});
+
+
+test('el editor estrecho da espacio a los enunciados y a los fenómenos fonéticos sin desbordamientos', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true', {timeout:30000});
+  const editor = frame.locator('#editor');
+  await expect(editor).toBeVisible();
+  const metrics = await editor.evaluate(element => {
+    // Fixture temporal de los controles reales; no se guarda ni modifica el examen.
+    const host = document.createElement('div');
+    host.className = 'card';
+    host.style.width = 'min(100%, 350px)';
+    host.innerHTML = '<div class="vlist"><div class="vrow"><input type="checkbox" class="von"><input type="text" class="vh" value="proficiscor, profectus sum (3ª)"><input type="text" class="vt" value="partir, marcharse, ponerse en camino"><input type="text" class="vn" value="verbo deponente"><button class="tbtn sm vsave">✓ Guardada</button><button class="xbtn">↺</button></div></div><div class="q4"><div class="qrow"><input class="it" type="text" value="auriculam"><span class="fen small muted">Síncopa de vocal postónica y evolución del grupo consonántico</span><button class="tbtn sm">Otra</button></div></div>';
+    element.append(host);
+    try {
+      const row = host.querySelector('.vrow'), head = host.querySelector('.vh'), meaning = host.querySelector('.vt');
+      const question = host.querySelector('.qrow'), phenomenon = host.querySelector('.fen');
+      const bounds = node => node.getBoundingClientRect();
+      return { row: bounds(row).width, head: bounds(head).width, meaning: bounds(meaning).width,
+        phenomenon: bounds(phenomenon).width, question: bounds(question).width,
+        fullPhenomenon: getComputedStyle(phenomenon).whiteSpace === 'normal',
+        fits: [...host.querySelectorAll('button,input,span.fen')].every(node => bounds(node).right <= bounds(host).right + 1) };
+    } finally { host.remove(); }
+  });
+  expect(metrics.head).toBeGreaterThan(metrics.row * .75);
+  expect(metrics.meaning).toBeGreaterThan(metrics.row * .75);
+  expect(metrics.phenomenon).toBeGreaterThan(metrics.question * .9);
+  expect(metrics.fullPhenomenon).toBe(true);
+  expect(metrics.fits).toBe(true);
 });

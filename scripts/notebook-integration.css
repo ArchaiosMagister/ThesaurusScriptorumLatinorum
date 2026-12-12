@@ -2378,3 +2378,28 @@
 
 /* Explicitly hide all nonmatching rows and the now-empty families in both selectors. */
 .atl-grammar-filters [hidden] { display: none !important; }
+
+/* Duplicate audit and long bibliographic labels: keep all cards inside their track. */
+@media screen {
+  .cuaderno-duplicate-audit .cuaderno-duplicate-controls { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; align-items: end; }
+  .cuaderno-duplicate-audit .cuaderno-duplicate-controls > .field { min-width: 0; margin: 0; }
+  .cuaderno-duplicate-audit .cuaderno-duplicate-controls > .field:last-child { grid-column: 1 / -1; }
+  .atl-duplicate-unified-toggle { display: flex; align-items: center; gap: .45rem; min-width: 0; margin-block: .65rem; cursor: pointer; overflow-wrap: anywhere; }
+  .atl-duplicate-unified-toggle input { flex: none; }
+  .atl-duplicate-card > details, .atl-duplicate-opened, .atl-duplicate-comparisons { min-width: 0; max-width: 100%; }
+  .atl-duplicate-card .atl-duplicate-next > button, .atl-duplicate-card-footer > button { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+  .atl-duplicate-card :is(summary,.cuaderno-duplicate-latin) { overflow-wrap: anywhere; }
+  .atl-duplicate-card-footer > span { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+  .atl-duplicate-resolved { margin-block-start: 1rem; }
+  .atl-duplicate-resolved > h3 { color: var(--ink-2); }
+  .atl-duplicate-pending, .atl-duplicate-resolved { display: grid; gap: .55rem; min-width: 0; }
+  .atl-duplicate-pending > h3, .atl-duplicate-resolved > h3 { margin: 0; }
+  @media (max-width: 520px) {
+    .cuaderno-duplicate-audit .cuaderno-duplicate-controls { grid-template-columns: minmax(0,1fr); }
+  }
+  @media (any-pointer: coarse) {
+    .atl-duplicate-unified-toggle { min-height: 44px; }
+    .atl-duplicate-card .atl-duplicate-next > button, .atl-duplicate-card-footer > button { min-height: 44px; }
+    .atl-duplicate-group > summary, .atl-duplicate-comparisons details > summary { min-height: 44px; box-sizing: border-box; padding-block: .5rem; }
+  }
+}
