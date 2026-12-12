@@ -275,9 +275,9 @@ export function optionEditor(source) {
   }
 
   /* ---------- editor ---------- */`);
-  fix('  M.refreshVocab = async function () {\\n    const S = M.editPassage();','  const refreshRequests = new WeakMap();\\n  M.refreshVocab = async function (S = M.editPassage()) {\\n    if (!belongsToExam(S)) return;\\n    const request = Symbol(), vocabulary = JSON.stringify(S.vocabItems);\\n    refreshRequests.set(S,request);');
-  fix('    if (!belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty ||\\n        JSON.stringify(tokens.map(t => t.sel)) !== selections) return;',
-    '    if (refreshRequests.get(S)!==request || JSON.stringify(S.vocabItems)!==vocabulary || !belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty ||\\n        JSON.stringify(tokens.map(t => t.sel)) !== selections) return;');
+  fix('  M.refreshVocab = async function () {\n    const S = M.editPassage();','  const refreshRequests = new WeakMap();\n  M.refreshVocab = async function (S = M.editPassage()) {\n    if (!belongsToExam(S)) return;\n    const request = Symbol(), vocabulary = JSON.stringify(S.vocabItems);\n    refreshRequests.set(S,request);');
+  fix('    if (!belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty ||\n        JSON.stringify(tokens.map(t => t.sel)) !== selections) return;',
+    '    if (refreshRequests.get(S)!==request || JSON.stringify(S.vocabItems)!==vocabulary || !belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty ||\n        JSON.stringify(tokens.map(t => t.sel)) !== selections) return;');
   return source;
 }
 
