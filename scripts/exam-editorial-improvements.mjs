@@ -28,8 +28,32 @@ export function editorialEditor(source) {
   return source;
 }
 
-// Una ficha PAU nacional conserva únicamente las preguntas recuperadas del examen.
-// No se inventan preguntas ni puntuaciones; una selección explícita permite añadir sintaxis.
+// Las nuevas importaciones de PAU nacional usan el modelo docente ordinario.
+export function prepareNationalExamExercises(S, doc, P) {
+  // The official witness is a source, not a document format. The existing
+  // atlNationalPau flag is reserved for previously saved documentary exams.
+  delete S.atlNationalPau;
+  S.atlPauLexical = true;
+  S.subr = [];
+  if (doc.underlines?.length) {
+    S.atlPauMorph = { text: S.texto, underlines: doc.underlines.map(mark => ({ ...mark })), national: true };
+  } else delete S.atlPauMorph;
+
+  // The ordinary model has two preverb bases, with three and two derivatives.
+  // Empty slots are filled by restoreQuestionChoices after text analysis.
+  const bases = doc.preverbBases ?? [];
+  S.prev = [0, 1].map(k => ({ txt: bases[k] ?? '', n: k === 0 ? 3 : 2, rows: [], lplain: '' }));
+  const lexical = doc.lexical ?? {};
+  if (lexical.phonetics?.length) S.evol = lexical.phonetics.map(w => ({ w, g: '' }));
+  else P.evol(S);
+  if (lexical.prefix?.length) S.pref = [...lexical.prefix];
+  else P.pref(S);
+  if (lexical.latinism?.length) S.latin = [...lexical.latinism];
+  else P.latin(S);
+}
+
+// Compatibilidad con los documentos antiguos guardados en formato PAU nacional.
+// No cambiar sus preguntas ni puntuaciones al abrirlos.
 export function editorialQuestions(S, E) {
   const syntax = E.syntaxText(S);
   if (S.textoB) {

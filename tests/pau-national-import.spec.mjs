@@ -84,10 +84,12 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
   expect(document.marks).toEqual(['aquam']);
   expect(document.html).toContain('lignum');
   expect(document.xml).toContain('lignum');
-  expect(document.questions).toEqual(['Traducción del texto.','Análisis morfológico de las palabras subrayadas.','Léxico.']);
+  expect(document.questions).toEqual(['Traducción del texto. (4p.)','Análisis sintáctico del texto. (1p.)',
+    'Análisis morfológico de las palabras subrayadas. (1p.)','Elige dos de estas cuatro preguntas (2p.):']);
   for (const rendered of [document.html,document.xml]) {
-    expect(rendered).not.toContain('Análisis sintáctico');
-    expect(rendered).not.toContain('Latinismos:');
+    expect(rendered).toContain('Análisis sintáctico');
+    expect(rendered).toContain('Latinismos:');
+    expect(rendered).toContain('Señala el prefijo');
     expect(rendered).toContain('Análisis morfológico de las palabras subrayadas.');
   }
   const selection=await root.evaluate(async()=>{
@@ -103,8 +105,8 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
       return {html,xml:await word.file('word/document.xml').async('string'),questions,stale};
     } finally {if(previous===undefined) delete S.atlSyntax; else S.atlSyntax=previous;}
   });
-  const selectedQuestion='Análisis sintáctico de la siguiente oración del texto traducido.';
-  expect(selection.questions).toEqual([document.questions[0],selectedQuestion,...document.questions.slice(1)]);
+  const selectedQuestion='Análisis sintáctico de la siguiente oración del texto traducido. (1p.)';
+  expect(selection.questions).toEqual([document.questions[0],selectedQuestion,...document.questions.slice(2)]);
   expect(selection.stale).toEqual(document.questions);
   expect(selection.html).toContain(selectedQuestion);
   expect(selection.html).toContain('class="syntaxSentence"');
@@ -185,4 +187,49 @@ test('un PDF histórico abre la revisión manual y ofrece propuestas a petición
   await modal.getByRole('button',{name:'Mostrar propuestas para cotejo'}).click();
   await expect(modal.getByRole('textbox',{name:'Texto latino',exact:true})).toHaveValue('Puer aquam portat.');
   await expect(modal.getByText(/1 ficha propuesta/)).toBeVisible();
+});
+
+
+test('una ficha PAU sin ejercicios usa el modelo ordinario y completa A y B por separado',async({page})=>{
+  test.setTimeout(120000);
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const exam=page.frameLocator('#panel-examinator iframe');
+  const root=exam.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+  const a='Caesar in castra pervenit. Pons tempestate interruptus erat.';
+  const b='Hannibal Romam venit. Fabius ei se obiecit.';
+  const source=(text,id,phonetics=[])=>({urn:'',text,author:'',obra:'',cita:'',
+    bank:{id,title:id,updatedAt:'2026-12-12T00:00:00.000Z',pauPassage:true,
+      national:{underlines:[],preverbBases:[],vocabulary:[],lexical:{phonetics,prefix:[],latinism:[]}}}});
+  await root.evaluate((_,d)=>window.M.setTextFromLibrary(d),source(a,'pau.test.galicia.a'));
+  await expect.poll(()=>root.evaluate(()=>window.M.S.textAnalyzed),{timeout:45000}).toBe(a);
+  const first=await root.evaluate(()=>{
+    const {S,Exam}=window.M;
+    return {legacy:!!S.atlNationalPau,marks:S.subr.length,prev:S.prev.length,evol:S.evol.length,
+      pref:S.pref.length,latin:S.latin.length,questions:Exam.questionList(S),
+      snapshot:JSON.stringify([S.subr,S.prev,S.evol,S.pref,S.latin])};
+  });
+  expect(first.legacy).toBe(false);
+  expect(first.marks).toBeGreaterThan(0);
+  expect(first.prev).toBe(2);
+  expect([first.evol,first.pref,first.latin]).toEqual([4,4,4]);
+  expect(first.questions).toEqual(['Traducción del texto. (4p.)','Análisis sintáctico del texto. (1p.)',
+    'Análisis morfológico de las palabras subrayadas. (1p.)','Elige dos de estas cuatro preguntas (2p.):']);
+  await exam.getByRole('button',{name:'Añadir texto B',exact:true}).click();
+  await root.evaluate((_,d)=>window.M.setTextFromLibrary(d),source(b,'pau.test.galicia.b',['lignum']));
+  await expect.poll(()=>root.evaluate(()=>window.M.S.textoB?.textAnalyzed),{timeout:45000}).toBe(b);
+  const second=await root.evaluate(()=>{
+    const {S,Exam}=window.M,B=S.textoB;
+    return {legacy:!!B.atlNationalPau,marks:B.subr.length,prev:B.prev.length,evol:B.evol.map(row=>row.w),
+      pref:B.pref.length,latin:B.latin.length,questions:Exam.questionList(S),lexical:Exam.optionLexical(S).length,
+      snapshot:JSON.stringify([S.subr,S.prev,S.evol,S.pref,S.latin])};
+  });
+  expect(second.legacy).toBe(false);
+  expect(second.marks).toBeGreaterThan(0);
+  expect(second.prev).toBe(2);
+  expect(second.evol).toEqual(['lignum']);
+  expect([second.pref,second.latin]).toEqual([4,4]);
+  expect(second.lexical).toBe(4);
+  expect(second.questions).toHaveLength(4);
+  expect(second.snapshot).toBe(first.snapshot);
 });
