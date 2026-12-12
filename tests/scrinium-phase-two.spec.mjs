@@ -880,3 +880,41 @@ test('el filtro compartido de Examinator oculta las etiquetas no coincidentes y 
   await picker.getByRole('button', { name: 'Limpiar etiquetas' }).click();
   await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(3);
 });
+
+
+test('la recuperación limita las nuevas copias rutinarias sin borrar puntos críticos o históricos',async({page})=>{
+  await page.goto(path+'#historial');
+  const result=await page.evaluate(async()=>{
+    const r=await import('./recovery-history.js');
+    const copy=i=>({contentHash:'snapshot-'+i,sha256:'checksum-'+i,exportedAt:new Date(Date.UTC(2026,0,i+1)).toISOString(),payload:{i}});
+    const db=await r.openLocalDatabase('atl-v1:recovery-history',db=>db.createObjectStore('copies',{keyPath:'id'}),'Bloqueado');
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('copies','readwrite');
+      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+      tx.objectStore('copies').put({id:'legacy',date:'2025-01-01T00:00:00.000Z',reason:'Anterior',copy:{sha256:'old'}});
+    });
+    db.close();
+    const critical=copy(0);
+    await r.saveRecoveryCopy(critical,'Antes de sustituir el espacio local');
+    await r.finalizeRecoveryCopy(critical);
+    await r.saveRecoveryCopy(critical,'Antes de sincronizar con Dropbox');
+    await r.finalizeRecoveryCopy(critical);
+    for(let i=1;i<=14;i++){
+      const c=copy(i);
+      await r.saveRecoveryCopy(c,'Antes de sincronizar con Dropbox');
+      await r.finalizeRecoveryCopy(c);
+    }
+    const before=await r.listRecoveryCopies();
+    const routine=before.filter(row=>row.retention==='routine');
+    const old=before.find(row=>row.id==='legacy');
+    let latestProtected=false,staleProtected=false;
+    try{await r.removeRecoveryCopy(before[0]);}catch{latestProtected=true;}
+    try{await r.removeRecoveryCopy({...old,date:'2000-01-01'});}catch{staleProtected=true;}
+    await r.removeRecoveryCopy(old);
+    return {routine:routine.map(row=>row.id),critical:before.find(row=>row.id===critical.contentHash)?.retention,
+      legacy:!!old,latestProtected,staleProtected,removed:!(await r.readRecoveryCopy('legacy')),
+      newest:!!await r.readRecoveryCopy('snapshot-14')};
+  });
+  expect(result).toEqual({routine:Array.from({length:12},(_,i)=>'snapshot-'+(14-i)),critical:'protected',
+    legacy:true,latestProtected:true,staleProtected:true,removed:true,newest:true});
+});

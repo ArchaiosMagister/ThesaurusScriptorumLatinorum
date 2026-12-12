@@ -31,3 +31,12 @@ La validación de la primera tanda encontró tres fallos del mismo test antiguo 
 ### Protección del restablecimiento
 
 Cuadernos prepara la retirada de una preferencia, guarda de forma duradera la edición mediante flush y solo entonces elimina la preferencia correspondiente. Si falla el guardado, se conserva la preferencia; si falla su eliminación o ha sido modificada en otra pestaña, se informa del resultado parcial y no se pierde la corrección. No se afirma una transacción atómica entre localStorage e IndexedDB. Se corrige el anclaje doble de la transformación de preferencias y el inventario del fixture de actualización PWA.
+
+
+## Cuarta tanda: retención de recuperaciones
+
+- La nueva política automática conserva hasta 12 copias rutinarias verificadas de sincronización y un presupuesto orientativo de 128 MiB serializados; no borra el punto más reciente ni el que acaba de verificar aunque supere ese presupuesto. Solo actúa después de verificar la copia guardada; la marca y la poda se hacen en una transacción IndexedDB.
+- No se eliminan automáticamente las copias anteriores a la política ni las creadas antes de restaurar/importar/sustituir datos. Una copia crítica que coincide por contenido con una rutinaria conserva su protección.
+- El historial permite descargar o retirar explícitamente copias locales, con comprobación de revisión y conservación obligatoria del punto más reciente. No toca documentos activos ni Dropbox. Si el almacenamiento está ya lleno, puede ser preciso descargar y retirar copias antiguas manualmente antes de sincronizar.
+- Los límites son decisiones preventivas de diseño, no mediciones de la cuota real de iPadOS. El presupuesto solo cubre la nueva retención rutinaria, no todo el almacenamiento.
+- La prueba de integración del reinicio se adapta al nuevo contrato de preparación, guardado y retirada, sin eliminar sus verificaciones sobre el validador real y las entradas no afectadas.

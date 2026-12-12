@@ -48,8 +48,9 @@ test('Cuadernos: reiniciar una entrada con aclaración vacía pasa el validador 
     validate:next=>{const valid={...next,placements:next.placements.map(p=>({...p,
       vocabulary:p.vocabulary.map((v,i)=>validateVocabularyEntry(v,'vocabulary.'+i))}))};
       events.push('validated');return valid;},
-    now:()=>at,key:s=>s.toLowerCase(),forget:lemma=>{forgotten.push(lemma);events.push('forgotten');},
-    invalidate:()=>events.push('invalidated'),commit:next=>{edition=next;events.push('committed');}};
+    now:()=>at,key:s=>s.toLowerCase(),
+    prepareForget:entry=>{events.push('prepared');return ()=>{forgotten.push(entry.lemma);events.push('forgotten');};},
+    invalidate:()=>events.push('invalidated'),commit:next=>{edition=next;events.push('committed');return true;}};
   const before=JSON.stringify(edition);
   candidate={...candidate,headword:' '};
   await assert.rejects(restoreNotebookVocabulary(args),/texto inválido/);
@@ -57,7 +58,7 @@ test('Cuadernos: reiniciar una entrada con aclaración vacía pasa el validador 
   assert.deepEqual(forgotten,[]);
   candidate={...candidate,headword:'mitto, –is, –ere, misi, missum'};
   assert.equal(await restoreNotebookVocabulary(args),true);
-  assert.deepEqual(events,['validated','forgotten','invalidated','committed']);
+  assert.deepEqual(events,['validated','prepared','invalidated','committed','forgotten']);
   assert.deepEqual(forgotten,['mitto']);
   const [reset,unchanged]=edition.placements[0].vocabulary;
   assert.equal(reset.meaning,'enviar');assert.equal(reset.note,null);

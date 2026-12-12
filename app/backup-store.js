@@ -7,7 +7,7 @@ import { projectPauEditor, restorePauRows, restorePauJournal, keepsInstalledTeac
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
 import { ratifiedJournalKey, r30JournalSchema, validRatifiedId, validateRatifiedJournal, assertR30RestoreCompatible } from './ratified-journal.js';
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
-import { openLocalDatabase, saveRecoveryCopy } from './recovery-history.js';
+import { openLocalDatabase, saveRecoveryCopy, finalizeRecoveryCopy } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision, editorForComparison } from './dropbox-plan.js';
 import { isPristineSeed } from './modulos/cuaderno-integrado/ui/atl-pau-cv-seed.js';
@@ -251,6 +251,7 @@ export async function protectLocal(reason) {
   const copy = await captureBackup({ track: false });
   const verified = await saveRecoveryCopy(copy, reason);
   await readBackupFile(JSON.stringify(verified), { verifyCurriculum: false });
+  await finalizeRecoveryCopy(verified);
   return copy.contentHash;
 }
 

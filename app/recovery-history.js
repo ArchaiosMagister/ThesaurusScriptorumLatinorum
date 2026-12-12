@@ -35,10 +35,79 @@ async function access(mode, work) {
   }
 }
 
+const routineReason = 'Antes de sincronizar con Dropbox';
+const newestFirst = (a,b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
+function recoveryMetadata(row) {
+  return { id: row.id, date: row.date, reason: row.reason, bytes: row.bytes,
+    retention: row.retention, verified: row.verified === true, digest: row.copy?.sha256 };
+}
+
+// Only verified routine snapshots created under this policy may expire.
+// Historical and destructive-operation copies must never be auto-deleted.
+export function recoveryEvictions(rows, currentId, {limit=12,maxBytes=128*1024*1024}={}) {
+  const automatic = rows.filter(row => row.retention === 'routine' && row.verified === true &&
+    Number.isSafeInteger(row.bytes) && row.bytes >= 0).sort(newestFirst);
+  const keep = new Set();
+  if (automatic.length) keep.add(automatic[0].id);
+  if (automatic.some(row=>row.id===currentId)) keep.add(currentId);
+  let bytes = automatic.filter(row=>keep.has(row.id)).reduce((n,row)=>n+row.bytes,0);
+  for (const row of automatic) {
+    if (keep.has(row.id)) continue;
+    if (keep.size < limit && bytes + row.bytes <= maxBytes) {
+      keep.add(row.id);
+      bytes += row.bytes;
+    }
+  }
+  return automatic.filter(row=>!keep.has(row.id)).map(row=>row.id);
+}
+
 export async function saveRecoveryCopy(copy, reason) {
-  const record = { id: copy.contentHash, date: copy.exportedAt, reason, copy };
-  await access('readwrite', store => store.put(record));
-  return (await readRecoveryCopy(record.id)).copy;
+  const record = { id: copy.contentHash, date: copy.exportedAt, reason, copy,
+    bytes: new Blob([JSON.stringify(copy)]).size, verified: false };
+  await access('readwrite', store => {
+    const request = store.get(record.id);
+    request.onsuccess = () => {
+      const previous = request.result;
+      // The same content can be captured for a later sync: never downgrade
+      // the protection of a previously critical or pre-policy snapshot.
+      const retention = reason === routineReason && (!previous || previous.retention === 'routine')
+        ? 'routine' : 'protected';
+      store.put({ ...record, retention });
+    };
+    return request;
+  });
+  const saved = await readRecoveryCopy(record.id);
+  if (!saved || saved.copy.sha256 !== copy.sha256)
+    throw Error('La copia de recuperación cambió mientras se verificaba. Vuelve a intentarlo.');
+  return saved.copy;
+}
+
+// Called only after the caller has verified the read-back copy's full hash.
+// Mark and prune in the same IDB transaction; never prune if verification of
+// the newly created copy fails or its contents have been replaced.
+export async function finalizeRecoveryCopy(copy) {
+  let confirmed = false;
+  await access('readwrite', store => {
+    const rows = [];
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (cursor) {
+        const row = cursor.value;
+        if (row.id === copy.contentHash && row.copy?.sha256 === copy.sha256) {
+          row.verified = true;
+          cursor.update(row);
+          confirmed = true;
+        }
+        rows.push(recoveryMetadata(row));
+        cursor.continue();
+      } else if (confirmed) {
+        for (const id of recoveryEvictions(rows,copy.contentHash)) store.delete(id);
+      }
+    };
+    return request;
+  });
+  if (!confirmed) throw Error('La copia de recuperación ya no coincide con la versión verificada.');
 }
 
 export function readRecoveryCopy(id) {
@@ -52,13 +121,45 @@ export async function listRecoveryCopies() {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      const { id, date, reason } = cursor.value;
-      entries.push({ id, date, reason });
+      entries.push(recoveryMetadata(cursor.value));
       cursor.continue();
     };
-    return store.count();
+    return request;
   });
-  return entries.sort((a, b) => b.date.localeCompare(a.date));
+  return entries.sort(newestFirst);
+}
+
+// Explicit, non-destructive cleanup of local recovery snapshots. Verify the
+// card revision and always retain the most recent recovery point.
+export async function removeRecoveryCopy(expected) {
+  let problem = 'La copia de recuperación ya no está disponible.';
+  await access('readwrite', store => {
+    const rows = [];
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (cursor) {
+        rows.push(recoveryMetadata(cursor.value));
+        cursor.continue();
+        return;
+      }
+      rows.sort(newestFirst);
+      const current = rows.find(row=>row.id===expected.id);
+      if (!current) return;
+      if (current.date !== expected.date || current.digest !== expected.digest || current.reason !== expected.reason) {
+        problem = 'La copia ha cambiado. Vuelve a abrir el historial de recuperación.';
+        return;
+      }
+      if (rows[0].id === current.id) {
+        problem = 'Se debe conservar la copia de recuperación más reciente.';
+        return;
+      }
+      store.delete(current.id);
+      problem = null;
+    };
+    return request;
+  });
+  if (problem) throw Error(problem);
 }
 
 
