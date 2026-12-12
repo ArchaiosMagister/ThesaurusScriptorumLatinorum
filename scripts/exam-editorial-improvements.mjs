@@ -3,6 +3,7 @@ import { requiredPatch as patch } from './required-patch.mjs';
 
 export function editorialEditor(source) {
   const fix=(a,b)=>{source=patch(source,a,b,'Mejoras editoriales de Examinator')};
+  fix('Elegir Miles Gloriosus, Eneida IV o Heroida I…', 'Elegir texto literario…');
   fix("const changed = () => { M.persist(); M.preview(); };","const changed = () => { renderTextTools(); M.persist(); M.preview(); };");
   fix('  M.renderEditor = function () {',String.raw`  function renderTextTools() {
     const S = M.S, count = $('#atlWordCount'), selected = $('#atlSyntaxSelection'), clear = $('#atlSyntaxClear');

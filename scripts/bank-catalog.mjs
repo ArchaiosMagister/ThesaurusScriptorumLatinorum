@@ -377,7 +377,8 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   return { panel, work, reference, origin, course, usage, examLabel, excludeExamLabel, examYear, examCommunity, examProgress, examSession, examModel, examOption, setExamMode, read, reset, toggleTag, isActive, refresh };
 }
 
-export function appendDuplicateCards(target, pairs, sources, { kindLabel, sourceReference, referencedIn, passage, edit }) {
+export function appendDuplicateCards(target, pairs, sources, { kindLabel, sourceReference, referencedIn, passage, edit,
+  isProtected = text => Boolean(selectividadMetadata(text)) }) {
   const names = {
     identical: 'Textos idénticos',
     overlap: 'Fragmentos compartidos',
@@ -443,8 +444,8 @@ export function appendDuplicateCards(target, pairs, sources, { kindLabel, source
         comparisons.append(comparison);
       }
       opened.append(comparisons);
-      const button = element('button', { type: 'button', className: 'hbtn', textContent: selectividadMetadata(text) ? 'Consultar ficha' : 'Editar ficha' });
-      button.setAttribute('aria-label', (selectividadMetadata(text) ? 'Consultar «' : 'Editar «') + text.title + '»');
+      const button = element('button', { type: 'button', className: 'hbtn', textContent: isProtected(text) ? 'Consultar ficha' : 'Editar ficha' });
+      button.setAttribute('aria-label', (isProtected(text) ? 'Consultar «' : 'Editar «') + text.title + '»');
       button.addEventListener('click', () => edit(text));
       const footer = element('div', { className: 'atl-duplicate-card-footer' });
       footer.append(element('span', { className: 'small muted', textContent: 'Cuadernos · ' + referencedIn(text.id) }), button);

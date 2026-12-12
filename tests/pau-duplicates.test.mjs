@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groupPauDuplicates,groupPauPassages,pauDocumentaryKey,samePauPassage} from '../scripts/pau-national-storage.js';
+import {groupPauDuplicates,groupPauPassages,pauDocumentaryKey,samePauPassage,classifyDuplicateAuditPairs,filterDuplicateAuditPairs} from '../scripts/pau-national-storage.js';
 import {pauCvIdentity} from '../scripts/pau-cv-seed.js';
 import {matchesPauFilters} from '../scripts/bank-curriculum.js';
 import {updatePauProgress} from '../app/pau-progress.js';
@@ -69,4 +69,37 @@ test('una nueva convocatoria se añade a la ficha por igualdad completa y conser
  assert.ok(!matches({examCommunity:'La Rioja',examYear:'2025'}));
  assert.ok(samePauPassage(first,imported.latin,'historical.copy'));
  assert.ok(!samePauPassage(first,different[1].latin,'historical.copy'));
+});
+
+test('la auditoría oculta únicamente parejas de una misma ficha PAU y conserva los cruces',()=>{
+ const first={...source,title:'Texto PAU A',latin:'Roma magna est.'};
+ const second={...first,id:'doc.pau.b',title:'Texto PAU B',selectividad:{...first.selectividad,option:'B'}};
+ const variant={...first,id:'doc.pau.var',title:'Variante PAU',latin:'Roma magna est!',selectividad:{...first.selectividad,option:'C'}};
+ const own={id:'doc.own',title:'Texto propio',latin:first.latin,origin:{kind:'own'}};
+ const own2={...own,id:'doc.own2'};
+ const legacy={...first,id:'doc.cv',title:'PAU CV histórica',pauCv:'2026 JUNIO / A',selectividad:undefined,latin:'Alia res.'};
+ const provenance={...legacy,id:'doc.provenance',pauCv:undefined,bankProvenance:'selectividad',latin:'Alia causa.'};
+ const model={...legacy,id:'doc.model',pauCv:undefined,selectividad:{model:'Modelo orientativo'}};
+ const rows=[first,second,variant,own,own2,legacy,provenance,model];
+ const groups=groupPauPassages(rows,pauCvIdentity);
+ const sources=new Map(rows.map(row=>[row.id,row]));
+ const pair=(a,b,kind='identical')=>({firstId:a.id,secondId:b.id,firstTitle:a.title,secondTitle:b.title,kind,sharedWords:3});
+ const pairs=[pair(first,second),pair(second,variant),pair(second,own),pair(own,own2),
+  pair(legacy,own,'overlap'),pair(provenance,own,'citation'),pair(model,own,'citation')];
+ const before=structuredClone(pairs);
+ const classified=classifyDuplicateAuditPairs(pairs,sources,groups);
+ assert.deepEqual(classified.map(row=>[row.origin,row.unified]),[
+  ['pau',true],['pau',false],['mixed',false],['own',false],
+  ['mixed',false],['mixed',false],['mixed',false]]);
+ const ids=options=>filterDuplicateAuditPairs(classified,options).map(row=>row.firstId+' / '+row.secondId);
+ assert.equal(ids({}).length,6);
+ assert.equal(ids({showUnified:true}).length,7);
+ assert.deepEqual(ids({scope:'pau'}),[second.id+' / '+variant.id]);
+ assert.equal(ids({scope:'pau',showUnified:true}).length,2);
+ assert.equal(ids({scope:'without-pau'}).length,5);
+ assert.equal(ids({scope:'without-pau',showUnified:true}).length,5);
+ assert.equal(ids({scope:'mixed',showUnified:true}).length,4);
+ assert.deepEqual(ids({scope:'own'}),[own.id+' / '+own2.id]);
+ assert.deepEqual(pairs,before);
+ assert.equal(groups.active.length,6);
 });

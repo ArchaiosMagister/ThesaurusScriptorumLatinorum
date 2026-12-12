@@ -239,8 +239,11 @@ export function setupBackup(prepare, status, pauseAutosave) {
         const size = Number.isSafeInteger(bytes) ? ' · ' + (bytes/1048576).toFixed(1) + ' MiB' : '';
         const row = element('li', new Date(date).toLocaleString() + ' · ' + reason + size +
           (retention === 'routine' ? ' · Automática ' : ' · Conservada '));
+        const actions = element('div');
+        actions.className = 'backup-history-actions';
         for (const label of ['Revisar copia', 'Descargar JSON', ...(index ? ['Eliminar copia'] : [])]) {
           const button = element('button', label);
+          button.className = 'backup-secondary';
           button.type = 'button';
           button.addEventListener('click', async () => {
             if (restoring || select.disabled || button.disabled) return;
@@ -261,8 +264,9 @@ export function setupBackup(prepare, status, pauseAutosave) {
             } catch (error) { summary(error.message); }
             finally { button.disabled = false; }
           });
-          row.append(button);
+          actions.append(button);
         }
+        row.append(actions);
         return row;
       }));
       if (!entries.length) historyList.append(element('li', 'Todavía no hay copias de recuperación.'));
