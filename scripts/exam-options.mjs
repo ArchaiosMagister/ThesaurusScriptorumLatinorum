@@ -1,5 +1,39 @@
 import { requiredPatch as patch } from './required-patch.mjs';
 
+export function createExamReadingCoordinator(){
+  const requests=new WeakMap();
+  return async function({passage,token,lid,belongs,read,build,changed}){
+    const candidate=token.cands.find(c=>c.lid===lid);
+    if(!candidate)return false;
+    const tokens=passage.tokens, text=passage.texto, original=JSON.stringify(token), request=Symbol();
+    requests.set(token,request);
+    const current=()=>requests.get(token)===request&&belongs(passage)&&passage.tokens===tokens&&
+      passage.texto===text&&passage.textAnalyzed===text&&tokens.includes(token)&&JSON.stringify(token)===original;
+    if(!current())return false;
+    try{
+      const morpho=candidate.morphos[0]||'';
+      const info=await read({lid,morpho,word:token.w});
+      if(!current())return false;
+      const next={...token,sel:{lid,morpho},lemma:candidate.lemma,proper:candidate.proper,atlManualReading:true,...info};
+      const signature=()=>JSON.stringify([tokens.map(t=>t.sel),passage.qty,passage.vocMode,passage.vocabItems,passage.atlContextPending]);
+      // Other words can be edited while the vocabulary query is pending.
+      // Retry with their latest choices, without regenerating questions.
+      for(let attempt=0;attempt<3;attempt++){
+        if(!current())return false;
+        const baseline=signature();
+        const items=await build(tokens.map(t=>t===token?next:t));
+        if(!current())return false;
+        if(!items||signature()!==baseline)continue;
+        Object.assign(token,next);
+        passage.vocabItems=items;
+        changed(passage);
+        return true;
+      }
+      throw Error('El vocabulario cambió durante la consulta. Vuelve a elegir la lectura.');
+    }finally{if(requests.get(token)===request)requests.delete(token);}
+  };
+}
+
 export function optionEditor(source) {
   const fix = (anchor, replacement) => { source = patch(source, anchor, replacement, 'Opciones A y B de Examinator'); };
   const passageFunctions = /^(  (?:async )?function (?:setLemma|renderTextTools|renderSource|onClick|underlineCat|renderWords|wordMenu|markWord|reviewMark|renderSubr|renderVocab|requantify)\b|  M\.(?:refreshVocab|setTextFromLibrary|refreshFromBank) =)[\s\S]*?(?=^  (?:\S|$))/gm;
@@ -229,6 +263,21 @@ export function optionEditor(source) {
   fix('    if (S.atlContextPending === S.texto || S.texto && S.texto !== S.textAnalyzed) M.analyzeNow(true);', `    if (S.textoB && (S.textoB.texto !== S.textoB.textAnalyzed || S.textoB.atlContextPending === S.textoB.texto))
       void M.analyzeNow(true, S.textoB);
     if (S.atlContextPending === S.texto || S.texto && S.texto !== S.textAnalyzed) M.analyzeNow(true, S);`);
+  fix(/  async function setLemma\(t, lid\) \{[\s\S]*?\n  \}\n\n  \/\* ---------- editor ---------- \*\//,()=>`  const changeReading = (${createExamReadingCoordinator.toString()})();
+  async function setLemma(t, lid) {
+    const S=M.editPassage();
+    try{
+      await changeReading({passage:S,token:t,lid,belongs:belongsToExam,
+        read:args=>M.call('tokenInfo',args),build:tokens=>rebuildVocab(true,S,tokens),
+        changed:passage=>{if(M.editPassage()===passage){renderWords();renderVocab();renderSubr();}changed();}
+      });
+    }catch(error){if(belongsToExam(S))M.toast('No se pudo cambiar la lectura: '+error.message,6500);}
+  }
+
+  /* ---------- editor ---------- */`);
+  fix('  M.refreshVocab = async function () {\\n    const S = M.editPassage();','  const refreshRequests = new WeakMap();\\n  M.refreshVocab = async function (S = M.editPassage()) {\\n    if (!belongsToExam(S)) return;\\n    const request = Symbol(), vocabulary = JSON.stringify(S.vocabItems);\\n    refreshRequests.set(S,request);');
+  fix('    if (!belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty ||\\n        JSON.stringify(tokens.map(t => t.sel)) !== selections) return;',
+    '    if (refreshRequests.get(S)!==request || JSON.stringify(S.vocabItems)!==vocabulary || !belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty ||\\n        JSON.stringify(tokens.map(t => t.sel)) !== selections) return;');
   return source;
 }
 

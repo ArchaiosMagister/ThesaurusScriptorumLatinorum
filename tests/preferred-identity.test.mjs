@@ -114,3 +114,12 @@ test('the grouping patch replaces the two spelling-only loops without merging re
   assert.deepEqual(result.map(v=>v.collatinusLid),[undefined,41,42]);
   assert.equal(result[0].meaning,'conservar');
 });
+
+test('a preference changed during the engine query must not be deleted after resetting',()=>{
+ const old={lemma:'liber',collatinusLid:41,meaning:'original'};
+ const newer={...old,meaning:'posterior'};
+ let rows=[newer];
+ const remove=planPreferenceRemoval(()=>rows,next=>rows=next,['liber'],41,undefined,[old]);
+ assert.throws(remove,/corrección preferente cambió/);
+ assert.deepEqual(rows,[newer]);
+});

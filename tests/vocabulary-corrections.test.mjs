@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { restoreNotebookVocabulary } from '../scripts/vocabulary-corrections.mjs';
+import { restoreNotebookVocabulary, restoreExamVocabulary } from '../scripts/vocabulary-corrections.mjs';
 
 function fixture(){
   const at='2026-12-08T12:00:00.000Z';
@@ -82,4 +82,51 @@ test('preference write failure after a durable reset preserves the old preferenc
   assert.equal(f.edition.placements[0].vocabulary[0].meaning,'enviar');
   assert.deepEqual(f.forgotten,[]);
   assert.deepEqual(f.events,['validate','invalidate','commit']);
+});
+
+function examFixture(){
+ const item={lid:41,head:'docente',trad:'glosa',note:'nota',on:true,eTrad:true},other={lid:42,head:'otra',on:false};
+ const token={sel:{lid:41,morpho:'n'}};
+ const passage={texto:'liber',textAnalyzed:'liber',tokens:[token],qty:'modelo',vocabItems:[item,other]};
+ const events=[],baseline=[{collatinusLid:41,trad:'glosa'}];
+ const args={passage,item,belongs:p=>p===passage,analyze:async(lid,qty,tokens)=>{
+  assert.equal(lid,41);assert.equal(qty,'modelo');assert.equal(tokens,passage.tokens);
+  return {lid,head:'liber, libri',trad:'libro',note:''};
+ },capturePreferences:()=>baseline,prepareForget:(v,t,c,b)=>{assert.equal(b,baseline);events.push('prepare');return()=>events.push('forget');},
+ save:()=>{events.push('save');return true;},changed:()=>events.push('changed')};
+ return {args,passage,item,other,events};
+}
+test('Examinator saves the restored row before forgetting its preference and preserves other rows',async()=>{
+ const f=examFixture();
+ assert.equal(await restoreExamVocabulary(f.args),true);
+ assert.deepEqual(f.events,['prepare','save','forget','changed']);
+ assert.equal(f.passage.vocabItems[0].trad,'libro');
+ assert.equal(f.passage.vocabItems[0].on,true);
+ assert.equal(f.passage.vocabItems[1],f.other);
+});
+test('Examinator failed persistence rolls back the row and preserves the preference',async()=>{
+ const f=examFixture();
+ await assert.rejects(restoreExamVocabulary({...f.args,save:()=>false}),/corrección preferente se conserva/);
+ assert.equal(f.passage.vocabItems[0],f.item);
+ assert.deepEqual(f.events,['prepare']);
+});
+test('Examinator preference failure after persistence is explicitly partial',async()=>{
+ const f=examFixture();
+ await assert.rejects(restoreExamVocabulary({...f.args,prepareForget:()=>()=>{throw Error('cuota');}}),/Entrada restablecida.*cuota/);
+ assert.equal(f.passage.vocabItems[0].trad,'libro');
+ assert.deepEqual(f.events,['save','changed']);
+});
+test('Examinator pending reset cannot overwrite a later edit or removed passage',async()=>{
+ for(const mode of ['edit','remove','qty']){
+  const f=examFixture();
+  let resolve,live=true;
+  const pending=restoreExamVocabulary({...f.args,belongs:()=>live,analyze:()=>new Promise(r=>resolve=r)});
+  if(mode==='edit')f.item.trad='posterior';
+  if(mode==='remove')live=false;
+  if(mode==='qty')f.passage.qty='largas';
+  resolve({lid:41,head:'liber, libri',trad:'libro'});
+  assert.equal(await pending,false);
+  assert.deepEqual(f.events,[]);
+  assert.equal(f.passage.vocabItems[0],f.item);
+ }
 });
