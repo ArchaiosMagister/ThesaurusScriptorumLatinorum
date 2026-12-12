@@ -407,7 +407,25 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     const second = await device2.newPage();
     await second.goto(new URL(path, page.url()).href);
     await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
-    await syncAndReload(second, () => sync(second));
+    // A brand-new profile and a profile with a lost checkpoint cannot be
+    // distinguished solely from absence of records. Require a deliberate
+    // choice for every one-sided teacher record before writing anything.
+    const beforeRevision = revision.value;
+    await sync(second);
+    const conflict = second.locator('#dropbox-conflict');
+    const remote = second.locator('#dropbox-keep-remote');
+    for (let i=0; i<claims.length; i++) {
+      await expect(conflict).toBeVisible();
+      await expect(second.locator('#dropbox-conflict-detail')).toContainText('No se puede distinguir un alta de una reaparición');
+      await expect(remote).toBeEnabled();
+      expect(await second.evaluate(async () => (await import('./teacher-records.js')).localTeacherRecords())).toEqual([]);
+      expect(revision.value).toBe(beforeRevision);
+      if (i===claims.length-1) await syncAndReload(second, () => remote.click());
+      else {
+        await remote.click();
+        await expect(remote).toBeEnabled();
+      }
+    }
     await synced(second);
     await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
     expect(await second.evaluate(async () => (await import('./teacher-records.js')).localTeacherRecords())).toEqual(claims);
