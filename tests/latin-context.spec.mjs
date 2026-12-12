@@ -263,6 +263,16 @@ test('Examinator conserva el vocabulario docente e invalida sólo el étimo sele
   await action(frame, field, 'hostium', 'Consultar Collatinus');
   const card = frame.getByRole('dialog', { name: 'Análisis morfológico de hostium' });
   await expect(card.locator('.ex-latin-lemma-title').first()).toBeVisible();
+  // A debounced preview render or viewport change must not dismiss a
+  // consultation whose anchor is still the editor's connected textarea.
+  await body.evaluate(()=>{
+    const marker=document.createElement('span');marker.id='atl-preview-test-marker';
+    document.querySelector('#sheet').append(marker);
+    M.preview();
+    window.dispatchEvent(new Event('resize'));
+  });
+  await expect(frame.locator('#atl-preview-test-marker')).toHaveCount(0);
+  await expect(card.locator('.ex-latin-lemma-title').first()).toBeVisible();
   await card.getByRole('button', { name: 'Cerrar análisis' }).click();
 
   await action(frame, field, 'hostium', 'Añadir al vocabulario');
