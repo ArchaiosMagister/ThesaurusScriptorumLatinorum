@@ -337,19 +337,33 @@ async function connectTestDropbox(context, files, revision) {
   });
 }
 
-test('el filtro de usos del banco se actualiza al archivar un examen en otra vista', { tag: '@banco-docente' }, async ({ page }) => {
+test('el filtro de usos del banco se actualiza al confirmar una realización, no al archivar', { tag: '@banco-docente' }, async ({ page }) => {
   const { bank } = await seed(page);
   await openBankFilters(bank, 'origin');
   await bank.getByRole('combobox', { name: 'Filtrar textos por uso' }).selectOption('used');
   await closeBankFilters(bank);
   await expect(bank.locator('.cuaderno-bank-result-count')).toContainText('Mostrando 0');
-  await page.evaluate(async ({ id, latin }) => {
-    const { recordExam } = await import('./modulos/shared/text-usage.js');
+  const archived = await page.evaluate(async ({ id, latin }) => {
+    const { recordExam, loadUsageIndex, isRecordedUse } = await import('./modulos/shared/text-usage.js');
     await recordExam('fixture.exam.live', 'Examen archivado', {
       texto: latin, atlBankSource: { id }
     });
+    return (await loadUsageIndex()).filter(row=>row.document.id==='fixture.exam.live').map(isRecordedUse);
   }, { id, latin });
+  expect(archived).toEqual([false]);
+  await expect(card(bank, 'Pasaje PAU')).toHaveCount(0);
+  await page.evaluate(async ({id,latin})=>{
+    const { putTeacherRecord, teacherKey } = await import('./teacher-records.js');
+    const { notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    putTeacherRecord(teacherKey('exam','fixture.exam.realization'),{
+      title:'Examen realizado',documentId:'fixture.exam.live',type:'partial',status:'held',
+      year:'2026-2027',level:'latin-ii',evaluation:'1',date:'2026-12-10',recordedAt:'2026-12-10T10:00:00.000Z',
+      passages:[{latin,sourceId:id}]
+    });
+    notifyUsageChange();
+  },{id,latin});
   await expect(card(bank, 'Pasaje PAU')).toBeVisible();
+  await expect(article(bank,'Pasaje PAU').getByRole('button',{name:'1 examen realizado · Ver historial'})).toBeAttached();
 });
 
 test('los registros viajan por Dropbox entre dos perfiles y se restauran desde una copia integral', async ({ context, page, browser }) => {

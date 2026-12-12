@@ -17,3 +17,7 @@ Pendientes de auditoría: validación profunda de importaciones y recuperación 
 - Historial: lectura independiente de registros válidos y exportación de los bytes de los dañados. Las operaciones que requieren un inventario completo (sincronización y detección de reutilización) siguen bloqueándose de forma explícita hasta recuperar los registros; no se convierten en bajas tácitas. No se elimina ni migra automáticamente ningún registro dañado.
 - Cantidades y consulta de vocabulario: se captura el pasaje de origen antes del motor y se actualiza aunque el docente cambie de A a B o viceversa. Las solicitudes antiguas no sustituyen una cantidad más reciente.
 - Pendientes: resolver identidades homónimas en preferencias sin adjudicar de oficio correcciones antiguas; transacción de reinicio de Cuadernos; retención de copias; protección distribuida del guardado y restantes carreras asíncronas; pruebas físicas iPadOS.
+
+### Contrato del filtro «utilizado»
+
+La validación de la primera tanda encontró tres fallos del mismo test antiguo en distintas matrices: esperaba incluir un archivo sin registro en «utilizados». La prueba ahora exige que el archivo siga excluido y que una realización confirmada se refleje inmediatamente en el filtro y el distintivo. No se elimina ninguna comprobación.
