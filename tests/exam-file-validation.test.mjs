@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateExamStructure } from '../app/exam-file-validation.js';
+import { validateExamStructure, assertExamArchiveRevision } from '../app/exam-file-validation.js';
 
 const text = 'Caesar venit.';
 const token = { i:0,s:0,e:6,w:'Caesar',cands:[{lid:1,lemma:'Caesar',morphos:['nominativo singular']}],sel:{lid:1,morpho:'nominativo singular'} };
@@ -28,4 +28,19 @@ test('validate anchors and prevent nested passages without altering source Latin
   assert.throws(()=>validateExamStructure({...good,textoB:{...good,atlSpelling:[{...anchor,exact:'Cicero'}]}}),/grafías/);
   assert.throws(()=>validateExamStructure({...good,literatura:{texto:'Cicero',subr:[{cat:'editorial',toks:[],anchor}]}}),/subrayados editoriales/);
   assert.throws(()=>validateExamStructure({...good,textoB:{...good,textoB:good}}),/opciones anidadas/);
+});
+
+test('archive revision comparison rejects obsolete, withdrawn and ambiguous legacy saves',()=>{
+ const id='archive',a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222';
+ const snapshot={texto:'Roma',atlArchiveId:id,atlArchiveRevision:b};
+ assertExamArchiveRevision(undefined,id,snapshot,null);
+ assert.throws(()=>assertExamArchiveRevision(undefined,id,snapshot,a),/origen/);
+ const stored={id,snapshot:{texto:'Caesar',atlArchiveId:id,atlArchiveRevision:a}};
+ assertExamArchiveRevision(stored,id,snapshot,a);
+ assert.throws(()=>assertExamArchiveRevision(stored,id,snapshot,null),/distinta/);
+ assert.throws(()=>assertExamArchiveRevision({...stored,syncSuppressed:true},id,snapshot,a),/retirada/);
+ assert.throws(()=>assertExamArchiveRevision({...stored,usageOnly:true},id,snapshot,a),/retirada/);
+ assertExamArchiveRevision({id,snapshot:{examinator:1,texto:'Roma'}},id,snapshot,null);
+ assert.throws(()=>assertExamArchiveRevision({id,snapshot:{texto:'Caesar'}},id,snapshot,null),/antiguo/);
+ assert.throws(()=>validateExamStructure({texto:'Roma',atlArchiveId:id,atlArchiveRevision:'bad'}),/revisión/);
 });

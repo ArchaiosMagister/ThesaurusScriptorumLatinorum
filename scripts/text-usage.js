@@ -1,5 +1,6 @@
 import { localTeacherRecords, examPassages, notebookScope, sameCohort, levels, evaluations, examStatuses, examTypes, notebookStatuses } from '../../teacher-records.js';
 import { openLocalDatabase } from '../../recovery-history.js';
+import { assertExamArchiveRevision } from '../../exam-file-validation.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
 import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-repository.js';
 import { findPossibleDuplicates, normalizedLatinKey } from '../cuaderno-integrado/core/text-duplicates.js';
@@ -63,6 +64,28 @@ function archiveSignature(row) {
 function matchingLocalArchive(row) {
   return !row.usageOnly && usageSignature(row.snapshot) === usageSignature(row.usage ?? row.snapshot) &&
     (!row.snapshot.titulo || row.snapshot.titulo === row.title);
+}
+
+// Read and compare the current revision in the same IndexedDB readwrite
+// transaction that performs the save. Concurrent writes cannot both win.
+export async function recordExamRevision(id,title,snapshot,expectedRevision) {
+  const result=await examArchive('readwrite',store=>new Promise((resolve,reject)=>{
+    const read=store.get(id);
+    read.onerror=()=>reject(read.error);
+    read.onsuccess=()=>{
+      try{
+        const existing=read.result;
+        assertExamArchiveRevision(existing,id,snapshot,expectedRevision);
+        if(existing&&!matchingLocalArchive(existing)){
+          const error=Error('La referencia de Dropbox no coincide con esta copia local.');
+          error.name='ExamArchiveConflict';throw error;
+        }
+        requestResult(store.put({id,title,snapshot})).then(resolve,reject);
+      }catch(error){reject(error);}
+    };
+  }));
+  notifyUsageChange();
+  return result;
 }
 
 // Opening an existing file is not an explicit save. Never replace a complete

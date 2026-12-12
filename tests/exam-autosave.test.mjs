@@ -36,3 +36,12 @@ test('the source patch targets the original editor exactly once', async () => {
   assert.match(integrated,/const result = autosave\.save\(M\.S\)/);
   assert.doesNotMatch(integrated,/const saved = M\.store\.set\('current', M\.S\)/);
 });
+
+test('damaged draft protection keeps exact bytes and does not advance the baseline',()=>{
+  let raw='{bad',writes=0;
+  const state=createExamAutosave({read:()=>raw,write:doc=>{writes++;raw=JSON.stringify(doc);return true;}});
+  state.start();assert.equal(state.original(),'{bad');state.protect();
+  assert.equal(state.save({texto:'Nuevo'}),'protected');assert.equal(raw,'{bad');assert.equal(writes,0);
+  state.release();raw='external';
+  assert.equal(state.save({texto:'Nuevo'}),'conflict');assert.equal(raw,'external');
+});

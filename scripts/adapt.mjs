@@ -1,5 +1,5 @@
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
-import { integrateExamAutosave } from './exam-autosave.mjs';
+import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
 import { validateExamStructure } from '../app/exam-file-validation.js';
 import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
 import { isPauModel } from '../app/pau-corpus-policy.js';
@@ -993,7 +993,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       `  const validateStructure = ${validateExamStructure.toString()};
   function validateExam(saved) {
     validateStructure(saved);`, 'Validación estructural compartida de documentos');
-    await writeFile(join(directory, 'js', 'atl-exam-start.js'), optionStart(integrateExamContextValidation(guardedStart)));
+    await writeFile(join(directory, 'js', 'atl-exam-start.js'), integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart))));
     const lists = (await readFile(join(directory, 'js', 'lists.js'), 'utf8'))
       .replaceAll("if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '');
     await writeFile(join(directory, 'js', 'atl-exam-lists.js'), lists);

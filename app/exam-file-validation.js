@@ -32,8 +32,10 @@ export function validateExamStructure(exam) {
   }
   function passage(row, field, allowB) {
     if (!object(row) || !string(row.texto) || !optionalStrings(row,
-        ['textAnalyzed','titulo','tipo','asig','refAutor','refObra','refCita','source','urn','documento','qty','vocMode','fuente','atlArchiveId']))
+        ['textAnalyzed','titulo','tipo','asig','refAutor','refObra','refCita','source','urn','documento','qty','vocMode','fuente','atlArchiveId','atlArchiveRevision']))
       fail(field + '.texto o metadatos');
+    if (row.atlArchiveRevision !== undefined &&
+        (!allowB || !row.atlArchiveId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(row.atlArchiveRevision))) fail(field + '.revisión del archivo');
     if (row.atlBankSource !== undefined && (!object(row.atlBankSource) ||
         !string(row.atlBankSource.id) || !optionalStrings(row.atlBankSource,['updatedAt']))) fail(field + '.procedencia');
     for (const name of ['tokens','vocabItems','subr','prev','evol','pref','latin']) {
@@ -73,4 +75,32 @@ export function validateExamStructure(exam) {
   }
   passage(exam,'texto A',true);
   return exam;
+}
+
+// The full local archive uses its own revision, independent of Dropbox's
+// reduced usage reference. Legacy unversioned snapshots may only be adopted
+// if their contents are identical; an edited legacy file can be saved anew.
+export function assertExamArchiveRevision(existing,id,snapshot,expectedRevision) {
+  const conflict = message => { const error = Error(message); error.name='ExamArchiveConflict'; throw error; };
+  if (snapshot.atlArchiveId!==id || typeof snapshot.atlArchiveRevision!=='string' || snapshot.atlArchiveRevision===expectedRevision)
+    throw Error('Identidad o revisión nueva de archivo inválida.');
+  validateExamStructure(snapshot);
+  if (!existing) {
+    if(expectedRevision!==null)conflict('El archivo de origen ya no está en este historial.');
+    return;
+  }
+  if(existing.syncSuppressed||existing.usageOnly)conflict('La referencia está retirada o no contiene el documento completo.');
+  const stored=existing.snapshot;
+  if (stored?.atlArchiveRevision!==undefined) {
+    if(stored.atlArchiveRevision!==expectedRevision)conflict('Otra ventana o una importación guardó una revisión distinta.');
+    return;
+  }
+  if(expectedRevision!==null)conflict('La revisión guardada ya no coincide.');
+  const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'
+    ?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+  const content=value=>{
+    const {examinator,v,atlArchiveId,atlArchiveRevision,...rest}=value;
+    return JSON.stringify(canonical(rest));
+  };
+  if(content(stored)!==content(snapshot))conflict('El archivo antiguo no acredita ser la última versión; guárdalo como copia independiente.');
 }

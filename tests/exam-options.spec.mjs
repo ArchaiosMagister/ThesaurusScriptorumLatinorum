@@ -557,3 +557,33 @@ test('las cantidades de B se actualizan aunque el docente vuelva a A antes de la
   await expect.poll(()=>root.evaluate(()=>M.S.textoB.vocabItems.map(v=>v.head))).toEqual(['B actualizado','Manual']);
   expect(await root.evaluate(()=>[M.S.vocabItems[0].head,window.quantityTokensAreB])).toEqual(['A original',true]);
 });
+
+test('dos guardados simultáneos de la misma revisión de archivo no pueden sobrescribirse',async({page})=>{
+  await page.goto('/ThesaurusScriptorumLatinorum/#historial');
+  const result=await page.evaluate(async()=>{
+    const {recordExamRevision,savedExam}=await import('./modulos/shared/text-usage.js');
+    const id='revision-concurrente',first=crypto.randomUUID();
+    const initial={texto:'Roma',atlArchiveId:id,atlArchiveRevision:first};
+    await recordExamRevision(id,'Original',initial,null);
+    const proposed=['Caesar','Cicero'].map(texto=>({...initial,texto,atlArchiveRevision:crypto.randomUUID()}));
+    const results=await Promise.allSettled(proposed.map(snapshot=>recordExamRevision(id,'Original',snapshot,first)));
+    const winner=await savedExam(id);
+    return {results:results.map(r=>r.status==='fulfilled'?'saved':r.reason.name),winner:winner.texto};
+  });
+  expect(result.results.sort()).toEqual(['ExamArchiveConflict','saved']);
+  expect(['Caesar','Cicero']).toContain(result.winner);
+});
+
+test('la recuperación de la copia automática dañada verifica el original antes de sustituirla',async({page})=>{
+  await page.goto('/ThesaurusScriptorumLatinorum/#historial');
+  await page.evaluate(()=>localStorage.setItem('atl-v1:examinator.current','{broken-current'));
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const root=page.frameLocator('#panel-examinator iframe').locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+  const originals=await page.evaluate(async()=>{
+    const {readDamagedTeacherOriginals}=await import('./recovery-history.js');
+    return (await readDamagedTeacherOriginals()).map(({key,raw})=>[key,raw]);
+  });
+  expect(originals).toContainEqual(['atl-v1:examinator.current','{broken-current']);
+  expect(await root.evaluate(()=>M.S.texto)).toBe('');
+});

@@ -15,7 +15,7 @@ import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pa
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExam, importArchivedExam, savedExam, usageList } from '../shared/text-usage.js';
+import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, usageList } from '../shared/text-usage.js';
 
 import { academicYear, examPassages, levelKey, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
@@ -107,7 +107,7 @@ function registerExam(direct = false) {
 document.getElementById('btnAcademicHistory')?.addEventListener('click', () => registerExam());
 exam.atlMarkUsage = () => registerExam(true);
 exam.atlLatinContext = latinContext;
-exam.atlRecordExam = recordExam;
+exam.atlRecordExam = recordExamRevision;
 exam.atlImportArchivedExam = importArchivedExam;
 window.atlOpenRelated = async (id, placementId, type, archiveSignature) => {
   if (!exam.atlRequireReviewed()) return;

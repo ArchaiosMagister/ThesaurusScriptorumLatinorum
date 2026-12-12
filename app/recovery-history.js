@@ -235,3 +235,8 @@ export function readDamagedTeacherOriginals() {
   // Materialize the raw strings on explicit export, not on history refresh.
   return teacherRecoveryAccess('readonly', store => store.getAll());
 }
+
+export function preserveDamagedExamDraft(raw) {
+  if (typeof raw !== 'string') throw Error('No se puede conservar una copia automática sin sus bytes originales.');
+  return preserveDamagedTeacherRecord({key:'atl-v1:examinator.current',raw});
+}
