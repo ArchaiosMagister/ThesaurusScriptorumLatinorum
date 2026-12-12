@@ -2222,8 +2222,10 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
   const previewTab = notebook.locator('.edition-mobile-switch').getByRole('button', { name: 'Vista previa' });
   if (await previewTab.isVisible()) await previewTab.click();
   const paragraph = notebook.locator('.edition-paper .edition-latin').first();
-  await expect(paragraph).toBeVisible();
-  await paragraph.scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await expect(paragraph).toBeVisible();
+    await paragraph.scrollIntoViewIfNeeded({ timeout: 2000 });
+  }).toPass({ timeout: 10000 });
   const point = await paragraph.evaluate((element, start) => {
     const end = start + 'Zorvalix'.length;
     const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
