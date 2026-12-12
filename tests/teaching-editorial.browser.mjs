@@ -581,3 +581,83 @@ test('el editor estrecho da espacio a los enunciados y a los fenómenos fonétic
   expect(metrics.fullPhenomenon).toBe(true);
   expect(metrics.fits).toBe(true);
 });
+
+test('las etiquetas largas y las acciones del banco caben en la tarjeta en los tres temas', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.locator('.cuaderno-home-bank[data-phase-one]');
+  await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  const first = bank.locator('article.cuaderno-home-text').first();
+  await expect(first).toBeVisible();
+  const metrics = await first.evaluate(card => {
+    // Clone an actual rendered card, so the geometry uses precisely the production
+    // CSS, DOM nesting and controls. The fixture never enters the corpus.
+    const host = document.createElement('div');
+    host.style.width = 'min(100%, 260px)';
+    const fixture = card.cloneNode(true);
+    host.append(fixture);
+    card.closest('.atl-bank-list').append(host);
+    const root = document.documentElement;
+    const previous = root.getAttribute('data-cuaderno-theme');
+    try {
+      const tags = fixture.querySelector('.cuaderno-bank-row-tags');
+      const labels = ['2.º Bachillerato', 'Oración subordinada circunstancial consecutiva con correlación de intensidad',
+        'Participio concertado', '+ 38 etiquetas', '12 pendientes', 'Examen parcial · 2026-12-11 · Latín II'];
+      tags.replaceChildren(...labels.map((label, index) => {
+        const node = document.createElement(index === 1 || index === 2 ? 'button' : 'span');
+        node.className = index < 4 ? 'grammar-chip' : 'small muted';
+        node.textContent = label;
+        return node;
+      }));
+      return ['light','dark','oled'].map(theme => {
+        root.setAttribute('data-cuaderno-theme', theme);
+        const box = fixture.getBoundingClientRect();
+        const children = [...tags.children];
+        return { theme, footerFits: fixture.querySelector('.atl-bank-card-footer').scrollWidth <= fixture.querySelector('.atl-bank-card-footer').clientWidth + 2,
+          fits: children.every(node => {
+            const b = node.getBoundingClientRect();
+            return b.width > 0 && b.left >= box.left - 1 && b.right <= box.right + 1 &&
+              node.scrollWidth <= node.clientWidth + 2;
+          }), wraps: getComputedStyle(tags).flexWrap === 'wrap' };
+      });
+    } finally {
+      host.remove();
+      if (previous === null) root.removeAttribute('data-cuaderno-theme');
+      else root.setAttribute('data-cuaderno-theme', previous);
+    }
+  });
+  for (const result of metrics) {
+    expect(result.footerFits, result.theme).toBe(true);
+    expect(result.fits, result.theme).toBe(true);
+    expect(result.wraps, result.theme).toBe(true);
+  }
+});
+
+test('Cuadernos adapta el vocabulario al ancho del panel y conserva el espacio del botón táctil', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.locator('.cuaderno-home-bank[data-phase-one]');
+  await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  const metrics = await frame.locator('#editor').evaluate(editor => {
+    const host = document.createElement('section');
+    host.className = 'edition-menu-content edition-menu-questions';
+    host.style.width = 'min(100%, 300px)';
+    host.innerHTML = '<section class="edition-vocab-entries card"><div class="edition-vocab-list vlist"><div class="edition-vocab-row vrow"><input type="checkbox" class="edition-vocab-include von"><input type="text" class="field-control edition-vocab-headword vh" value="proficiscor, profectus sum (3ª)"><input type="text" class="field-control edition-vocab-meaning vt" value="partir, marcharse, ponerse en camino"><input type="text" class="field-control edition-vocab-note vn" value="verbo deponente"><button class="tbtn sm vsave edition-vocab-save">Guardando…</button><button class="xbtn edition-vocab-reset">↺</button></div></div></section>';
+    editor.append(host);
+    try {
+      const row = host.querySelector('.vrow'), box = row.getBoundingClientRect();
+      const bounds = node => node.getBoundingClientRect();
+      const reset = row.querySelector('.edition-vocab-reset'), save = row.querySelector('.edition-vocab-save');
+      return { width: box.width, head: bounds(row.querySelector('.vh')).width, meaning: bounds(row.querySelector('.vt')).width,
+        note: bounds(row.querySelector('.vn')).width, reset: bounds(reset).width, touch: matchMedia('(any-pointer: coarse)').matches,
+        actionsSeparate: bounds(save).right <= bounds(reset).left + 1,
+        fits: [...row.children].every(node => bounds(node).left >= box.left - 1 && bounds(node).right <= box.right + 1) };
+    } finally { host.remove(); }
+  });
+  expect(metrics.head).toBeGreaterThan(metrics.width * .75);
+  expect(metrics.meaning).toBeGreaterThan(metrics.width * .75);
+  expect(metrics.note).toBeGreaterThan(metrics.width * .75);
+  expect(metrics.reset).toBeGreaterThanOrEqual(metrics.touch ? 44 : 28);
+  expect(metrics.actionsSeparate).toBe(true);
+  expect(metrics.fits).toBe(true);
+});

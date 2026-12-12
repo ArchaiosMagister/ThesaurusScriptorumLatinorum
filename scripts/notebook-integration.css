@@ -302,12 +302,6 @@
   }
 }
 
-@container (max-width: 365px) {
-  #editor .edition-menu-questions .edition-vocab-entries .vrow {
-    grid-template-columns: 24px minmax(0, 1fr) 90px 25px !important;
-  }
-}
-
 @media screen {
   #editor .edition-menu-questions .edition-vocab-add[hidden] { display: none; }
   #editor .edition-menu-questions .edition-vocab-entries .vhint { margin-bottom: 6px; }
@@ -2402,4 +2396,54 @@
     .atl-duplicate-card .atl-duplicate-next > button, .atl-duplicate-card-footer > button { min-height: 44px; }
     .atl-duplicate-group > summary, .atl-duplicate-comparisons details > summary { min-height: 44px; box-sizing: border-box; padding-block: .5rem; }
   }
+}
+
+/* Tanda 2: override the copied top-level editor rules with pane-based tracks. */
+@media screen {
+  #editor .edition-vocab-list { container: atl-notebook-vocabulary / inline-size; }
+  html #editor .edition-menu-content.edition-menu-questions .edition-vocab-list .edition-vocab-row {
+    display: grid; min-width: 0; --atl-notebook-reset: 28px;
+  }
+  html #editor .edition-menu-content.edition-menu-questions .edition-vocab-list .edition-vocab-row > :is(.edition-vocab-headword,.edition-vocab-meaning,.edition-vocab-note) { width: 100%; min-width: 0; box-sizing: border-box; }
+  html #editor .edition-menu-content.edition-menu-questions .edition-vocab-list .edition-vocab-row > :is(.edition-vocab-remove,.edition-vocab-reset) { width: var(--atl-notebook-reset); min-width: var(--atl-notebook-reset); max-width: var(--atl-notebook-reset); }
+  @container atl-notebook-vocabulary (max-width: 650px) {
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-list .edition-vocab-row { grid-template-columns: 24px minmax(0,1fr) 90px var(--atl-notebook-reset); gap: .25rem .4rem; }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > .edition-vocab-include { grid-area: 1 / 1; align-self: center; }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > .edition-vocab-headword { grid-area: 1 / 2 / 2 / -1; }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > .edition-vocab-meaning { grid-area: 2 / 2 / 3 / -1; }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > .edition-vocab-note { grid-area: 3 / 2; }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > .edition-vocab-save { grid-area: 3 / 3; }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > :is(.edition-vocab-remove,.edition-vocab-reset) { grid-area: 3 / 4; }
+  }
+  @container atl-notebook-vocabulary (max-width: 310px) {
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > .edition-vocab-note { grid-area: 3 / 2 / 4 / -1; }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > .edition-vocab-save { grid-area: 4 / 3; }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > :is(.edition-vocab-remove,.edition-vocab-reset) { grid-area: 4 / 4; }
+  }
+  #editor .atl-bank .cuaderno-home-text { grid-template-rows: minmax(0,1fr) auto; }
+  #editor .atl-bank .cuaderno-home-text-heading-info > :is(.atl-card-citation,.cuaderno-home-text-source) { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+  #editor .atl-bank .atl-bank-card-footer { display: grid; grid-template-columns: minmax(0,1fr); align-content: end; gap: .35rem; }
+  #editor .atl-bank .cuaderno-bank-row-tags { flex-wrap: wrap; min-width: 0; max-width: 100%; gap: .25rem; }
+  #editor .atl-bank .cuaderno-bank-row-tags > :is(.grammar-chip,.small) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+  #editor .atl-bank .atl-bank-card-footer .atl-bank-card-actions { justify-content: flex-end; justify-self: stretch; margin: 0; }
+  #editor .atl-bank .atl-bank-results-header > :is(.cuaderno-bank-bulk,.small) { min-width: 0; overflow-wrap: anywhere; }
+  #editor .atl-bank .atl-tag-option > :is(span,label) { min-width: 0; overflow-wrap: anywhere; }
+  #editor .atl-bank .atl-tag-text-count { min-width: 2ch; text-align: end; font-variant-numeric: tabular-nums; }
+  #editor .atl-notebook-card-main { flex-wrap: wrap; align-items: baseline; gap: .35rem .65rem; }
+  #editor .atl-notebook-card-main h5 { flex: 1 1 9rem; margin-block: 0; }
+  #editor .atl-notebook-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #editor .atl-notebook-meta { align-content: start; }
+  .quarterly-wizard :is(.quarterly-actions,.quarterly-card,.quarterly-selected) :is(button,summary) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .quarterly-wizard .quarterly-field { min-width: 0; }
+  .quarterly-wizard .quarterly-field > span { overflow-wrap: anywhere; }
+  .quarterly-wizard .quarterly-field > input[type="number"] { font-variant-numeric: tabular-nums; text-align: end; }
+  .quarterly-author-list { max-height: min(24rem, 45dvh); overscroll-behavior: contain; }
+  .quarterly-author-matrix th { overflow-wrap: anywhere; }
+  .quarterly-selected > .quarterly-actions { flex: 0 1 auto; max-width: 100%; }
+  .quarterly-selected .quarterly-actions > button { flex: 1 1 8rem; }
+  .quarterly-footer > button { white-space: normal; overflow-wrap: anywhere; }
+}
+@media screen and (any-pointer: coarse) {
+  html #editor .edition-menu-content.edition-menu-questions .edition-vocab-list .edition-vocab-row { --atl-notebook-reset: 44px; }
+  #editor .atl-bank .cuaderno-bank-row-tags > button.grammar-chip { min-height: 36px; }
 }
