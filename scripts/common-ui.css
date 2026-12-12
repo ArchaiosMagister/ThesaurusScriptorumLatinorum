@@ -255,3 +255,12 @@
     #editor .vopts .qty { flex: 0 1 auto; width: 100%; }
   }
 }
+
+/* Pane widths above the compact threshold retain a complete six-column row. */
+@media screen {
+  @container atl-vocabulary (min-width: 651px) {
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow { grid-template-columns: 24px minmax(0,1.25fr) minmax(0,1fr) minmax(0,.9fr) 90px var(--atl-vocab-reset); }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > :is(.von,.vh,.vt,.vn,.vsave,.xbtn) { grid-area: auto; }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .xbtn { width: var(--atl-vocab-reset); min-width: var(--atl-vocab-reset); max-width: var(--atl-vocab-reset); }
+  }
+}

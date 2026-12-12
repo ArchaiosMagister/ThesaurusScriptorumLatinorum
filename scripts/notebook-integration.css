@@ -2447,3 +2447,10 @@
   html #editor .edition-menu-content.edition-menu-questions .edition-vocab-list .edition-vocab-row { --atl-notebook-reset: 44px; }
   #editor .atl-bank .cuaderno-bank-row-tags > button.grammar-chip { min-height: 36px; }
 }
+
+@media screen {
+  @container atl-notebook-vocabulary (min-width: 651px) {
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-list .edition-vocab-row { grid-template-columns: 24px minmax(0,1.25fr) minmax(0,1fr) minmax(0,.9fr) 90px var(--atl-notebook-reset); }
+    html #editor .edition-menu-content.edition-menu-questions .edition-vocab-row > :is(.edition-vocab-include,.edition-vocab-headword,.edition-vocab-meaning,.edition-vocab-note,.edition-vocab-save,.edition-vocab-reset,.edition-vocab-remove) { grid-area: auto; }
+  }
+}

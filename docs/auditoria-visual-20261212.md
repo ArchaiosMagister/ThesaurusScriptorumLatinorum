@@ -38,3 +38,7 @@ Se ejecutaron 90 combinaciones iniciales y 90 posteriores a las correcciones (se
 - Validar la nueva revisión de PR #109 con todos los checks. La revisión de la primera tanda tenía fallos de cabecera en las matrices docentes; comprobar que desaparecen sin tocar la prueba.
 - Completar recorridos interactivos reales y revisión de capturas, especialmente en iPad horizontal, móvil estrecho, teclado virtual, ventanas de ajustes/importación/Dropbox, Biblioteca, listas académicas, edición y organización de Cuadernos, creador trimestral y estados de guardado; verificar que las tarjetas mantienen la legibilidad con datos reales y que los cambios no perjudican densidad y navegación.
 - Confirmar Word/PDF, integridad de datos/vendor y actualización PWA. No fusionar ni publicar todavía.
+
+### Comprobación adicional de las filas anchas
+
+Se explicita también el diseño de seis columnas a partir de 651 px de anchura real de la lista, restableciendo posiciones de cuadrícula que el CSS móvil anterior podría dejar activas. Se han verificado 40 combinaciones adicionales de Examinator y Cuadernos (paneles de 300, 450, 650, 760 y 1000 px limitados por cuatro ventanas de 390, 820, 1180 y 1440 px, con los punteros correspondientes), sin desbordamientos ni solapamientos medidos en los controles de estas filas. Se conserva la distribución en varias líneas para el panel estrecho.
