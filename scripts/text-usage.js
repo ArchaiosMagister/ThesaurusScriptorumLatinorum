@@ -5,6 +5,7 @@ import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexed
 import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-repository.js';
 import { findPossibleDuplicates, normalizedLatinKey } from '../cuaderno-integrado/core/text-duplicates.js';
 import { notebookTexts } from '../cuaderno-integrado/core/editor-operations.js';
+import { authorityOfText } from '../cuaderno-integrado/core/bibliographic-authority.js';
 
 function requestResult(request) {
   return new Promise((resolve, reject) => {
@@ -157,6 +158,26 @@ export function loadArchivedExamUsages() {
   return projectArchive(archivedExamUsage);
 }
 
+export function loadHistoryExamDocuments() {
+  return projectArchive(row => {
+    const archive = archivedExamUsage(row);
+    if (!archive) return null;
+    const local = matchingLocalArchive(row);
+    const saved = local ? row.snapshot : row.usage ?? row.snapshot;
+    const references = {
+      'Texto A': saved, 'Texto B': saved.textoB, Literatura: saved.literatura
+    };
+    const bibliography = archive.passages.map(({ position }) => {
+      const source = position ? references[position] : saved;
+      return { title: source?.atlBankSource?.title || (position === 'Texto B' && source?.titulo),
+        author: source?.refAutor || source?.autor, work: source?.refObra || source?.obra,
+        reference: source?.refCita || source?.cita };
+    });
+    return { archive, bibliography, font: local ? saved.fuente : '',
+      related: local ? { id: row.id, type: 'examen', archiveSignature: archiveSignature(row) } : null };
+  });
+}
+
 function examUseReference(row) {
   if (row.syncSuppressed) return null;
   const { id, title } = row;
@@ -189,19 +210,22 @@ export async function removeArchivedExamUsage(expected) {
   }));
 }
 
-export async function loadUsageSourceTitles(ids) {
+export async function loadUsageSourceBibliography(ids) {
   const wanted = new Set(ids);
   if (!wanted.size) return new Map();
   const [historical, editorial] = await Promise.allSettled([
     new IndexedDbCorpusRepository().load(), new WorkspaceRepository().loadCorpus()
   ]);
-  const titles = new Map();
+  const sources = new Map();
   for (const result of [historical, editorial]) {
     if (result.status !== 'fulfilled') continue;
-    for (const text of result.value.corpus.texts)
-      if (wanted.has(text.id)) titles.set(text.id, text.title);
+    for (const text of result.value.corpus.texts) {
+      if (!wanted.has(text.id)) continue;
+      const { author, work, reference } = authorityOfText(text);
+      sources.set(text.id, { title: text.title, author: author.kind === 'uncredited' ? '' : author.label, work, reference });
+    }
   }
-  return titles;
+  return sources;
 }
 
 export async function loadUsageIndex() {

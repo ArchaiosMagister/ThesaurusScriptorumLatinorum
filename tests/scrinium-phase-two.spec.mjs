@@ -760,7 +760,7 @@ test('Historial reúne usos A/B, permite corregir su estado y conserva el latín
   await expect(panel.getByRole('heading', { name: 'Historial de usos' })).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
   const passageA = 'Cæsar in Galliam venit.';
-  const passageB = 'Romani pontem fecerunt et flumen transierunt.';
+  const passageB = 'Romani pontem fecerunt et flumen transierunt.\n'.repeat(14) + 'Postremo cohortes proficiscuntur.';
   const stamp = '2026-12-01T10:00:00.000Z';
   await page.evaluate(async ({ passageA, passageB, stamp }) => {
     const t = await import('./teacher-records.js');
@@ -772,9 +772,15 @@ test('Historial reúne usos A/B, permite corregir su estado y conserva el latín
     });
     t.putTeacherRecord(t.teacherKey('notebook', 'history-review'), {
       title: 'Repaso de verano', purpose: 'repaso', year: '2026-2027', level: 'latin-i', evaluation: '1',
-      status: 'delivered', recordedAt: stamp, documentId: 'history-review', passages: [{ latin: 'Puella librum legit.' }]
+      status: 'delivered', date: '2026-07-14', recordedAt: stamp, documentId: 'history-review', passages: [{ latin: passageA }]
     });
-    await recordExam('history-ab', 'Archivo coincidente', { texto: passageA, textoB: { texto: passageB }, documento: 'final' });
+    await recordExam('history-ab', 'Archivo coincidente', {
+      titulo: 'Archivo coincidente', texto: passageA, textAnalyzed: passageA, refAutor: 'César', fuente: 'Georgia',
+      vocabItems: [{ head: 'Gallia', trad: 'Galia', manual: true, on: true }], pref: ['praesidium'],
+      textoB: { texto: passageB, textAnalyzed: passageB, refAutor: 'Livio', qty: 'modelo', vocMode: 'elegir',
+        tokens: [], subr: [], vocabItems: [], prev: [] },
+      documento: 'final'
+    });
     await recordExam('history-old', 'Archivo anterior', { texto: 'Gallia est omnis divisa.', documento: 'parcial' });
     notifyUsageChange();
   }, { passageA, passageB, stamp });
@@ -782,15 +788,36 @@ test('Historial reúne usos A/B, permite corregir su estado y conserva el latín
   await expect(cards).toHaveCount(3);
   const exam = cards.filter({ has: page.getByRole('heading', { name: 'Examen de otoño', exact: true }) });
   await expect(exam).toContainText('Examen final · Realizado');
+  await expect(panel.locator('.history-month-title')).toHaveText(['Diciembre de 2026', 'Julio de 2026', 'Sin fecha']);
+  await expect(exam.locator('.history-attribution')).toHaveText(['César', 'Livio']);
+  await expect(exam.locator('.history-count')).toHaveText(['2 usos registrados', '1 uso registrado']);
+  const columns = await exam.locator('.history-paired').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  expect(columns).toBe(page.viewportSize().width >= 672 ? 2 : 1);
+  const excerpt = exam.locator('.history-excerpt').nth(1);
+  await expect(excerpt).toBeVisible();
+  expect((await excerpt.textContent()).length).toBeGreaterThan(400);
+  expect(await excerpt.textContent()).not.toContain('proficiscuntur');
+  expect(await excerpt.evaluate(el => getComputedStyle(el).fontFamily)).toContain('Georgia');
   await expect(exam.locator('details')).toHaveCount(2);
   await exam.locator('summary').nth(1).click();
-  expect(await exam.locator('.history-exact').nth(1).textContent()).toBe(passageB);
-  await expect(exam.locator('.history-exact').nth(1)).toBeVisible();
+  const fullB = exam.locator('.history-passage').nth(1).locator('.history-exact');
+  await expect(fullB).toBeVisible();
+  expect(await fullB.textContent()).toBe(passageB);
   const filters = panel.locator('#history-filters');
   const search = filters.getByRole('searchbox', { name: 'Buscar título o texto latino' });
-  await search.fill('pontem');
+  const view = filters.getByRole('combobox', { name: 'Vista', exact: true });
+  await expect(view).toHaveValue('cards');
+  await view.selectOption('list');
+  await expect(exam).toHaveClass(/history-compact/);
+  await expect(exam.locator('.history-excerpt')).toHaveCount(0);
+  await view.selectOption('cards');
+  await expect(exam.locator('.history-exact').nth(0)).toBeVisible();
+  await search.fill('proficiscuntur');
   await expect(cards).toHaveCount(1);
   await expect(exam).toBeVisible();
+  await search.fill('verano');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Repaso de verano');
   await search.fill('');
   await filters.getByLabel('Tipo de uso').selectOption('review');
   await expect(cards).toHaveCount(1);
@@ -825,8 +852,12 @@ test('Historial reúne usos A/B, permite corregir su estado y conserva el latín
     recordedAt: stamp, passages: [{ latin: passageA, position: 'Texto A' }, { latin: passageB, position: 'Texto B' }] });
   expect(saved.sync).toEqual(saved.review);
   expect(saved.archiveMode).toBe('final');
+  const lightPanel = await corrected.evaluate(el => getComputedStyle(el).backgroundColor);
+  await page.evaluate(() => localStorage.setItem('atl-v1:examinator.theme', JSON.stringify('dark')));
   await page.reload();
   await expect(corrected).toContainText('Ficha de repaso · Entregado');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await corrected.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(lightPanel);
   await corrected.locator('summary').nth(0).click();
   expect(await corrected.locator('.history-exact').nth(0).textContent()).toBe(passageA);
   await page.setViewportSize({ width: 320, height: 800 });
@@ -848,6 +879,11 @@ test('Historial reúne usos A/B, permite corregir su estado y conserva el latín
   await registration.getByRole('button', { name: 'Guardar registro' }).click();
   await expect(legacy).toContainText('Examen parcial · Realizado');
   await expect(legacy.getByRole('button', { name: 'Editar registro' })).toBeVisible();
+  await preserved.getByRole('button', { name: 'Abrir documento guardado' }).click();
+  const restored = frames(page).exam.locator('html');
+  await expect.poll(() => restored.evaluate(el => el.ownerDocument.defaultView.M?.S?.vocabItems?.[0]?.head)).toBe('Gallia');
+  expect(await restored.evaluate(el => el.ownerDocument.defaultView.M.S.textoB.texto)).toBe(passageB);
+  expect(await restored.evaluate(el => el.ownerDocument.defaultView.M.S.pref)).toEqual(['praesidium']);
 });
 
 test('Historial impide sobrescribir un registro editado mientras el formulario estaba abierto', { tag: '@banco-docente' }, async ({ page }) => {
@@ -877,6 +913,55 @@ test('Historial impide sobrescribir un registro editado mientras el formulario e
   await expect(dialog.getByRole('alert')).toContainText('El registro cambió');
   await dialog.getByRole('button', { name: 'Cancelar' }).click();
   await expect(card).toContainText('Cambio concurrente');
+});
+
+test('Historial del cuaderno recupera el vocabulario y las preguntas de su entrega', { tag: '@banco-docente' }, async ({ page }) => {
+  await page.goto(path + '#historial');
+  const panel = page.getByRole('tabpanel', { name: 'Historial' });
+  await page.evaluate(async () => {
+    const { WorkspaceRepository } = await import('./modulos/cuaderno-integrado/storage/workspace-repository.js');
+    const { createEdition, createPlacement } = await import('./modulos/cuaderno-integrado/core/edition-factory.js');
+    const { notebookPassages, putTeacherRecord, teacherKey } = await import('./teacher-records.js');
+    const { notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    const workspace = new WorkspaceRepository();
+    const id = 'history-notebook', delivered = '2026-10-14T09:00:00.000Z', revised = '2026-11-02T09:00:00.000Z';
+    const placement = createPlacement({
+      id: 'history-notebook-passage', title: 'El puente', author: 'César', work: null, reference: null,
+      source: { kind: 'manual', sourceId: null, urn: null, importedAt: delivered },
+      latin: 'Milites pontem fecerunt.'
+    }, () => crypto.randomUUID());
+    placement.vocabulary.push({ id: 'history-notebook-vocab', lemma: 'pons', headword: 'pons, pontis',
+      meaning: 'puente de madera', note: null, included: true, order: 0, provenance: null,
+      reviewState: 'manual', origin: 'manual', locked: false });
+    placement.questions[0].statement.value = 'Traduce el pasaje de la entrega.';
+    const edition = createEdition({ id, legacyNotebookId: null, title: 'Cuaderno entregado', timestamp: delivered,
+      placements: [placement] });
+    const first = await workspace.commitEdition(id, 0,
+      { command: 'ui.edit-notebook-metadata', targetId: id, timestamp: delivered }, () => edition);
+    putTeacherRecord(teacherKey('notebook', id), { title: edition.title, status: 'delivered', year: '', level: '', evaluation: '',
+      recordedAt: delivered, documentId: id, passages: notebookPassages(edition) });
+    await workspace.commitEdition(id, first.revision, { command: 'ui.edit-vocabulary', targetId: id, timestamp: revised }, current => {
+      current.updatedAt = revised;
+      current.placements[0].vocabulary[0].meaning = 'glosa posterior';
+      current.placements[0].questions[0].statement.value = 'Pregunta posterior.';
+      return current;
+    });
+    notifyUsageChange();
+  });
+  const card = panel.locator('.history-card');
+  await expect(panel.locator('.history-month-title')).toHaveText('Octubre de 2026');
+  await expect(card).toContainText('Cuaderno · Entregado');
+  await expect(card.locator('.history-attribution')).toContainText('César');
+  await card.getByText('Vocabulario y preguntas', { exact: true }).click();
+  await expect(card.locator('.history-materials')).toContainText('puente de madera');
+  await expect(card.locator('.history-materials')).toContainText('Traduce el pasaje de la entrega.');
+  await expect(card.locator('.history-materials')).not.toContainText('Pregunta posterior.');
+  await card.getByRole('button', { name: 'Editar registro' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Editar registro docente' });
+  await dialog.getByLabel('Título del registro').fill('Cuaderno de octubre');
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(card).toContainText('Cuaderno de octubre');
+  await expect(card).toContainText('Milites pontem fecerunt.');
 });
 
 

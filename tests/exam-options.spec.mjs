@@ -364,7 +364,9 @@ test('retirar archivos sin registro docente conserva los exámenes completos y e
   const other = page.locator('.history-card[data-archive-id="history-other"]');
   await expect(local).toContainText('Sin registro docente');
   await expect(local.locator('.history-passages li')).toHaveCount(2);
+  await expect(local.getByRole('button', { name: 'Abrir documento guardado' })).toBeVisible();
   await expect(remote).toBeVisible();
+  await expect(remote.getByRole('button', { name: 'Abrir documento guardado' })).toHaveCount(0);
   const withdraw = local.getByRole('button', { name: 'Quitar del historial', exact: true });
   page.once('dialog', dialog => dialog.dismiss());
   await withdraw.click();
