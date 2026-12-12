@@ -1,4 +1,4 @@
-import { academicYear, levels, putTeacherRecord, readTeacherRecord,
+import { academicYear, levels, localDate, putTeacherRecord, readTeacherRecord,
   sameCohort, searchCriteria, searchFields, teacherKey, teacherRecordsOf, withdrawTeacherRecord } from '../../../teacher-records.js';
 import { choiceField, editUsage, inputField, lastExamOptions } from '../../shared/teacher-forms.js';
 import { findTextUses, indexTextUses, isNotebookUse, loadUsageIndex, usageList } from '../../shared/text-usage.js';
@@ -284,7 +284,7 @@ export async function registerBankExam(text, aliases, modal, saved, report) {
     const key = teacherKey('exam');
     editUsage({ modal, key, warning, onSaved: () => { saved(); report('Registro docente guardado.'); },
       record: { ...lastExamOptions(), year: academicYear(), title: text.title,
-        documentId: crypto.randomUUID(), recordedAt: new Date().toISOString(), status: 'held',
+        documentId: crypto.randomUUID(), recordedAt: new Date().toISOString(), status: 'held', date: localDate(),
         passages: [{ latin: text.latin, sourceId: text.id, sourceVersion: text.updatedAt }] } });
   } catch (error) { report('No se pudo consultar el historial académico. ' + error.message); }
 }
@@ -295,7 +295,7 @@ export function registerBankReview(text, modal, saved, report) {
   return editUsage({ modal, key: teacherKey('notebook'), exam: false,
     onSaved: () => { saved(); report('Uso en repaso registrado.'); },
     record: { year: academicYear(), level, evaluation, title: text.title, purpose: 'repaso',
-      documentId: crypto.randomUUID(), recordedAt: new Date().toISOString(), status: 'delivered',
+      documentId: crypto.randomUUID(), recordedAt: new Date().toISOString(), status: 'delivered', date: localDate(),
       passages: [{ latin: text.latin, sourceId: text.id, sourceVersion: text.updatedAt }] } });
 }
 

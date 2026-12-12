@@ -137,11 +137,11 @@ export function integrateExamContextCard(source) {
     ["    if (popup) dismiss(); // Evitar fichas descolocadas después del zoom/giro.",
       "    if (!popup) return;\n    if (activeCurrent()) locate(popup,active.hit.rect);\n    else dismiss();"],
     ["  function tokenAt(tokens, hit) {", `  const passageFor = field => field.dataset.textOption === 'B' ? M.S.textoB : M.S;
-  async function selectionAnalysis(field, latin, range, literature) {
+  async function selectionAnalysis(field, latin, range, literature, sourceOffsets = false) {
     const exam = passageFor(field);
     const raw = literature ? exam.literatura?.texto : exam.texto;
     const tokens = !literature && raw === exam.textAnalyzed ? exam.tokens : await analyzed(raw);
-    if (field instanceof HTMLTextAreaElement)
+    if (sourceOffsets || field instanceof HTMLTextAreaElement)
       return { selected: tokens.filter(token => token.s >= range.start && token.e <= range.end &&
         latin.slice(token.s, token.e) === token.w), tokens, analysisLatin: raw };
     const selected = wordList(latin).map((word, ordinal) => ({ ...word, ordinal }))
@@ -171,7 +171,11 @@ export function integrateExamContextCard(source) {
         current === request && M.S === exam && section === (hit.literature ? exam.literatura : passageFor(hit.paragraph)) &&
         section.texto === source && (hit.paragraph.value ?? hit.paragraph.textContent) === hit.latin,
       () => locate(card, hit.rect)).catch(() => {});`],
-    ["  M.LatinReader = { reset };", `  M.LatinReader = { reset,
+    ["    if (!finePointer || event.buttons || event.pointerType === 'touch') return;",
+      "    if (!finePointer || event.buttons || event.pointerType === 'touch' || document.querySelector('.atl-latin-context')) return;"],
+    ["  sheet.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; });",
+      "  sheet.addEventListener('pointerdown', (e) => { cancelHover(); downAt = { x: e.clientX, y: e.clientY }; });"],
+    ["  M.LatinReader = { reset };", `  M.LatinReader = { reset, hitAt,
     async tokensForSelection(...args) { return (await selectionAnalysis(...args)).selected; },
     consult(field, latin, range, point, literature, requestGaffiot = false, saveLexical) {
       return show({ paragraph: field, latin, ...range, word: latin.slice(range.start, range.end),

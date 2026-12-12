@@ -628,7 +628,7 @@ test('una copia anterior no borra registros que aún no podía contener y una cu
 });
 
 
-test('Examinator previsualiza el pasaje completo y registra A y B juntos sin modificar el banco', { tag: '@banco-docente' }, async ({ page }) => {
+test('Examinator previsualiza el pasaje completo y registra A y B por separado sin modificar el banco', { tag: '@banco-docente' }, async ({ page }) => {
   const { notebook, exam } = await seed(page);
   const sourceId = 'fixture.long-usage';
   const full = 'Caesar milites in castra reduxit atque pontem refici iussit. Prima luce legiones ex castris profectae sunt et ad flumen pervenerunt. Ibi dux copias constituit et equites ad explorandum iter misit.';
@@ -663,10 +663,16 @@ test('Examinator previsualiza el pasaje completo y registra A y B juntos sin mod
   await expect.poll(() => root.evaluate(() => M.atlReusePending())).toBe(false);
   expect(await root.evaluate(() => M.S.atlBankSource?.id)).toBe(sourceId);
   await exam.getByRole('button', { name: 'Añadir texto B' }).click();
-  const mark = exam.getByRole('button', { name: 'Marcar ambos textos como hechos…' });
+  const mark = exam.getByRole('button', { name: 'Registrar uso…' });
   await mark.click();
-  await expect(exam.getByText('Completa los textos A y B antes de registrar su uso.', { exact: true })).toBeVisible();
-  expect(await page.evaluate(async () => (await import('./teacher-records.js')).teacherRecordsOf('exam'))).toEqual([]);
+  await expect(exam.getByLabel('Pasajes del registro')).toHaveCount(0);
+  await exam.getByRole('button', { name: 'Registrar realización' }).click();
+  const form = exam.locator('.atl-teacher-usage-form');
+  await form.getByLabel('Nivel educativo').selectOption('latin-ii');
+  await form.getByLabel('Evaluación').selectOption('1');
+  await form.getByLabel('Fecha del examen (opcional)').fill('2026-12-01');
+  await exam.getByRole('button', { name: 'Guardar registro' }).click();
+  await expect(form).toBeHidden();
 
   await exam.getByRole('button', { name: 'Banco de textos…' }).click();
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill('Lectura breve');
@@ -674,18 +680,20 @@ test('Examinator previsualiza el pasaje completo y registra A y B juntos sin mod
   await expect(field).toHaveValue(other);
   await exam.locator('.documentMode').selectOption('final');
   await mark.click();
-  const form = exam.locator('.atl-teacher-usage-form');
+  await expect(exam.getByLabel('Tipo de uso')).toHaveValue('final');
+  await exam.getByLabel('Pasajes del registro').selectOption('b');
+  await exam.getByRole('button', { name: 'Registrar realización' }).click();
   await expect(form.getByLabel('Tipo de examen')).toHaveValue('final');
   await form.getByLabel('Nivel educativo').selectOption('latin-ii');
   await form.getByLabel('Evaluación').selectOption('1');
   await form.getByLabel('Fecha del examen (opcional)').fill('2026-12-11');
   await exam.getByRole('button', { name: 'Guardar registro' }).click();
+  await expect(form).toBeHidden();
   const records = await page.evaluate(async () => (await import('./teacher-records.js')).teacherRecordsOf('exam'));
-  expect(records).toHaveLength(1);
-  expect(records[0][1]).toMatchObject({ type: 'final', status: 'held', date: '2026-12-11', passages: [
-    { latin: cropped, sourceId, position: 'Texto A' },
-    { latin: other, sourceId: 'fixture.other', position: 'Texto B' }
-  ] });
+  expect(records.map(([,row]) => row).sort((a,b) => a.date.localeCompare(b.date))).toMatchObject([
+    { type: 'partial', status: 'held', date: '2026-12-01', passages: [{ latin: cropped, sourceId, position: 'Texto A' }] },
+    { type: 'final', status: 'held', date: '2026-12-11', passages: [{ latin: other, sourceId: 'fixture.other', position: 'Texto B' }] }
+  ]);
   // An unrelated subsequent editor change must not rewrite this historical snapshot.
   await root.evaluate(async () => { M.S.texto = 'Aliud exemplum.'; await M.persistNow(); });
   await exam.getByRole('button', { name: 'Banco de textos…' }).click();
@@ -726,7 +734,9 @@ test('la ficha de repaso registra sus dos versiones con fecha y no se confunde c
       .map(entry => [entry.document.type, entry.document.purpose, isRecordedUse(entry)]);
   });
   expect(archived).toEqual([['cuaderno', 'repaso', false], ['cuaderno', 'repaso', false]]);
-  await exam.getByRole('button', { name: 'Marcar ambos textos como hechos…' }).click();
+  await exam.getByRole('button', { name: 'Registrar uso…' }).click();
+  await expect(exam.getByLabel('Pasajes del registro')).toHaveValue('both');
+  await exam.getByRole('button', { name: 'Registrar repaso' }).click();
   const form = exam.locator('.atl-teacher-usage-form');
   await expect(form.getByLabel('Tipo de examen')).toHaveCount(0);
   await form.getByLabel('Nivel educativo').selectOption('latin-ii');

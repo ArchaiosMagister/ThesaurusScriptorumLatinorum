@@ -32,10 +32,11 @@ export function validateExamExercises(state) {
     throw new Error('Las referencias de las preguntas no coinciden con el texto latino.');
 }
 
-export function examAcademic(field, exam, literature, callbacks, range, point, record = work => work()) {
-  const M = window.M, latin = (field.value ?? field.textContent);
-  const current = () => callbacks.current() && field.isConnected && (field.value ?? field.textContent) === latin;
-  const tokenFor = async () => (await M.LatinReader.tokensForSelection(field, latin, range, literature))
+export function examAcademic(field, exam, literature, callbacks, range, point, record = work => work(), preview = false) {
+  const M = window.M, visible = field.value ?? field.textContent;
+  const latin = preview ? (literature ? exam.literatura : exam).texto : visible;
+  const current = () => callbacks.current() && field.isConnected && (field.value ?? field.textContent) === visible;
+  const tokenFor = async () => (await M.LatinReader.tokensForSelection(field, latin, range, literature, preview))
     .find(token => token.s === range.start && token.e === range.end);
   const key = M.LexicalFilters.key;
 
@@ -148,14 +149,14 @@ export function examAcademic(field, exam, literature, callbacks, range, point, r
     return result;
   }
 
-  const readOnly = !(field instanceof HTMLTextAreaElement) || field.readOnly;
+  const readOnly = !preview && (!(field instanceof HTMLTextAreaElement) || field.readOnly);
+  const consult = requested => M.LatinReader.consult(field, visible, point.displayRange ?? range, point, literature, requested,
+    readOnly ? undefined : record);
   const menu = academicActions(field, latin, range, point, {
     current,
     report: (message, error) => callbacks.report(message, error ? 6500 : 5000),
-    consult: () => M.LatinReader.consult(field, latin, range, point, literature, false,
-      readOnly ? undefined : record),
-    lexical: requested => M.LatinReader.consult(field, latin, range, point, literature, requested,
-      readOnly ? undefined : record),
+    consult: () => consult(false),
+    lexical: consult,
     ...(!literature && !readOnly ? { propose, saveVocabulary, exercises } : {})
   });
   if (!literature && !readOnly && completeLatinSelection(latin,range)) {

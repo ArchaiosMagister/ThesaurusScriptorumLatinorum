@@ -44,6 +44,9 @@
   .modal:not(.atl-bank-editor-modal) .mb > :is(p,ul,ol):first-child { margin-top: 0; }
   .modal:not(.atl-bank-editor-modal) .mb > :is(p,ul,ol):last-child { margin-bottom: 0; }
   .modal:not(.atl-bank-editor-modal) .mb > :is(form,div,section) { min-width: 0; }
+  .atl-exam-bank-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .45rem .6rem; margin-block: .6rem; }
+  .atl-exam-bank-filters label { display: grid; gap: .2rem; min-width: 0; font-size: .82rem; font-weight: 650; }
+  .atl-exam-bank-filters select { width: 100%; }
   .modal .atl-exam-bank-list { margin-top: .65rem; }
   .modal .atl-exam-bank-text { padding: .75rem; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--atl-panel-radius); }
   .modal .atl-exam-bank-text strong { color: var(--accent); font: 700 1.12rem/1.25 var(--atl-display-font); }

@@ -612,3 +612,55 @@ test('la recuperación de la copia automática dañada verifica el original ante
   expect(originals).toContainEqual(['atl-v1:examinator.current','{broken-current']);
   expect(await root.evaluate(()=>M.S.texto)).toBe('');
 });
+test('Historial duplica un examen completo con identificador independiente', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true', { timeout: 20000 });
+  const original = await root.evaluate(async () => {
+    const [{ recordExamRevision }, { span }] = await Promise.all([
+      import('../shared/text-usage.js'), import('../shared/latin-context-edit.js')
+    ]);
+    const A = 'Caesar castra posuit.', B = 'Hannibal copias Romam duxit.';
+    const snapshot = { ...structuredClone(M.S), titulo: 'Original histórico', refAutor: 'César',
+      texto: A, textAnalyzed: A, tokens: [], subr: [{ cat: 'editorial', toks: [], anchor: span(A, { start: 0, end: 6 }) }],
+      textoB: { texto: B, refAutor: 'Livio', textAnalyzed: B, tokens: [], subr: [], prev: [], qty: 'modelo', vocMode: 'elegir',
+        vocabItems: [{ manual: true, on: true, head: 'copia', trad: 'tropas' }], atlSyntax: span(B, { start: 0, end: B.length }) },
+      atlArchiveId: 'original-duplicable', atlArchiveRevision: crypto.randomUUID() };
+    await recordExamRevision(snapshot.atlArchiveId, snapshot.titulo, snapshot, null);
+    const { putTeacherRecord } = await import('../../teacher-records.js');
+    const recordedAt = '2026-12-11T12:00:00.000Z';
+    putTeacherRecord('atl-v1:docente:exam:original-b', { title: 'Realización de B', documentId: snapshot.atlArchiveId,
+      date: '2026-12-11', year: '2026-2027', level: 'latin-ii', evaluation: '1', recordedAt,
+      type: 'final', status: 'held', passages: [{ latin: B, position: 'Texto B' }] });
+    putTeacherRecord('atl-v1:docente:notebook:original-empty', { title: 'Registro antiguo sin pasajes',
+      documentId: snapshot.atlArchiveId, recordedAt, year: '', level: '', evaluation: '',
+      purpose: 'repaso', status: 'delivered', passages: [] });
+    return snapshot;
+  });
+  await page.getByRole('tab', { name: 'Historial' }).click();
+  await expect(page.getByRole('heading', { name: original.titulo })).toBeVisible({ timeout: 15000 });
+  page.on('dialog', async dialog => { await dialog.accept(); });
+  const duplicate = 'Duplicar como borrador';
+  const incomplete = page.locator('.history-card').filter({ has: page.getByRole('heading', { name: 'Registro antiguo sin pasajes' }) });
+  await expect(incomplete).toBeVisible();
+  await expect(incomplete.getByRole('button', { name: duplicate })).toHaveCount(0);
+  const usedB = page.locator('.history-card').filter({ has: page.getByRole('heading', { name: 'Realización de B' }) });
+  await usedB.getByRole('button', { name: duplicate }).click();
+  await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue(original.texto);
+  const draft = await root.evaluate(() => structuredClone(M.S));
+  expect(draft.atlArchiveId).toBeTruthy();
+  expect(draft.atlArchiveId).not.toBe(original.atlArchiveId);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('atl-v1:examinator.current'))?.atlArchiveId))
+    .toBe(draft.atlArchiveId);
+  expect(draft.atlArchiveRevision).toBeUndefined();
+  expect(draft.subr).toEqual(original.subr);
+  expect(draft.textoB).toEqual(original.textoB);
+  await frame.locator('[data-k="titulo"]').fill('Borrador derivado');
+  await root.evaluate(async () => { await M.persistNow(); });
+  await page.reload();
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true', { timeout: 20000 });
+  await expect(frame.locator('[data-k="titulo"]')).toHaveValue('Borrador derivado');
+  expect(await root.evaluate(async (_, id) => (await import('../shared/text-usage.js')).savedExam(id), original.atlArchiveId))
+    .toEqual(original);
+});

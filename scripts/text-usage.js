@@ -39,6 +39,7 @@ usageChannel?.addEventListener('message', () => changes.dispatchEvent(new Event(
 
 export function watchUsageChanges(listener) {
   changes.addEventListener('change', listener);
+  return () => changes.removeEventListener('change', listener);
 }
 
 export function notifyUsageChange() {

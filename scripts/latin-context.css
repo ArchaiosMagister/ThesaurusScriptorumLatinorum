@@ -1,3 +1,5 @@
+#sheet :is(.txt, .litLatin)[data-latin-context] { -webkit-touch-callout: none; }
+
 .atl-latin-context, .atl-latin-touch {
   position: fixed;
   z-index: 2147483000;

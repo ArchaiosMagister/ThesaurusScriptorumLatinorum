@@ -284,7 +284,7 @@ test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin c
   await frame.locator('[data-act="atlBank"]').click();
   const picker = frame.locator('.atl-exam-bank-picker');
   await expect(picker).toBeVisible({timeout:30000});
-  await picker.getByRole('checkbox',{name:'Solo Selectividad',exact:true}).check();
+  await picker.getByRole('combobox',{name:'Procedencia',exact:true}).selectOption('only');
   await picker.locator('.atl-exam-bank-grammar > summary').click();
   const search = picker.getByRole('searchbox',{name:'Buscar etiquetas gramaticales'});
   const status = picker.getByRole('status');
@@ -317,11 +317,11 @@ test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin c
   await dialog.getByLabel('Nivel educativo').selectOption('latin-ii');
   await dialog.getByLabel('Evaluación').selectOption('1');
   await dialog.getByRole('button',{name:'Guardar registro',exact:true}).click();
-  await expect(card.locator('.atl-exam-bank-use')).toHaveText('Usado en examen');
+  await expect(card.locator('.atl-exam-bank-use')).toHaveText(/Examen parcial · \d{4}-\d{2}-\d{2} · Latín II/);
   await card.getByRole('button',{name:'Marcar usado en repaso',exact:true}).click();
   await expect(dialog.getByRole('heading',{name:'Registro académico de repaso',exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:'Guardar registro',exact:true}).click();
-  await expect(card.locator('.atl-exam-bank-use')).toHaveText('Usado en examen · Usado en repaso');
+  await expect(card.locator('.atl-exam-bank-use')).toHaveText(/Ficha de repaso · \d{4}-\d{2}-\d{2} · Latín II.*Examen parcial · \d{4}-\d{2}-\d{2} · Latín II/);
   const stored = await root.evaluate(async (_,id)=>{
     const { localTeacherRecords } = await import('/ThesaurusScriptorumLatinorum/teacher-records.js');
     const records = localTeacherRecords().filter(([,row])=>row.passages?.some(p=>p.sourceId===id));
@@ -330,4 +330,27 @@ test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin c
   },sourceId);
   expect(stored.uses).toEqual([['exam','held',null],['notebook','delivered','repaso']]);
   expect(stored.text).toBe(initial);
+  const criteria = await root.evaluate(async (_, id) => {
+    const relative = '../cuaderno-integrado/';
+    const { loadRatifiedRelease } = await import(relative + 'ui/ratified-install.js');
+    const { authorityOfText } = await import(relative + 'core/bibliographic-authority.js');
+    const { selectividadMetadata } = await import(relative + 'ui/atl-bank-curriculum.js');
+    const text = (await loadRatifiedRelease()).seed.texts.find(row => row.id === id);
+    return { author: authorityOfText(text).author.label, ...selectividadMetadata(text) };
+  }, sourceId);
+  await picker.getByRole('combobox', { name: 'Autor', exact: true }).selectOption(criteria.author);
+  await picker.getByRole('combobox', { name: 'Año de PAU', exact: true }).selectOption(String(criteria.year));
+  await picker.getByRole('combobox', { name: 'Convocatoria', exact: true }).selectOption(criteria.session);
+  await picker.getByRole('combobox', { name: 'Comunidad', exact: true }).selectOption(criteria.community);
+  await picker.getByRole('combobox', { name: 'Uso anterior', exact: true }).selectOption('review');
+  await picker.getByRole('combobox', { name: 'Curso académico', exact: true }).selectOption({ index: 1 });
+  await picker.getByRole('combobox', { name: 'Orden', exact: true }).selectOption('used');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute('data-source-id', sourceId);
+  await expect(cards.first().locator('.atl-exam-bank-use')).toHaveText(/Ficha de repaso · \d{4}-\d{2}-\d{2} · Latín II/);
+  await picker.getByRole('combobox', { name: 'Procedencia', exact: true }).selectOption('exclude');
+  await expect(picker.getByRole('combobox', { name: 'Año de PAU', exact: true })).toBeDisabled();
+  await expect(picker.getByRole('combobox', { name: 'Año de PAU', exact: true })).toHaveValue('');
+  await expect(cards).toHaveCount(0);
+
 });
