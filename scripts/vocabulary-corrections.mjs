@@ -1,6 +1,7 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {requiredPatch as patch} from './required-patch.mjs';
+import { identityMotor, identityExamPreferences, identityNotebookPreferences, identityNotebookProvider, identityNotebookEditor } from './preferred-identity.mjs';
 
 export function notebookPreferences(source){
   return patch(source,/glossesSeparated: r\.glossesSeparated === true\s*\}/,"glossesSeparated: r.glossesSeparated === true, ...(r.automaticHead === true ? { automaticHead: true } : {}) }","Preferencias de Cuadernos: enunciado automático");
@@ -42,8 +43,10 @@ export async function restoreNotebookVocabulary({placementId,entryId,getEdition,
   const after = read();
   if (!after || after.signature !== before.signature) return false;
   const {edition,entry} = after;
-  const candidate = candidates.find(row => entry.collatinusLid !== undefined
+  const matches = candidates.filter(row => entry.collatinusLid !== undefined
     ? row.lid === entry.collatinusLid : key(row.lemma) === key(entry.lemma));
+  if (matches.length > 1) throw Error('Hay varias lecturas del lema. Elige la correcta antes de restablecer.');
+  const candidate = matches[0];
   if (!candidate) throw Error('Collatinus no encuentra este lema.');
   // Collatinus can return empty strings; the edition schema requires null
   // for absent glosses and notes. Use the same normalisation as generation.
@@ -64,7 +67,7 @@ export async function restoreNotebookVocabulary({placementId,entryId,getEdition,
       ...p,vocabulary:p.vocabulary.map(row => row.id !== entryId ? row : restored)
     })
   });
-  forget(entry.lemma);
+  forget(entry,candidate);
   invalidate();
   commit(next);
   return true;
@@ -131,18 +134,20 @@ export function examCorrections(source){
   source=patch(source,"v.preferred = !!e.preferred;","v.preferred = !!e.preferred;\n      if (!v.eHead) v.atlAutomaticHead = e.atlAutomaticHead === true;","Examinator: actualizar origen del enunciado");
   source=patch(source,"M.Vocabulary.saveCorrection(v);","const automaticHead = globalThis.ScriniumVerbHeads.examAutomatic(v);\n        M.Vocabulary.saveCorrection({...v, atlAutomaticHead: automaticHead}, S.tokens);\n        v.atlAutomaticHead = automaticHead;","Examinator: guardar corrección sin inmovilizar formato");
   source=patch(source,"if (e.target.classList.contains('vh')) { v.head = e.target.value; v.eHead = true; }","if (e.target.classList.contains('vh')) {\n        if (e.target.value === globalThis.ScriniumVerbHeads.examHead(S, v)) return;\n        v.head = e.target.value; v.eHead = true; v.atlAutomaticHead = false;\n      }","Examinator: detectar una modificación efectiva de enunciado");
-  source=patch(source,"const [e2] = await M.vocabEntries({ lids: [v.lid], mode: S.qty });\n      if (e2) Object.assign(v, { head: e2.head, trad: e2.trad, note: e2.note, eHead: false, eTrad: false, eNote: false });\n      renderVocab(); changed();","const { tokens, texto, qty } = S, original = JSON.stringify(v);\n      try {\n        const [e2] = await M.vocabEntries({ lids: [v.lid], mode: qty }, tokens, true);\n        if (!belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty ||\n            !S.vocabItems.includes(v) || JSON.stringify(v) !== original) return;\n        if (!e2) { M.toast('Collatinus no encuentra este lema.'); return; }\n        M.Vocabulary.forgetCorrection(v, tokens);\n        Object.assign(v, { head: e2.head, trad: e2.trad, note: e2.note, glosasSeparadas: e2.glosasSeparadas === true,\n          preferred: false, atlAutomaticHead: false, eHead: false, eTrad: false, eNote: false });\n        if (M.editPassage() === S) renderVocab();\n        changed();\n      } catch (error) { M.toast('No se pudo restablecer: ' + error.message, 6000); }","Examinator: restablecer original y borrar corrección guardada");
+  source=patch(source,"const [e2] = await M.vocabEntries({ lids: [v.lid], mode: S.qty });\n      if (e2) Object.assign(v, { head: e2.head, trad: e2.trad, note: e2.note, eHead: false, eTrad: false, eNote: false });\n      renderVocab(); changed();","const { tokens, texto, qty } = S, original = JSON.stringify(v);\n      try {\n        const [e2] = await M.vocabEntries({ lids: [v.lid], mode: qty }, tokens, true);\n        if (!belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty ||\n            !S.vocabItems.includes(v) || JSON.stringify(v) !== original) return;\n        if (!e2) { M.toast('Collatinus no encuentra este lema.'); return; }\n        M.Vocabulary.forgetCorrection(v, tokens, e2);\n        Object.assign(v, { head: e2.head, trad: e2.trad, note: e2.note, glosasSeparadas: e2.glosasSeparadas === true,\n          preferred: false, atlAutomaticHead: false, eHead: false, eTrad: false, eNote: false });\n        if (M.editPassage() === S) renderVocab();\n        changed();\n      } catch (error) { M.toast('No se pudo restablecer: ' + error.message, 6000); }","Examinator: restablecer original y borrar corrección guardada");
   source=patch(source,'title="Restablecer la entrada en este examen"','title="Restablecer Collatinus y olvidar la corrección guardada de este lema"',"Examinator: alcance del reinicio");
   return source;
 }
 
 export async function integrateVocabularyCorrections(notebook,exam){
   async function edit(root,path,transform){const file=join(root,path);await writeFile(file,transform(await readFile(file,'utf8')));}
-  await edit(notebook,'core/vocabulary-preferences.js',notebookPreferences);
+  await edit(notebook,'core/vocabulary-preferences.js',source=>identityNotebookPreferences(notebookPreferences(source)));
   await edit(notebook,'core/edition-operations.js',notebookOperations);
   await edit(notebook,'core/edition-validation.js',notebookValidation);
-  await edit(notebook,'ui/atl-repertorios.js',notebookProvider);
-  await edit(notebook,'ui/atl-edition.js',notebookCorrections);
-  await edit(exam,'js/vocabulario.js',examPreferences);
+  await edit(notebook,'ui/atl-repertorios.js',source=>identityNotebookProvider(notebookProvider(source)));
+  await edit(notebook,'ui/atl-edition.js',source=>identityNotebookEditor(notebookCorrections(source)));
+  await edit(exam,'js/vocabulario.js',source=>identityExamPreferences(examPreferences(source)));
+  await edit(exam,'js/motor.js',identityMotor);
+  await edit(notebook,'examinator-cuadernos/collatinus/motor.js',identityMotor);
   await edit(exam,'js/atl-exam-editor.js',examCorrections);
 }

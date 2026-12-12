@@ -21,7 +21,7 @@ function fixture(){
   };
   const args={placementId:'p',entryId:'first',getEdition:()=>edition,getPlacement:()=>edition.placements[0],
     analyze:async(_p,ignore)=>{assert.equal(ignore,true);return entries;},validate,now:()=>at,key:s=>s.toLowerCase(),
-    forget:lemma=>{forgotten.push(lemma);events.push('forget');},invalidate:()=>events.push('invalidate'),
+    forget:entry=>{forgotten.push(entry.lemma);events.push('forget');},invalidate:()=>events.push('invalidate'),
     commit:next=>{edition=next;events.push('commit');}};
   return {args,entries,events,forgotten,get edition(){return edition;}};
 }

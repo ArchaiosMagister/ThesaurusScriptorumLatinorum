@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { buildRootWorker } from '../scripts/root-pwa.mjs';
 
 const shell = ['index.html', 'manifest.webmanifest', 'navigation.js', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
-  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
+  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'exam-file-validation.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
 
 function memoryCaches(network) {
   const databases = new Map();
@@ -227,6 +227,8 @@ test('todas las dependencias estáticas locales de app pertenecen al paquete ini
     const digests = JSON.parse(worker.match(/const digests = (\{[^\n;]+\});/)[1]);
     assert.ok(initial.includes('./shell-ui.js'));
     assert.match(digests['./shell-ui.js'], /^[a-f0-9]{64}$/);
+    assert.ok(initial.includes('./exam-file-validation.js'));
+    assert.match(digests['./exam-file-validation.js'], /^[a-f0-9]{64}$/);
     await writeFile(join(root, 'navigation.js'), "import './unlisted-ui.js';\n");
     await assert.rejects(() => buildRootWorker(root), /Dependencia estática fuera del paquete PWA.*unlisted-ui\.js/);
   } finally { await rm(root, { recursive: true, force: true }); }

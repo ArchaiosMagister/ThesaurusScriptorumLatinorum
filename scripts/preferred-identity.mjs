@@ -1,0 +1,110 @@
+import { requiredPatch as patch } from './required-patch.mjs';
+
+// The spelling key is for legacy/manual rows only. A Collatinus identity is
+// the numeric id of a lexeme in the pinned engine, NOT its normalized lemma.
+export function preferredLemmaKey(value) {
+  return String(value ?? '').split(/[,\s(]/u)[0].normalize('NFD')
+    .replace(/[\u0300-\u036f]/gu,'').toLowerCase().replaceAll('æ','ae').replaceAll('œ','oe')
+    .replaceAll('j','i').replaceAll('v','u').replace(/\d+$/u,'').trim();
+}
+export function preferenceRowKey(lemma,lid) {
+  return Number.isSafeInteger(lid) && lid > 0 ? 'collatinus:' + lid : 'legacy:' + preferredLemmaKey(lemma);
+}
+export function resolvePreference(rows,names,lid,uniqueKey,formsOnly=false) {
+  const keys = new Set(names.filter(Boolean).map(preferredLemmaKey));
+  const identified = Number.isSafeInteger(lid) && lid > 0;
+  if (identified) {
+    const exact = rows.find(row=>row.collatinusLid===lid && keys.has(preferredLemmaKey(row.lemma ?? row.lema ?? row.head)));
+    if (exact) return exact;
+    // Do not infer the identity of an older correction from a contextually
+    // selected token. Uniqueness must be certified by the complete lexicon.
+    if (!uniqueKey || !keys.has(uniqueKey)) return undefined;
+  }
+  return rows.find(row=>row.collatinusLid===undefined &&
+    (formsOnly ? (row.formas ?? []).map(preferredLemmaKey).some(k=>keys.has(k)) :
+      identified ? preferredLemmaKey(row.lemma ?? row.lema ?? row.head)===uniqueKey :
+      keys.has(preferredLemmaKey(row.lemma ?? row.lema ?? row.head))));
+}
+export function forgetPreference(rows,names,lid,uniqueKey) {
+  const keys = new Set(names.filter(Boolean).map(preferredLemmaKey));
+  return rows.filter(row=>{
+    const k=preferredLemmaKey(row.lemma ?? row.lema ?? row.head);
+    if (row.collatinusLid!==undefined)
+      return !(row.collatinusLid===lid && keys.has(k));
+    // Preserve unbound homonyms, even when resetting a known reading.
+    return !(uniqueKey && keys.has(uniqueKey) && k===uniqueKey);
+  });
+}
+export function uniquePreferredKeys(lemmas,headOf) {
+  const counts=new Map();
+  for (const lemma of lemmas) {
+    const key=preferredLemmaKey(headOf(lemma));
+    if (key) counts.set(key,(counts.get(key)??0)+1);
+  }
+  return new Set([...counts].filter(([,n])=>n===1).map(([key])=>key));
+}
+const helpers=()=>[preferredLemmaKey,preferenceRowKey,resolvePreference,forgetPreference].map(f=>f.toString()).join('\n');
+
+// Both bundled engines have their own pinned UID catalogue. Do not copy
+// numerical IDs between Cuadernos and Examinator.
+export function identityMotor(source) {
+  const declaration='function vocabEntries({ lids, mode }) {';
+  source=patch(source,declaration,preferredLemmaKey.toString()+'\n'+uniquePreferredKeys.toString()+
+    '\nlet atlUniquePreferredKeys;\n'+declaration,'Censo de homónimos');
+  source=patch(source, 'function vocabEntries({ lids, mode }) {\n  L();',
+    'function vocabEntries({ lids, mode }) {\n  L();\n  atlUniquePreferredKeys ??= uniquePreferredKeys(byUid.values(), X.headOf);',
+    'Unicidad de la forma normalizada en el diccionario');
+  return patch(source,'out.push({ lid, head: vocabLigatures(head, full, X.headOf(lem)),',
+    'out.push({ lid, preferredLemmaKey: preferredLemmaKey(X.headOf(lem)), preferredLemmaUnique: atlUniquePreferredKeys.has(preferredLemmaKey(X.headOf(lem))), head: vocabLigatures(head, full, X.headOf(lem)),',
+    'Identidad de las entradas de vocabulario');
+}
+export function identityExamPreferences(source) {
+  const fix=(a,b)=>{source=patch(source,a,b,'Identidad del vocabulario de Examinator');};
+  fix('  const V = M.Vocabulary = {};',helpers()+'\n  const V = M.Vocabulary = {};');
+  fix('      const k = lemma(r.lema || head);',
+    "      if (r.collatinusLid !== undefined && (!Number.isSafeInteger(r.collatinusLid) || r.collatinusLid <= 0)) throw Error('Identidad de Collatinus inválida.');\n      const k = preferenceRowKey(r.lema || head,r.collatinusLid);");
+  fix('      if (!k || seen.has(k))', '      if (!lemma(r.lema || head) || seen.has(k))');
+  fix('return { lema: r.lema || head.split(\',\')[0].trim(), head, trad, formas: forms,',
+    "return { lema: r.lema || head.split(',')[0].trim(), head, trad, formas: forms,\n        ...(r.collatinusLid === undefined ? {} : {collatinusLid:r.collatinusLid}),");
+  fix('    const k = lemma(base);\n    if (!k)', '    const k = preferenceRowKey(base,item.lid || undefined);\n    if (!lemma(base))');
+  fix('const i = rows.findIndex((r) => lemma(r.lema || r.head) === k);','const i = rows.findIndex(r=>preferenceRowKey(r.lema || r.head,r.collatinusLid)===k);');
+  fix('      head, trad,\n      formas:', '      head, trad,\n      ...(item.lid ? {collatinusLid:item.lid} : {}),\n      formas:');
+  fix(/  V\.forgetCorrection = function \(item, tokens\) \{[\s\S]*?\n  \};\n  V\.find = function \(names, formsOnly\) \{[\s\S]*?\n  \};/,
+    "  V.forgetCorrection = function (item,tokens,original) {\n    const token=tokens.find(t=>t.sel?.lid===item.lid);\n    if (!token) return;\n    const rows=V.rows();\n    const remaining=forgetPreference(rows,[token.lplain,token.lemma,original?.preferredLemmaKey],item.lid,\n      original?.preferredLemmaUnique===true ? original.preferredLemmaKey : undefined);\n    if (remaining.length!==rows.length) localStorage.setItem('atl-v1:examinator.vocabulario',JSON.stringify(V.parse(JSON.stringify(remaining))));\n  };\n  V.find = function(names,formsOnly,lid,uniqueKey) {\n    return resolvePreference(V.rows(),names,lid,uniqueKey,formsOnly);\n  };");
+  fix('const preferred = ignorePreferred ? null : V.find([t && t.lplain, t && t.lemma, e.head]);',
+    'const preferred = ignorePreferred ? null : V.find([t?.lplain,t?.lemma,e.preferredLemmaKey],false,e.lid,\n        e.preferredLemmaUnique===true ? e.preferredLemmaKey : undefined);');
+  // Keep the readable JSON editor for older, unresolved corrections.
+  fix('Las palabras ausentes seguirán usando el diccionario actual.', 'Las correcciones identificadas por Collatinus distinguen homónimos. Las antiguas sin identificador se conservan; solo se aplican automáticamente a lemas inequívocos. Las palabras ausentes seguirán usando el diccionario actual.');
+  return source;
+}
+export function identityNotebookPreferences(source) {
+  const fix=(a,b)=>{source=patch(source,a,b,'Identidad del vocabulario de Cuadernos');};
+  source=helpers()+'\n'+source;
+  fix('const key = vocabularyKey(lemma);',
+    "if (r.collatinusLid !== undefined && (!Number.isSafeInteger(r.collatinusLid) || r.collatinusLid <= 0)) throw Error('Identidad de Collatinus inválida.');\n        const key = preferenceRowKey(lemma,r.collatinusLid);");
+  fix('if (!key || !headword || !meaning || seen.has(key)', 'if (!vocabularyKey(lemma) || !headword || !meaning || seen.has(key)');
+  fix('return { lemma, headword, meaning, note,', 'return { lemma, headword, meaning, note, ...(r.collatinusLid===undefined?{}:{collatinusLid:r.collatinusLid}),');
+  fix('const key = vocabularyKey(validated[0].lemma);','const key = preferenceRowKey(validated[0].lemma,validated[0].collatinusLid);');
+  fix('const rest = rows.filter(v => vocabularyKey(v.lemma) !== key);','const rest = rows.filter(v=>preferenceRowKey(v.lemma,v.collatinusLid)!==key);');
+  fix(/export function preferredFor\(rows, lemma\) \{[\s\S]*?\n\}/,
+    'export function preferredFor(rows,lemma,lid,uniqueKey) {\n    return resolvePreference(rows,[lemma,uniqueKey],lid,uniqueKey)??null;\n}');
+  return source;
+}
+export function identityNotebookProvider(source) {
+  source=patch(source,'const saved = preferredFor(preferred, lemma);',
+    'const saved = preferredFor(preferred,lemma,x.lid,x.preferredLemmaUnique===true?x.preferredLemmaKey:undefined);','Preferencia por lectura');
+  return patch(source,'lemma, lid: x.lid, preferred:',
+    'lemma, lid: x.lid, preferredLemmaKey:x.preferredLemmaKey, preferredLemmaUnique:x.preferredLemmaUnique, preferred:',
+    'Unicidad para restablecimiento');
+}
+export function identityNotebookEditor(source) {
+  const fix=(a,b)=>{source=patch(source,a,b,'Identidad en el editor de Cuadernos');};
+  fix('const saved = preferredFor(preferred, v.lemma);','const saved = preferredFor(preferred,v.lemma,v.collatinusLid);');
+  fix('lemma: current.lemma, headword: current.headword, meaning: current.meaning,',
+    'lemma: current.lemma, headword: current.headword, meaning: current.meaning,\n                            ...(current.collatinusLid===undefined?{}:{collatinusLid:current.collatinusLid}),');
+  fix(/forget:lemma=>\{[\s\S]*?\n\s*\},\n\s*invalidate:/,
+    'forget:(entry,candidate)=>{\n                                        const previous=parsePreferredVocabulary(localStorage.getItem(PREFERRED_VOCABULARY_KEY));\n                                        const remaining=('+forgetPreference.toString()+') (previous,[entry.lemma,candidate.preferredLemmaKey],entry.collatinusLid,candidate.preferredLemmaUnique===true?candidate.preferredLemmaKey:undefined);\n                                        if(remaining.length!==previous.length)localStorage.setItem(PREFERRED_VOCABULARY_KEY,JSON.stringify(remaining));\n                                    },\n                                    invalidate:');
+  // In the embedded helper forgetPreference needs the same spelling key.
+  fix('const remaining=(function forgetPreference', 'const preferredLemmaKey='+preferredLemmaKey.toString()+';\n                                        const remaining=(function forgetPreference');
+  return source;
+}

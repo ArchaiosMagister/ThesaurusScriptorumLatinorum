@@ -21,3 +21,9 @@ Pendientes de auditoría: validación profunda de importaciones y recuperación 
 ### Contrato del filtro «utilizado»
 
 La validación de la primera tanda encontró tres fallos del mismo test antiguo en distintas matrices: esperaba incluir un archivo sin registro en «utilizados». La prueba ahora exige que el archivo siga excluido y que una realización confirmada se refleje inmediatamente en el filtro y el distintivo. No se elimina ninguna comprobación.
+
+## Tercera tanda: identidades preferentes
+
+- El validador de archivos se incorpora al inventario estático del shell PWA. La omisión provocó los fallos de compilación y una prueba unitaria de la segunda tanda; se conserva el control estricto de dependencias offline.
+- Las preferencias nuevas de lemas reconocidos incorporan el identificador de Collatinus; las listas antiguas se mantienen. El motor calcula la unicidad de la clave normalizada sobre todo su repertorio, de modo que una glosa histórica sin identidad no se aplica automáticamente a dos homónimos. Los identificadores son propios de cada motor fijado, no se traducen entre diccionarios.
+- Restablecer una lectura conserva las preferencias de sus homónimos y rechaza una elección ambigua sin identidad. La conservación de correcciones previas no equivale aún a una interfaz completa de revisión de legados; quedan pendientes esa interfaz y la eliminación de las últimas agrupaciones por grafía en Cuadernos.
