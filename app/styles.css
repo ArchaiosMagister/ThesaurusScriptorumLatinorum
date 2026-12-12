@@ -584,7 +584,7 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 .history-excerpt {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 .history-passage:has(> details[open]) > .history-excerpt,

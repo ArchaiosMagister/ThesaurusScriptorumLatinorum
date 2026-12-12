@@ -7,7 +7,8 @@ import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-rep
 import { combineNotebookCorpora } from '../cuaderno-integrado/storage/workspace-backup.js';
 import { validateCorpus } from '../cuaderno-integrado/core/validation.js';
 import { allGrammarTags } from '../cuaderno-integrado/core/grammar-tags.js';
-import { infinitiveId, matchesInfinitive, selectividadLabel, selectividadMetadata } from '../cuaderno-integrado/ui/atl-bank-curriculum.js';
+import { compareSelectividadYear, infinitiveId, matchesInfinitive, matchesSelectividad,
+  selectividadLabel, selectividadMetadata, unknownSelectividad } from '../cuaderno-integrado/ui/atl-bank-curriculum.js';
 import { createBankFilters, matchesBankGrammarTag } from '../cuaderno-integrado/ui/atl-bank-catalog.js';
 import { bankTagIds } from '../cuaderno-integrado/ui/atl-bank-review.js';
 import { registerBankExam, registerBankReview, showTeacherHistory } from '../cuaderno-integrado/ui/atl-teacher-bank.js';
@@ -15,10 +16,11 @@ import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pa
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, usageList } from '../shared/text-usage.js';
+import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, usageList, watchUsageChanges } from '../shared/text-usage.js';
 
-import { academicYear, examPassages, levelKey, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
-import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
+import { academicYear, examPassages, isTeacherKey, levelKey, levels, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
+import { documentPassageSignature, historyKinds, labelOf } from '../../usage-history-model.js';
+import { choiceField, editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
 const editPassage = () => exam.editPassage();
@@ -46,77 +48,107 @@ function examScope(current) {
   return (records.find(([, row]) => row.status === 'prepared') ?? records[0])?.[1];
 }
 
-function registerExam(direct = false) {
+function registerExam() {
   const current = exam.S;
   if (!current || !exam.atlRequireReviewed()) return;
-  if (current.textoB && (!current.texto?.trim() || !current.textoB.texto?.trim())) {
-    exam.toast('Completa los textos A y B antes de registrar su uso.');
-    return;
-  }
   const passages = examPassages(current);
   if (!passages.length) { exam.toast('Añade un texto antes de registrar su uso.'); return; }
-  const review = current.documento === 'repaso';
   const originalId = current.atlArchiveId;
   const documentId = originalId ?? crypto.randomUUID();
-  const preparation = !review && examRecords(originalId).find(([, row]) => row.status === 'prepared');
-  const preparedKey = preparation?.[0] ?? teacherKey('exam');
-  const previous = preparation?.[1];
-  const options = lastExamOptions();
-  const defaults = { ...options, year: academicYear(), level: levelKey(current.asig) || options.level || '',
-    evaluation: review ? options.evaluation || '' : String(current.trimestre || options.evaluation || ''),
-    type: current.documento === 'final' ? 'final' : 'partial',
-    ...(previous && { year: previous.year, level: previous.level, evaluation: previous.evaluation }) };
   const version = passageState(current);
   const mode = current.documento;
-  const title = current.titulo || (review ? 'Ficha de repaso sin título' : 'Examen sin título');
-  const record = { ...defaults, title, documentId, passages, date: '', recordedAt: new Date().toISOString() };
+  const sources = { 'Texto A': current, 'Texto B': current.textoB, Literatura: current.literatura };
+  const title = current.titulo;
+  const originalScope = [current.asig, current.trimestre];
+  const options = lastExamOptions();
+  const kind = choiceField('Tipo de uso', historyKinds.filter(([id]) => id !== 'notebook'),
+    mode === 'repaso' ? 'review' : mode === 'final' ? 'final' : 'partial', '');
+  const a = passages.find(passage => passage.position === 'Texto A');
+  const b = passages.find(passage => passage.position === 'Texto B');
+  const selections = a && b ? [['both', 'Textos A y B'], ['a', 'Texto A'], ['b', 'Texto B']] :
+    [['both', a?.position ?? b?.position ?? (passages[0].position ? 'Literatura' : 'Texto')]];
+  const selection = choiceField('Pasajes del registro', selections, 'both', '');
+  const form = document.createElement('div');
+  form.className = 'atl-notebook-metadata-form';
+  form.append(kind.label);
+  if (selections.length > 1) form.append(selection.label);
   const canSave = () => {
     if (exam.S !== current || current.atlArchiveId !== originalId || current.documento !== mode ||
         passageState(current) !== version || !exam.atlRequireReviewed())
       throw Error('El documento cambió. Vuelve a abrir el registro académico.');
   };
-  const onSaved = async () => {
-    current.atlArchiveId = documentId;
-    notifyUsageChange();
-    const persisted = await exam.persistNow();
-    exam.toast(persisted === false ? 'Uso registrado. No se pudo guardar el editor activo.' :
-      review ? 'Uso en repaso registrado.' : 'Registro docente guardado.');
-  };
-  const warning = document.createElement('p');
-  warning.textContent = current.textoB
-    ? 'Se registrarán juntos los textos A y B en su versión actual.'
-    : 'Se registrará el texto en su versión actual.';
-  if (review) {
-    const { type, ...reviewRecord } = record;
-    return editUsage({ modal: exam.modal, key: teacherKey('notebook'), exam: false,
-      record: { ...reviewRecord, editor: 'examinator', purpose: 'repaso', status: 'delivered', date: localDate() },
-      canSave, onSaved, warning });
+  function edit(status) {
+    canSave();
+    const type = kind.input.value, review = type === 'review';
+    const selected = selection.input.value;
+    const captured = (selected === 'both' ? passages : [selected === 'a' ? a : b]).map(passage => {
+      const source = sources[passage.position] ?? current;
+      const fields = { title: source.atlBankSource?.title || (source === current.textoB ? source.titulo : ''),
+        author: source.refAutor || source.autor, work: source.refObra || source.obra, reference: source.refCita || source.cita };
+      const bibliography = Object.fromEntries(Object.entries(fields).filter(([, value]) => value).map(([field, value]) => [field, value.slice(0, 500)]));
+      return { ...passage, bibliography };
+    });
+    const previous = !review && examRecords(originalId).find(([, row]) => row.status === 'prepared' &&
+      row.type === type && documentPassageSignature(row.passages) === documentPassageSignature(captured));
+    const key = status === 'prepared' && previous ? previous[0] : teacherKey(review ? 'notebook' : 'exam');
+    const defaults = previous?.[1];
+    const record = {
+      title: title || (review ? 'Ficha de repaso sin título' : 'Examen sin título'), documentId, passages: captured,
+      year: defaults?.year ?? academicYear(), level: defaults?.level ?? (levelKey(originalScope[0]) || options.level || ''),
+      evaluation: defaults?.evaluation ?? String(originalScope[1] || options.evaluation || ''),
+      recordedAt: status === 'prepared' && defaults ? defaults.recordedAt : new Date().toISOString(),
+      date: status === 'prepared' ? defaults?.date ?? '' : localDate(),
+      ...(review ? { editor: 'examinator', purpose: 'repaso', status: 'delivered' } : { type, status, editor: 'examinator' })
+    };
+    editUsage({ modal: exam.modal, key, exam: !review, fixedType: true, record, canSave, async onSaved() {
+      if (exam.S === current && current.atlArchiveId === originalId) current.atlArchiveId = documentId;
+      notifyUsageChange();
+      const persisted = await exam.persistNow();
+      exam.toast(persisted === false ? 'Uso registrado. No se pudo guardar el editor activo.' : 'Registro docente guardado.');
+    } });
   }
-  const edit = (key, status) => editUsage({ modal: exam.modal, key,
-    record: { ...record, status, date: status === 'prepared' ? previous?.date ?? '' : localDate() },
-    canSave, onSaved, warning });
-  if (direct) return edit(teacherKey('exam'), 'held');
-  const info = document.createElement('p');
-  info.textContent = 'Puedes guardar la preparación o registrar cada realización de este examen.';
-  exam.modal('Historial académico', info, [
+  function openForm(status) {
+    queueMicrotask(() => {
+      try { edit(status); }
+      catch (error) { exam.toast(error.message, 6500); }
+    });
+  }
+  const dialog = exam.modal('Historial académico', form, [
     { label: 'Cancelar' },
-    { label: 'Guardar preparación', onclick: () => { queueMicrotask(() => edit(preparedKey, 'prepared')); } },
-    { label: 'Registrar realización', primary: true, onclick: () => { queueMicrotask(() => edit(teacherKey('exam'), 'held')); } }
+    { label: 'Guardar preparación', onclick: () => openForm('prepared') },
+    { label: 'Registrar realización', primary: true, onclick: () => openForm('held') }
   ]);
+  const buttons = [...dialog.el.querySelectorAll('button')];
+  const prepare = buttons.find(button => button.textContent === 'Guardar preparación');
+  const register = buttons.find(button => button.textContent === 'Registrar realización');
+  function updateType() {
+    const review = kind.input.value === 'review';
+    prepare.style.display = review ? 'none' : '';
+    register.textContent = review ? 'Registrar repaso' : 'Registrar realización';
+  }
+  kind.input.addEventListener('change', updateType);
+  updateType();
 }
 document.getElementById('btnAcademicHistory')?.addEventListener('click', () => registerExam());
-exam.atlMarkUsage = () => registerExam(true);
+exam.atlMarkUsage = registerExam;
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExamRevision;
 exam.atlImportArchivedExam = importArchivedExam;
-window.atlOpenRelated = async (id, placementId, type, archiveSignature) => {
+window.atlOpenRelated = async (id, placementId, type, archiveSignature, duplicate = false) => {
   if (!exam.atlRequireReviewed()) return;
   const current = exam.S;
   const snapshot = await savedExam(id, archiveSignature);
   if (!snapshot) throw new Error('La copia local no está disponible o ya no coincide con la referencia histórica.');
   if (exam.S !== current || !exam.atlRequireReviewed()) return;
-  if (current?.texto && !window.confirm('¿Abrir el examen guardado? Sustituirá el examen que estás editando.')) return;
+  const message = duplicate ? '¿Duplicar el documento guardado y sustituir el borrador activo?' :
+    '¿Abrir el examen guardado? Sustituirá el examen que estás editando.';
+  if ((examPassages(current).length || current.titulo) && !window.confirm(message)) return;
+  if (duplicate) {
+    snapshot.atlArchiveId = crypto.randomUUID();
+    delete snapshot.atlArchiveRevision;
+  }
   exam.atlRestoreExam(snapshot);
+  if (duplicate && !await exam.persistNow()) throw Error('El nuevo borrador está abierto, pero no se pudo guardar.');
 };
 
 async function loadBank() {
@@ -339,24 +371,59 @@ document.addEventListener('click', async event => {
     list.className = 'atl-exam-bank-list';
     panel.className = 'atl-exam-bank-picker';
     panel.append(search);
-    const picker = exam.modal('Banco de textos', panel, [{ label: 'Cerrar' }]);
+    const refresh = exam.debounce(refreshUsage, 80);
+    const unsubscribe = watchUsageChanges(refresh);
+    const onStorage = ({ key }) => { if (!key || isTeacherKey(key)) refresh(); };
+    window.addEventListener('storage', onStorage);
+    const picker = exam.modal('Banco de textos', panel, [{ label: 'Cerrar' }], { onClose() {
+      unsubscribe();
+      window.removeEventListener('storage', onStorage);
+    } });
     const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
     const groups = corpus.groups ?? groupPauDuplicates(corpus.texts, pauCvIdentity);
+    const aliasesFor = text => groups.membersById.get(text.id) ?? [text];
     const entries = groups.active.map(text => ({
-      text,
-      key: foldLatin((groups.membersById.get(text.id) ?? [text]).flatMap(item =>
+      text, author: authorityOfText(text).author.label,
+      key: foldLatin(aliasesFor(text).flatMap(item =>
         [item.title, item.latin, bibliographySearch(item), selectividadLabel(item)]).join(' '))
-    })).sort((a, b) => compare(authorityOfText(a.text).author.label, authorityOfText(b.text).author.label) || compare(a.text.title, b.text.title));
+    }));
     let limit = 50;
     const catalogue = allGrammarTags(corpus);
     const grammar = document.createElement('details');
     grammar.className = 'atl-exam-bank-grammar';
     const grammarTitle = document.createElement('summary');
     grammarTitle.textContent = 'Gramática';
-    const filters = createBankFilters(entries.map(entry => entry.text), catalogue,
+    const filters = createBankFilters(corpus.texts, catalogue,
       { ...searchFields, grammarOpen: {} }, resetResults, { showPending: false, collapseFamilies: true });
     grammar.append(grammarTitle, filters.panel);
-    panel.append(filters.examLabel, grammar, status, list);
+    const filterFields = document.createElement('div');
+    filterFields.className = 'atl-exam-bank-filters';
+    function control(label, select) {
+      const field = document.createElement('label');
+      const caption = document.createElement('span');
+      caption.textContent = label;
+      if (select.hasAttribute('aria-label')) select.setAttribute('aria-label', label);
+      field.append(caption, select);
+      filterFields.append(field);
+    }
+    function choice(label, options, value, empty, changed = resetResults) {
+      const field = choiceField(label, options, value, empty);
+      field.input.addEventListener('change', changed);
+      filterFields.append(field.label);
+      return field.input;
+    }
+    const origin = choice('Procedencia', [['only', 'Solo PAU'], ['exclude', 'Excluir PAU']], '', 'Todos',
+      () => filters.setExamMode(origin.value));
+    const authors = [...new Set(entries.map(entry => entry.author))].sort(compare);
+    const author = choice('Autor', authors.map(name => [name, name]), '', 'Todos los autores');
+    control('Año de PAU', filters.examYear);
+    control('Convocatoria', filters.examSession);
+    control('Comunidad', filters.examCommunity);
+    const kinds = historyKinds;
+    const previous = choice('Uso anterior', [['used', 'Usados'], ['unused', 'Sin uso registrado'], ...kinds], '', 'Cualquier uso');
+    const year = choice('Curso académico', [], '', 'Todos los cursos');
+    const order = choice('Orden', [['author', 'Autor'], ['title', 'Título'], ['pau', 'Año de PAU'], ['used', 'Último uso']], 'author', '');
+    panel.append(filterFields, grammar, status, list);
 
     const grammarMatches = new Map();
     function matchesCached(tag, filter) {
@@ -365,42 +432,56 @@ document.addEventListener('click', async event => {
       if (!cache.has(tag)) cache.set(tag, matchesBankGrammarTag(tag, filter, catalogue));
       return cache.get(tag);
     }
-    const aliasesFor = text => groups.membersById.get(text.id) ?? [];
     const tagsFor = text => bankTagIds(text);
-    const usageBadges = new Map();
+    const usageBadges = new Map(), cachedUses = new Map();
     let usageLookup, usageFailed = false, usageRequest = 0;
+    const kindOf = doc => doc.type === 'examen' ? doc.typeOfExam : doc.purpose === 'repaso' ? 'review' : 'notebook';
+    const usageDate = doc => doc.date || '';
+    function usesOf(text) {
+      if (!cachedUses.has(text)) {
+        const uses = usageLookup?.(text, aliasesFor(text)).filter(isRecordedUse) ?? [];
+        const unique = new Map(uses.map(({document: doc}) => [doc.key ?? doc.id, doc]));
+        cachedUses.set(text, [...unique.values()].sort((a, b) => usageDate(b).localeCompare(usageDate(a)) ||
+          (b.recordedAt ?? '').localeCompare(a.recordedAt ?? '')));
+      }
+      return cachedUses.get(text);
+    }
     function paintUsage(text, badge) {
       if (!usageLookup) {
         badge.textContent = usageFailed ? 'Historial no disponible' : '';
         return;
       }
-      const uses = usageLookup(text, aliasesFor(text)).filter(isRecordedUse);
-      badge.textContent = [
-        uses.some(({document}) => document.type === 'examen') && 'Usado en examen',
-        uses.some(({document}) => document.purpose === 'repaso') && 'Usado en repaso',
-        uses.some(({document}) => document.type === 'cuaderno' && document.purpose !== 'repaso' || document.type === 'histórico') && 'Usado en cuaderno'
-      ].filter(Boolean).join(' · ');
+      const scoped = usesOf(text).filter(doc => (!year.value || doc.year === year.value) &&
+        (!kinds.some(([id]) => id === previous.value) || kindOf(doc) === previous.value));
+      const latest = new Map();
+      for (const doc of scoped) if (!latest.has(kindOf(doc))) latest.set(kindOf(doc), doc);
+      badge.textContent = [...latest].map(([kind, doc]) => [labelOf(kinds, kind) || 'Examen',
+        usageDate(doc) || 'Sin fecha de uso', labelOf(levels, doc.level) || 'Nivel sin especificar'].join(' · ')).join(' / ');
     }
     async function refreshUsage() {
+      if (!panel.isConnected) return;
       const request = ++usageRequest;
       try {
-        const lookup = indexTextUses(await loadUsageIndex(), { variants: false });
+        const index = await loadUsageIndex();
         if (request !== usageRequest || !panel.isConnected) return;
-        usageLookup = lookup;
+        usageLookup = indexTextUses(index, { variants: false });
         usageFailed = false;
+        const current = year.value;
+        const years = [...new Set(index.filter(isRecordedUse).map(({document}) => document.year).filter(Boolean))].sort().reverse();
+        year.replaceChildren(new Option('Todos los cursos', ''), ...years.map(value => new Option(value, value)));
+        year.value = years.includes(current) ? current : '';
       } catch {
         if (request !== usageRequest || !panel.isConnected) return;
         usageLookup = undefined;
         usageFailed = true;
       }
-      for (const [text, badge] of usageBadges) paintUsage(text, badge);
+      cachedUses.clear();
+      if (previous.value || year.value || order.value === 'used') showResults();
+      else for (const [text, badge] of usageBadges) paintUsage(text, badge);
     }
     const report = message => exam.toast(message, 6000);
     const modal = (...args) => panel.isConnected ? exam.modal(...args) : undefined;
-    function saved() {
-      notifyUsageChange();
-      void refreshUsage();
-    }
+    const saved = notifyUsageChange;
     function register(text, review = false) {
       return review ? registerBankReview(text, modal, saved, report)
         : registerBankExam(text, aliasesFor(text), modal, saved, report);
@@ -436,20 +517,45 @@ document.addEventListener('click', async event => {
     function showResults() {
       const query = foldLatin(search.value.trim());
       const criteria = filters.read();
-      const available = entries.filter(entry => entry.key.includes(query) &&
-        (!criteria.exam || selectividadMetadata(entry.text)));
+      const mode = criteria.exam ? 'only' : criteria.excludeExam ? 'exclude' : '';
+      origin.value = mode;
+      for (const field of [filters.examYear, filters.examSession, filters.examCommunity]) field.disabled = mode === 'exclude';
+      const available = entries.flatMap(entry => {
+        if (!entry.key.includes(query) || author.value && author.value !== entry.author) return [];
+        const witness = [entry.text, ...aliasesFor(entry.text)].find(text => matchesSelectividad(text, criteria.examYear,
+          criteria.examCommunity, criteria.exam || Boolean(criteria.examSession), criteria.excludeExam) &&
+          (!criteria.examSession || (selectividadMetadata(text)?.session ?? unknownSelectividad) === criteria.examSession));
+        return witness ? [{ ...entry, witness }] : [];
+      });
       const matching = available.filter(({text}) => {
+        if (year.value || previous.value) {
+          if (!usageLookup) return false;
+          const inYear = usesOf(text).filter(doc => !year.value || doc.year === year.value);
+          if (previous.value === 'unused' ? inYear.length :
+              !inYear.some(doc => !previous.value || previous.value === 'used' || kindOf(doc) === previous.value)) return false;
+        }
         const ids = tagsFor(text);
         const matches = id => id === infinitiveId ? matchesInfinitive(ids, criteria.infTime, criteria.infVoice)
           : ids.some(tag => matchesCached(tag, id));
         return !criteria.tags.length || (criteria.mode === 'any' ? criteria.tags.some(matches) : criteria.tags.every(matches));
       });
+      const byTitle = (a, b) => compare(a.text.title, b.text.title);
+      const byAuthor = (a, b) => compare(a.author, b.author) || byTitle(a, b);
+      const lastUse = text => usageDate(usesOf(text)[0] ?? {});
+      const sort = {
+        author: byAuthor, title: (a, b) => byTitle(a, b) || byAuthor(a, b),
+        pau: (a, b) => compareSelectividadYear(a.witness, b.witness, true) || byAuthor(a, b),
+        used: (a, b) => lastUse(b.text).localeCompare(lastUse(a.text)) || byAuthor(a, b)
+      };
+      matching.sort(sort[order.value]);
       if (grammar.open) filters.refresh(available.map(entry => entry.text), tagsFor);
       grammarTitle.textContent = criteria.tags.length ? 'Gramática (' + criteria.tags.length + ')' : 'Gramática';
-      status.textContent = matching.length ? matching.length + ' textos' : 'No hay textos que coincidan.';
+      status.textContent = (previous.value || year.value) && !usageLookup ?
+        usageFailed ? 'Historial no disponible. Revisa los registros del Historial.' : 'Consultando el historial…' :
+        matching.length ? matching.length + ' textos' : 'No hay textos que coincidan.';
       list.replaceChildren();
       usageBadges.clear();
-      for (const { text } of matching.slice(0, limit)) {
+      for (const { text, witness } of matching.slice(0, limit)) {
         const row = document.createElement('button');
         row.className = 'hbtn atl-exam-bank-text';
         row.type = 'button';
@@ -461,9 +567,9 @@ document.addEventListener('click', async event => {
         excerpt.textContent = text.latin.length > 160 ? text.latin.slice(0, 160) + '…' : text.latin;
         row.append(title);
         if (reference.textContent) row.append(reference);
-        if (text.selectividad) {
+        if (selectividadMetadata(witness)) {
           const examSource = document.createElement('span');
-          examSource.textContent = selectividadLabel(text);
+          examSource.textContent = selectividadLabel(witness);
           row.append(examSource);
         }
         row.append(excerpt);

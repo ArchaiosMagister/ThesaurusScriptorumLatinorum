@@ -50,7 +50,7 @@ export function filterHistoryRows(rows, filters = {}, titles = new Map()) {
     const search = fold([row.title, historyKindLabel(row), labelOf(historyStates, row.status),
       row.year, labelOf(levels, row.level), labelOf(evaluations, row.evaluation), row.date,
       ...row.passages.flatMap((p, index) => [p.latin, p.sourceId, titles.get(p.sourceId),
-        row.bibliography?.[index]?.title, row.bibliography?.[index]?.author])].join(' '));
+        p.bibliography?.title, p.bibliography?.author, row.bibliography?.[index]?.title, row.bibliography?.[index]?.author])].join(' '));
     return terms.every(term => search.includes(term));
   }).sort((a, b) => {
     if (filters.order === 'title') return a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
@@ -99,7 +99,8 @@ export function historyRecord(row, fields, recordedAt = new Date().toISOString()
     return { kind: 'notebook', record: { ...base, ...(fields.mode === 'review' && { purpose: 'repaso',
       ...(row.archive || row.record?.editor === 'examinator' ? { editor: 'examinator' } : {}) }) } };
   }
-  return { kind: 'exam', record: { ...base, type: fields.mode } };
+  return { kind: 'exam', record: { ...base, type: fields.mode,
+    ...(row.archive || oldEditor === 'examinator' ? { editor: 'examinator' } : {}) } };
 }
 
 export function historyDefaults(row) {

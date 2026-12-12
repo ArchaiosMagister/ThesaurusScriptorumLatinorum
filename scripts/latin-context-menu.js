@@ -2,7 +2,7 @@ import { editorialChange, validRange, wordAt } from './latin-context-edit.js';
 
 const editors = new WeakMap();
 const fine = matchMedia('(pointer: fine)');
-let openMenu, touchButton, touchTarget, pressed;
+let openMenu, touchButton, touchTarget, pressed, hold, held;
 
 function node(tag, label, className) {
   const element = document.createElement(tag);
@@ -129,7 +129,9 @@ function display(field, config, range, x, y, fromTouch, fromKeyboard = false, an
   close();
   removeTouch();
   const text = config.text();
-  if (range && !validRange(text, range)) return false;
+  const displayRange = range;
+  if (range && config.sourceRange) range = config.sourceRange(range);
+  if (displayRange && (!range || !validRange(text, range))) return false;
   const groups = [];
   const editable = config.edit && !field.readOnly && !field.disabled;
   if (editable && range) {
@@ -151,7 +153,7 @@ function display(field, config, range, x, y, fromTouch, fromKeyboard = false, an
     editorial.push(['Sustituir fragmento…', () => {}, true]);
     groups.push(['Edición textual', editorial]);
   }
-  if (range && config.academic) groups.push(['Herramientas académicas', config.academic(range, { x, y, anchor })]);
+  if (range && config.academic) groups.push(['Herramientas académicas', config.academic(range, { x, y, anchor, displayRange })]);
   const history = editable && config.history?.();
   if (history) groups.push(['Historial', [
     ...(history.undo ? [['Deshacer', history.undo]] : []),
@@ -247,7 +249,27 @@ function updateTouch() {
   position(touchButton, box.right - 46, Math.min(box.bottom + 4, view.top + view.height - 8));
 }
 
+const displayedText = (field, config) => field.value ?? field.textContent ?? config.text();
+const rangeAt = (field, config, x, y) => config.pointRange ? config.pointRange(x, y) :
+  wordAt(displayedText(field, config), offsetAt(field, x, y) ?? -1);
+function cancelHold() {
+  clearTimeout(hold?.timer);
+  hold = null;
+}
+function showHold() {
+  if (!hold) return false;
+  const { field, config, x, y } = hold;
+  cancelHold();
+  if (!field.isConnected) return false;
+  const range = selection(field) ?? rangeAt(field, config, x, y);
+  if (!range || !display(field, config, range, x, y, true)) return false;
+  held = { field, until: performance.now() + 1500 };
+  return true;
+}
+
 document.addEventListener('pointerdown', event => {
+  cancelHold();
+  held = null;
   if (openMenu && !openMenu.element.contains(event.target)) close();
   const field = event.target.closest?.('[data-latin-context]');
   if (event.button === 2 || event.ctrlKey && event.button === 0) {
@@ -255,11 +277,27 @@ document.addEventListener('pointerdown', event => {
   }
   if (field && (event.pointerType === 'touch' || event.pointerType === 'pen')) {
     touchTarget = field;
+    const config = editors.get(field);
+    if (config?.longPress && event.isPrimary && event.button === 0) {
+      hold = { field, config, x: event.clientX, y: event.clientY, id: event.pointerId,
+        timer: setTimeout(showHold, 500) };
+    }
     requestAnimationFrame(updateTouch);
   }
   else if (!touchButton?.contains(event.target)) removeTouch();
 }, true);
+document.addEventListener('pointermove', event => {
+  if (hold?.id === event.pointerId && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 10) cancelHold();
+}, true);
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, cancelHold, true);
 document.addEventListener('pointerup', () => requestAnimationFrame(updateTouch));
+document.addEventListener('click', event => {
+  if (held?.field.contains(event.target) && performance.now() < held.until) {
+    event.preventDefault();
+    event.stopPropagation();
+    held = null;
+  }
+}, true);
 document.addEventListener('selectionchange', () => { if (touchTarget) updateTouch(); }, true);
 document.addEventListener('select', () => { if (touchTarget) updateTouch(); }, true);
 document.addEventListener('mousedown', event => {
@@ -268,13 +306,17 @@ document.addEventListener('mousedown', event => {
 }, true);
 document.addEventListener('contextmenu', event => {
   const field = event.target.closest?.('[data-latin-context]'), config = editors.get(field);
-  if (!config || event.pointerType === 'touch' || event.pointerType === 'pen' ||
-      touchTarget === field && !fine.matches && event.button !== 2) return;
+  if (!config) return;
+  if (event.pointerType === 'touch' || event.pointerType === 'pen' ||
+      touchTarget === field && !fine.matches && event.button !== 2) {
+    if (config.longPress && (held?.field === field && performance.now() < held.until || hold?.field === field && showHold()))
+      event.preventDefault();
+    return;
+  }
   const samePress = pressed?.field === field && Math.abs(pressed.x - event.clientX) < 4 &&
     Math.abs(pressed.y - event.clientY) < 4;
-  const text = config.text();
   const range = (samePress && pressed.range) || selection(field) ||
-    wordAt(text, offsetAt(field, event.clientX, event.clientY) ?? -1);
+    rangeAt(field, config, event.clientX, event.clientY);
   if (range && field instanceof HTMLTextAreaElement && document.activeElement === field)
     field.setSelectionRange(range.start, range.end);
   pressed = null;
@@ -305,7 +347,7 @@ document.addEventListener('keydown', event => {
   const field = event.target.closest?.('[data-latin-context]'), config = editors.get(field);
   if (!config) return;
   const box = field.getBoundingClientRect();
-  const range = selection(field) ?? wordAt(config.text(), field.selectionStart ?? -1);
+  const range = selection(field) ?? wordAt(displayedText(field, config), field.selectionStart ?? 0);
   if (display(field, config, range, box.left, box.bottom, false, true)) event.preventDefault();
 }, true);
 function reposition(event) {
@@ -322,7 +364,7 @@ window.visualViewport?.addEventListener('scroll', reposition);
 
 export function bindLatinContext(field, config) {
   field.dataset.latinContext = '';
-  if (field instanceof HTMLTextAreaElement) field.setAttribute('aria-keyshortcuts', 'Shift+F10');
+  if (field instanceof HTMLTextAreaElement || config.longPress) field.setAttribute('aria-keyshortcuts', 'Shift+F10');
   editors.set(field, config);
 }
 

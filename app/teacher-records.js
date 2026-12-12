@@ -38,6 +38,8 @@ const date = value => bounded(value, 10) && /^\d{4}-\d{2}-\d{2}$/u.test(value) &
 const passage = row => bounded(row?.latin, 250000) && Boolean(row.latin.trim()) &&
   (row.sourceId === undefined || bounded(row.sourceId, 400)) &&
   (row.sourceVersion === undefined || bounded(row.sourceVersion, 100)) &&
+  (row.bibliography === undefined || row.bibliography && typeof row.bibliography === 'object' && !Array.isArray(row.bibliography) &&
+    ['title', 'author', 'work', 'reference'].every(field => row.bibliography[field] === undefined || bounded(row.bibliography[field], 500))) &&
   (row.position === undefined || ['Texto A', 'Texto B', 'Literatura'].includes(row.position) || Number.isSafeInteger(row.position));
 const snapshot = row => Array.isArray(row.passages) && row.passages.length <= 2048 && row.passages.every(passage);
 export const searchFields = {

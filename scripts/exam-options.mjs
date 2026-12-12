@@ -196,7 +196,7 @@ export function optionEditor(source) {
             <button type="button" class="\${editingB ? 'on' : ''}" aria-pressed="\${editingB}" data-act="editB">Texto B</button>
           </span><button type="button" class="tbtn" data-act="removeB">Quitar texto B</button>\`
             : '<button type="button" class="tbtn" data-act="addB">Añadir texto B</button>'}
-          <button type="button" class="tbtn" data-act="atlMarkUsage">\${S.textoB ? 'Marcar ambos textos como hechos…' : 'Marcar texto como hecho…'}</button>
+          <button type="button" class="tbtn" data-act="atlMarkUsage">Registrar uso…</button>
         </div>`);
   fix('        <h3>Vocabulario</h3>', `        <h3>Vocabulario\${S.textoB ? (editingB ? ' B' : ' A') : ''}</h3>`);
   fix("      inp.value = S[inp.dataset.k] || '';", "      const state = ['tipo', 'asig'].includes(inp.dataset.k) ? S : passage;\n      inp.value = state[inp.dataset.k] || '';");
@@ -219,6 +219,38 @@ export function optionEditor(source) {
             if (S.texto !== S.textAnalyzed || S.atlContextPending === S.texto) void M.analyzeNow(true);`, `            analyses.delete(passage);
             syncBusy();
             if (passage.texto !== passage.textAnalyzed || passage.atlContextPending === passage.texto) void M.analyzeNow(true, passage);`);
+  fix('M.atlLatinContext?.bindExamPreview(sh, M.S);', `M.atlLatinContext?.bindExamPreview(sh, M.S, {
+      report: M.toast, morphology, input: examContextInput, changed: examContextChanged
+    });`);
+  fix('  function switchPassage(useB) {', `  function examContextInput(passage, literature) {
+    if (!literature && M.editPassage() !== passage) return null;
+    return $(literature ? '#editor textarea[data-lit="texto"]' : '#editor textarea[data-k="texto"]');
+  }
+  function examContextChanged(passage, literature, textChanged) {
+    if (!literature) {
+      if (textChanged) {
+        analyses.delete(passage);
+        syncBusy();
+        if (passage.texto !== passage.textAnalyzed || passage.atlContextPending === passage.texto)
+          void M.analyzeNow(true, passage);
+      }
+      if (M.editPassage() === passage) { renderWords(); renderVocab(); renderSubr(); }
+      if (passage === M.S) renderQ4();
+    }
+    changed();
+  }
+  function switchPassage(useB) {`);
+  fix(`        academicChanged() { renderWords(); renderVocab(); renderSubr(); renderQ4(); changed(); },
+        changed(textChanged) {
+          if (!lit && textChanged) {
+            analyses.delete(passage);
+            syncBusy();
+            if (passage.texto !== passage.textAnalyzed || passage.atlContextPending === passage.texto) void M.analyzeNow(true, passage);
+          }
+          if (!lit) { renderWords(); renderSubr(); renderQ4(); }
+          changed();
+        }`, `        academicChanged: () => examContextChanged(passage, lit, false),
+        changed: textChanged => examContextChanged(passage, lit, textChanged)`);
   fix("      const lit = field.hasAttribute('data-lit');", "      const lit = field.hasAttribute('data-lit');\n      if (!lit && editingB) field.dataset.textOption = 'B';");
   fix("    $('.qty', ed).value = S.qty;", "    $('.qty', ed).value = passage.qty;");
   fix("S.qty = e.target.value; M.store.set('qty', S.qty); await requantify(); renderVocab(); changed();",

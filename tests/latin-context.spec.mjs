@@ -376,3 +376,89 @@ test('la ficha conserva la selección con clic secundario y pinta las omisiones 
   await field.fill('[...] copias reduxit.');
   await expect(rendered.locator('.edition-roman')).toHaveText('[...]');
 });
+
+test('la vista previa comparte el menú y conserva la edición independiente de A y B', async ({ page, hasTouch }) => {
+  const { frame, field, body } = await openExam(page);
+  const sourceA = 'Caesar castra posuit.\n  Caesar duos pontes instruxit.';
+  const sourceB = 'Hannibal copias Romam duxit.';
+  await field.fill(sourceA);
+  await field.blur();
+  await expect.poll(() => body.evaluate(() => M.S.textAnalyzed)).toBe(sourceA);
+  await frame.getByRole('button', { name: 'Añadir texto B' }).click();
+  await field.fill(sourceB);
+  await field.blur();
+  await expect.poll(() => body.evaluate(() => M.S.textoB.textAnalyzed)).toBe(sourceB);
+  await body.evaluate(() => { M.S.textoB.subr = []; M.preview(); });
+  await action(frame, field, 'Hannibal', 'Subrayar');
+  const openPreview = frame.locator('[data-view="preview"]');
+  const openEditor = frame.locator('[data-view="editor"]');
+  if (await openPreview.isVisible()) await openPreview.click();
+  const a = frame.locator('#sheet [data-text-option="A"]');
+  const b = frame.locator('#sheet [data-text-option="B"]');
+  async function waitForPreviewRender() {
+    await body.evaluate(() => new Promise(resolve => {
+      const sheet = document.querySelector('#sheet');
+      const observer = new MutationObserver(() => { observer.disconnect(); resolve(); });
+      observer.observe(sheet, { childList: true });
+      M.preview();
+    }));
+  }
+  await waitForPreviewRender();
+  await expect(a).toHaveAttribute('data-latin-context', '');
+  await expect(b.locator('u')).toHaveText('Hannibal');
+  const menu = frame.getByRole('menu', { name: label });
+  async function context(element, word, last = false) {
+    await element.scrollIntoViewIfNeeded();
+    const point = await element.evaluate((el, { word, last }) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let match;
+      while (walker.nextNode()) {
+        const node = walker.currentNode, i = last ? node.data.lastIndexOf(word) : node.data.indexOf(word);
+        if (i !== -1) { match = { node, i }; if (!last) break; }
+      }
+      if (!match) throw Error(`Missing word ${word}`);
+      const range = document.createRange();
+      range.setStart(match.node, match.i);
+      range.setEnd(match.node, match.i + word.length);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }, { word, last });
+    if (!hasTouch) {
+      const offset = await page.locator('#panel-examinator iframe').boundingBox();
+      await page.mouse.click(offset.x + point.x, offset.y + point.y, { button: 'right' });
+    } else {
+      await element.evaluate(async (el, { x, y }) => {
+        const target = document.elementFromPoint(x, y);
+        const contact = { bubbles: true, isPrimary: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y };
+        if (target?.closest('[data-latin-context]') !== el || M.LatinReader.hitAt(x, y)?.paragraph !== el)
+          throw Error('El punto de pulsación no pertenece al pasaje visible.');
+        target.dispatchEvent(new PointerEvent('pointerdown', contact));
+        await new Promise(resolve => setTimeout(resolve, 600));
+        target.dispatchEvent(new PointerEvent('pointerup', contact));
+      }, point);
+    }
+    await expect(menu).toBeVisible();
+  }
+  const rendered = (await a.textContent()).includes('Cæsar') ? 'Cæsar' : 'Caesar';
+  await context(a, rendered, true);
+  await menu.getByRole('menuitem', { name: 'Encerrar entre corchetes', exact: true }).click();
+  await expect.poll(() => body.evaluate(() => M.S.texto)).toBe(sourceA.replace('  Caesar', '  [Caesar]'));
+  await expect(b.locator('u')).toHaveText('Hannibal');
+  expect(await body.evaluate(() => M.S.textoB.texto)).toBe(sourceB);
+  await expect.poll(() => body.evaluate(() => M.S.textAnalyzed)).toBe(sourceA.replace('  Caesar', '  [Caesar]'));
+  await waitForPreviewRender();
+  await expect(a).toContainText('[');
+  await context(b, 'copias');
+  await menu.getByRole('menuitem', { name: 'Elegir oración para análisis sintáctico' }).click();
+  expect(await body.evaluate(() => [M.S.atlSyntax ?? null, M.S.textoB.atlSyntax.exact])).toEqual([null, 'copias']);
+  if (await openEditor.isVisible()) await openEditor.click();
+  await expect(field).toHaveValue(sourceB);
+  await frame.getByRole('button', { name: 'Texto A', exact: true }).click();
+  await expect(field).toHaveValue(sourceA.replace('  Caesar', '  [Caesar]'));
+  expect(await body.evaluate(() => M.persistNow())).toBe(true);
+  await page.reload();
+  await expect(frame.locator('html')).toHaveAttribute('data-atl-exam-ready', 'true', { timeout: 20000 });
+  await expect(field).toHaveValue(sourceA.replace('  Caesar', '  [Caesar]'));
+  expect(await body.evaluate(() => [M.S.textoB.texto, M.S.textoB.atlSyntax.exact, M.S.textoB.subr.find(mark => mark.anchor).anchor.exact]))
+    .toEqual([sourceB, 'copias', 'Hannibal']);
+});

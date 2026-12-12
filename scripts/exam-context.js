@@ -143,16 +143,20 @@ export function restoreExamContextQuestions(state, marks, previous, indices, can
   return invalid;
 }
 
-export function bindExamContext(field, exam, literature, callbacks) {
+export function bindExamContext(field, exam, literature, callbacks, preview = false) {
   const state = literature ? exam.literatura : exam;
   if (!histories.has(state)) histories.set(state, createContextHistory((a, b) => key(a) === key(b)));
   const history = histories.get(state);
-  const current = () => callbacks.current() && (!literature || exam.literatura === state);
+  const rendered = preview ? field.textContent : null;
+  const source = state.texto;
+  const current = () => callbacks.current() && field.isConnected && (!literature || exam.literatura === state) &&
+    (!preview || state.texto === source && field.textContent === rendered);
   function write(snapshot, range) {
     if (!current()) throw new Error('El examen ha cambiado.');
     const changedText = snapshot.texto !== state.texto;
     Object.assign(state, structuredClone(snapshot));
-    showLatinField(field, snapshot.texto, range);
+    const input = preview ? callbacks.input() : field;
+    if (input) showLatinField(input, snapshot.texto, range);
     callbacks.changed(changedText);
     return range;
   }
@@ -162,16 +166,23 @@ export function bindExamContext(field, exam, literature, callbacks) {
       state.subr.map(mark => tokenMark(mark, state)).filter(Boolean) : [])
   ];
 
-  field.addEventListener('input', history.reset);
+  if (!preview) field.addEventListener('input', history.reset);
   bindLatinContext(field, {
-    text: () => field.value,
+    text: () => preview ? state.texto : field.value,
+    ...(preview && { longPress: true,
+      pointRange(x, y) {
+        const hit = window.M.LatinReader?.hitAt(x, y);
+        return hit?.paragraph === field ? { start: hit.start, end: hit.end } : null;
+      },
+      sourceRange: range => current() ? previewSourceRange(source, rendered, range) : null
+    }),
     report: callbacks.report,
-    academic: (range, point) => examAcademic(field, exam, literature, callbacks, range, point, change => {
+    academic: (range, point) => examAcademic(field, exam, literature, { ...callbacks, current }, range, point, change => {
       const before = structuredClone(read(state, literature));
       const result = change();
       history.record(before, structuredClone(read(state, literature)));
       return result;
-    }),
+    }, preview),
     history: () => history.actions(() => read(state, literature), write),
     underlines(range) {
       const marks = all();
@@ -179,7 +190,7 @@ export function bindExamContext(field, exam, literature, callbacks) {
         remove: marks.some(mark => overlaps(mark, range)) };
     },
     edit(change, range, action) {
-      if (!current() || state.texto !== field.value) throw new Error('El latín del examen ha cambiado.');
+      if (!current() || !preview && state.texto !== field.value) throw new Error('El latín del examen ha cambiado.');
       const before = structuredClone(read(state, literature));
       let result, selection = range;
       if (change) {
@@ -254,12 +265,44 @@ export function validateExamContext(state) {
   }
 }
 
-export function bindExamPreview(sheet, exam) {
-  for (const field of sheet.querySelectorAll('.txt[lang="la"], .litLatin, p.txt')) {
+// Rendered Latin may collapse line breaks and combine ae/oe. Map range
+// boundaries using the order of the source characters, including repetitions.
+export function previewSourceRange(source, rendered, range) {
+  if (source === rendered) return range;
+  function coordinates(text) {
+    let normalized = '';
+    const starts = [], ends = [], offsets = new Map([[0, 0]]);
+    for (const match of text.matchAll(/\s+|[^]/gu)) {
+      const start = match.index, end = start + match[0].length;
+      const value = /^\s/u.test(match[0]) ? ' ' : match[0].replace(/[æÆœŒ]/gu,
+        letter => ({ æ: 'ae', Æ: 'AE', œ: 'oe', Œ: 'OE' })[letter]);
+      for (let i = 0; i < value.length; i++) { starts.push(start); ends.push(end); }
+      normalized += value;
+      offsets.set(end, normalized.length);
+    }
+    return { normalized, starts, ends, offsets };
+  }
+  const raw = coordinates(source), visible = coordinates(rendered);
+  const start = visible.offsets.get(range.start), end = visible.offsets.get(range.end);
+  if (start === undefined || end === undefined || raw.normalized.toLowerCase() !== visible.normalized.toLowerCase()) return null;
+  return { start: raw.starts[start], end: raw.ends[end - 1] };
+}
+
+export function bindExamPreview(sheet, exam, context) {
+  for (const field of sheet.querySelectorAll('.page .txt, .page .litLatin')) {
+    const literature = field.classList.contains('litLatin');
+    const alternative = !literature && field.dataset.textOption === 'B';
+    const passage = alternative ? exam.textoB : exam;
+    if (!(literature ? exam.literatura?.texto : passage?.texto)?.trim()) continue;
     field.tabIndex = 0;
-    const callbacks = { current: () => window.M.S === exam, report: window.M.toast };
-    bindLatinContext(field, { text: () => field.textContent, report: callbacks.report,
-      academic: (range, point) => examAcademic(field, exam, field.classList.contains('litLatin'), callbacks, range, point) });
+    bindExamContext(field, passage, literature, {
+      ...context,
+      alternative,
+      current: () => window.M.S === exam && (!alternative || exam.textoB === passage) && !window.M.atlReusePending?.(),
+      input: () => context.input(passage, literature),
+      changed: textChanged => context.changed(passage, literature, textChanged),
+      academicChanged: () => context.changed(passage, literature, false)
+    }, true);
   }
 }
 

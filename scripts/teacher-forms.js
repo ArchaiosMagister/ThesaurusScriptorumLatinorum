@@ -1,3 +1,4 @@
+import { withWorkspaceLock } from '../../dropbox-plan.js';
 import { academicYear, evaluations, examStatuses, examTypes, levels, notebookStatuses,
   assertTeacherRecord, putTeacherRecord, readTeacherRecord, withdrawTeacherRecord, yearKey } from '../../teacher-records.js';
 
@@ -27,7 +28,7 @@ export function lastExamOptions() {
   catch { return {}; }
 }
 
-export function editUsage({ modal, key, record, onSaved, canSave, exam = true, remove = false, warning }) {
+export function editUsage({ modal, key, record, onSaved, canSave, exam = true, remove = false, warning, fixedType = false }) {
   const original = remove ? record : readTeacherRecord(key);
   const form = document.createElement('div');
   form.className = 'atl-notebook-metadata-form atl-teacher-usage-form';
@@ -46,15 +47,16 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
   form.append(title.label, year.label, level.label, evaluation.label, status.label);
   if (exam) {
     status.input.disabled = true;
+    type.input.disabled = fixedType;
     form.append(type.label, date.label);
   } else if (review) form.append(date.label);
   if (warning) form.append(warning);
   form.append(error);
   const actions = [{ label: 'Cancelar' }];
-  if (remove) actions.push({ label: 'Eliminar registro', onclick: () => {
+  if (remove) actions.push({ label: 'Eliminar registro', onclick: async () => {
     if (!window.confirm('¿Eliminar este registro del historial académico?')) return false;
     try {
-      withdrawTeacherRecord(key, original);
+      await withWorkspaceLock(() => withdrawTeacherRecord(key, original));
       onSaved?.();
       return true;
     } catch (issue) { error.textContent = issue.message; return false; }
@@ -62,15 +64,17 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
   actions.push({ label: 'Guardar registro', primary: true, onclick: async () => {
     const scope = { year: yearKey(year.input.value), level: level.input.value, evaluation: evaluation.input.value };
     try {
-      canSave?.();
-      assertTeacherRecord(key, original);
-      if (!title.input.value.trim()) throw Error('Indica un título para el registro.');
-      putTeacherRecord(key, { ...record, ...scope, title: title.input.value.trim(), status: status.input.value,
-        ...(exam && { type: type.input.value }), ...((exam || review) && { date: date.input.value }) });
-      if (exam) {
-        try { localStorage.setItem(lastExamKey, JSON.stringify({ ...scope, type: type.input.value })); }
-        catch { /* The academic record has already been saved. */ }
-      }
+      await withWorkspaceLock(() => {
+        canSave?.();
+        assertTeacherRecord(key, original);
+        if (!title.input.value.trim()) throw Error('Indica un título para el registro.');
+        putTeacherRecord(key, { ...record, ...scope, title: title.input.value.trim(), status: status.input.value,
+          ...(exam && { type: type.input.value }), ...((exam || review) && { date: date.input.value }) });
+        if (exam) {
+          try { localStorage.setItem(lastExamKey, JSON.stringify({ ...scope, type: type.input.value })); }
+          catch { /* The academic record has already been saved. */ }
+        }
+      });
       await onSaved?.();
       return true;
     } catch (issue) {

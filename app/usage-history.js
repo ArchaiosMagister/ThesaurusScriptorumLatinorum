@@ -140,7 +140,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
 
   const filterValues = () => Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.input.value]));
   function sourceFor(row, passage, index) {
-    const stored = row.bibliography?.[index];
+    const stored = passage.bibliography ?? row.bibliography?.[index];
     const bank = sources.get(passage.sourceId);
     return { title: stored?.title || bank?.title,
       attribution: [stored?.author || bank?.author || 'Autor sin identificar',
@@ -274,6 +274,13 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       });
       if (row.mode !== 'notebook') open.title = 'Consultar el vocabulario y las preguntas del documento guardado';
       actions.append(open);
+      if (row.related.type === 'examen') actions.append(button('Duplicar como borrador', async event => {
+        const control = event.currentTarget;
+        control.disabled = true;
+        try { await window.atlOpenRelated(row.related, undefined, { duplicate: true }); }
+        catch (issue) { setStatus(issue.message); }
+        finally { control.disabled = false; }
+      }));
     }
     actions.append(button(row.key ? 'Editar registro' : 'Registrar uso', () => openEdit(row)));
     actions.append(button(row.key ? 'Quitar registro' : 'Quitar del historial', event => void remove(row, event.currentTarget)));
@@ -415,8 +422,19 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         row.font = edition.format.fontFamily;
       } else {
         const entry = archiveById.get(row.documentId);
-        if (!entry || documentPassageSignature(row.passages) !== documentPassageSignature(entry.archive.passages)) continue;
-        Object.assign(row, { bibliography: entry.bibliography, font: entry.font, related: entry.related });
+        if (!entry || !row.passages.length) continue;
+        // A use can cover only one passage of the complete archive.
+        const signatures = entry.archive.passages.map(passage => documentPassageSignature([passage]));
+        const matchedSources = [];
+        let last = -1;
+        for (const passage of row.passages) {
+          const signature = documentPassageSignature([passage]);
+          last = signatures.indexOf(signature, last + 1);
+          if (last === -1) break;
+          matchedSources.push(entry.bibliography[last]);
+        }
+        if (last === -1) continue;
+        Object.assign(row, { bibliography: matchedSources, font: entry.font, related: entry.related });
       }
     }
     damaged = observedDamage;
