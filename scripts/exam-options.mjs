@@ -85,11 +85,11 @@ export function optionEditor(source) {
       syncBusy();
       if (applied) {
         if (S === M.editPassage()) { renderWords(); renderVocab(); renderSubr(); }
-        if (S === M.S) renderQ4();
+        if (S === M.S || (S === M.editPassage() && S.atlPauLexical)) renderQ4();
         changed();
       }
     }`);
-  fix('    const candidates = P.prevCandidates(S);', '    if (S === M.S.textoB) return;\n    const candidates = P.prevCandidates(S);');
+  fix('    const candidates = P.prevCandidates(S);', '    if (S === M.S.textoB && !S.atlPauLexical) return;\n    const candidates = P.prevCandidates(S);');
   fix(`    if (exam.texto !== exam.textAnalyzed) await M.analyzeNow();
     if (M.S !== exam || exam.texto !== exam.textAnalyzed) {`, `    if (exam.textoB && (!exam.texto.trim() || !exam.textoB.texto.trim()))
       throw new Error('Completa los textos A y B o quita el texto B.');

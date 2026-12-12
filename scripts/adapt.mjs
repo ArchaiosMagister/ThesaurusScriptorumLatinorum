@@ -3,7 +3,7 @@ import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave
 import { validateExamStructure } from '../app/exam-file-validation.js';
 import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
 import { isPauModel } from '../app/pau-corpus-policy.js';
-import { editorialEditor, editorialRender, editorialMotor, editorialVocabulary } from './exam-editorial-improvements.mjs';
+import { editorialEditor, editorialRender, editorialMotor, editorialVocabulary, prepareNationalExamExercises } from './exam-editorial-improvements.mjs';
 import { integrateQuarterlyEntry } from './quarterly-entry.mjs';
 import { integrateRatifiedJournal } from './ratified-integration.mjs';
 import { integrateContextNotebookPreview, integrateContextNotebookWord } from './notebook-context-render.mjs';
@@ -758,7 +758,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         "      }")
       // Imported PAU strings are already the authoritative exercise wording.
       .replace("M.Propose.prevDisplay(S, x).trim().toLowerCase()", "(S.atlPauLexical ? String(x.txt).trim() : M.Propose.prevDisplay(S, x).trim().toLowerCase())")
-      .replace("x && M.Propose.evolDisplay(x.w)", "x && (S.atlPauLexical ? x.w : M.Propose.evolDisplay(x.w))")
+      .replace("x && M.Propose.evolDisplay(x.w)", "x && (S.atlPauLexical && !x.g ? x.w : M.Propose.evolDisplay(x.w))")
       .replace("w && M.Propose.prefDisplay(String(w).trim())", "w && (S.atlPauLexical ? String(w).trim() : M.Propose.prefDisplay(String(w).trim()))")
       .replace("w && M.Propose.latDisplay(String(w).trim())", "w && (S.atlPauLexical ? String(w).trim() : M.Propose.latDisplay(String(w).trim()))"));
     await writeFile(join(directory, 'js', 'atl-word-loader.js'),
@@ -802,19 +802,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       S.atlBankSource = { id: d.bank.id, updatedAt: d.bank.updatedAt };
       if (d.bank.pauPassage) S.subr = [];
       delete S.atlPauMorph;
-      const previousNational=S.atlNationalPau;
       delete S.atlNationalPau;
-      if (previousNational) S.vocabItems=(S.vocabItems??[]).filter(item=>!item.atlOfficialVocabulary);
+      S.vocabItems=(S.vocabItems??[]).filter(item=>!item.atlOfficialVocabulary);
       if (d.bank.national) {
         const doc=d.bank.national;
-        S.atlNationalPau=true;
-        S.atlPauLexical=true;
-        S.subr=[];
-        S.atlPauMorph={text:d.text,underlines:doc.underlines,national:true};
-        S.prev=(doc.preverbBases??[]).map(txt=>({txt,rows:[],lplain:''}));
-        S.evol=doc.lexical.phonetics.map(w=>({w,g:''}));
-        S.pref=[...doc.lexical.prefix];
-        S.latin=[...doc.lexical.latinism];
+        (${prepareNationalExamExercises.toString()})(S, doc, P);
         if (doc.vocabulary.length) {
           S.vocMode='elegir';
           S.vocabItems.push(...doc.vocabulary.map(entry=>({
@@ -856,7 +848,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     } else {
       delete S.atlPauMorph;
       delete S.atlBankSource;
-      if (S.atlNationalPau) S.vocabItems=(S.vocabItems??[]).filter(item=>!item.atlOfficialVocabulary);
+      S.vocabItems=(S.vocabItems??[]).filter(item=>!item.atlOfficialVocabulary);
       delete S.atlNationalPau;
       if (S.atlPauLexical) {
         delete S.atlPauLexical;
@@ -897,7 +889,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace(/      if \(e\.target\.classList\.contains\('vsplit'\)\) \{[\s\S]*?(?=      if \(!e\.target\.classList\.contains\('von'\))/, '')
       .replace('[0, 1].map((k) => `<div class="qrow">', '(S.atlNationalPau ? S.prev.map((_,k)=>k) : [0, 1]).map((k) => `<div class="qrow">')
       .replace(/\[0, 1, 2, 3\]\.map\(\(k\) => `<div class="qrow"><input type="text" class="it" data-q="(evol|pref|latin)"/gu,
-        (match,kind)=>match.replace('[0, 1, 2, 3]', '(S.atlNationalPau ? S.'+kind+'.map((_,k)=>k) : [0, 1, 2, 3])'))
+        (match,kind)=>match.replace('[0, 1, 2, 3]', '(S.atlNationalPau ? S.'+kind+'.map((_,k)=>k) : Array.from({length:Math.max(4,S.'+kind+'?.length ?? 0)},(_,k)=>k))'))
       .replace('  function restoreQuestionChoices(S, previousTokens, previousSubr, previousPrev, indices) {', `  function restoreQuestionChoices(S, previousTokens, previousSubr, previousPrev, indices) {
     if (S.atlNationalPau) {
       S.subr=previousSubr.flatMap(mark=>{
@@ -909,7 +901,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("on: S.vocMode === 'todo' || !!e.proper", "on: S.vocMode === 'todo' || (!!e.proper && !S.vocabItems.some(item=>item.atlOfficialVocabulary))")
       .replace('S.prev[k].n = n; S.prev[1 - k].n = n === 3 ? 2 : 3;', 'S.prev[k].n = n; if (!S.atlNationalPau) S.prev[1 - k].n = n === 3 ? 2 : 3;')
       .replace("P.prevDisplay(S, S.prev[k] || {})", "(S.atlPauLexical ? (S.prev[k]?.txt || '') : P.prevDisplay(S, S.prev[k] || {}))")
-      .replace("P.evolDisplay((S.evol[k] || {}).w || '')", "(S.atlPauLexical ? (S.evol[k]?.w || '') : P.evolDisplay((S.evol[k] || {}).w || ''))")
+      .replace("P.evolDisplay((S.evol[k] || {}).w || '')", "(S.atlPauLexical && !S.evol[k]?.g ? (S.evol[k]?.w || '') : P.evolDisplay((S.evol[k] || {}).w || ''))")
       .replace("const S = M.S, box = $('#editor .q4'); if (!box) return;",
         "const S = M.S, box = $('#editor .q4'); if (!box) return;\n    const editor = $('#editor'), scrollTop = editor.scrollTop;")
       .replace("    $$('select[data-q=prevn]', box).forEach", match => "    editor.scrollTop = scrollTop;\n" + match);
@@ -1078,13 +1070,17 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 
 `);
     if (proposals === originalProposals) throw new Error('Revisar el sorteo fonético de Examinator.');
-    await writeFile(join(directory, 'js', 'atl-exam-propose.js'), proposals);
+    const distinctProposals = requiredPatch(proposals,
+      "!(other && other.lplain && clash(c, other))",
+      "!(other && ((other.lplain && clash(c, other)) || M.fold(c.txt) === M.fold(other.txt || '')))",
+      'No repetir la base preverbial importada');
+    await writeFile(join(directory, 'js', 'atl-exam-propose.js'), distinctProposals);
     const motorPath = join(directory, 'js', 'motor.js');
     const vocabularyPath = join(directory, 'js', 'vocabulario.js');
     await writeFile(motorPath, editorialMotor(await readFile(motorPath, 'utf8')));
     await writeFile(vocabularyPath, editorialVocabulary(await readFile(vocabularyPath, 'utf8')));
     examRevision = createHash('sha256').update(integratedShim).update(editor).update(morphology).update(bankScript).update(start).update(usage).update(lists).update(library)
-      .update(filters).update(proposals).update(optionRendering).update(utilities)
+      .update(filters).update(distinctProposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
       .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
       .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI).update(pauProjection)
