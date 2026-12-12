@@ -478,3 +478,65 @@ test('Examinator no sobrescribe el guardado de otra ventana al ocultarse ni al e
   });
   expect(result).toEqual({initial:true,clean:true,afterClean:'Guardado externo',dirty:false,afterDirty:'Guardado externo',local:'Edición obsoleta'});
 });
+
+
+test('una importación con candidatos morfológicos dañados conserva el examen abierto', async ({page})=>{
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame=page.frameLocator('#panel-examinator iframe'), root=frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+  await root.evaluate(()=>{
+    M.S.titulo='Documento intacto';
+    M.persistNow();
+    const broken={...M.newExam(),examinator:1,titulo:'No debe abrirse',texto:'Roma',textAnalyzed:'Roma',
+      tokens:[{i:0,s:0,e:4,w:'Roma',cands:[null],sel:null}]};
+    window.api.openFile=async()=>({text:JSON.stringify(broken)});
+  });
+  const open=frame.locator('#btnOpen');
+  if(!await open.isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
+  await open.click();
+  await expect(frame.locator('.toast')).toContainText('No se pudo abrir el examen');
+  expect(await root.evaluate(()=>M.S.titulo)).toBe('Documento intacto');
+});
+
+test('el historial conserva los registros válidos aunque otro registro esté dañado',async({page})=>{
+  await page.goto('/ThesaurusScriptorumLatinorum/#historial');
+  await expect(page.getByRole('tab',{name:'Historial',exact:true})).toHaveAttribute('aria-selected','true');
+  await page.evaluate(()=>{
+    const key='atl-v1:docente:exam:valid-recovery';
+    localStorage.setItem(key,JSON.stringify({title:'Registro legible',year:'2026-2027',level:'latin-ii',
+      evaluation:'1',type:'partial',status:'held',date:'2026-12-01',recordedAt:'2026-12-01T10:00:00.000Z',
+      documentId:'valid-recovery',passages:[{latin:'Roma ardet.'}]}));
+    localStorage.setItem('atl-v1:docente:exam:invalid-recovery','{bad');
+  });
+  await page.reload();
+  await expect(page.locator('.history-card[data-record-key="atl-v1:docente:exam:valid-recovery"]')).toContainText('Registro legible');
+  await expect(page.getByRole('button',{name:'Descargar registros dañados'})).toBeVisible();
+  expect(await page.evaluate(()=>localStorage.getItem('atl-v1:docente:exam:invalid-recovery'))).toBe('{bad');
+});
+
+test('las cantidades de B se actualizan aunque el docente vuelva a A antes de la respuesta',async({page})=>{
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+  await root.evaluate(()=>{
+    const a=M.newExam();
+    a.texto=a.textAnalyzed='Roma';
+    a.vocabItems=[{lid:11,head:'A original',trad:'A',on:true}];
+    a.textoB={titulo:'B',texto:'Caesar',textAnalyzed:'Caesar',tokens:[],subr:[],vocabItems:[
+      {lid:12,head:'B original',trad:'B',on:true},{lid:13,head:'Manual',trad:'M',eHead:true,on:true}
+    ],qty:'modelo',vocMode:'elegir',prev:[]};
+    M.loadExam(a);
+    const real=M.vocabEntries;
+    M.vocabEntries=(args,tokens,...rest)=>new Promise(resolve=>{
+      window.releaseQuantity=()=>{M.vocabEntries=real;resolve([{lid:12,head:'B actualizado'}]);};
+      window.quantityTokensAreB=tokens===a.textoB.tokens;
+    });
+  });
+  await frame.getByRole('button',{name:'Texto B',exact:true}).click();
+  await frame.locator('.qty').selectOption('largas');
+  await expect.poll(()=>root.evaluate(()=>typeof window.releaseQuantity)).toBe('function');
+  await frame.getByRole('button',{name:'Texto A',exact:true}).click();
+  await root.evaluate(()=>window.releaseQuantity());
+  await expect.poll(()=>root.evaluate(()=>M.S.textoB.vocabItems.map(v=>v.head))).toEqual(['B actualizado','Manual']);
+  expect(await root.evaluate(()=>[M.S.vocabItems[0].head,window.quantityTokensAreB])).toEqual(['A original',true]);
+});

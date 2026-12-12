@@ -1,4 +1,4 @@
-import { assertTeacherRecord, evaluations, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
+import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   teacherKey, validateTeacherRow } from './teacher-records.js';
 import { historyRows, filterHistoryRows, historyRecord, historyDefaults, historyKinds, historyStates,
   statesForMode, historyKindLabel, labelOf, passageSignature } from './usage-history-model.js';
@@ -48,7 +48,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     order: selectField('Orden', [['newest', 'Más recientes'], ['oldest', 'Más antiguos'], ['title', 'Título']], 'newest', null)
   };
   filters.append(...Object.values(controls).map(control => control.label));
-  let rows = [], titles = new Map(), limit = 40, request = 0, pending = false, editing = null, busy = false, loadError = '';
+  let rows = [], titles = new Map(), limit = 40, request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
 
   const filterValues = () => Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.input.value]));
   const positionLabel = (position, index) => typeof position === 'number' ? 'Texto ' + position : position || 'Texto ' + (index + 1);
@@ -95,6 +95,26 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     status.textContent = visible.length + ' registros · ' + count + ' pasajes' +
       (archived ? ' · ' + archived + ' sin registro docente' : '') + (loadError ? ' · ' + loadError : '');
     list.replaceChildren(...visible.slice(0, limit).map(card));
+    if (damaged.length) {
+      const warning = node('section');
+      warning.className = 'history-card';
+      warning.append(node('h3', 'Registros docentes que requieren recuperación'),
+        node('p', damaged.length + ' registros no se pueden interpretar. Se conservan sus datos originales. La sincronización y las comprobaciones de uso seguirán protegidas hasta resolverlos.'));
+      const details = node('details'), summary = node('summary','Identificadores de registros dañados');
+      const identifiers = node('ul');
+      for (const item of damaged) identifiers.append(node('li', item.key));
+      details.append(summary, identifiers);
+      warning.append(details, button('Descargar registros dañados', () => {
+        const payload = { format: 'scrinium-teacher-recovery', version: 1,
+          exportedAt: new Date().toISOString(), records: damaged.map(({ key, raw }) => [key, raw]) };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)], { type:'application/json' }));
+        const link = node('a');
+        link.href = url; link.download = 'Scrinium-registros-docentes-danados.json';
+        document.body.append(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }));
+      list.prepend(warning);
+    }
     if (!visible.length && !loadError) list.append(node('p', 'No hay registros que coincidan.'));
     more.hidden = visible.length <= limit;
   }
@@ -117,18 +137,21 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     status.textContent = 'Consultando el historial…';
     let records, archives;
     try {
-      records = localTeacherRecords();
+      const inspected = inspectTeacherRecords();
+      records = inspected.records;
+      damaged = inspected.invalid;
       archives = await loadArchivedExamUsages();
-      loadError = '';
+      loadError = damaged.length ? damaged.length + ' registros requieren recuperación' : '';
     } catch (issue) {
       if (revision !== request || panel.hidden) return;
       if (!records) {
-        rows = []; titles = new Map(); loadError = 'No se pudieron leer los registros: ' + issue.message;
+        rows = []; titles = new Map(); damaged = []; loadError = 'No se pudieron leer los registros: ' + issue.message;
         render(); return;
       }
       // A failure in the archive does not invalidate the explicit teacher records.
       archives = [];
-      loadError = 'Archivo no disponible: ' + issue.message;
+      loadError = (damaged.length ? damaged.length + ' registros requieren recuperación · ' : '') +
+        'Archivo no disponible: ' + issue.message;
     }
     if (revision !== request || panel.hidden) return;
     if (dialog.open || busy) { pending = true; return; }

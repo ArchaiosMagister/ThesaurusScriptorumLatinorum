@@ -9,3 +9,11 @@ Base: `1e22a070506bbe7d3bbc7787ef224e622054e755`. Correcciones aisladas de Exami
 - El selector de .examen rechaza archivos de más de 16 MiB antes de leerlos.
 
 Pendientes de auditoría: validación profunda de importaciones y recuperación de registros docentes dañados, concurrencia de vocabulario A/B, identidades lexicográficas, restablecimientos atómicos, conservación de copias de recuperación, compatibilidad de Dropbox y pruebas físicas iPadOS. El límite de 16 MiB es preventivo, no una medición de memoria del dispositivo.
+
+
+## Segunda tanda
+
+- Validación estructural compartida de importaciones y copias: candidatos morfológicos, índices, selecciones, vocabulario, opciones, referencias y anclajes editoriales; compatibilidad con referencias Dropbox reducidas. Los campos opcionales históricos siguen permitidos.
+- Historial: lectura independiente de registros válidos y exportación de los bytes de los dañados. Las operaciones que requieren un inventario completo (sincronización y detección de reutilización) siguen bloqueándose de forma explícita hasta recuperar los registros; no se convierten en bajas tácitas. No se elimina ni migra automáticamente ningún registro dañado.
+- Cantidades y consulta de vocabulario: se captura el pasaje de origen antes del motor y se actualiza aunque el docente cambie de A a B o viceversa. Las solicitudes antiguas no sustituyen una cantidad más reciente.
+- Pendientes: resolver identidades homónimas en preferencias sin adjudicar de oficio correcciones antiguas; transacción de reinicio de Cuadernos; retención de copias; protección distribuida del guardado y restantes carreras asíncronas; pruebas físicas iPadOS.

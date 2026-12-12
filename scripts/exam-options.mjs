@@ -83,8 +83,40 @@ export function optionEditor(source) {
     const fresh = await M.vocabEntries({ lids: textLids(S), mode: S.qty });
     if (M.editPassage() !== S) return;`, `    const S = M.editPassage();
     const { tokens, texto, qty } = S;
-    const fresh = await M.vocabEntries({ lids: textLids(S), mode: qty });
-    if (!belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty) return;`);
+    const selections = JSON.stringify(tokens.map(t => t.sel));
+    const fresh = await M.vocabEntries({ lids: textLids(S), mode: qty }, tokens);
+    if (!belongsToExam(S) || S.tokens !== tokens || S.texto !== texto || S.qty !== qty ||
+        JSON.stringify(tokens.map(t => t.sel)) !== selections) return;`);
+  fix(`  async function requantify() {
+    const S = M.editPassage();
+    const lids = S.vocabItems.filter((v) => v.lid && !v.eHead).map((v) => v.lid);
+    if (!lids.length) return;
+    const fresh = await M.vocabEntries({ lids, mode: S.qty });
+    if (M.editPassage() !== S) return;
+    const fm = new Map(fresh.map((e) => [e.lid, e]));
+    for (const v of S.vocabItems) if (v.lid && !v.eHead && fm.has(v.lid)) v.head = fm.get(v.lid).head;
+  }`, `  const quantityRequests = new WeakMap();
+  async function requantify(S) {
+    const request = Symbol(), { tokens, texto, qty } = S;
+    quantityRequests.set(S, request);
+    const lids = S.vocabItems.filter(v => v.lid && !v.eHead).map(v => v.lid);
+    try {
+      const fresh = lids.length ? await M.vocabEntries({ lids, mode: qty }, tokens) : [];
+      if (quantityRequests.get(S) !== request || !belongsToExam(S) || S.tokens !== tokens ||
+          S.texto !== texto || S.qty !== qty) return false;
+      const fm = new Map(fresh.map(e => [e.lid,e]));
+      for (const v of S.vocabItems) if (v.lid && !v.eHead && fm.has(v.lid)) v.head = fm.get(v.lid).head;
+      if (M.editPassage() === S) renderVocab();
+      changed();
+      return true;
+    } catch (error) {
+      if (quantityRequests.get(S) === request && belongsToExam(S))
+        M.toast('No se pudieron actualizar las cantidades: ' + error.message, 6500);
+      return false;
+    } finally {
+      if (quantityRequests.get(S) === request) quantityRequests.delete(S);
+    }
+  }`);
   fix('    S.vocabItems = S.vocabItems.filter((v) => !v.customWord);',
     '    S.vocabItems = S.vocabItems.filter((v) => !v.customWord || v.manual || v.eHead || v.eTrad || v.eNote || v.explicitSelection);');
   fix('      if (v.manual || v.eHead || v.eTrad || v.eNote) items.push({ ...v, manual: true });',
@@ -155,7 +187,8 @@ export function optionEditor(source) {
             if (passage.texto !== passage.textAnalyzed || passage.atlContextPending === passage.texto) void M.analyzeNow(true, passage);`);
   fix("      const lit = field.hasAttribute('data-lit');", "      const lit = field.hasAttribute('data-lit');\n      if (!lit && editingB) field.dataset.textOption = 'B';");
   fix("    $('.qty', ed).value = S.qty;", "    $('.qty', ed).value = passage.qty;");
-  fix("S.qty = e.target.value; M.store.set('qty', S.qty);", "passage.qty = e.target.value; M.store.set('qty', passage.qty);");
+  fix("S.qty = e.target.value; M.store.set('qty', S.qty); await requantify(); renderVocab(); changed();",
+    "passage.qty = e.target.value; M.store.set('qty', passage.qty); await requantify(passage);");
   fix('    if (d.bank) {\n      S.titulo = d.bank.title;', `    if (S !== M.S) {
       delete S.atlPauMorph;
       if (d.bank) {

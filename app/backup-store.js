@@ -1,4 +1,5 @@
-import { examLexicalId, validateLexicalRevisions } from './modulos/shared/scrinium-lexico/vocabulary-projection.mjs';
+import { examLexicalId, literatureLexicalId, validateLexicalRevisions } from './modulos/shared/scrinium-lexico/vocabulary-projection.mjs';
+import { validateExamStructure } from './exam-file-validation.js';
 import { isTeacherKey, localTeacherRecords, validateTeacherRow } from './teacher-records.js';
 import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
@@ -125,16 +126,11 @@ async function sha256(data) {
   return [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function desktopExam(value, allowOptionB = true) {
-  if (!value || typeof value.texto !== 'string') throw new Error('Examen inválido en la copia.');
+function desktopExam(value) {
+  validateExamStructure(value);
   validateLexicalRevisions(value.scriniumLexical, examLexicalId);
-  if (value.textoB !== undefined) {
-    if (!allowOptionB) throw new Error('Texto B inválido en la copia.');
-    desktopExam(value.textoB, false);
-  }
-  for (const key of ['tokens', 'vocabItems', 'subr', 'prev', 'evol', 'pref', 'latin']) {
-    if (value[key] !== undefined && !Array.isArray(value[key])) throw new Error('Apartado de examen inválido: ' + key);
-  }
+  validateLexicalRevisions(value.textoB?.scriniumLexical, examLexicalId);
+  validateLexicalRevisions(value.literatura?.scriniumLexical, literatureLexicalId);
 }
 
 function validateData(data) {

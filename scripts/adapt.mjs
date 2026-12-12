@@ -1,5 +1,6 @@
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateExamAutosave } from './exam-autosave.mjs';
+import { validateExamStructure } from '../app/exam-file-validation.js';
 import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
 import { isPauModel } from '../app/pau-corpus-policy.js';
 import { editorialEditor, editorialRender, editorialMotor, editorialVocabulary } from './exam-editorial-improvements.mjs';
@@ -988,6 +989,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
   });`, 'Disponibilidad real de Examinator');
     guardedStart = requiredPatch(guardedStart, "    const saved = M.store.get('current', null);",
       "    M.atlStartAutosave();\n    const saved = M.store.get('current', null);", 'Captura de revisión del examen al abrir la sesión');
+    guardedStart = requiredPatch(guardedStart, '  function validateExam(saved) {',
+      `  const validateStructure = ${validateExamStructure.toString()};
+  function validateExam(saved) {
+    validateStructure(saved);`, 'Validación estructural compartida de documentos');
     await writeFile(join(directory, 'js', 'atl-exam-start.js'), optionStart(integrateExamContextValidation(guardedStart)));
     const lists = (await readFile(join(directory, 'js', 'lists.js'), 'utf8'))
       .replaceAll("if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '');

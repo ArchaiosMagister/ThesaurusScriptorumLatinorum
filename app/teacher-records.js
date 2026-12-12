@@ -78,11 +78,24 @@ export function validateTeacherRow(key, row) {
   if (!valid) throw Error('Registro docente inválido: ' + row.title);
   return row;
 }
+// Browsing can continue with the valid records, while synchronization and
+// duplicate checks retain the strict reader. Do not silently drop damaged
+// bytes from an authoritative Dropbox snapshot.
+export function inspectTeacherRecords(storage = localStorage) {
+  const records = [], invalid = [];
+  for (const key of Object.keys(storage).filter(isTeacherKey).sort()) {
+    const raw = storage.getItem(key);
+    if (raw === null) continue;
+    try { records.push([key, validateTeacherRow(key, JSON.parse(raw))]); }
+    catch (error) { invalid.push({ key, raw, message: error.message }); }
+  }
+  return { records, invalid };
+}
 export function localTeacherRecords(storage = localStorage) {
-  return Object.keys(storage).filter(isTeacherKey).sort().flatMap(key => {
-    const value = storage.getItem(key);
-    return value === null ? [] : [[key, validateTeacherRow(key, JSON.parse(value))]];
-  });
+  const { records, invalid } = inspectTeacherRecords(storage);
+  if (invalid.length) throw Error('Hay ' + invalid.length +
+    ' registros docentes dañados. Consulta Historial y descarga sus datos antes de resolverlos. No se ha modificado ningún registro.');
+  return records;
 }
 export function teacherKey(kind, id = crypto.randomUUID()) {
   return prefix + kind + ':' + encodeURIComponent(id);
