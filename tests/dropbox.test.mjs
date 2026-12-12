@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { editorForComparison, fingerprintEditorParts, mergeEditorParts, isRecoverableSync, isRecoverablePreferenceCollection, mergeUsages, selectEditor, applyBankReviewDecision, unchangedCheckpoint, withWorkspaceLock } from '../app/dropbox-plan.js';
+import { retainKnownAbsences, validCheckpointRows, mapInBatches, editorForComparison, fingerprintEditorParts, mergeEditorParts, isRecoverableSync, isRecoverablePreferenceCollection, mergeUsages, selectEditor, applyBankReviewDecision, unchangedCheckpoint, withWorkspaceLock, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from '../app/dropbox-plan.js';
 
 test('Dropbox solo sustituye el espacio editorial si sigue la revisión conocida o está vacío', () => {
   assert.equal(selectEditor('a', 'a', null, false), 'same');
@@ -158,4 +158,69 @@ test('Dropbox identifica la ficha PAU y distingue una baja de una edición', asy
     assert.match(error.details.remote,/César, De bello Gallico.*Comunidad Valenciana.*2025/);
     return true;
   });
+});
+
+test('fingerprints run in bounded batches and preserve order and errors',async()=>{
+  let active=0, peak=0;
+  const rows=Array.from({length:101},(_,i)=>i);
+  const result=await mapInBatches(rows,async i=>{
+    active++;peak=Math.max(active,peak);
+    await Promise.resolve();
+    active--;
+    return i*2;
+  });
+  assert.equal(peak,16);
+  assert.deepEqual(result,rows.map(i=>i*2));
+  await assert.rejects(mapInBatches(rows,async i=>{if(i===20)throw Error('hash failed');return i;}),/hash failed/);
+});
+test('fingerprinting the editor does not mutate or clone all its bank rows',async()=>{
+  const editor={bank:{corpus:[['current',{revision:2,corpus:{texts:[{id:'a',title:'A'}],notebooks:[],tags:[],textRevisions:[]}}]]}};
+  const before=JSON.stringify(editor);
+  const original=editor.bank.corpus[0][1].corpus.texts[0];
+  const parts=await fingerprintEditorParts(editor,async row=>{assert.equal(row,original);return 'hash';});
+  assert.equal(JSON.stringify(editor),before);
+  assert.deepEqual(parts,[[JSON.stringify(['bank','texts','a']),'hash']]);
+});
+
+test('las bajas confirmadas sobreviven a los puntos de control sucesivos y su reaparición exige una elección',()=>{
+  const row={title:'Examen antiguo'}, hash=JSON.stringify;
+  const previous=[['x',hash(row)]];
+  const deleted=retainKnownAbsences(previous,[]);
+  assert.deepEqual(deleted,[['x',null]]);
+  assert.deepEqual(retainKnownAbsences(deleted,[]),deleted);
+  const base=new Map(deleted);
+  for(const [local,remote] of [[[],[['x',row]]],[[['x',row]],[]]]) {
+    assert.throws(()=>mergeUsages(local,remote,base,hash),/reaparición/);
+    assert.deepEqual(mergeUsages(local,remote,base,hash,null,'local'),local);
+    assert.deepEqual(mergeUsages(local,remote,base,hash,null,'remote'),remote);
+  }
+  assert.deepEqual(mergeUsages([],[],base,hash),[]);
+});
+test('un punto de control perdido no acredita que un registro unilateral sea nuevo',()=>{
+  const row={title:'Sin punto de control'}, hash=JSON.stringify, options={requireKnownBase:true};
+  assert.throws(()=>mergeUsages([], [['x',row]],new Map(),hash,null,undefined,options),/reaparición/);
+  assert.deepEqual(mergeUsages([], [['x',row]],new Map(),hash,null,'remote',options),[['x',row]]);
+  assert.deepEqual(mergeUsages([['x',row]], [['x',row]],new Map(),hash,null,undefined,options),[['x',row]]);
+  assert.equal(validCheckpointRows(undefined),null);
+  assert.equal(validCheckpointRows([['x','invalid']]),null);
+  assert.equal(validCheckpointRows([['x',null],['x',null]]),null);
+  assert.deepEqual(validCheckpointRows([['x',null],['y','a'.repeat(64)]]),[['x',null],['y','a'.repeat(64)]]);
+});
+
+test('dos revisiones del examen compiten aunque sus pasajes y su título coincidan', () => {
+  const snapshot = { texto:'Roma ardet.', atlArchiveId:'exam', atlArchiveRevision:'primera' };
+  const entry = revision => ({ id:'exam', title:'Examen', snapshot:{ ...snapshot, atlArchiveRevision:revision } });
+  const fingerprint = JSON.stringify;
+  const previous = new Map([['exam', fingerprint(entry('primera'))]]);
+  assert.throws(() => mergeUsages([['exam', entry('local')]], [['exam', entry('remota')]], previous, fingerprint), /cambió/);
+});
+
+test('la proyección de una copia antigua respeta las bajas con o sin colección docente', () => {
+  const protectedRows = unionWithdrawals({usages:['exam']}, {teacher:['teacher']}, {usages:['exam']});
+  assert.throws(() => validateWithdrawals({usages:['exam','exam']}), /identificadores/);
+  const old = {usages:[['exam', {}], ['active', {}]]};
+  assert.deepEqual(withoutWithdrawn(old, protectedRows, [['teacher',{}], ['new',{}]]), {
+    withdrawn: protectedRows, usages:[['active',{}]], teacher:[['new',{}]]
+  });
+  assert.equal(old.usages.length, 2);
 });

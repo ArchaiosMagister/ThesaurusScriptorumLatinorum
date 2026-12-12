@@ -31,7 +31,7 @@ const test = base.extend({
 const path = '/ThesaurusScriptorumLatinorum/';
 const dependency = 'modulos/cuaderno-integrado/ui/boot-dependency.js';
 const shell = ['manifest.webmanifest', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
-  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'ratified-journal.js', 'dropbox-sync.js',
+  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js',
   'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js',
   'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
 
@@ -217,6 +217,27 @@ test('un solo clic actualiza una ventana abierta y confirma la revisión publica
     expect(current).not.toBe(old);
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
     await expect(page.locator('#app-status')).toContainText('versión ' + current.slice(0,10));
+    await assertPreserved(page, browserName);
+  });
+});
+
+test('dos ventanas mantienen la versión en uso hasta que la otra ventana se cierra', async ({ page, browserName }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url, browserName);
+    const other = await page.context().newPage();
+    try {
+      await other.goto(url);
+      await expect(other.locator('html')).toHaveAttribute('data-test-version', 'one');
+      server.deploy();
+      page.on('dialog', dialog => dialog.accept());
+      await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+      await expect(page.locator('#app-status')).toContainText('Cierra las otras ventanas', {timeout: 35000});
+      await expect(other.locator('html')).toHaveAttribute('data-test-version', 'one');
+      await expect(page.locator('html')).toHaveAttribute('data-test-version', 'one');
+      await assertPreserved(other, browserName);
+    } finally { await other.close(); }
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', {timeout: 35000});
     await assertPreserved(page, browserName);
   });
 });

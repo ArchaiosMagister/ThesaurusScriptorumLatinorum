@@ -12,7 +12,7 @@ export function selectEditor(localHash, remoteHash, checkpoint, localIsEmpty, pr
 }
 
 /** Reconciliación de tres vías: ausencia + huella anterior equivale a una baja, no a un alta. */
-export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = null, preference) {
+export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = null, preference, { requireKnownBase = false } = {}) {
   const localRows = new Map(local), remoteRows = new Map(remote);
   const merged = new Map();
   const ids = new Set([...localRows.keys(), ...remoteRows.keys(), ...checkpoints.keys()]);
@@ -27,7 +27,8 @@ export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = 
     const changedLocally = oldHash === undefined ? localHash !== null : localHash !== oldHash;
     const changedRemotely = oldHash === undefined ? remoteHash !== null : remoteHash !== oldHash;
     const choice = typeof preference === 'function' ? preference(id) : preference;
-    if (changedLocally && changedRemotely && !choice) {
+    const uncertain = oldHash === null || (oldHash === undefined && requireKnownBase);
+    if ((uncertain || (changedLocally && changedRemotely)) && !choice) {
       const localRow = localRows.get(id), remoteRow = remoteRows.get(id);
       const title = localRow?.title ?? remoteRow?.title ?? id;
       const details = {
@@ -35,16 +36,65 @@ export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = 
         remote: describeSyncRecord(remoteRow, id, oldHash === undefined)
       };
       const message = typeof conflict === 'function' ? conflict(id, localRow, remoteRow) : conflict;
-      const error = new SyncConflict(message || 'El uso del examen «' + title + '» cambió o se eliminó en ambos dispositivos. Se han conservado las dos versiones.');
+      const error = new SyncConflict(uncertain ? 'No se puede distinguir un alta de una reaparición de un registro retirado: «' + title + '». Elige expresamente qué versión conservar.' : message || 'El uso del examen «' + title + '» cambió o se eliminó en ambos dispositivos. Se han conservado las dos versiones.');
       error.item = id;
       error.details = details;
       throw error;
     }
-    const useLocal = changedLocally && (!changedRemotely || choice === 'local');
+    const useLocal = uncertain && choice ? choice === 'local' : changedLocally && (!changedRemotely || choice === 'local');
     const winner = useLocal ? localRows : remoteRows;
     if (winner.has(id)) merged.set(id, winner.get(id));
   }
   return [...merged].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+}
+
+// Preserve known deletions even when both devices no longer contain the record.
+export function retainKnownAbsences(previous, current) {
+  const next = new Map(current);
+  for (const [id] of previous ?? []) if (!next.has(id)) next.set(id, null);
+  return [...next].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
+}
+
+export function validCheckpointRows(rows) {
+  return Array.isArray(rows) && rows.every(row => Array.isArray(row) && row.length === 2 &&
+    typeof row[0] === 'string' && (row[1] === null || (typeof row[1] === 'string' && /^[a-f0-9]{64}$/i.test(row[1])))) &&
+    new Set(rows.map(([id]) => id)).size === rows.length ? rows : null;
+}
+
+export const withdrawalCollections = ['teacher', 'usages'];
+
+export function validateWithdrawals(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).some(name => !withdrawalCollections.includes(name)))
+    throw Error('El registro de bajas de Dropbox no es válido.');
+  for (const ids of Object.values(value)) {
+    if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length)
+      throw Error('El registro de bajas de Dropbox contiene identificadores inválidos.');
+  }
+  return value;
+}
+
+export function unionWithdrawals(...sources) {
+  const result = {};
+  for (const name of withdrawalCollections) {
+    const ids = new Set();
+    for (const source of sources) for (const id of source?.[name] ?? []) ids.add(id);
+    if (ids.size) result[name] = [...ids].sort();
+  }
+  return result;
+}
+
+export function withoutWithdrawn(data, withdrawn, localTeacher) {
+  const result = { ...data };
+  if (Object.keys(withdrawn).length) result.withdrawn = withdrawn;
+  for (const name of withdrawalCollections) {
+    if (!withdrawn[name]?.length) continue;
+    const rows = data[name] ?? (name === 'teacher' ? localTeacher : undefined);
+    if (!rows) continue;
+    const ids = new Set(withdrawn[name]);
+    result[name] = rows.filter(([id]) => !ids.has(id));
+  }
+  return result;
 }
 
 function describeSyncRecord(record,id,newRecord) {
@@ -100,7 +150,16 @@ export function editorForComparison(editor) {
 
 // Keep each editorial notebook together with the history that validates its revision.
 function editorParts(editor) {
-  const remainder = structuredClone(editor);
+  // Copy only the containers that are modified below. The previous full
+  // structuredClone doubled the live bank on every fingerprint operation.
+  const remainder = Object.fromEntries(Object.entries(editor).map(([name,original]) => {
+    const stores = { ...original };
+    if (stores.corpus?.length) {
+      const [key,row] = stores.corpus[0];
+      stores.corpus = [[key,{ ...row, corpus: { ...row.corpus } }], ...stores.corpus.slice(1)];
+    }
+    return [name,stores];
+  }));
   const parts = [];
   for (const [name, stores] of Object.entries(remainder)) {
     if (stores.editions) {
@@ -126,9 +185,18 @@ function editorParts(editor) {
   return { remainder, parts };
 }
 
+// Bound transient serialized buffers and outstanding crypto operations.
+export async function mapInBatches(rows, transform, batchSize = 16) {
+  const result = [];
+  for (let start = 0; start < rows.length; start += batchSize) {
+    const batch = await Promise.all(rows.slice(start,start+batchSize).map(transform));
+    result.push(...batch);
+  }
+  return result;
+}
 export async function fingerprintEditorParts(editor, fingerprint) {
   const { parts } = editorParts(editor);
-  return Promise.all(parts.map(async ([key, row]) => [key, await fingerprint(row)]));
+  return mapInBatches(parts, async ([key, row]) => [key, await fingerprint(row)]);
 }
 
 export async function mergeEditorParts(local, remote, baseline, fingerprint, preference) {
@@ -147,8 +215,8 @@ export async function mergeEditorParts(local, remote, baseline, fingerprint, pre
     }
   }
   if (await fingerprint(editorForComparison(left.remainder)) !== await fingerprint(editorForComparison(right.remainder))) return null;
-  const hashes = new Map(await Promise.all([...left.parts, ...right.parts]
-    .map(async ([, row]) => [row, await fingerprint(row)])));
+  const hashes = new Map(await mapInBatches([...left.parts, ...right.parts],
+    async ([, row]) => [row, await fingerprint(row)]));
   const merged = mergeUsages(left.parts, right.parts, new Map(baseline), row => hashes.get(row),
     key => 'Conflicto de ' + keyTitle(key, left.parts, right.parts) + ': cambió o se eliminó en ambos dispositivos', preference);
   for (const [key, value] of merged) {
@@ -173,7 +241,8 @@ export async function mergeEditorParts(local, remote, baseline, fingerprint, pre
   }
   for (const stores of Object.values(left.remainder))
     stores.history?.sort(([a], [b]) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]);
-  return left.remainder;
+  // Keep the result independent of both input snapshots, as before.
+  return structuredClone(left.remainder);
 }
 
 function keyTitle(key, local, remote) {

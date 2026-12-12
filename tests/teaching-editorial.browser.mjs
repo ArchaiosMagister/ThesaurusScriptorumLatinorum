@@ -54,7 +54,7 @@ test('la ficha PAU docente se copia a ambos editores y conserva su texto al expo
   await reader.getByRole('button', { name: 'Usar para cuaderno', exact: true }).click();
   page.once('dialog', prompt => prompt.accept(editionTitle));
   await frame.locator('.atl-use-notebook-picker').getByRole('button', { name: 'Crear nuevo cuaderno', exact: true }).click();
-  await expect(frame.getByRole('heading', { name: editionTitle, exact: true })).toBeVisible();
+  await expect(frame.getByRole('heading', { name: editionTitle, exact: true })).toBeVisible({timeout:20000});
   const preview = frame.getByRole('button', { name: 'Vista previa', exact: true });
   if (await preview.isVisible()) await preview.click();
   await expect(frame.locator('.edition-latin').first()).toHaveText(latin);

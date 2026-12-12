@@ -87,6 +87,9 @@ test('Dropbox omite la descarga cuando coinciden las revisiones y migra el diari
         return new Response(JSON.stringify({'.tag': 'file', rev: window.cloud.revision}));
       }
       if (url.endsWith('/files/download')) {
+        const args = JSON.parse(new Headers(options.headers).get('Dropbox-API-Arg'));
+        if (args.path === '/thesaurus-withdrawals-v1.json')
+          return new Response(JSON.stringify({error:{path:{'.tag':'not_found'}}}), {status:409});
         window.cloud.downloads++;
         return new Response(JSON.stringify(window.cloud.envelope), {
           headers: {'Dropbox-API-Result': JSON.stringify({rev: window.cloud.revision})}

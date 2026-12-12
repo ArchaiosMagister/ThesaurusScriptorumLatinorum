@@ -45,6 +45,7 @@ export function examAcademic(field, exam, literature, callbacks, range, point, r
     if (lid !== undefined) {
       const [entry] = await M.vocabEntries({ lids: [lid], mode: exam.qty }, [token]);
       if (entry) return { headword: entry.head, meaning: entry.trad, note: entry.note, lid, preferred: entry.preferred, participleHead: /participio de perfecto/i.test(token.sel?.morpho || '') ? entry.participleHead : '' };
+      return { headword: selected, lid };
     }
     const fromBank = M.Vocabulary.find([selected], true) || M.Vocabulary.find([selected]);
     return fromBank ? { headword: fromBank.head, meaning: fromBank.trad, note: fromBank.note } : { headword: selected };
@@ -52,8 +53,9 @@ export function examAcademic(field, exam, literature, callbacks, range, point, r
 
   function saveVocabulary(proposal) {
     return record(() => {
-      const find = entry => proposal.lid !== undefined && entry.lid === proposal.lid ||
-        key(entry.head) === key(proposal.headword);
+      const find = entry => proposal.lid !== undefined
+        ? entry.lid === proposal.lid
+        : entry.lid === undefined && key(entry.head) === key(proposal.headword);
       const index = exam.vocabItems.findIndex(find);
       const previous = exam.vocabItems[index];
       const manual = previous?.manual || previous?.eHead || previous?.eTrad || previous?.eNote;

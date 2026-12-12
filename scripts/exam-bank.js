@@ -15,7 +15,7 @@ import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pa
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, groupPauDuplicates } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExam, savedExam, usageList } from '../shared/text-usage.js';
+import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, usageList } from '../shared/text-usage.js';
 
 import { academicYear, examPassages, levelKey, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { editUsage, lastExamOptions } from '../shared/teacher-forms.js';
@@ -75,10 +75,10 @@ function registerExam(direct = false) {
         passageState(current) !== version || !exam.atlRequireReviewed())
       throw Error('El documento cambió. Vuelve a abrir el registro académico.');
   };
-  const onSaved = () => {
+  const onSaved = async () => {
     current.atlArchiveId = documentId;
     notifyUsageChange();
-    const persisted = exam.persistNow();
+    const persisted = await exam.persistNow();
     exam.toast(persisted === false ? 'Uso registrado. No se pudo guardar el editor activo.' :
       review ? 'Uso en repaso registrado.' : 'Registro docente guardado.');
   };
@@ -107,12 +107,13 @@ function registerExam(direct = false) {
 document.getElementById('btnAcademicHistory')?.addEventListener('click', () => registerExam());
 exam.atlMarkUsage = () => registerExam(true);
 exam.atlLatinContext = latinContext;
-exam.atlRecordExam = recordExam;
-window.atlOpenRelated = async id => {
+exam.atlRecordExam = recordExamRevision;
+exam.atlImportArchivedExam = importArchivedExam;
+window.atlOpenRelated = async (id, placementId, type, archiveSignature) => {
   if (!exam.atlRequireReviewed()) return;
   const current = exam.S;
-  const snapshot = await savedExam(id);
-  if (!snapshot) throw new Error('Este examen ya no está en el historial local.');
+  const snapshot = await savedExam(id, archiveSignature);
+  if (!snapshot) throw new Error('La copia local no está disponible o ya no coincide con la referencia histórica.');
   if (exam.S !== current || !exam.atlRequireReviewed()) return;
   if (current?.texto && !window.confirm('¿Abrir el examen guardado? Sustituirá el examen que estás editando.')) return;
   exam.atlRestoreExam(snapshot);

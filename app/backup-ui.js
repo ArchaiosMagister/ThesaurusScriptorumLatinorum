@@ -226,32 +226,51 @@ export function setupBackup(prepare, status, pauseAutosave) {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
-  history.addEventListener('toggle', async () => {
+  let recoveryRevision = 0;
+  async function renderRecoveryHistory() {
+    const ticket = ++recoveryRevision;
     if (!history.open) return;
     try {
-      const { listRecoveryCopies, readRecoveryCopy } = await import('./recovery-history.js');
+      const { listRecoveryCopies, readRecoveryCopy, removeRecoveryCopy } = await import('./recovery-history.js');
       const entries = await listRecoveryCopies();
-      historyList.replaceChildren(...entries.map(({ id, date, reason }) => {
-        const row = element('li', new Date(date).toLocaleString() + ' · ' + reason + ' ');
-        for (const label of ['Revisar copia', 'Descargar JSON']) {
+      if (ticket !== recoveryRevision || !history.open) return;
+      historyList.replaceChildren(...entries.map((entry,index) => {
+        const {id,date,reason,bytes,retention} = entry;
+        const size = Number.isSafeInteger(bytes) ? ' · ' + (bytes/1048576).toFixed(1) + ' MiB' : '';
+        const row = element('li', new Date(date).toLocaleString() + ' · ' + reason + size +
+          (retention === 'routine' ? ' · Automática ' : ' · Conservada '));
+        for (const label of ['Revisar copia', 'Descargar JSON', ...(index ? ['Eliminar copia'] : [])]) {
           const button = element('button', label);
           button.type = 'button';
           button.addEventListener('click', async () => {
-            if (restoring || select.disabled) return;
+            if (restoring || select.disabled || button.disabled) return;
+            button.disabled = true;
             try {
-              const { copy } = await readRecoveryCopy(id);
+              if (label === 'Eliminar copia') {
+                if (!window.confirm('¿Eliminar esta copia local de recuperación? Descárgala antes si quieres conservarla. No se modificarán tus documentos actuales ni Dropbox.')) return;
+                await withWorkspaceLock(() => removeRecoveryCopy(entry));
+                await renderRecoveryHistory();
+                summary('Copia de recuperación eliminada.');
+                return;
+              }
+              const record = await readRecoveryCopy(id);
+              if (!record) throw Error('La copia ya no está disponible. Vuelve a abrir el historial.');
               if (restoring || select.disabled) return;
-              if (label === 'Revisar copia') await inspectFile(new Blob([JSON.stringify(copy)]));
-              else downloadHistory(copy);
+              if (label === 'Revisar copia') await inspectFile(new Blob([JSON.stringify(record.copy)]));
+              else downloadHistory(record.copy);
             } catch (error) { summary(error.message); }
+            finally { button.disabled = false; }
           });
           row.append(button);
         }
         return row;
       }));
       if (!entries.length) historyList.append(element('li', 'Todavía no hay copias de recuperación.'));
-    } catch (error) { historyList.replaceChildren(element('li', error.message)); }
-  });
+    } catch (error) {
+      if (ticket === recoveryRevision && history.open) historyList.replaceChildren(element('li', error.message));
+    }
+  }
+  history.addEventListener('toggle', renderRecoveryHistory);
 
   function showExactChoice() {
     if (restoring || !exactBaseline || select.disabled || exact.disabled) return;

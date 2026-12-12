@@ -112,6 +112,30 @@ export function integrateExamContextCard(source) {
   const prepared = source.replaceAll("(hit.literature ? 'literatura' : 'texto') + ':' +",
     "(hit.literature ? 'literatura' : hit.paragraph.dataset.textOption || 'texto') + ':' +");
   return patches(prepared, [
+    ["  let popup = null, opened = '', request = 0, hoverTimer, downAt = null;",
+      "  let popup = null, opened = '', request = 0, hoverTimer, downAt = null, active = null;"],
+    ["  function dismiss() {\n    request++;","  function dismiss() {\n    active = null;\n    request++;"],
+    ["  function reset() { cancelHover(); dismiss(); }", `  function activeCurrent() {
+    if (!active || !popup?.isConnected || M.S !== active.exam) return false;
+    const {hit,passage,source} = active;
+    const field = hit.paragraph;
+    return field.isConnected && (field.value ?? field.textContent) === hit.latin &&
+      passage === passageFor(field) && source === (hit.literature ? active.exam.literatura?.texto : passage?.texto);
+  }
+  function reset() {
+    cancelHover();
+    // Preview redraws replace sheet nodes, not the editor's textarea.
+    if (active?.hit.manual && active.hit.paragraph instanceof HTMLTextAreaElement && activeCurrent()) {
+      locate(popup,active.hit.rect);
+      return;
+    }
+    dismiss();
+  }`],
+    ["    popup = card;\n    locate(card, hit.rect);","    popup = card;\n    active = {exam,passage,source,hit};\n    locate(card, hit.rect);"],
+    ["    if (window.innerWidth <= 600) return; // Hoja inferior: CSS móvil.",
+      "    if (window.innerWidth <= 600) { for (const key of ['width','top','left']) card.style.removeProperty(key); return; } // Hoja inferior: CSS móvil."],
+    ["    if (popup) dismiss(); // Evitar fichas descolocadas después del zoom/giro.",
+      "    if (!popup) return;\n    if (activeCurrent()) locate(popup,active.hit.rect);\n    else dismiss();"],
     ["  function tokenAt(tokens, hit) {", `  const passageFor = field => field.dataset.textOption === 'B' ? M.S.textoB : M.S;
   async function selectionAnalysis(field, latin, range, literature) {
     const exam = passageFor(field);
@@ -132,14 +156,12 @@ export function integrateExamContextCard(source) {
       "    const body = node('div', 'ex-latin-card-body');\n    if (append && token) body.append(node('strong', '', token.w));"],
     ["    const source = hit.literature ? exam.literatura?.texto : exam.texto;",
       "    const passage = passageFor(hit.paragraph);\n    const source = hit.literature ? exam.literatura?.texto : passage?.texto;"],
-    ["source !== (hit.literature ? exam.literatura?.texto : exam.texto)",
-      "source !== (hit.literature ? exam.literatura?.texto : passageFor(hit.paragraph)?.texto)"],
+    ["      if (current !== request || M.S !== exam ||\n          !sheet.contains(hit.paragraph) || hit.paragraph.textContent !== hit.latin ||\n          source !== (hit.literature ? exam.literatura?.texto : exam.texto)) return;",
+      "      if (current !== request) return;\n      if (!activeCurrent()) { dismiss(); return; }"],
     ["      const { token } = await tokenFor(hit, exam);", `      const analysis = hit.manual ?
         await selectionAnalysis(hit.paragraph, hit.latin, hit, hit.literature) : await tokenFor(hit, passage);
       let tokens = hit.manual ? analysis.selected : [analysis.token];
       if (hit.manual && !tokens.length && hit.word.trim() !== hit.latin.trim()) tokens = await analyzed(hit.word);`],
-    ["          !sheet.contains(hit.paragraph) || hit.paragraph.textContent !== hit.latin ||",
-      "          !hit.paragraph.isConnected || (hit.paragraph.value ?? hit.paragraph.textContent) !== hit.latin ||"],
     ["      render(card, token, hit);",
       `      card.querySelector('.ex-latin-card-body')?.remove();
       if (tokens.length > 1) tokens.forEach(token => render(card, token, hit, true));

@@ -1,5 +1,6 @@
 import { localTeacherRecords, examPassages, notebookScope, sameCohort, levels, evaluations, examStatuses, examTypes, notebookStatuses } from '../../teacher-records.js';
 import { openLocalDatabase } from '../../recovery-history.js';
+import { assertExamArchiveRevision } from '../../exam-file-validation.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
 import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-repository.js';
 import { findPossibleDuplicates, normalizedLatinKey } from '../cuaderno-integrado/core/text-duplicates.js';
@@ -50,9 +51,79 @@ export async function recordExam(id, title, snapshot) {
   return result;
 }
 
-export async function savedExam(id) {
+// Match the exact ordered passages (including B and literature) and source
+// revisions, not a normalized Latin string. A Dropbox reference can differ
+// from the complete local document without either being wrong.
+function usageSignature(snapshot) {
+  return JSON.stringify([snapshot.documento ?? null, examPassages(snapshot).map(p =>
+    [p.position ?? null, p.latin, p.sourceId ?? null, p.sourceVersion ?? null])]);
+}
+function archiveSignature(row) {
+  const reference = row.usage ?? row.snapshot;
+  return JSON.stringify([row.title, usageSignature(reference), reference.atlArchiveRevision ?? null]);
+}
+function matchingLocalArchive(row) {
+  return !row.usageOnly &&
+    (!row.usage?.atlArchiveRevision || row.usage.atlArchiveRevision === row.snapshot.atlArchiveRevision) &&
+    usageSignature(row.snapshot) === usageSignature(row.usage ?? row.snapshot) &&
+    (!row.snapshot.titulo || row.snapshot.titulo === row.title);
+}
+
+// Read and compare the current revision in the same IndexedDB readwrite
+// transaction that performs the save. Concurrent writes cannot both win.
+export async function recordExamRevision(id,title,snapshot,expectedRevision) {
+  const result=await examArchive('readwrite',store=>new Promise((resolve,reject)=>{
+    const read=store.get(id);
+    read.onerror=()=>reject(read.error);
+    read.onsuccess=()=>{
+      try{
+        const existing=read.result;
+        assertExamArchiveRevision(existing,id,snapshot,expectedRevision);
+        if(existing&&!matchingLocalArchive(existing)){
+          const error=Error('La referencia de Dropbox no coincide con esta copia local.');
+          error.name='ExamArchiveConflict';throw error;
+        }
+        requestResult(store.put({id,title,snapshot})).then(resolve,reject);
+      }catch(error){reject(error);}
+    };
+  }));
+  notifyUsageChange();
+  return result;
+}
+
+// Opening an existing file is not an explicit save. Never replace a complete
+// archive or reactivate a withdrawn reference just because it was imported.
+export async function importArchivedExam(id, title, snapshot) {
+  const result = await examArchive('readwrite', store => new Promise((resolve, reject) => {
+    const read = store.get(id);
+    read.onerror = () => reject(read.error);
+    read.onsuccess = () => {
+      try {
+        const existing = read.result;
+        if (!existing) {
+          requestResult(store.add({ id, title, snapshot })).then(() => resolve('created'), reject);
+        } else if (existing.usageOnly && !existing.syncSuppressed &&
+            (!existing.snapshot.atlArchiveRevision || existing.snapshot.atlArchiveRevision === snapshot.atlArchiveRevision) &&
+            existing.title === title && usageSignature(existing.usage ?? existing.snapshot) === usageSignature(snapshot)) {
+          // Restore a complete local copy without changing the shared reference.
+          requestResult(store.put({ ...existing, usageOnly: false, usage: existing.usage ?? existing.snapshot, snapshot }))
+            .then(() => resolve('hydrated'), reject);
+        } else {
+          resolve('preserved');
+        }
+      } catch (error) { reject(error); }
+    };
+  }));
+  if (result !== 'preserved') notifyUsageChange();
+  return result;
+}
+
+export async function savedExam(id, expectedSignature) {
   const record = await examArchive('readonly', store => store.get(id));
-  return record?.usageOnly ? undefined : record?.snapshot;
+  if (!record || record.usageOnly) return undefined;
+  if (expectedSignature !== undefined && (record.syncSuppressed ||
+      archiveSignature(record) !== expectedSignature || !matchingLocalArchive(record))) return undefined;
+  return record.snapshot;
 }
 
 function archivedExamUsage(row) {
@@ -65,9 +136,37 @@ function archivedExamUsage(row) {
 
 // The central history needs the complete archive, not the per-passage
 // deduplicated index used to warn about reuse.
-export async function loadArchivedExamUsages() {
-  const rows = await examArchive('readonly', store => store.getAll());
-  return rows.map(archivedExamUsage).filter(Boolean);
+function projectArchive(project) {
+  return examArchive('readonly', store => new Promise((resolve, reject) => {
+    const output = [];
+    const read = store.openCursor();
+    read.onerror = () => reject(read.error);
+    read.onsuccess = () => {
+      const cursor = read.result;
+      if (!cursor) { resolve(output); return; }
+      try {
+        const row = project(cursor.value);
+        if (row) output.push(row);
+        cursor.continue();
+      } catch (error) { reject(error); }
+    };
+  }));
+}
+
+export function loadArchivedExamUsages() {
+  return projectArchive(archivedExamUsage);
+}
+
+function examUseReference(row) {
+  if (row.syncSuppressed) return null;
+  const { id, title } = row;
+  const saved = row.usage ?? row.snapshot;
+  const localMatches = matchingLocalArchive(row);
+  return {
+    archive: { id, title, usageOnly: !localMatches, archiveSignature: archiveSignature(row),
+      archiveMismatch: !row.usageOnly && !localMatches },
+    mode: saved.documento, passages: examPassages(saved)
+  };
 }
 
 // Withdraw the reference, not the local document. Dropbox already understands
@@ -83,7 +182,7 @@ export async function removeArchivedExamUsage(expected) {
           throw Error('El archivo cambió o ya se retiró. Vuelve a abrir el historial.');
         // Schedule the write during the read event, while the IDB transaction
         // is active, including on WebKit.
-        const write = row.usageOnly ? store.delete(row.id) : store.put({ ...row, syncSuppressed: true });
+        const write = store.put({ ...row, syncSuppressed: true });
         requestResult(write).then(resolve, reject);
       } catch (issue) { reject(issue); }
     };
@@ -109,7 +208,7 @@ export async function loadUsageIndex() {
   const [editions, historical, exams] = await Promise.all([
     new WorkspaceRepository().listEditions(),
     new IndexedDbCorpusRepository().load(),
-    examArchive('readonly', store => store.getAll())
+    projectArchive(examUseReference)
   ]);
   const entries = [];
   const records = localTeacherRecords().sort((a, b) =>
@@ -156,16 +255,15 @@ export async function loadUsageIndex() {
       push({ type: 'histórico', id: book.id, title: book.title }, text?.latin, text?.id, index + 1, null, text?.updatedAt);
     }
   }
-  const examPassageKey = (id, position, latin) => JSON.stringify([id, position, normalizedLatinKey(latin)]);
+  const examPassageKey = (id, position, latin) => JSON.stringify([id, position ?? null, latin]);
   const recordedExams = new Set(entries.filter(entry => entry.document.type === 'examen' || entry.document.editor === 'examinator')
     .map(entry => examPassageKey(entry.document.id, entry.position, entry.latin)));
-  for (const { id, title, snapshot, usage, usageOnly, syncSuppressed } of exams) {
-    if (syncSuppressed) continue;
-    const saved = usage ?? snapshot;
-    const document = saved.documento === 'repaso'
-      ? { type: 'cuaderno', purpose: 'repaso', editor: 'examinator', status: 'draft', id, title, usageOnly }
-      : { type: 'examen', id, title, usageOnly };
-    for (const item of examPassages(saved)) {
+  for (const { archive, mode, passages } of exams) {
+    const { id } = archive;
+    const document = mode === 'repaso'
+      ? { type: 'cuaderno', purpose: 'repaso', editor: 'examinator', status: 'draft', ...archive }
+      : { type: 'examen', ...archive };
+    for (const item of passages) {
       if (!recordedExams.has(examPassageKey(id, item.position, item.latin)))
         push(document, item.latin, item.sourceId, item.position, null, item.sourceVersion);
     }
@@ -271,7 +369,7 @@ export function isNotebookUse({ document }) {
 export function isRecordedUse(match) {
   if (match.document.editor === 'examinator' && match.document.status === 'draft') return false;
   return !match.possible && (isNotebookUse(match) ||
-    match.document.type === 'examen' && match.document.status !== 'prepared');
+    match.document.type === 'examen' && match.document.status === 'held');
 }
 
 export function sortUsage(matches, scope) {
@@ -326,6 +424,7 @@ export function usageList(matches, onOpen, { scope, manage } = {}) {
       row.append(details);
     }
     if (doc.usageOnly) {
+      if (doc.archiveMismatch) row.append(' · La copia local no coincide con esta referencia histórica.');
       list.append(row);
       continue;
     }

@@ -1,4 +1,6 @@
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
+import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
+import { validateExamStructure } from '../app/exam-file-validation.js';
 import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
 import { isPauModel } from '../app/pau-corpus-policy.js';
 import { editorialEditor, editorialRender, editorialMotor, editorialVocabulary } from './exam-editorial-improvements.mjs';
@@ -720,7 +722,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         "const inp = document.createElement('input'); inp.type = 'file'; inp.hidden = true; document.body.appendChild(inp);"],
       ["        finished = true;\n        if (error) reject(error); else resolve(result);",
         "        finished = true;\n        inp.remove();\n        if (error) reject(error); else resolve(result);"],
-      ["      inp.click();", "      try { inp.click(); } catch (error) { finish(null, error); }"]
+      ["      inp.click();", "      try { inp.click(); } catch (error) { finish(null, error); }"],
+      ["        if (!f) return finish(null);", "        if (!f) return finish(null);\n        if (f.size > 16 * 1024 * 1024) return finish(null, new Error('El archivo de examen supera el límite de 16 MiB.'));"]
     ], 'Selector de archivos .examen compatible con iPadOS');
     const integratedShim = compatibleShim.replace(pdfCall, '        await window.atlLoadPdfExporter();\n' + pdfCall);
     await writeFile(shimPath, integratedShim);
@@ -900,10 +903,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("const S = M.S, box = $('#editor .q4'); if (!box) return;",
         "const S = M.S, box = $('#editor .q4'); if (!box) return;\n    const editor = $('#editor'), scrollTop = editor.scrollTop;")
       .replace("    $$('select[data-q=prevn]', box).forEach", match => "    editor.scrollTop = scrollTop;\n" + match);
-    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), optionEditor(editorialEditor(integrateContextExam(
+    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), integrateExamAutosave(optionEditor(editorialEditor(integrateContextExam(
       requiredPatch(editor, "    const saved = M.store.set('current', M.S);",
         "    if (M.atlReusePending?.()) return false;\n    const saved = M.store.set('current', M.S);",
-        'Guardado automático pendiente de revisar')))));
+        'Guardado automático pendiente de revisar'))))));
     const renderFile = join(directory, 'js', 'render.js');
     const rendering = integrateExamContextRender((await readFile(renderFile, 'utf8')).replace(
       ' }))\n      .sort((a, b) => coll.compare(a.txt, b.txt));', ' }));'));
@@ -948,11 +951,13 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     if (p) M.toast('Guardado: '`)
       .replace('  function showLatinSpacingWarning(value) {',
         '  M.atlRestoreExam = saved => M.loadExam(restoreExam(saved));\n  function showLatinSpacingWarning(value) {')
-      .replace("      M.toast('Examen abierto.');", `      if (M.atlRecordExam) {
+      .replace("      M.toast('Examen abierto.');", `      if (M.atlImportArchivedExam) {
         if (typeof loaded.atlArchiveId !== 'string') loaded.atlArchiveId = crypto.randomUUID();
-        try { await M.atlRecordExam(loaded.atlArchiveId, loaded.titulo || baseName(loaded), loaded); }
-        catch (error) { M.toast('Examen abierto. No se pudo registrar en el historial local.', 6500); return; }
-        M.persist();
+        try {
+          const result = await M.atlImportArchivedExam(loaded.atlArchiveId, loaded.titulo || baseName(loaded), loaded);
+          M.persist();
+          if (result === 'preserved') { M.toast('Examen abierto. Se conserva la versión anterior del historial.', 6500); return; }
+        } catch (error) { M.toast('Examen abierto. No se pudo registrar en el historial local.', 6500); return; }
       }
       M.toast('Examen abierto.');`);
     let guardedStart = start;
@@ -982,7 +987,13 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       M.toast('No se pudo iniciar Examinator. Vuelve a abrir Scrinium o pulsa Actualizar.', 10000);
     });
   });`, 'Disponibilidad real de Examinator');
-    await writeFile(join(directory, 'js', 'atl-exam-start.js'), optionStart(integrateExamContextValidation(guardedStart)));
+    guardedStart = requiredPatch(guardedStart, "    const saved = M.store.get('current', null);",
+      "    M.atlStartAutosave();\n    const saved = M.store.get('current', null);", 'Captura de revisión del examen al abrir la sesión');
+    guardedStart = requiredPatch(guardedStart, '  function validateExam(saved) {',
+      `  const validateStructure = ${validateExamStructure.toString()};
+  function validateExam(saved) {
+    validateStructure(saved);`, 'Validación estructural compartida de documentos');
+    await writeFile(join(directory, 'js', 'atl-exam-start.js'), integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart))));
     const lists = (await readFile(join(directory, 'js', 'lists.js'), 'utf8'))
       .replaceAll("if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '');
     await writeFile(join(directory, 'js', 'atl-exam-lists.js'), lists);

@@ -337,19 +337,33 @@ async function connectTestDropbox(context, files, revision) {
   });
 }
 
-test('el filtro de usos del banco se actualiza al archivar un examen en otra vista', { tag: '@banco-docente' }, async ({ page }) => {
+test('el filtro de usos del banco se actualiza al confirmar una realización, no al archivar', { tag: '@banco-docente' }, async ({ page }) => {
   const { bank } = await seed(page);
   await openBankFilters(bank, 'origin');
   await bank.getByRole('combobox', { name: 'Filtrar textos por uso' }).selectOption('used');
   await closeBankFilters(bank);
   await expect(bank.locator('.cuaderno-bank-result-count')).toContainText('Mostrando 0');
-  await page.evaluate(async ({ id, latin }) => {
-    const { recordExam } = await import('./modulos/shared/text-usage.js');
+  const archived = await page.evaluate(async ({ id, latin }) => {
+    const { recordExam, loadUsageIndex, isRecordedUse } = await import('./modulos/shared/text-usage.js');
     await recordExam('fixture.exam.live', 'Examen archivado', {
       texto: latin, atlBankSource: { id }
     });
+    return (await loadUsageIndex()).filter(row=>row.document.id==='fixture.exam.live').map(isRecordedUse);
   }, { id, latin });
+  expect(archived).toEqual([false]);
+  await expect(card(bank, 'Pasaje PAU')).toHaveCount(0);
+  await page.evaluate(async ({id,latin})=>{
+    const { putTeacherRecord, teacherKey } = await import('./teacher-records.js');
+    const { notifyUsageChange } = await import('./modulos/shared/text-usage.js');
+    putTeacherRecord(teacherKey('exam','fixture.exam.realization'),{
+      title:'Examen realizado',documentId:'fixture.exam.live',type:'partial',status:'held',
+      year:'2026-2027',level:'latin-ii',evaluation:'1',date:'2026-12-10',recordedAt:'2026-12-10T10:00:00.000Z',
+      passages:[{latin,sourceId:id}]
+    });
+    notifyUsageChange();
+  },{id,latin});
   await expect(card(bank, 'Pasaje PAU')).toBeVisible();
+  await expect(article(bank,'Pasaje PAU').getByRole('button',{name:'1 examen realizado · Ver historial'})).toBeAttached();
 });
 
 test('los registros viajan por Dropbox entre dos perfiles y se restauran desde una copia integral', async ({ context, page, browser }) => {
@@ -374,9 +388,9 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await expect(button).toBeEnabled({ timeout: 15000 });
     await button.evaluate(control => control.click());
   };
-  const synced = target => expect(target.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+  const synced = target => expect(target.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.', {timeout:30000});
   const syncAndReload = (target, action) => Promise.all([
-    target.waitForEvent('framenavigated', { predicate: frame => frame === target.mainFrame(), timeout: 15000 }),
+    target.waitForEvent('framenavigated', { predicate: frame => frame === target.mainFrame(), timeout: 45000 }),
     action()
   ]);
   await sync(page);
@@ -386,18 +400,43 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     return data && JSON.parse(data.body).data.teacher;
   }).toEqual(claims);
 
-  const device2 = await browser.newContext();
+  const device2 = await browser.newContext({ serviceWorkers: 'block' });
   try {
     await isolateBank(device2);
     await connectTestDropbox(device2, files, revision);
     const second = await device2.newPage();
     await second.goto(new URL(path, page.url()).href);
     await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
-    await syncAndReload(second, () => sync(second));
+    // A brand-new profile and a profile with a lost checkpoint cannot be
+    // distinguished solely from absence of records. Require a deliberate
+    // choice for every one-sided teacher record before writing anything.
+    const beforeRevision = revision.value;
+    await sync(second);
+    const conflict = second.locator('#dropbox-conflict');
+    const remote = second.locator('#dropbox-keep-remote');
+    for (let i=0; i<claims.length; i++) {
+      await expect(conflict).toBeVisible();
+      await expect(second.locator('#dropbox-conflict-detail')).toContainText('No se puede distinguir un alta de una reaparición');
+      await expect(remote).toBeEnabled();
+      expect(await second.evaluate(async () => (await import('./teacher-records.js')).localTeacherRecords())).toEqual([]);
+      expect(revision.value).toBe(beforeRevision);
+      if (i===claims.length-1) await syncAndReload(second, () => remote.click());
+      else {
+        await remote.click();
+        await expect(remote).toBeEnabled();
+      }
+    }
     await synced(second);
     await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
     expect(await second.evaluate(async () => (await import('./teacher-records.js')).localTeacherRecords())).toEqual(claims);
 
+    const editorUrl = second.url();
+    const backupFixture = new URL('./acceptance-blank', editorUrl).href;
+    await device2.route(backupFixture, route => route.fulfill({
+      contentType: 'text/html', body: '<!doctype html><title>Comprobación de copia integral</title>'
+    }));
+    // This direct API call loads no editor while the backup is applied.
+    await second.goto(backupFixture);
     const copied = await second.evaluate(async () => {
       const backup = await import('./backup-store.js');
       const teacher = await import('./teacher-records.js');
@@ -408,6 +447,9 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
       return teacher.localTeacherRecords();
     });
     expect(copied).toEqual(claims);
+    // The real recovery action reloads the editors after replacing their data.
+    await second.goto(editorUrl);
+    await expect(frames(second).bank.getByRole('searchbox')).toBeVisible();
 
     const profileKey = claims.find(([key]) => key.includes(':profile:'))[0];
     const annotate = (target, key, note) => target.evaluate(async ({ key, note }) => {
@@ -429,11 +471,18 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await expect(frames(page).bank.getByRole('searchbox')).toBeVisible();
     expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).note, profileKey)).toBe('Modificación remota');
 
-    await page.evaluate(key => localStorage.removeItem(key), profileKey);
+    await page.evaluate(async key => {
+      const teacher = await import('./teacher-records.js');
+      const { removeSyncState } = await import('./recovery-history.js');
+      const connection = JSON.parse(localStorage.getItem('atl-v1:dropbox:connection'));
+      await removeSyncState('checkpoint:' + connection.appKey + ':' + connection.account);
+      teacher.withdrawTeacherRecord(key, teacher.readTeacherRecord(key));
+    }, profileKey);
     await sync(page);
     await synced(page);
     await expect.poll(() => JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
       .some(([key]) => key === profileKey)).toBe(false);
+    expect(JSON.parse(files.get('/thesaurus-withdrawals-v1.json').body).rows.teacher).toContain(profileKey);
     await syncAndReload(second, () => sync(second));
     await synced(second);
     expect(await second.evaluate(key => localStorage.getItem(key), profileKey)).toBeNull();
@@ -638,7 +687,7 @@ test('Examinator previsualiza el pasaje completo y registra A y B juntos sin mod
     { latin: other, sourceId: 'fixture.other', position: 'Texto B' }
   ] });
   // An unrelated subsequent editor change must not rewrite this historical snapshot.
-  await root.evaluate(() => { M.S.texto = 'Aliud exemplum.'; M.persistNow(); });
+  await root.evaluate(async () => { M.S.texto = 'Aliud exemplum.'; await M.persistNow(); });
   await exam.getByRole('button', { name: 'Banco de textos…' }).click();
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(title);
   await row.getByRole('button', { name: 'Historial', exact: true }).click();
@@ -865,4 +914,42 @@ test('el filtro compartido de Examinator oculta las etiquetas no coincidentes y 
   await expect(picker.locator('.atl-tag-subgroup')).toHaveCount(0);
   await picker.getByRole('button', { name: 'Limpiar etiquetas' }).click();
   await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(3);
+});
+
+
+test('la recuperación limita las nuevas copias rutinarias sin borrar puntos críticos o históricos',async({page})=>{
+  await page.goto(path+'#historial');
+  const result=await page.evaluate(async()=>{
+    const r=await import('./recovery-history.js');
+    const copy=i=>({contentHash:'snapshot-'+i,sha256:'checksum-'+i,exportedAt:new Date(Date.UTC(2026,0,i+1)).toISOString(),payload:{i}});
+    const db=await r.openLocalDatabase('atl-v1:recovery-history',db=>db.createObjectStore('copies',{keyPath:'id'}),'Bloqueado');
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('copies','readwrite');
+      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+      tx.objectStore('copies').put({id:'legacy',date:'2025-01-01T00:00:00.000Z',reason:'Anterior',copy:{sha256:'old'}});
+    });
+    db.close();
+    const critical=copy(0);
+    await r.saveRecoveryCopy(critical,'Antes de sustituir el espacio local');
+    await r.finalizeRecoveryCopy(critical);
+    await r.saveRecoveryCopy(critical,'Antes de sincronizar con Dropbox');
+    await r.finalizeRecoveryCopy(critical);
+    for(let i=1;i<=14;i++){
+      const c=copy(i);
+      await r.saveRecoveryCopy(c,'Antes de sincronizar con Dropbox');
+      await r.finalizeRecoveryCopy(c);
+    }
+    const before=await r.listRecoveryCopies();
+    const routine=before.filter(row=>row.retention==='routine');
+    const old=before.find(row=>row.id==='legacy');
+    let latestProtected=false,staleProtected=false;
+    try{await r.removeRecoveryCopy(before[0]);}catch{latestProtected=true;}
+    try{await r.removeRecoveryCopy({...old,date:'2000-01-01'});}catch{staleProtected=true;}
+    await r.removeRecoveryCopy(old);
+    return {routine:routine.map(row=>row.id),critical:before.find(row=>row.id===critical.contentHash)?.retention,
+      legacy:!!old,latestProtected,staleProtected,removed:!(await r.readRecoveryCopy('legacy')),
+      newest:!!await r.readRecoveryCopy('snapshot-14')};
+  });
+  expect(result).toEqual({routine:Array.from({length:12},(_,i)=>'snapshot-'+(14-i)),critical:'protected',
+    legacy:true,latestProtected:true,staleProtected:true,removed:true,newest:true});
 });

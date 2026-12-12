@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import { restoreNotebookVocabulary } from '../scripts/vocabulary-corrections.mjs';
+import { preferredLemmaKey } from '../scripts/preferred-identity.mjs';
+import { notebookCandidateKey, notebookVocabularyIndex, putPreferredVocabulary, preferredFor, vocabularyIdentity } from '../dist/modulos/cuaderno-integrado/core/vocabulary-preferences.js';
 import { validateVocabularyEntry } from '../dist/modulos/cuaderno-integrado/core/edition-validation.js';
 import {unpackCollatinus,loadMotor} from '../scripts/scrinium-lexico/verb-audit.mjs';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
@@ -48,8 +50,9 @@ test('Cuadernos: reiniciar una entrada con aclaración vacía pasa el validador 
     validate:next=>{const valid={...next,placements:next.placements.map(p=>({...p,
       vocabulary:p.vocabulary.map((v,i)=>validateVocabularyEntry(v,'vocabulary.'+i))}))};
       events.push('validated');return valid;},
-    now:()=>at,key:s=>s.toLowerCase(),forget:lemma=>{forgotten.push(lemma);events.push('forgotten');},
-    invalidate:()=>events.push('invalidated'),commit:next=>{edition=next;events.push('committed');}};
+    now:()=>at,key:s=>s.toLowerCase(),
+    prepareForget:entry=>{events.push('prepared');return ()=>{forgotten.push(entry.lemma);events.push('forgotten');};},
+    invalidate:()=>events.push('invalidated'),commit:next=>{edition=next;events.push('committed');return true;}};
   const before=JSON.stringify(edition);
   candidate={...candidate,headword:' '};
   await assert.rejects(restoreNotebookVocabulary(args),/texto inválido/);
@@ -57,7 +60,7 @@ test('Cuadernos: reiniciar una entrada con aclaración vacía pasa el validador 
   assert.deepEqual(forgotten,[]);
   candidate={...candidate,headword:'mitto, –is, –ere, misi, missum'};
   assert.equal(await restoreNotebookVocabulary(args),true);
-  assert.deepEqual(events,['validated','forgotten','invalidated','committed']);
+  assert.deepEqual(events,['validated','prepared','invalidated','committed','forgotten']);
   assert.deepEqual(forgotten,['mitto']);
   const [reset,unchanged]=edition.placements[0].vocabulary;
   assert.equal(reset.meaning,'enviar');assert.equal(reset.note,null);
@@ -65,4 +68,22 @@ test('Cuadernos: reiniciar una entrada con aclaración vacía pasa el validador 
   assert.equal(reset.collatinusPreferred,false);assert.equal(reset.collatinusHeadEdited,false);
   assert.equal(reset.included,true);assert.equal(reset.explicitSelection,true);
   assert.deepEqual(unchanged,previousOther);
+});
+
+
+test('real dictionary homonyms remain separate in the compiled Cuadernos preference and matching APIs',()=>{
+  const homonyms=[...core.lemmes.values()].filter(lemma=>preferredLemmaKey(X.headOf(lemma))==='liber');
+  assert.ok(homonyms.length>=2,'the real dictionary must contain distinct liber lexemes');
+  const [a,b]=homonyms;
+  const make=(lemma,meaning)=>({lemma:X.headOf(lemma),headword:X.enunciado(lemma,'modelo'),meaning,note:'',
+    glossesSeparated:false,collatinusLid:lemma.uid});
+  const first=make(a,'primera glosa docente'),second=make(b,'segunda glosa docente');
+  const rows=putPreferredVocabulary(putPreferredVocabulary([],first),second);
+  assert.equal(rows.length,2);
+  assert.equal(preferredFor(rows,first.lemma,a.uid)?.meaning,first.meaning);
+  assert.equal(preferredFor(rows,second.lemma,b.uid)?.meaning,second.meaning);
+  const candidates=[a,b].map(lemma=>({lemma:X.headOf(lemma),lid:lemma.uid,preferredLemmaUnique:false}));
+  assert.notEqual(notebookCandidateKey(candidates[0],vocabularyIdentity),notebookCandidateKey(candidates[1],vocabularyIdentity));
+  assert.equal(notebookVocabularyIndex([first],candidates[1],vocabularyIdentity),-1);
+  assert.equal(notebookVocabularyIndex(rows,candidates[1],vocabularyIdentity),1);
 });

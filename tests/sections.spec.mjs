@@ -2222,8 +2222,10 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
   const previewTab = notebook.locator('.edition-mobile-switch').getByRole('button', { name: 'Vista previa' });
   if (await previewTab.isVisible()) await previewTab.click();
   const paragraph = notebook.locator('.edition-paper .edition-latin').first();
-  await expect(paragraph).toBeVisible();
-  await paragraph.scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await expect(paragraph).toBeVisible();
+    await paragraph.scrollIntoViewIfNeeded({ timeout: 2000 });
+  }).toPass({ timeout: 10000 });
   const point = await paragraph.evaluate((element, start) => {
     const end = start + 'Zorvalix'.length;
     const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -2278,7 +2280,7 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
 });
 
 test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compartir el examen completo', async ({ page, browser }) => {
-  let remote;
+  let remote, withdrawals, withdrawalRevision = 0;
   const recovery = new Map();
   let loseUploadResponse = false;
   let rejectUpload = false;
@@ -2316,6 +2318,16 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
           };
         }
         const args = JSON.parse(headers['dropbox-api-arg']);
+        if (args.path === '/thesaurus-withdrawals-v1.json') {
+          const revision = 'withdrawn-' + withdrawalRevision;
+          if (url.endsWith('/download')) return withdrawals
+            ? { status: 200, headers: { 'Dropbox-API-Result': JSON.stringify({ rev: revision }) }, json: withdrawals }
+            : { status: 409, json: { error: { path: { '.tag': 'not_found' } } } };
+          expect(args.mode).toEqual(withdrawals ? { '.tag': 'update', update: revision } : 'add');
+          withdrawals = JSON.parse(body);
+          withdrawalRevision++;
+          return { status: 200, json: { rev: 'withdrawn-' + withdrawalRevision } };
+        }
         if (args.path.startsWith('/thesaurus-recovery-')) {
           if (url.endsWith('/upload')) recovery.set(args.path, JSON.parse(body));
           else if (!recovery.has(args.path)) return { status: 409, json: { error: { '.tag': 'path', path: { '.tag': 'not_found' } } } };
@@ -2382,7 +2394,7 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
         progression: 'specific', exam: 'exclude', excludedCourses: ['2bach'], filtered: false
       } }));
       const { recordExam } = await import('./modulos/shared/text-usage.js');
-      await recordExam('exam-id', 'Examen del banco', { texto: 'Gallia est omnis divisa.', tokens: ['dato excluido'] });
+      await recordExam('exam-id', 'Examen del banco', { texto: 'Gallia est omnis divisa.', tokens: [], titulo: 'dato excluido' });
       localStorage.setItem('atl-v1:examinator.current', JSON.stringify({ texto: 'Borrador excluido' }));
       const key = 'atl-v1:cuaderno-banco-review-v1:prueba:' + 'a'.repeat(64);
       const rejected = ['0:4:gram.subjuntivo'];
@@ -2395,6 +2407,7 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
     await expect(page.locator('#dropbox-status')).toHaveText('Sincronización con Dropbox completada.');
     expect(remote.data.usages).toEqual([['exam-id', { id: 'exam-id', title: 'Examen del banco', snapshot: { texto: 'Gallia est omnis divisa.' } }]]);
     expect(JSON.stringify(remote)).not.toContain('Borrador excluido');
+    expect(JSON.stringify(remote)).not.toContain('dato excluido');
     expect(JSON.stringify(remote)).not.toContain('Análisis local');
     expect(remote.data.bankReviews.find(([id]) => id === 'atl-v1:cuaderno-banco-review-v1:prueba:' + 'a'.repeat(64))[1].rejected).toEqual(['0:4:gram.subjuntivo']);
 
@@ -2403,8 +2416,11 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
     const tablet = await destination.newPage();
     await tablet.goto(new URL(path, page.url()).href);
     await link(tablet);
-    const reloaded = tablet.waitForEvent('load');
     await tablet.locator('#dropbox-dialog').getByRole('button', { name: 'Sincronizar ahora' }).click();
+    const adopt = tablet.getByRole('button', { name: 'Conservar versión de Dropbox' });
+    await expect(adopt).toBeVisible();
+    const reloaded = tablet.waitForEvent('load');
+    await adopt.click();
     await reloaded;
     await expect(tablet.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
     await expect(tablet.frameLocator('#panel-cuaderno iframe').getByText('Mostrando 4 de 4 textos', { exact: true })).toBeVisible();
@@ -2425,6 +2441,7 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
       };
     })).toEqual({ canOpenExam: false, hasExamUse: true, hasNotebook: true, hasTags: true, rejected: ['0:4:gram.subjuntivo'], template: 'Programa sincronizado' });
     expect(uploads).toBe(1);
+    const oldUsage = structuredClone(remote.data.usages);
     // Una baja en un dispositivo ya sincronizado debe propagarse sin reaparecer
     // ni eliminar un examen completo guardado únicamente en el otro dispositivo.
     await tablet.evaluate(async templateId => {
@@ -2447,6 +2464,7 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
     expect(remote.data.usages).toEqual([]);
     expect(remote.data.templates).toBeUndefined();
     expect(uploads).toBe(2);
+    expect(withdrawals.rows).toEqual({ usages: ['exam-id'] });
     const fullExamReload = page.waitForEvent('load');
     await page.locator('#dropbox-dialog').getByRole('button', { name: 'Sincronizar ahora' }).click();
     await fullExamReload;
@@ -2470,6 +2488,27 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
     await expect(reopened.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
     await expect(reopened.locator('#dropbox-dialog')).toBeHidden();
     expect(renewals).toBe(1);
+    // Dropbox rolled back the main file to a schema with no withdrawal field.
+    const rolledBack = { ...remote.data, usages: oldUsage };
+    delete rolledBack.withdrawn;
+    const hash = await reopened.evaluate(async data => {
+      const { syncFingerprint, readSyncData } = await import('./backup-store.js');
+      const { removeSyncState } = await import('./recovery-history.js');
+      await removeSyncState('checkpoint:claveprueba:cuenta-prueba');
+      localStorage.setItem('atl-v1:dropbox:checkpoint:claveprueba:cuenta-prueba', '{incompleto');
+      await removeSyncState('withdrawn:claveprueba:cuenta-prueba');
+      if ((await readSyncData()).data.usages.length) throw Error('La baja local no se aplicó');
+      return syncFingerprint(data);
+    }, rolledBack);
+    remote = { ...remote, hash, data: rolledBack };
+    uploads++;
+    const rollbackRevision = uploads;
+    await shortcut.click();
+    await expect.poll(() => uploads).toBe(rollbackRevision + 1);
+    await expect(reopened.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.');
+    expect(remote.data.usages).toEqual([]);
+    expect(remote.data.withdrawn).toEqual({ usages: ['exam-id'] });
+
     const conflictKey = 'atl-v1:cuaderno-banco-review-v1:prueba:' + 'a'.repeat(64);
     async function changeReview(view, tag) {
       await view.evaluate(({ key, tag }) => {

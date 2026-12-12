@@ -160,8 +160,9 @@ test('Examinator opera sobre una aparición exacta y exporta Word y HTML de impr
   expect(exported.flags).toContainEqual(['[…]', false, false]);
   expect(exported.print).toBe('Afranius Petreiusque');
   expect(exported.menu).toBe(false);
-  await body.evaluate(() => window.M.persistNow());
+  expect(await body.evaluate(() => window.M.persistNow())).toBe(true);
   await page.reload();
+  await expect(frame.locator('html')).toHaveAttribute('data-atl-exam-ready', 'true', { timeout: 15000 });
   await expect(lit).toHaveValue('[Afranius Petreiusque] […] copias reduxerunt.');
   await expect(frame.locator('.litLatin u')).toHaveText('Afranius Petreiusque');
 });
@@ -262,6 +263,16 @@ test('Examinator conserva el vocabulario docente e invalida sólo el étimo sele
   await expect.poll(() => body.evaluate(() => window.M.S.textAnalyzed), { timeout: 20_000 }).toBe(latin);
   await action(frame, field, 'hostium', 'Consultar Collatinus');
   const card = frame.getByRole('dialog', { name: 'Análisis morfológico de hostium' });
+  await expect(card.locator('.ex-latin-lemma-title').first()).toBeVisible();
+  // A debounced preview render or viewport change must not dismiss a
+  // consultation whose anchor is still the editor's connected textarea.
+  await body.evaluate(()=>{
+    const marker=document.createElement('span');marker.id='atl-preview-test-marker';
+    document.querySelector('#sheet').append(marker);
+    M.preview();
+    window.dispatchEvent(new Event('resize'));
+  });
+  await expect(frame.locator('#atl-preview-test-marker')).toHaveCount(0);
   await expect(card.locator('.ex-latin-lemma-title').first()).toBeVisible();
   await card.getByRole('button', { name: 'Cerrar análisis' }).click();
 
