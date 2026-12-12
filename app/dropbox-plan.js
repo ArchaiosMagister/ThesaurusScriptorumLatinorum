@@ -12,7 +12,7 @@ export function selectEditor(localHash, remoteHash, checkpoint, localIsEmpty, pr
 }
 
 /** Reconciliación de tres vías: ausencia + huella anterior equivale a una baja, no a un alta. */
-export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = null, preference) {
+export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = null, preference, { requireKnownBase = false } = {}) {
   const localRows = new Map(local), remoteRows = new Map(remote);
   const merged = new Map();
   const ids = new Set([...localRows.keys(), ...remoteRows.keys(), ...checkpoints.keys()]);
@@ -27,7 +27,8 @@ export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = 
     const changedLocally = oldHash === undefined ? localHash !== null : localHash !== oldHash;
     const changedRemotely = oldHash === undefined ? remoteHash !== null : remoteHash !== oldHash;
     const choice = typeof preference === 'function' ? preference(id) : preference;
-    if (changedLocally && changedRemotely && !choice) {
+    const uncertain = oldHash === null || (oldHash === undefined && requireKnownBase);
+    if ((uncertain || (changedLocally && changedRemotely)) && !choice) {
       const localRow = localRows.get(id), remoteRow = remoteRows.get(id);
       const title = localRow?.title ?? remoteRow?.title ?? id;
       const details = {
@@ -35,16 +36,29 @@ export function mergeUsages(local, remote, checkpoints, fingerprint, conflict = 
         remote: describeSyncRecord(remoteRow, id, oldHash === undefined)
       };
       const message = typeof conflict === 'function' ? conflict(id, localRow, remoteRow) : conflict;
-      const error = new SyncConflict(message || 'El uso del examen «' + title + '» cambió o se eliminó en ambos dispositivos. Se han conservado las dos versiones.');
+      const error = new SyncConflict(uncertain ? 'No se puede distinguir un alta de una reaparición de un registro retirado: «' + title + '». Elige expresamente qué versión conservar.' : message || 'El uso del examen «' + title + '» cambió o se eliminó en ambos dispositivos. Se han conservado las dos versiones.');
       error.item = id;
       error.details = details;
       throw error;
     }
-    const useLocal = changedLocally && (!changedRemotely || choice === 'local');
+    const useLocal = uncertain && choice ? choice === 'local' : changedLocally && (!changedRemotely || choice === 'local');
     const winner = useLocal ? localRows : remoteRows;
     if (winner.has(id)) merged.set(id, winner.get(id));
   }
   return [...merged].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+}
+
+// Preserve known deletions even when both devices no longer contain the record.
+export function retainKnownAbsences(previous, current) {
+  const next = new Map(current);
+  for (const [id] of previous ?? []) if (!next.has(id)) next.set(id, null);
+  return [...next].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
+}
+
+export function validCheckpointRows(rows) {
+  return Array.isArray(rows) && rows.every(row => Array.isArray(row) && row.length === 2 &&
+    typeof row[0] === 'string' && (row[1] === null || (typeof row[1] === 'string' && /^[a-f0-9]{64}$/i.test(row[1])))) &&
+    new Set(rows.map(([id]) => id)).size === rows.length ? rows : null;
 }
 
 function describeSyncRecord(record,id,newRecord) {

@@ -1,7 +1,7 @@
 import { findBlockingEditorDialog } from './shell-ui.js';
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
 import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
-import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock } from './dropbox-plan.js';
+import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock } from './dropbox-plan.js';
 
 const key = 'atl-v1:dropbox';
 const file = '/thesaurus-sync-v1.json';
@@ -260,6 +260,8 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     preferenceCollections.map(async name => [name, {
       before: await fingerprintRows(before[name]), after: await fingerprintRows(after[name])
     }])));
+  const baseline = name => validCheckpointRows(checkpoint?.[name]);
+  const checkpointRows = async (name, rows) => retainKnownAbsences(baseline(name), await fingerprintRows(rows));
   async function saveCheckpoint(data, revision) {
     await saveSyncState(checkpointKey, {
       revision, hash: await syncFingerprint(data),
@@ -270,8 +272,8 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
       bankReviews: await fingerprintRows(data.bankReviews),
       templates: await fingerprintRows(data.templates),
       pauProgress: await fingerprintRows(data.pauProgress),
-      teacher: await fingerprintRows(data.teacher),
-      usages: await fingerprintRows(data.usages)
+      teacher: Object.hasOwn(data, 'teacher') ? await checkpointRows('teacher', data.teacher) : baseline('teacher'),
+      usages: await checkpointRows('usages', data.usages)
     });
   }
   // Una restauración explícita es unidireccional: nunca publica ni combina datos.
@@ -364,9 +366,9 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     }
     try {
       let editor;
-      if (checkpoint?.editorParts && editorHash !== remoteEditorHash &&
+      if (baseline('editorParts') && editorHash !== remoteEditorHash &&
           editorHash !== editorBaseline && remoteEditorHash !== editorBaseline && !preference) {
-        const merged = await mergeEditorParts(local.data.editor, remote.data.editor, checkpoint.editorParts,
+        const merged = await mergeEditorParts(local.data.editor, remote.data.editor, baseline('editorParts'),
           syncFingerprint, id => choices[id]);
         if (merged) {
           try { editor = validateSyncData({ editor: merged, usages: [] }).editor; }
@@ -386,8 +388,12 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
       }
       const merge = (name, conflict) => {
         try {
-          return mergeUsages(local.data[name] ?? [], remote.data[name] ?? [], new Map(checkpoint?.[name]),
-            row => hashes.get(row), conflict, id => choices[JSON.stringify([name, id])]);
+          const previous = baseline(name);
+          const base = new Map(previous ?? []);
+          const protectAbsences = name === 'teacher' || name === 'usages';
+          return mergeUsages(local.data[name] ?? [], remote.data[name] ?? [], base,
+            row => hashes.get(row), conflict, id => choices[JSON.stringify([name, id])],
+            { requireKnownBase: protectAbsences && previous === null });
         } catch (error) {
           if (error instanceof SyncConflict) error.item = JSON.stringify([name, error.item]);
           throw error;

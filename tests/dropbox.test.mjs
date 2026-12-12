@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mapInBatches, editorForComparison, fingerprintEditorParts, mergeEditorParts, isRecoverableSync, isRecoverablePreferenceCollection, mergeUsages, selectEditor, applyBankReviewDecision, unchangedCheckpoint, withWorkspaceLock } from '../app/dropbox-plan.js';
+import { retainKnownAbsences, validCheckpointRows, mapInBatches, editorForComparison, fingerprintEditorParts, mergeEditorParts, isRecoverableSync, isRecoverablePreferenceCollection, mergeUsages, selectEditor, applyBankReviewDecision, unchangedCheckpoint, withWorkspaceLock } from '../app/dropbox-plan.js';
 
 test('Dropbox solo sustituye el espacio editorial si sigue la revisión conocida o está vacío', () => {
   assert.equal(selectEditor('a', 'a', null, false), 'same');
@@ -180,4 +180,29 @@ test('fingerprinting the editor does not mutate or clone all its bank rows',asyn
   const parts=await fingerprintEditorParts(editor,async row=>{assert.equal(row,original);return 'hash';});
   assert.equal(JSON.stringify(editor),before);
   assert.deepEqual(parts,[[JSON.stringify(['bank','texts','a']),'hash']]);
+});
+
+test('las bajas confirmadas sobreviven a los puntos de control sucesivos y su reaparición exige una elección',()=>{
+  const row={title:'Examen antiguo'}, hash=JSON.stringify;
+  const previous=[['x',hash(row)]];
+  const deleted=retainKnownAbsences(previous,[]);
+  assert.deepEqual(deleted,[['x',null]]);
+  assert.deepEqual(retainKnownAbsences(deleted,[]),deleted);
+  const base=new Map(deleted);
+  for(const [local,remote] of [[[],[['x',row]]],[[['x',row]],[]]]) {
+    assert.throws(()=>mergeUsages(local,remote,base,hash),/reaparición/);
+    assert.deepEqual(mergeUsages(local,remote,base,hash,null,'local'),local);
+    assert.deepEqual(mergeUsages(local,remote,base,hash,null,'remote'),remote);
+  }
+  assert.deepEqual(mergeUsages([],[],base,hash),[]);
+});
+test('un punto de control perdido no acredita que un registro unilateral sea nuevo',()=>{
+  const row={title:'Sin punto de control'}, hash=JSON.stringify, options={requireKnownBase:true};
+  assert.throws(()=>mergeUsages([], [['x',row]],new Map(),hash,null,undefined,options),/reaparición/);
+  assert.deepEqual(mergeUsages([], [['x',row]],new Map(),hash,null,'remote',options),[['x',row]]);
+  assert.deepEqual(mergeUsages([['x',row]], [['x',row]],new Map(),hash,null,undefined,options),[['x',row]]);
+  assert.equal(validCheckpointRows(undefined),null);
+  assert.equal(validCheckpointRows([['x','invalid']]),null);
+  assert.equal(validCheckpointRows([['x',null],['x',null]]),null);
+  assert.deepEqual(validCheckpointRows([['x',null],['y','a'.repeat(64)]]),[['x',null],['y','a'.repeat(64)]]);
 });

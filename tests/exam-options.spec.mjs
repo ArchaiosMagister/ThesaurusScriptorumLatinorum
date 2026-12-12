@@ -209,11 +209,15 @@ test('Examinator conserva las opciones y exporta el vocabulario en dos columnas'
   await toolbar('#btnOpen');
   await expect(frame.locator('.toast')).toContainText('No se pudo abrir el examen');
   await expect(field).toHaveValue(passages[1].text);
-  // Capture an actual pending edit via the editor's synchronous input path.
-  const draft = await field.evaluate(area => {
-    area.value = 'Hannibal venit.';
-    area.dispatchEvent(new Event('input',{bubbles:true}));
-    return structuredClone(M.S);
+  // Use the same projection as the editor's input handler, without changing
+  // the live document or triggering the reuse confirmation while importing.
+  const draft = await field.evaluate(() => {
+    const next = structuredClone(M.S);
+    const B = next.textoB;
+    M.atlLatinContext.conservativeExamFormatting(B, 'Hannibal venit.');
+    B.texto = 'Hannibal venit.';
+    delete B.atlContextPending;
+    return next;
   });
   expect(draft.textoB.texto).toBe('Hannibal venit.');
   expect(draft.textoB.textAnalyzed).toBe(passages[1].text);
