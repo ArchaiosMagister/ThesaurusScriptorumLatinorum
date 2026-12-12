@@ -24,7 +24,7 @@ export function levelKey(value) {
   };
   return Object.hasOwn(aliases, key) ? aliases[key] : '';
 }
-export const validYear = value => /^\d{4}-\d{4}$/u.test(value) && Number(value.slice(5)) === Number(value.slice(0, 4)) + 1;
+export const validYear = value => typeof value === 'string' && /^\d{4}-\d{4}$/u.test(value) && Number(value.slice(5)) === Number(value.slice(0, 4)) + 1;
 export const sameCohort = (left, right) => Boolean(left?.year && left?.level &&
   yearKey(left.year) === yearKey(right?.year) && left.level === right?.level);
 
@@ -53,7 +53,7 @@ export const searchCriteria = state => Object.fromEntries(Object.keys(searchFiel
   return [key, typeof value === 'string' ? value.slice(0, 1000) : value];
 }));
 export function validateTeacherRow(key, row) {
-  if (!isTeacherKey(key) || !row || !bounded(row.title, 500)) throw Error('Registro docente inválido.');
+  if (!isTeacherKey(key) || !row || typeof row !== 'object' || Array.isArray(row) || !bounded(row.title, 500)) throw Error('Registro docente inválido.');
   const kind = key.split(':')[2];
   const stamp = bounded(row.recordedAt, 30) && Number.isFinite(Date.parse(row.recordedAt));
   const scope = (row.year === '' || validYear(row.year)) && (row.level === '' || has(levels, row.level)) &&
@@ -71,7 +71,7 @@ export function validateTeacherRow(key, row) {
       (row.editor === undefined || row.purpose === 'repaso' && row.editor === 'examinator') &&
       bounded(row.documentId, 400) && snapshot(row),
     search: () => row.title.trim() && ['general', 'exams', 'supplements'].includes(row.section) &&
-      row.criteria && Object.entries(row.criteria).every(([name, value]) => Object.hasOwn(searchFields, name) &&
+      row.criteria && typeof row.criteria === 'object' && !Array.isArray(row.criteria) && Object.entries(row.criteria).every(([name, value]) => Object.hasOwn(searchFields, name) &&
         (Array.isArray(searchFields[name]) ? Array.isArray(value) && value.length <= 1000 && value.every(id => bounded(id, 400))
           : typeof searchFields[name] === 'string' ? bounded(value, 1000) : typeof value === 'boolean'))
   }[kind]();
@@ -90,6 +90,28 @@ export function inspectTeacherRecords(storage = localStorage) {
     catch (error) { invalid.push({ key, raw, message: error.message }); }
   }
   return { records, invalid };
+}
+// Explicit repair: preserve the exact bytes before replacing a damaged row.
+export async function repairTeacherRecord(damaged, replacement, preserve, storage = localStorage) {
+  const { key, raw } = damaged;
+  if (!isTeacherKey(key) || typeof raw !== 'string' || typeof replacement !== 'string')
+    throw Error('Datos de recuperación inválidos.');
+  const checked = JSON.stringify(validateTeacherRow(key, JSON.parse(replacement)));
+  const assertCurrent = () => {
+    if (storage.getItem(key) !== raw)
+      throw Error('El registro cambió en otra ventana. Vuelve a abrir el historial.');
+  };
+  assertCurrent();
+  let damagedStill = false;
+  try { validateTeacherRow(key, JSON.parse(raw)); } catch { damagedStill = true; }
+  if (!damagedStill) throw Error('El registro ya es válido; utiliza la edición habitual.');
+  const recovery = await preserve({ key, raw });
+  if (typeof recovery !== 'string' || !recovery) throw Error('No se pudo verificar el original de recuperación.');
+  assertCurrent();
+  storage.setItem(key, checked);
+  if (storage.getItem(key) !== checked)
+    throw Error('El registro volvió a cambiar. El original se conserva en recuperación (' + recovery + ').');
+  return recovery;
 }
 export function localTeacherRecords(storage = localStorage) {
   const { records, invalid } = inspectTeacherRecords(storage);

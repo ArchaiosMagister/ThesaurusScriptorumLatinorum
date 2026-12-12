@@ -1,5 +1,6 @@
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
-  teacherKey, validateTeacherRow } from './teacher-records.js';
+  teacherKey, validateTeacherRow, repairTeacherRecord } from './teacher-records.js';
+import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
 import { historyRows, filterHistoryRows, historyRecord, historyDefaults, historyKinds, historyStates,
   statesForMode, historyKindLabel, labelOf, passageSignature } from './usage-history-model.js';
 import { loadArchivedExamUsages, removeArchivedExamUsage, loadUsageSourceTitles, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
@@ -47,7 +48,27 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     evaluation: selectField('Evaluación', [...evaluations, ['unknown', 'Sin especificar']]),
     order: selectField('Orden', [['newest', 'Más recientes'], ['oldest', 'Más antiguos'], ['title', 'Título']], 'newest', null)
   };
+  function downloadRecovery(records, filename) {
+    const payload = { format: 'scrinium-teacher-recovery', version: 1,
+      exportedAt: new Date().toISOString(), records };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)], {type:'application/json'}));
+    const link = node('a');
+    link.href = url; link.download = filename;
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
   filters.append(...Object.values(controls).map(control => control.label));
+  filters.append(button('Originales recuperados', async event => {
+    const control = event.currentTarget;
+    control.disabled = true;
+    try {
+      const originals = await readDamagedTeacherOriginals();
+      if (!originals.length) { setStatus('No hay originales de registros reparados.'); return; }
+      downloadRecovery(originals.map(({key,raw,id,date}) => ({key,raw,id,date})),
+        'Scrinium-originales-docentes.json');
+    } catch (issue) { setStatus(issue.message); }
+    finally { control.disabled = false; }
+  }));
   let rows = [], titles = new Map(), limit = 40, request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
 
   const filterValues = () => Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.input.value]));
@@ -105,14 +126,42 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       for (const item of damaged) identifiers.append(node('li', item.key));
       details.append(summary, identifiers);
       warning.append(details, button('Descargar registros dañados', () => {
-        const payload = { format: 'scrinium-teacher-recovery', version: 1,
-          exportedAt: new Date().toISOString(), records: damaged.map(({ key, raw }) => [key, raw]) };
-        const url = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)], { type:'application/json' }));
-        const link = node('a');
-        link.href = url; link.download = 'Scrinium-registros-docentes-danados.json';
-        document.body.append(link); link.click(); link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        downloadRecovery(damaged.map(({key,raw}) => [key,raw]), 'Scrinium-registros-docentes-danados.json');
       }));
+      const repair = node('details');
+      repair.append(node('summary','Reparar un registro'));
+      const selector = selectField('Registro', damaged.map(item => [item.key,item.key]), damaged[0].key, null);
+      const raw = node('textarea');
+      raw.rows = 7; raw.spellcheck = false;
+      const explanation = node('p','Corrige únicamente los datos que puedas verificar. Se conservará una copia exacta del original antes de sustituirlo.');
+      const result = node('p');
+      result.setAttribute('role','status');
+      function selectRecord() {
+        const item = damaged.find(entry => entry.key === selector.input.value);
+        raw.value = item?.raw ?? '';
+        result.textContent = item?.message ?? '';
+      }
+      selector.input.addEventListener('change', selectRecord);
+      selectRecord();
+      const apply = button('Validar y reparar', async () => {
+        if (busy) return;
+        const item = damaged.find(entry => entry.key === selector.input.value);
+        const replacement = raw.value;
+        if (!item || !window.confirm('¿Sustituir el registro por este JSON corregido? Se conservará el original.')) return;
+        busy = true; apply.disabled = selector.input.disabled = raw.disabled = true;
+        try {
+          await withWorkspaceLock(() => repairTeacherRecord(item, replacement, preserveDamagedTeacherRecord));
+          notifyUsageChange();
+          setStatus('Registro reparado. Original disponible en «Originales recuperados».');
+          pending = true;
+        } catch (issue) { result.textContent = issue.message; }
+        finally {
+          busy = false; apply.disabled = selector.input.disabled = raw.disabled = false;
+          if (pending) await refresh();
+        }
+      });
+      repair.append(explanation, selector.label, field('JSON del registro',raw).label, result, apply);
+      warning.append(repair);
       list.prepend(warning);
     }
     if (!visible.length && !loadError) list.append(node('p', 'No hay registros que coincidan.'));
@@ -135,13 +184,13 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const revision = ++request;
     pending = false;
     status.textContent = 'Consultando el historial…';
-    let records, archives;
+    let records, archives, observedDamage = [], observedError = '';
     try {
       const inspected = inspectTeacherRecords();
       records = inspected.records;
-      damaged = inspected.invalid;
+      observedDamage = inspected.invalid;
       archives = await loadArchivedExamUsages();
-      loadError = damaged.length ? damaged.length + ' registros requieren recuperación' : '';
+      observedError = observedDamage.length ? observedDamage.length + ' registros requieren recuperación' : '';
     } catch (issue) {
       if (revision !== request || panel.hidden) return;
       if (!records) {
@@ -150,11 +199,13 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       }
       // A failure in the archive does not invalidate the explicit teacher records.
       archives = [];
-      loadError = (damaged.length ? damaged.length + ' registros requieren recuperación · ' : '') +
+      observedError = (observedDamage.length ? observedDamage.length + ' registros requieren recuperación · ' : '') +
         'Archivo no disponible: ' + issue.message;
     }
     if (revision !== request || panel.hidden) return;
     if (dialog.open || busy) { pending = true; return; }
+    damaged = observedDamage;
+    loadError = observedError;
     rows = historyRows(records, archives);
     titles = new Map();
     updateYears();

@@ -201,9 +201,22 @@ test('Examinator conserva las opciones y exporta el vocabulario en dos columnas'
   await click('Texto B');
   await expect(field).toHaveValue(passages[1].text);
 
-  const draft = JSON.parse(saved);
-  // El archivo puede guardarse mientras el análisis del texto editado está pendiente.
-  draft.textoB.texto = 'Hannibal venit.';
+  const broken = JSON.parse(saved);
+  // Mutating just the Latin leaves the old syntactic anchor inconsistent.
+  // Such a file must not replace the active document.
+  broken.textoB.texto = 'Hannibal venit.';
+  await body.evaluate((_, saved) => { window.api.openFile = async () => ({ text: saved }); }, JSON.stringify(broken));
+  await toolbar('#btnOpen');
+  await expect(frame.locator('.toast')).toContainText('No se pudo abrir el examen');
+  await expect(field).toHaveValue(passages[1].text);
+  // Capture an actual pending edit via the editor's synchronous input path.
+  const draft = await field.evaluate(area => {
+    area.value = 'Hannibal venit.';
+    area.dispatchEvent(new Event('input',{bubbles:true}));
+    return structuredClone(M.S);
+  });
+  expect(draft.textoB.texto).toBe('Hannibal venit.');
+  expect(draft.textoB.textAnalyzed).toBe(passages[1].text);
   await body.evaluate((_, saved) => { window.api.openFile = async () => ({ text: saved }); }, JSON.stringify(draft));
   await toolbar('#btnOpen');
   await expect(field).toHaveValue(passages[0].text);

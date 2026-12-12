@@ -133,10 +133,11 @@ function desktopExam(value) {
   validateLexicalRevisions(value.literatura?.scriniumLexical, literatureLexicalId);
 }
 
+const recordObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 function validateData(data) {
-  if (!data || typeof data !== 'object' || !data.databases || !data.preferences) throw new Error('La copia no contiene un espacio de trabajo.');
+  if (!recordObject(data) || !recordObject(data.databases) || !recordObject(data.preferences)) throw new Error('La copia no contiene un espacio de trabajo.');
   for (const [name, stores] of Object.entries(data.databases)) {
-    if (!Object.hasOwn(schemas, name) || !stores || typeof stores !== 'object') throw new Error('Almacén ajeno a Administrator.');
+    if (!Object.hasOwn(schemas, name) || !recordObject(stores)) throw new Error('Almacén ajeno a Administrator.');
     for (const [store, rows] of Object.entries(stores)) {
       if (!Object.hasOwn(schemas[name], store) || !Array.isArray(rows)) throw new Error('Colección inválida en la copia.');
       const keyPath = schemas[name][store];
@@ -152,7 +153,9 @@ function validateData(data) {
         if (store === 'works' && (!Array.isArray(row.lines) || !row.lines.length)) throw new Error('Obra descargada inválida.');
         if (store === 'fs' && (typeof row !== 'string' || !key.startsWith('/datos/textos/'))) throw new Error('Archivo local inválido.');
         if (store === 'exams') {
-          if (typeof row.title !== 'string') throw new Error('Título de examen inválido.');
+          if (!recordObject(row) || typeof row.title !== 'string') throw new Error('Título de examen inválido.');
+          for (const flag of ['usageOnly','syncSuppressed']) if (Object.hasOwn(row,flag) && typeof row[flag] !== 'boolean')
+            throw Error('Estado de archivo de examen inválido.');
           desktopExam(row.snapshot);
           if (row.usage !== undefined) desktopExam(row.usage);
         }
@@ -668,11 +671,17 @@ export async function readSyncData() {
 }
 
 export function validateSyncData(data) {
-  if (!data?.editor || !Array.isArray(data.usages) ||
+  if (!recordObject(data) || !recordObject(data.editor) || !Array.isArray(data.usages) ||
       Object.keys(data.editor).length !== 2 || syncNames.slice(0, 2).some(name =>
-        !data.editor[name] || Object.keys(data.editor[name]).length !== Object.keys(schemas[name]).length ||
+        !recordObject(data.editor[name]) || Object.keys(data.editor[name]).length !== Object.keys(schemas[name]).length ||
         Object.keys(schemas[name]).some(store => !Object.hasOwn(data.editor[name], store)))) {
     throw new Error('El archivo de Dropbox no contiene un espacio de Scrinium válido.');
+  }
+  // Omission is compatible with older clients; null or a different type is
+  // corruption, not an instruction to erase an entire collection.
+  for (const name of ['teacher','bankReviews','templates','pauProgress']) {
+    if (Object.hasOwn(data,name) && !Array.isArray(data[name]))
+      throw Error('Colección de Dropbox inválida: ' + name + '.');
   }
   const rows = { ...data.editor, [archiveName]: { exams: data.usages } };
   validateData({ databases: rows, preferences: {} });

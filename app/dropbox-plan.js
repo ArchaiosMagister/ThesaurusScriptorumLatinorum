@@ -100,7 +100,16 @@ export function editorForComparison(editor) {
 
 // Keep each editorial notebook together with the history that validates its revision.
 function editorParts(editor) {
-  const remainder = structuredClone(editor);
+  // Copy only the containers that are modified below. The previous full
+  // structuredClone doubled the live bank on every fingerprint operation.
+  const remainder = Object.fromEntries(Object.entries(editor).map(([name,original]) => {
+    const stores = { ...original };
+    if (stores.corpus?.length) {
+      const [key,row] = stores.corpus[0];
+      stores.corpus = [[key,{ ...row, corpus: { ...row.corpus } }], ...stores.corpus.slice(1)];
+    }
+    return [name,stores];
+  }));
   const parts = [];
   for (const [name, stores] of Object.entries(remainder)) {
     if (stores.editions) {
@@ -126,9 +135,18 @@ function editorParts(editor) {
   return { remainder, parts };
 }
 
+// Bound transient serialized buffers and outstanding crypto operations.
+export async function mapInBatches(rows, transform, batchSize = 16) {
+  const result = [];
+  for (let start = 0; start < rows.length; start += batchSize) {
+    const batch = await Promise.all(rows.slice(start,start+batchSize).map(transform));
+    result.push(...batch);
+  }
+  return result;
+}
 export async function fingerprintEditorParts(editor, fingerprint) {
   const { parts } = editorParts(editor);
-  return Promise.all(parts.map(async ([key, row]) => [key, await fingerprint(row)]));
+  return mapInBatches(parts, async ([key, row]) => [key, await fingerprint(row)]);
 }
 
 export async function mergeEditorParts(local, remote, baseline, fingerprint, preference) {
@@ -147,8 +165,8 @@ export async function mergeEditorParts(local, remote, baseline, fingerprint, pre
     }
   }
   if (await fingerprint(editorForComparison(left.remainder)) !== await fingerprint(editorForComparison(right.remainder))) return null;
-  const hashes = new Map(await Promise.all([...left.parts, ...right.parts]
-    .map(async ([, row]) => [row, await fingerprint(row)])));
+  const hashes = new Map(await mapInBatches([...left.parts, ...right.parts],
+    async ([, row]) => [row, await fingerprint(row)]));
   const merged = mergeUsages(left.parts, right.parts, new Map(baseline), row => hashes.get(row),
     key => 'Conflicto de ' + keyTitle(key, left.parts, right.parts) + ': cambió o se eliminó en ambos dispositivos', preference);
   for (const [key, value] of merged) {
@@ -173,7 +191,8 @@ export async function mergeEditorParts(local, remote, baseline, fingerprint, pre
   }
   for (const stores of Object.values(left.remainder))
     stores.history?.sort(([a], [b]) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]);
-  return left.remainder;
+  // Keep the result independent of both input snapshots, as before.
+  return structuredClone(left.remainder);
 }
 
 function keyTitle(key, local, remote) {

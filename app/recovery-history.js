@@ -206,3 +206,32 @@ export async function removeSyncState(name) {
     throw Error('Otra versión de la aplicación modificó el estado de Dropbox.');
   await syncStateAccess('readwrite', store => store.delete(name));
 }
+
+// Store damaged raw strings independently of validated backup envelopes.
+async function teacherRecoveryAccess(mode, work) {
+  const db = await openLocalDatabase('atl-v1:teacher-recovery',
+    db => db.createObjectStore('records', { keyPath: 'id' }),
+    'Otra ventana bloquea la recuperación de registros docentes.');
+  try {
+    return await new Promise((resolve,reject) => {
+      const tx = db.transaction('records',mode);
+      const request = work(tx.objectStore('records'));
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(tx.error ?? Error('No se pudo guardar el original dañado.'));
+    });
+  } finally { db.close(); }
+}
+
+export async function preserveDamagedTeacherRecord({ key, raw }) {
+  const row = { id: crypto.randomUUID(), key, raw, date: new Date().toISOString() };
+  await teacherRecoveryAccess('readwrite', store => store.add(row));
+  const verified = await teacherRecoveryAccess('readonly', store => store.get(row.id));
+  if (!verified || verified.key !== key || verified.raw !== raw || verified.date !== row.date)
+    throw Error('No se pudo verificar la copia exacta del registro dañado.');
+  return row.id;
+}
+
+export function readDamagedTeacherOriginals() {
+  // Materialize the raw strings on explicit export, not on history refresh.
+  return teacherRecoveryAccess('readonly', store => store.getAll());
+}

@@ -1,7 +1,7 @@
 import { findBlockingEditorDialog } from './shell-ui.js';
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
 import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
-import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock } from './dropbox-plan.js';
+import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock } from './dropbox-plan.js';
 
 const key = 'atl-v1:dropbox';
 const file = '/thesaurus-sync-v1.json';
@@ -255,7 +255,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   const names = Object.keys(local.rows);
   const fingerprints = async rows => Object.fromEntries(await Promise.all(
     names.map(async name => [name, await syncFingerprint(rows[name])])));
-  const fingerprintRows = rows => Promise.all((rows ?? []).map(async ([id, row]) => [id, await syncFingerprint(row)]));
+  const fingerprintRows = rows => mapInBatches(rows ?? [], async ([id, row]) => [id, await syncFingerprint(row)]);
   const preferenceFingerprints = async (before, after) => Object.fromEntries(await Promise.all(
     preferenceCollections.map(async name => [name, {
       before: await fingerprintRows(before[name]), after: await fingerprintRows(after[name])
@@ -380,8 +380,9 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
       }
       const hashes = new Map();
       for (const collection of ['usages', 'bankReviews', 'templates', 'pauProgress', 'teacher']) {
-        await Promise.all([...(local.data[collection] ?? []), ...(remote.data[collection] ?? [])].map(async ([, row]) =>
-          hashes.set(row, await syncFingerprint(row))));
+        await mapInBatches([...(local.data[collection] ?? []), ...(remote.data[collection] ?? [])], async ([, row]) => {
+          hashes.set(row, await syncFingerprint(row));
+        });
       }
       const merge = (name, conflict) => {
         try {
