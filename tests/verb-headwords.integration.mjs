@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import { restoreNotebookVocabulary } from '../scripts/vocabulary-corrections.mjs';
+import { preferredLemmaKey } from '../scripts/preferred-identity.mjs';
+import { notebookCandidateKey, notebookVocabularyIndex, putPreferredVocabulary, preferredFor, vocabularyIdentity } from '../dist/modulos/cuaderno-integrado/core/vocabulary-preferences.js';
 import { validateVocabularyEntry } from '../dist/modulos/cuaderno-integrado/core/edition-validation.js';
 import {unpackCollatinus,loadMotor} from '../scripts/scrinium-lexico/verb-audit.mjs';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
@@ -66,4 +68,22 @@ test('Cuadernos: reiniciar una entrada con aclaración vacía pasa el validador 
   assert.equal(reset.collatinusPreferred,false);assert.equal(reset.collatinusHeadEdited,false);
   assert.equal(reset.included,true);assert.equal(reset.explicitSelection,true);
   assert.deepEqual(unchanged,previousOther);
+});
+
+
+test('real dictionary homonyms remain separate in the compiled Cuadernos preference and matching APIs',()=>{
+  const homonyms=[...core.lemmes.values()].filter(lemma=>preferredLemmaKey(X.headOf(lemma))==='liber');
+  assert.ok(homonyms.length>=2,'the real dictionary must contain distinct liber lexemes');
+  const [a,b]=homonyms;
+  const make=(lemma,meaning)=>({lemma:X.headOf(lemma),headword:X.enunciado(lemma,'modelo'),meaning,note:'',
+    glossesSeparated:false,collatinusLid:lemma.uid});
+  const first=make(a,'primera glosa docente'),second=make(b,'segunda glosa docente');
+  const rows=putPreferredVocabulary(putPreferredVocabulary([],first),second);
+  assert.equal(rows.length,2);
+  assert.equal(preferredFor(rows,first.lemma,a.uid)?.meaning,first.meaning);
+  assert.equal(preferredFor(rows,second.lemma,b.uid)?.meaning,second.meaning);
+  const candidates=[a,b].map(lemma=>({lemma:X.headOf(lemma),lid:lemma.uid,preferredLemmaUnique:false}));
+  assert.notEqual(notebookCandidateKey(candidates[0],vocabularyIdentity),notebookCandidateKey(candidates[1],vocabularyIdentity));
+  assert.equal(notebookVocabularyIndex([first],candidates[1],vocabularyIdentity),-1);
+  assert.equal(notebookVocabularyIndex(rows,candidates[1],vocabularyIdentity),1);
 });

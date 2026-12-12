@@ -170,6 +170,9 @@ import { applyNotebookSnapshot`],
                         apply((edition, at) => insertManualVocabulary(edition, p.id, {
                             id: freshId('voc'), lemma: (proposal.lemma || proposal.selected).slice(0, 250), headword: proposal.headword,
                             meaning: proposal.meaning, note: proposal.note ?? null, included: true, order,
+                            ...(Number.isSafeInteger(proposal.lid) && proposal.lid > 0 ? {
+                                collatinusLid: proposal.lid, collatinusSource: true, collatinusHeadEdited: true
+                            } : {}),
                             provenance: null, reviewState: 'manual', origin: 'manual', locked: true
                         }, at));
                         history.record(before, read());

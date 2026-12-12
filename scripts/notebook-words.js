@@ -58,7 +58,10 @@ export function renderNotebookWords(node, field, placement, analyze, lastAnalysi
         }
       }, 350);
     }
-    const included = new Set(current.vocabulary.filter(entry => entry.included)
+    const selectedVocabulary = current.vocabulary.filter(entry => entry.included);
+    const includedLids = new Set(selectedVocabulary.filter(entry=>entry.collatinusLid!==undefined)
+      .map(entry=>entry.collatinusLid));
+    const includedLegacy = new Set(selectedVocabulary.filter(entry=>entry.collatinusLid===undefined)
       .flatMap(entry => [vocabularyIdentity(entry.lemma), vocabularyIdentity(entry.headword)]));
     const morph = new Set(current.questions.find(question => question.kind === 'morphology' && question.enabled)
       ?.words.map(word => word.markId));
@@ -73,7 +76,10 @@ export function renderNotebookWords(node, field, placement, analyze, lastAnalysi
       const reviewed = correction?.endUtf16 === range.end && correction.exact === word;
       const lemma = (reviewed && token?.cands?.find(item => item.lid === correction.lid)?.lemma) ||
         token?.lplain || word;
-      const inVocabulary = included.has(vocabularyIdentity(lemma)) || included.has(vocabularyIdentity(word));
+      const lid = reviewed && token?.cands?.some(item=>item.lid===correction.lid)
+        ? correction.lid : token?.sel?.lid;
+      const inVocabulary = lid !== undefined ? includedLids.has(lid) :
+        includedLegacy.has(vocabularyIdentity(lemma)) || includedLegacy.has(vocabularyIdentity(word));
       const hits = marks.filter(mark => overlaps(range, readRange(mark)));
       const marked = hits.some(mark => morph.has(mark.id));
       const tagged = spans.some(span => overlaps(range, readRange(span)));

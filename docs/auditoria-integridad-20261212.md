@@ -40,3 +40,8 @@ Cuadernos prepara la retirada de una preferencia, guarda de forma duradera la ed
 - El historial permite descargar o retirar explícitamente copias locales, con comprobación de revisión y conservación obligatoria del punto más reciente. No toca documentos activos ni Dropbox. Si el almacenamiento está ya lleno, puede ser preciso descargar y retirar copias antiguas manualmente antes de sincronizar.
 - Los límites son decisiones preventivas de diseño, no mediciones de la cuota real de iPadOS. El presupuesto solo cubre la nueva retención rutinaria, no todo el almacenamiento.
 - La prueba de integración del reinicio se adapta al nuevo contrato de preparación, guardado y retirada, sin eliminar sus verificaciones sobre el validador real y las entradas no afectadas.
+
+
+### Separación de lecturas dentro del cuaderno
+
+Además de la preferencia persistente, la generación inicial y la actualización de vocabulario distinguen lecturas por identificador. Las propuestas del menú contextual conservan la identidad de Collatinus y no editan una entrada de otro homónimo. Las marcas de inclusión de palabras reconocidas requieren la identidad seleccionada; para formas no reconocidas se mantiene el criterio manual por grafía. Las entradas antiguas manuales o bloqueadas no se adjudican a un homónimo por mera coincidencia de grafía. Las antiguas sin identificación pueden coexistir con las nuevas hasta revisión docente. Se añaden pruebas aisladas de las dos transformaciones y una prueba sobre homónimos del diccionario real en el paquete compilado. No se altera el repertorio de Collatinus ni el banco PAU.

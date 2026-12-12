@@ -90,9 +90,56 @@ export function identityExamPreferences(source) {
   fix('Las palabras ausentes seguirán usando el diccionario actual.', 'Las correcciones identificadas por Collatinus distinguen homónimos. Las antiguas sin identificador se conservan; solo se aplican automáticamente a lemas inequívocos. Las palabras ausentes seguirán usando el diccionario actual.');
   return source;
 }
+// Match a document row to a reading, not to an arbitrary homograph. A
+// generated/manual legacy row may be reused only when its lemma is unique
+// in the pinned dictionary, or when both entries are genuinely unbound.
+export function notebookCandidateKey(candidate,normalize) {
+  return Number.isSafeInteger(candidate.lid) && candidate.lid > 0
+    ? 'collatinus:' + candidate.lid : 'legacy:' + normalize(candidate.lemma);
+}
+export function notebookVocabularyIndex(entries,candidate,normalize) {
+  const hasId = Number.isSafeInteger(candidate.lid) && candidate.lid > 0;
+  if (hasId) {
+    const exact = entries.findIndex(entry=>entry.collatinusLid===candidate.lid);
+    if (exact>=0) return exact;
+    if (candidate.preferredLemmaUnique!==true) return -1;
+  }
+  const keys = new Set([candidate.lemma,candidate.headword,...(!hasId?[candidate.selected]:[])]
+    .filter(Boolean).map(normalize));
+  const matches = [];
+  for (let i=0;i<entries.length;i++) {
+    const entry=entries[i];
+    if (entry.collatinusLid!==undefined) continue;
+    if ([entry.lemma,entry.headword].filter(Boolean).map(normalize).some(key=>keys.has(key)))
+      matches.push(i);
+  }
+  return matches.length===1 ? matches[0] : -1;
+}
+
+export function identityNotebookGrouping(source) {
+  const fix=(a,b)=>{source=patch(source,a,b,'Agrupación de vocabulario por lectura de Collatinus');};
+  source="import { notebookCandidateKey, notebookVocabularyIndex } from '../core/vocabulary-preferences.js';\n"+source;
+  fix(/const seen = new Set\(p\.vocabulary\.flatMap\([\s\S]*?let order = p\.vocabulary\.reduce/,
+    'const seen = new Set();\n        let order = p.vocabulary.reduce');
+  fix(/const key = vocabularyIdentity\(lemma\), headKey = vocabularyIdentity\(headword\);[\s\S]*?next\.push\(\{/,
+    `const key = notebookCandidateKey(entry,vocabularyIdentity);
+            if (!headword || !vocabularyIdentity(lemma) || headword.length > 500 || seen.has(key) ||
+                notebookVocabularyIndex(p.vocabulary,entry,vocabularyIdentity)>=0) continue;
+            seen.add(key);
+            next.push({`);
+  fix(/const key = vocabularyIdentity\(lemma\);\s*if \(!key \|\| !headword \|\| seen\.has\(key\)\)[\s\S]*?const i = old\.findIndex\([\s\S]*?\n\s*if \(i >= 0\) \{/,
+    `const key = notebookCandidateKey(candidate,vocabularyIdentity);
+                    if (!vocabularyIdentity(lemma) || !headword || seen.has(key)) continue;
+                    seen.add(key);
+                    const i = notebookVocabularyIndex(old,candidate,vocabularyIdentity);
+                    if (i >= 0) {`);
+  fix('!v.collatinusSource || retained.has(v.id)',
+    '!v.collatinusSource || retained.has(v.id) || (v.collatinusLid === undefined && v.explicitSelection && entries.some(candidate => candidate.preferredLemmaUnique !== true && vocabularyIdentity(candidate.lemma) === vocabularyIdentity(v.lemma)))');
+  return source;
+}
 export function identityNotebookPreferences(source) {
   const fix=(a,b)=>{source=patch(source,a,b,'Identidad del vocabulario de Cuadernos');};
-  source=helpers()+'\n'+source;
+  source=helpers()+'\nexport '+notebookCandidateKey.toString()+'\nexport '+notebookVocabularyIndex.toString()+'\n'+source;
   fix(/const key = vocabularyKey\(lemma\);\s*if \(!key \|\| !headword \|\| !meaning \|\| seen\.has\(key\)/,
     "if (r.collatinusLid !== undefined && (!Number.isSafeInteger(r.collatinusLid) || r.collatinusLid <= 0)) throw Error('Identidad de Collatinus inválida.');\n        const key = preferenceRowKey(lemma,r.collatinusLid);\n        if (!vocabularyKey(lemma) || !headword || !meaning || seen.has(key)");
   fix('return { lemma, headword, meaning, note,', 'return { lemma, headword, meaning, note, ...(r.collatinusLid===undefined?{}:{collatinusLid:r.collatinusLid}),');

@@ -1,7 +1,7 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {requiredPatch as patch} from './required-patch.mjs';
-import { identityMotor, identityExamPreferences, identityNotebookPreferences, identityNotebookProvider, identityNotebookEditor } from './preferred-identity.mjs';
+import { identityMotor, identityExamPreferences, identityNotebookPreferences, identityNotebookProvider, identityNotebookEditor, identityNotebookGrouping } from './preferred-identity.mjs';
 
 export function notebookPreferences(source){
   return patch(source,/glossesSeparated: r\.glossesSeparated === true\s*\}/,"glossesSeparated: r.glossesSeparated === true, ...(r.automaticHead === true ? { automaticHead: true } : {}) }","Preferencias de Cuadernos: enunciado automático");
@@ -153,7 +153,7 @@ export async function integrateVocabularyCorrections(notebook,exam){
   await edit(notebook,'core/edition-operations.js',notebookOperations);
   await edit(notebook,'core/edition-validation.js',notebookValidation);
   await edit(notebook,'ui/atl-repertorios.js',source=>identityNotebookProvider(notebookProvider(source)));
-  await edit(notebook,'ui/atl-edition.js',source=>identityNotebookEditor(notebookCorrections(source)));
+  await edit(notebook,'ui/atl-edition.js',source=>identityNotebookGrouping(identityNotebookEditor(notebookCorrections(source))));
   await edit(exam,'js/vocabulario.js',source=>identityExamPreferences(examPreferences(source)));
   await edit(exam,'js/motor.js',identityMotor);
   await edit(notebook,'examinator-cuadernos/collatinus/motor.js',identityMotor);

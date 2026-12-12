@@ -2,7 +2,7 @@ import { GRAMMAR_GROUP_IDS, conflictsWithGrammarForm, matchesGrammarTag } from '
 import { fingerprintForMark } from '../core/edition-validation.js';
 import { bankTagAssignable } from './atl-bank-curriculum.js';
 import { span } from '../../shared/latin-context-edit.js';
-import { vocabularyIdentity } from '../core/vocabulary-preferences.js';
+import { vocabularyIdentity, notebookVocabularyIndex } from '../core/vocabulary-preferences.js';
 export { academicActions } from '../../shared/latin-context-academic.js';
 export { consultNotebookSelection } from './latin-reading-card.js';
 
@@ -58,14 +58,14 @@ export async function notebookVocabulary(latin, range, analyze, vocabulary, quan
   const surface = latin.slice(range.start, range.end);
   const tokens = await analyze(latin);
   const token = tokens.find(item => item.s === range.start && item.e === range.end && item.w === surface);
-  const key = vocabularyIdentity(token?.lplain || token?.lemma || surface);
   const entries = token?.sel ? await vocabulary(latin, quantity, token.sel.lid, tokens) : [];
-  return entries.find(entry => vocabularyIdentity(entry.lemma) === key)
+  return entries.find(entry => entry.lid === token?.sel?.lid)
     ?? { lemma: token?.lplain || token?.lemma || surface, headword: token?.lemma || surface,
+      ...(token?.sel ? { lid: token.sel.lid } : {}),
       meaning: token?.cands?.find(item => item.lid === token?.sel?.lid)?.trad };
 }
 
 export function findVocabulary(entries, proposal) {
-  const keys = [proposal.lemma, proposal.headword, proposal.selected].filter(Boolean).map(vocabularyIdentity);
-  return entries.find(entry => [entry.lemma, entry.headword].filter(Boolean).map(vocabularyIdentity).some(key => keys.includes(key)));
+  const index = notebookVocabularyIndex(entries,proposal,vocabularyIdentity);
+  return index < 0 ? undefined : entries[index];
 }
