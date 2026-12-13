@@ -23,9 +23,15 @@ CI detectó dos fallos en `pau-national-seed.test.mjs`: el catálogo necesita id
 - Abre las bases existentes sin actualizar esquema; aborta la creación de bases ausentes. Lee cada colección por separado en modo readonly. Registra las incidencias y continúa con las demás. No garantiza una instantánea atómica entre bases ni la recuperación de valores no representables como JSON; no se presenta como copia validada. No descarga ediciones que aún solo existan en memoria.
 - Se incorporan cinco pruebas focalizadas para conservación de originales, fallo parcial, exclusión de credenciales, apertura bloqueada/ausente y lectura física. Las cinco pasan en ejecución aislada con dobles de IndexedDB; pendientes de CI nativo y comprobación real en navegador. Se añade asimismo una prueba Playwright de extremo a extremo: registro dañado, bloqueo de copia normal, descarga de emergencia, exclusión de credenciales, conservación de retirada y original anterior y rechazo de importación automática.
 
+## Tanda 4 — Parches obligatorios de integración
+
+- Los parches de importación, archivo e historial de Examinator, biblioteca, repertorios, filtros léxicos y propuestas de evolución fonética fallan explícitamente cuando desaparece o se duplica un anclaje. Se elimina una comprobación anterior que solo detectaba que no hubiese cambiado absolutamente nada, insuficiente para detectar un parche omitido.
+- Se comprueba también la reescritura de rutas de la política PAU compartida. La revisión de caché del Examinator integrado incorpora ahora el archivo de arranque final, incluidos todos sus validadores y guardas, no la versión intermedia.
+- Equivalencia comprobada ejecutando los cinco bloques de transformación antes/después sobre los archivos reales de los motores incorporados: salida idéntica byte a byte para start, lists, library, lexico-filtros y propose. No se modifican los motores ni su comportamiento. Compilación y pruebas de actualización completas pendientes de CI.
+
 ## Pendientes
 
 - Confirmar todos los checks de la PR antes de publicar; reproducir apertura real A/B, edición pendiente, copias históricas y exportación con ligaduras.
 - Unificar la política PAU con precaución: la clasificación física de IndexedDB forma parte de una representación existente. Cambiarla sin migración puede invalidar registros anteriores; no tocarla hasta diseñar compatibilidad de lectura y pruebas.
-- Cobertura de recuperación en el formato integral ordinario (compatible con versiones anteriores), restauración segura de marcas de retirada, parches obligatorios de integración, seguridad y rendimiento.
+- Cobertura de recuperación en el formato integral ordinario (compatible con versiones anteriores), restauración segura de marcas de retirada, segunda revisión de otros parches de integración, seguridad y rendimiento.
 - Reservar las migraciones de almacenamiento y el diario transaccional general para una fase separada.

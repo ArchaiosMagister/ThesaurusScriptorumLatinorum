@@ -313,7 +313,7 @@ export function lexicalValuesForDocument(option) {
       await cp(new URL('./pau-national-' + file + '.js', import.meta.url), join(directory, 'ui', 'pau-national-' + file + '.js'));
     const nationalStorage = new URL('./pau-national-storage.js', import.meta.url);
     await writeFile(join(directory, 'ui', 'pau-national-storage.js'),
-      (await readFile(nationalStorage, 'utf8')).replaceAll('../app/pau-corpus-policy.js', '../../../pau-corpus-policy.js'));
+      requiredReplaceAll(await readFile(nationalStorage, 'utf8'), '../app/pau-corpus-policy.js', '../../../pau-corpus-policy.js', 'Política PAU compartida'));
     await cp(new URL('./teacher-txt.js', import.meta.url), join(directory, 'ui', 'teacher-txt.js'));
     await cp(new URL('./pau-canonical.js', import.meta.url), join(directory, 'ui', 'pau-canonical.js'));
     const pauSeedData = await readFile(new URL('./pau-cv-seed-data.json', import.meta.url), 'utf8');
@@ -942,19 +942,21 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Historial académico…</button>\n  <span class="sep"></span>',
       'Registro académico de Examinator'));
     const nativeStart = await readFile(join(directory, 'js', 'start.js'), 'utf8');
-    const start = requiredPatch(nativeStart, '      const loaded = restoreExam(saved);',
-      '      const loaded = restoreExam(saved);\n      if (M.atlReviewImportedExam && !await M.atlReviewImportedExam(loaded, previous)) return;', 'Revisión de exámenes importados').replace("    const data = JSON.stringify(Object.assign({ examinator: 1 }, M.S));", `    const current = M.S;
+    const start = requiredPatches(nativeStart, [
+      ['      const loaded = restoreExam(saved);',
+      '      const loaded = restoreExam(saved);\n      if (M.atlReviewImportedExam && !await M.atlReviewImportedExam(loaded, previous)) return;'],
+      ["    const data = JSON.stringify(Object.assign({ examinator: 1 }, M.S));", `    const current = M.S;
     if (M.atlRecordExam && typeof current.atlArchiveId !== 'string') current.atlArchiveId = crypto.randomUUID();
-    const data = JSON.stringify(Object.assign({ examinator: 1 }, current));`)
-      .replace("    if (p) M.toast('Guardado: '", `    if (M.atlRecordExam && (p || window.api.web)) {
+    const data = JSON.stringify(Object.assign({ examinator: 1 }, current));`],
+      ["    if (p) M.toast('Guardado: '", `    if (M.atlRecordExam && (p || window.api.web)) {
       try { await M.atlRecordExam(current.atlArchiveId, current.titulo || baseName(current), JSON.parse(data)); }
       catch (error) { M.toast('Archivo descargado. No se pudo registrar en el historial local.', 6500); }
       M.persistNow();
     }
-    if (p) M.toast('Guardado: '`)
-      .replace('  function showLatinSpacingWarning(value) {',
-        '  M.atlRestoreExam = saved => M.loadExam(restoreExam(saved));\n  function showLatinSpacingWarning(value) {')
-      .replace("      M.toast('Examen abierto.');", `      if (M.atlImportArchivedExam) {
+    if (p) M.toast('Guardado: '`],
+      ['  function showLatinSpacingWarning(value) {',
+        '  M.atlRestoreExam = saved => M.loadExam(restoreExam(saved));\n  function showLatinSpacingWarning(value) {'],
+      ["      M.toast('Examen abierto.');", `      if (M.atlImportArchivedExam) {
         if (typeof loaded.atlArchiveId !== 'string') loaded.atlArchiveId = crypto.randomUUID();
         try {
           const result = await M.atlImportArchivedExam(loaded.atlArchiveId, loaded.titulo || baseName(loaded), loaded);
@@ -962,7 +964,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
           if (result === 'preserved') { M.toast('Examen abierto. Se conserva la versión anterior del historial.', 6500); return; }
         } catch (error) { M.toast('Examen abierto. No se pudo registrar en el historial local.', 6500); return; }
       }
-      M.toast('Examen abierto.');`);
+      M.toast('Examen abierto.');`]
+    ], 'Importación y archivo de exámenes');
     let guardedStart = start;
     for (const action of ['saveExam', 'exportDocx', 'exportPdf']) {
       const declaration = '  async function ' + action + '() {';
@@ -996,39 +999,41 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       `  const validateStructure = ${validateExamStructure.toString()};
   function validateExam(saved) {
     validateStructure(saved);`, 'Validación estructural compartida de documentos');
-    await writeFile(join(directory, 'js', 'atl-exam-start.js'), integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart))));
-    const lists = (await readFile(join(directory, 'js', 'lists.js'), 'utf8'))
-      .replaceAll("if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '');
+    const integratedStart = integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart)));
+    await writeFile(join(directory, 'js', 'atl-exam-start.js'), integratedStart);
+    const lists = requiredReplaceAll(await readFile(join(directory, 'js', 'lists.js'), 'utf8'),
+      "if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '', 'Evitar regeneración al editar repertorios');
     await writeFile(join(directory, 'js', 'atl-exam-lists.js'), lists);
-    const library = (await readFile(join(directory, 'js', 'library.js'), 'utf8'))
-      .replace("    if (target === 'literatura') {\n      M.S.literatura = { texto: r.text, traduccion: '', autor: cur.author, obra: cur.latin, cita: r.cita, urn: cur.urn };", `    const passage = { urn: cur.urn, text: r.text, author: cur.originalAuthor ?? cur.author, obra: cur.originalLatin ?? cur.latin, cita: r.cita };
+    const library = requiredPatches((await readFile(join(directory, 'js', 'library.js'), 'utf8')), [
+      ["    if (target === 'literatura') {\n      M.S.literatura = { texto: r.text, traduccion: '', autor: cur.author, obra: cur.latin, cita: r.cita, urn: cur.urn };", `    const passage = { urn: cur.urn, text: r.text, author: cur.originalAuthor ?? cur.author, obra: cur.originalLatin ?? cur.latin, cita: r.cita };
     const isLiterature = target === 'literatura';
     const apply = () => {
     if (isLiterature) {
-      M.S.literatura = { texto: passage.text, traduccion: '', autor: passage.author, obra: passage.obra, cita: passage.cita, urn: passage.urn };`)
-      .replace('    M.setTextFromLibrary({ urn: cur.urn, text: r.text, author: cur.author, obra: cur.latin, cita: r.cita });',
-        '    M.setTextFromLibrary(passage);')
-      .replace("    M.toast('Fragmento copiado al examen. Escribe el título del texto.');", `    M.toast('Fragmento copiado al examen. Escribe el título del texto.');
+      M.S.literatura = { texto: passage.text, traduccion: '', autor: passage.author, obra: passage.obra, cita: passage.cita, urn: passage.urn };`],
+      ['    M.setTextFromLibrary({ urn: cur.urn, text: r.text, author: cur.author, obra: cur.latin, cita: r.cita });',
+        '    M.setTextFromLibrary(passage);'],
+      ["    M.toast('Fragmento copiado al examen. Escribe el título del texto.');", `    M.toast('Fragmento copiado al examen. Escribe el título del texto.');
     };
     if (M.atlReviewLibraryUse) void M.atlReviewLibraryUse(passage, apply).catch(error => M.toast(error.message, 6500));
-    else apply();`);
+    else apply();`]
+    ], 'Revisión de uso de biblioteca');
     await writeFile(join(directory, 'js', 'atl-exam-library.js'), groupLibraryAuthors(library, true));
     const filterFile = join(directory, 'js', 'lexico-filtros.js');
-    const filters = (await readFile(filterFile, 'utf8'))
-      .replace('  F.key = key;', '  F.key = key;\n  const excluded = new Set((globalThis.ATLTeacherBank?.excludedPhonetics || []).map(key));')
-      .replace('    const total = F.normas.length;\n    const restricted = selected.size !== total;\n', '')
-      .replace(/    \/\/ Sin filtros activos,[\s\S]*?    if \(!selected.size\)/,
-        '    if (!selected.size)')
-      .replace('      if (id && !selected.has(id)) return null;\n      if (!id && (restricted || onlyPatrimonial)) return null; // sin homologación',
-        '      if (!id || !selected.has(id)) return null;')
-      .replace('        const hits = byEtimo.get(key(word));\n        if (!hits || !hits.length) return !restricted && !onlyPatrimonial; // altas personales sin filtro',
+    const filters = requiredPatches((await readFile(filterFile, 'utf8')), [
+      ['  F.key = key;', '  F.key = key;\n  const excluded = new Set((globalThis.ATLTeacherBank?.excludedPhonetics || []).map(key));'],
+      ['    const total = F.normas.length;\n    const restricted = selected.size !== total;\n', ''],
+      [/    \/\/ Sin filtros activos,[\s\S]*?    if \(!selected.size\)/,
+        '    if (!selected.size)'],
+      ['      if (id && !selected.has(id)) return null;\n      if (!id && (restricted || onlyPatrimonial)) return null; // sin homologación',
+        '      if (!id || !selected.has(id)) return null;'],
+      ['        const hits = byEtimo.get(key(word));\n        if (!hits || !hits.length) return !restricted && !onlyPatrimonial; // altas personales sin filtro',
         `        const spelling = key(word);
         if (excluded.has(spelling)) return false;
         const hits = byEtimo.get(spelling);
-        if (!hits?.length) return !onlyPatrimonial && !knownEtima.has(spelling);`)
-      .replace('  const byEtimo = new Map();', `  const knownEtima = new Set((source.fonetica?.items || []).map(item => key(item.latin)));
-  const byEtimo = new Map();`)
-      .replace('  const latinNum =', `  F.evolCandidates = (S) => {
+        if (!hits?.length) return !onlyPatrimonial && !knownEtima.has(spelling);`],
+      ['  const byEtimo = new Map();', `  const knownEtima = new Set((source.fonetica?.items || []).map(item => key(item.latin)));
+  const byEtimo = new Map();`],
+      ['  const latinNum =', `  F.evolCandidates = (S) => {
     const byWord = new Map();
     for (const group of F.evolPool(S)) {
       for (const word of group.palabras) {
@@ -1039,12 +1044,13 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     }
     return [...byWord.values()].map(row => ({ w: row.w, labels: [...row.labels] }));
   };
-  const latinNum =`);
+  const latinNum =`]
+    ], 'Filtros y selección de léxico');
     await writeFile(join(directory, 'js', 'atl-exam-filters.js'), filters);
     const proposalFile = join(directory, 'js', 'propose.js');
     const originalProposals = await readFile(proposalFile, 'utf8');
-    const proposals = requiredPatch(originalProposals, '  P.preverbs = function (S) {',
-      '  P.prevClashes = clash;\n  P.preverbs = function (S) {', 'Compatibilidad de bases preverbiales').replace(/  \/\* ---------- evolución fonética:[\s\S]*?(?=  \/\/ El banco fonético)/, `  /* ---------- evolución fonética ---------- */
+    const proposals = requiredPatch(requiredPatch(originalProposals, '  P.preverbs = function (S) {',
+      '  P.prevClashes = clash;\n  P.preverbs = function (S) {', 'Compatibilidad de bases preverbiales'),/  \/\* ---------- evolución fonética:[\s\S]*?(?=  \/\/ El banco fonético)/, `  /* ---------- evolución fonética ---------- */
   function phoneticEntry(candidate, otherEntries) {
     const usedLabels = new Set(otherEntries.map(entry => entry.g));
     const g = candidate.labels.find(label => !usedLabels.has(label)) ?? candidate.labels[0];
@@ -1069,8 +1075,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     return true;
   };
 
-`);
-    if (proposals === originalProposals) throw new Error('Revisar el sorteo fonético de Examinator.');
+`, 'Selección fonética de candidatos');
     const distinctProposals = requiredPatch(proposals,
       "!(other && other.lplain && clash(c, other))",
       "!(other && ((other.lplain && clash(c, other)) || M.fold(c.txt) === M.fold(other.txt || '')))",
@@ -1080,7 +1085,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const vocabularyPath = join(directory, 'js', 'vocabulario.js');
     await writeFile(motorPath, editorialMotor(await readFile(motorPath, 'utf8')));
     await writeFile(vocabularyPath, editorialVocabulary(await readFile(vocabularyPath, 'utf8')));
-    examRevision = createHash('sha256').update(integratedShim).update(editor).update(morphology).update(bankScript).update(start).update(usage).update(lists).update(library)
+    examRevision = createHash('sha256').update(integratedShim).update(editor).update(morphology).update(bankScript).update(integratedStart).update(usage).update(lists).update(library)
       .update(filters).update(distinctProposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
       .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
