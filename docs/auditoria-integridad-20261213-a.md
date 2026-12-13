@@ -42,9 +42,16 @@ CI detectó dos fallos en `pau-national-seed.test.mjs`: el catálogo necesita id
 - No se cambia el reparto físico v2 de IndexedDB: el clasificador anterior se conserva expresamente como regla del esquema persistido. Una migración que lo cambie queda reservada al bloque transaccional posterior.
 - Se añade una prueba transversal con fuentes incompletas, modelo histórico y texto propio, incluyendo el round-trip exacto de IndexedDB v2. Prueba superada en ejecución aislada; pendiente de CI completo. La revisión de caché incorpora la política PAU compartida y la reconciliación canónica. No hay modificación de los datos canónicos.
 
+## Tanda 7 — Protección de scripts en la cabecera y recuperación
+
+- Se añade una política CSP en ambas páginas raíz: denegación por defecto, scripts del mismo origen, frames y workers locales, sin objetos ni cambio de base. Se autorizan las conexiones a los dos hosts API de Dropbox, los recursos locales y las imágenes de datos/blob. Las hojas de estilo locales y los estilos en línea siguen admitidos para los ajustes y el teclado virtual.
+- El arranque independiente sigue incrustado; su SHA-256 CSP se calcula sobre los bytes efectivos de cada compilación (normalizando CRLF). No se utiliza `unsafe-inline` ni `unsafe-eval` para scripts. Una política ausente, duplicada o ambigua interrumpe la compilación. Se mantienen los módulos incorporados y sus políticas propias.
+- Prueba de compilación con verificación de ambas huellas y rechazo de política ausente, y prueba Chromium/WebKit que exige ejecutar el arranque autorizado y bloquear un script y un manejador de eventos no autorizados. Transformación de las dos páginas y normalización de saltos verificadas en aislamiento; Node verificará la huella real y la matriz de navegadores en CI.
+- Alcance: defensa adicional para las dos páginas raíz, no aislamiento de los iframes del mismo origen ni protección completa frente a XSS en módulos incorporados o cualquier otra aplicación que comparta origen. GitHub Pages no permite configurar aquí cabeceras HTTP de CSP/frame-ancestors. Se mantienen las credenciales OAuth fuera de las copias.
+
 ## Pendientes
 
 - Confirmar todos los checks de la PR antes de publicar; reproducir apertura real A/B, edición pendiente, copias históricas y exportación con ligaduras.
 - Clasificación física PAU: no modificar el esquema IndexedDB v2 sin migración compatible y pruebas; la clasificación documental lógica ya está centralizada.
-- Cobertura restante de la copia integral: restauración segura de marcas de retirada y diarios de sincronización, segunda revisión de otros parches de integración, seguridad y rendimiento.
+- Cobertura restante de la copia integral: restauración segura de marcas de retirada y diarios de sincronización, segunda revisión de otros parches de integración y rendimiento. Seguridad restante: dependencias y políticas de rama; no modificar protecciones del repositorio hasta comprobar los nombres y resultados de los checks requeridos.
 - Reservar las migraciones de almacenamiento y el diario transaccional general para una fase separada.

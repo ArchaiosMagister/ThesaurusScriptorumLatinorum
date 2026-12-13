@@ -241,3 +241,30 @@ test('dos ventanas mantienen la versión en uso hasta que la otra ventana se cie
     await assertPreserved(page, browserName);
   });
 });
+
+test('la cabecera ejecuta el arranque firmado pero bloquea scripts y manejadores en línea no autorizados',async({page})=>{
+ await fixture(async url=>{
+  await page.goto(url);
+  await expect(page.locator('html')).toHaveAttribute('data-test-version','one');
+  await page.evaluate(()=>{
+   window.testBlockedScripts=[];
+   document.addEventListener('securitypolicyviolation',event=>{
+    window.testBlockedScripts.push({directive:event.effectiveDirective,uri:event.blockedURI});
+   });
+   const injected=document.createElement('script');
+   injected.textContent="document.documentElement.dataset.injectedScript='executed'";
+   document.body.append(injected);
+   const button=document.createElement('button');
+   button.setAttribute('onclick',"document.documentElement.dataset.injectedHandler='executed'");
+   document.body.append(button);
+   button.click();
+   button.remove();
+   injected.remove();
+  });
+  await expect.poll(()=>page.evaluate(()=>window.testBlockedScripts.filter(item=>item.directive.startsWith('script-src')).length)).toBeGreaterThanOrEqual(2);
+  expect(await page.locator('html').getAttribute('data-injected-script')).toBeNull();
+  expect(await page.locator('html').getAttribute('data-injected-handler')).toBeNull();
+  await page.getByRole('tab',{name:'Banco de textos'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-clicked','yes');
+ });
+});

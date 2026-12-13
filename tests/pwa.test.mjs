@@ -237,3 +237,35 @@ test('todas las dependencias estáticas locales de app pertenecen al paquete ini
     await assert.rejects(() => buildRootWorker(root), /Dependencia estática fuera del paquete PWA.*unlisted-ui\.js/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test('la política CSP firma exclusivamente el arranque incrustado de ambas páginas',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'scrinium-csp-'));
+ try{
+  await mkdir(join(root,'modulos'));
+  for(const name of shell) await writeFile(join(root,name),'// '+name);
+  for(const name of ['index.html','recuperar.html','startup.js'])
+   await writeFile(join(root,name),await readFile(new URL('../app/'+name,import.meta.url)));
+  await buildRootWorker(root);
+  for(const name of ['index.html','recuperar.html']){
+   const html=await readFile(join(root,name),'utf8');
+   const csp=html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/u)[1];
+   const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/gu)];
+   assert.equal(scripts.length,1);
+   const hash=createHash('sha256').update(scripts[0][1]).digest('base64');
+   assert.ok(csp.includes("script-src 'self' 'sha256-"+hash+"';"));
+   assert.ok(!csp.match(/script-src[^;]*'unsafe-(?:inline|eval)'/u));
+   assert.ok(csp.includes("base-uri 'none'"));
+   assert.ok(csp.includes("object-src 'none'"));
+   assert.ok(csp.includes("frame-src 'self'"));
+   assert.ok(csp.includes("connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com"));
+   assert.ok(html.indexOf('Content-Security-Policy')<scripts[0].index);
+   assert.ok(!html.includes('<script src="./startup.js">'));
+  }
+  // An upstream edit that accidentally drops the policy must fail the build.
+  for(const name of ['index.html','recuperar.html']){
+   const html=await readFile(new URL('../app/'+name,import.meta.url),'utf8');
+   await writeFile(join(root,name),html.replace(/<meta http-equiv="Content-Security-Policy"[^>]+>/u,''));
+  }
+  await assert.rejects(()=>buildRootWorker(root),/Política de scripts de arranque ausente/);
+ }finally{await rm(root,{recursive:true,force:true});}
+});

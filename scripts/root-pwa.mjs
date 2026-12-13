@@ -44,14 +44,25 @@ async function embedStartup(root) {
   const html = await readFile(index, 'utf8');
   // Synthetic worker fixtures deliberately have no HTML bootstrap.
   if (!html.includes(marker)) return;
-  const startup = await readFile(join(root, 'startup.js'), 'utf8');
+  // HTML parsing normalizes line endings; hash exactly the inline script
+  // text that will be evaluated, including its surrounding newlines.
+  const startup = (await readFile(join(root, 'startup.js'), 'utf8')).replace(/\r\n?/gu, '\n');
   if (/<\/script/i.test(startup)) throw Error('El arranque no se puede incluir en línea.');
-  const inline = '<script>\n' + startup + '\n</script>';
+  const source = '\n' + startup + '\n';
+  const inline = '<script>' + source + '</script>';
+  const hash = createHash('sha256').update(source).digest('base64');
+  const scriptPolicy = "script-src 'self';";
   for (const page of ['index.html', 'recuperar.html']) {
     const filename = join(root, page);
     const content = await readFile(filename, 'utf8');
     if (content.split(marker).length !== 2) throw Error('Arranque independiente ausente o duplicado: ' + page);
-    await writeFile(filename, content.replace(marker, () => inline));
+    const policies = [...content.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/gu)];
+    if (policies.length !== 1 || policies[0][1].split(scriptPolicy).length !== 2 ||
+        policies[0].index > content.indexOf(marker))
+      throw Error('Política de scripts de arranque ausente o ambigua: ' + page);
+    const secured = content.replace(policies[0][0], () => policies[0][0].replace(scriptPolicy,
+      "script-src 'self' 'sha256-" + hash + "';"));
+    await writeFile(filename, secured.replace(marker, () => inline));
   }
 }
 
