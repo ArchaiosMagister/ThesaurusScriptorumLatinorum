@@ -130,6 +130,8 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
   const pauProjectionRevision = createHash('sha256');
   for (const file of ['pau-national-storage.js', 'r30-common-options.js', 'bank-catalog.mjs', 'bank-curriculum.js'])
     pauProjectionRevision.update(await readFile(new URL('./' + file, import.meta.url)));
+  pauProjectionRevision.update(await readFile(new URL('../app/pau-corpus-policy.js', import.meta.url)));
+  pauProjectionRevision.update(await readFile(new URL('./pau-canonical.js', import.meta.url)));
   const pauProjection = pauProjectionRevision.digest('hex');
   let notebookRevision;
   let examRevision;
@@ -273,7 +275,9 @@ export function lexicalValuesForDocument(option) {
     await cp(new URL('./bank-difficulty.js', import.meta.url), join(directory, 'ui', 'atl-bank-difficulty.js'));
     for (const name of ['bank-difficulty.js', 'quarterly-readings.js'])
       await cp(new URL('./' + name, import.meta.url), join(directory, 'ui', name));
-    await cp(new URL('./bank-curriculum.js', import.meta.url), join(directory, 'ui', 'atl-bank-curriculum.js'));
+    await writeFile(join(directory, 'ui', 'atl-bank-curriculum.js'), requiredPatch(
+      await readFile(new URL('./bank-curriculum.js', import.meta.url), 'utf8'), '../app/pau-corpus-policy.js',
+      '../../../pau-corpus-policy.js', 'Política PAU en filtros y catálogo'));
     await cp(new URL('./bank-pau-editor.js', import.meta.url), join(directory, 'ui', 'atl-bank-pau-editor.js'));
     const copyQuarterlyUi = async name => writeFile(join(directory, 'ui', name),
       (await readFile(new URL('./' + name, import.meta.url), 'utf8'))
@@ -315,7 +319,9 @@ export function lexicalValuesForDocument(option) {
     await writeFile(join(directory, 'ui', 'pau-national-storage.js'),
       requiredReplaceAll(await readFile(nationalStorage, 'utf8'), '../app/pau-corpus-policy.js', '../../../pau-corpus-policy.js', 'Política PAU compartida'));
     await cp(new URL('./teacher-txt.js', import.meta.url), join(directory, 'ui', 'teacher-txt.js'));
-    await cp(new URL('./pau-canonical.js', import.meta.url), join(directory, 'ui', 'pau-canonical.js'));
+    await writeFile(join(directory, 'ui', 'pau-canonical.js'), requiredPatch(
+      await readFile(new URL('./pau-canonical.js', import.meta.url), 'utf8'), '../app/pau-corpus-policy.js',
+      '../../../pau-corpus-policy.js', 'Política PAU en recuperación canónica'));
     const pauSeedData = await readFile(new URL('./pau-cv-seed-data.json', import.meta.url), 'utf8');
     const pauSeedScript = await readFile(new URL('./pau-cv-seed.js', import.meta.url), 'utf8');
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.json'), pauSeedData);

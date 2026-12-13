@@ -1,5 +1,5 @@
 export { isPauModel } from '../app/pau-corpus-policy.js';
-import { isPauModel } from '../app/pau-corpus-policy.js';
+import { isPauModel, isBundledPau, isOfficialPauSource } from '../app/pau-corpus-policy.js';
 
 // Historical seed reconciliation retains its previous key. It includes
 // models and passages without an explicit option; it is NOT evidence for
@@ -82,7 +82,6 @@ export function pauDocumentaryKey(text, cvIdentity) {
 // is deterministic across devices and prefers the distributed official source.
 export function groupPauDuplicates(texts, cvIdentity) {
   const buckets=new Map(), membersById=new Map(), hiddenIds=new Set();
-  const bundled=t=>t.id.startsWith('pau.cv.')||t.id.startsWith('pau.national.seed.')||t.id.startsWith('pau.national.ampliacion.');
   const compare=(a,b)=>a<b?-1:a>b?1:0;
   for(const text of texts){
     const key=pauDocumentaryKey(text,cvIdentity);
@@ -92,7 +91,7 @@ export function groupPauDuplicates(texts, cvIdentity) {
   }
   for(const items of buckets.values()){
     if(items.length<2)continue;
-    items.sort((a,b)=>Number(bundled(b))-Number(bundled(a))||compare(a.createdAt??'',b.createdAt??'')||compare(a.id,b.id));
+    items.sort((a,b)=>Number(isBundledPau(b))-Number(isBundledPau(a))||compare(a.createdAt??'',b.createdAt??'')||compare(a.id,b.id));
     for(const text of items)membersById.set(text.id,items);
     for(const text of items.slice(1))hiddenIds.add(text.id);
   }
@@ -104,8 +103,7 @@ export function pauLatinKey(latin) {
 }
 
 export function isPauPassage(text) {
-  return !isPauModel(text) && Boolean(text.selectividad || text.pauCv || text.teacherDocx?.pauCv ||
-    text.teacherDocx?.nationalPau || text.bankProvenance === 'selectividad');
+  return isOfficialPauSource(text);
 }
 
 const genericTitle = /^(?:(?:texto|traducci[oó]n|pasaje|fragmento)(?:\s+(?:[a-d]|\d+|de\s+(?:traducci[oó]n|lat[ií]n)))?\.?$|.+\s·\s(?:19|20)\d\d\s·\s)/iu;

@@ -1,3 +1,5 @@
+import { isPauSource } from '../app/pau-corpus-policy.js';
+
 // Restore distributed documentary records while keeping editorial material.
 const canonical = value => Array.isArray(value) ? '['+value.map(canonical).join(',')+']'
   : value && typeof value === 'object' ? '{'+Object.keys(value).sort()
@@ -18,8 +20,7 @@ function revisionId(text) {
 export function requiresPauRecovery(before, after) {
   const finalTexts = new Map(after.texts.map(text => [text.id, text]));
   return before.texts.some(text => {
-    if (!text.selectividad && !text.id.startsWith('pau.cv.') &&
-        !text.id.startsWith('pau.national.seed.') && !text.id.startsWith('pau.national.ampliacion.')) return false;
+    if (!isPauSource(text)) return false;
     const final = finalTexts.get(text.id);
     return !final || canonical(text) !== canonical(final);
   });

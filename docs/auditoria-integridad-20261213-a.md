@@ -35,9 +35,16 @@ CI detectó dos fallos en `pau-national-seed.test.mjs`: el catálogo necesita id
 - La recuperación es acumulativa, sin eliminar originales locales aunque se restaure una copia integral anterior. Las colisiones con el mismo UUID y contenido distinto se rechazan. El almacén solo se serializa cuando contiene originales, para preservar la huella de las copias anteriores en instalaciones que no tienen este archivo. Las copias históricas sin esta colección siguen siendo aceptadas. Las versiones antiguas de Scrinium no reconocerán la colección adicional si está presente; deben actualizarse antes de recuperar una copia nueva con originales.
 - Se incorporan dos pruebas focalizadas y una prueba de navegador con recuperación exacta de una copia de otro dispositivo y de una versión anterior. Las dos pruebas focalizadas superadas en ejecución aislada; la prueba de navegador queda pendiente de CI. Los originales nunca vuelven automáticamente a registros activos. Las marcas de retirada y los diarios de Dropbox continúan en la descarga de emergencia; requieren una política independiente de reconciliación.
 
+## Tanda 6 — Clasificación documental PAU compartida
+
+- Centralizada la identificación documental (`isPauSource` e `isOfficialPauSource`) en la política compartida. Los filtros y metadatos de presentación, progreso docente, agrupación/auditoría, protección de restauraciones y comprobación de recuperación canónica usan el mismo criterio. Un modelo conserva su procedencia documental, pero no se trata como examen oficial disponible. Los testigos históricos sin fecha, convocatoria o comunidad no reciben datos inventados.
+- El prefijo de fábrica y los indicadores históricos de importación/procedencia se reconocen de modo uniforme. La distribución mediante Dropbox sigue distinguiendo las fuentes de fábrica acreditadas por su diario, de las importaciones personales.
+- No se cambia el reparto físico v2 de IndexedDB: el clasificador anterior se conserva expresamente como regla del esquema persistido. Una migración que lo cambie queda reservada al bloque transaccional posterior.
+- Se añade una prueba transversal con fuentes incompletas, modelo histórico y texto propio, incluyendo el round-trip exacto de IndexedDB v2. Prueba superada en ejecución aislada; pendiente de CI completo. La revisión de caché incorpora la política PAU compartida y la reconciliación canónica. No hay modificación de los datos canónicos.
+
 ## Pendientes
 
 - Confirmar todos los checks de la PR antes de publicar; reproducir apertura real A/B, edición pendiente, copias históricas y exportación con ligaduras.
-- Unificar la política PAU con precaución: la clasificación física de IndexedDB forma parte de una representación existente. Cambiarla sin migración puede invalidar registros anteriores; no tocarla hasta diseñar compatibilidad de lectura y pruebas.
+- Clasificación física PAU: no modificar el esquema IndexedDB v2 sin migración compatible y pruebas; la clasificación documental lógica ya está centralizada.
 - Cobertura restante de la copia integral: restauración segura de marcas de retirada y diarios de sincronización, segunda revisión de otros parches de integración, seguridad y rendimiento.
 - Reservar las migraciones de almacenamiento y el diario transaccional general para una fase separada.

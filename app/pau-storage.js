@@ -3,7 +3,10 @@
 export const PAU_STORE = 'pau-sources';
 export const PAU_DATABASE_VERSION = 2;
 const KEY = 'current';
-const official = text => Boolean(text?.selectividad) ||
+// This is the persisted v2 placement rule, NOT the documentary classifier.
+// A change requires a schema migration; old databases can legitimately have
+// a source with incomplete metadata in the personal half.
+const belongsToV2PauStore = text => Boolean(text?.selectividad) ||
   (typeof text?.id === 'string' && (text.id.startsWith('pau.cv.') || text.id.startsWith('pau.national.seed.')));
 
 export function splitCorpusRow(row) {
@@ -11,7 +14,7 @@ export function splitCorpusRow(row) {
       !Array.isArray(row.corpus?.texts)) throw Error('Registro de corpus inválido durante la separación PAU.');
   const personal = [], entries = [];
   row.corpus.texts.forEach((text, index) => {
-    if (official(text)) entries.push([index, text]); else personal.push(text);
+    if (belongsToV2PauStore(text)) entries.push([index, text]); else personal.push(text);
   });
   return { personal: {...row, corpus:{...row.corpus, texts:personal}},
     pau:{key:KEY, revision:row.revision, entries} };
@@ -22,13 +25,13 @@ export function joinCorpusRow(personal, pau) {
   if (!personal || personal.key !== KEY || !pau || pau.key !== KEY ||
       !Number.isSafeInteger(personal.revision) || personal.revision < 1 ||
       personal.revision !== pau.revision || !Array.isArray(personal.corpus?.texts) ||
-      !Array.isArray(pau.entries) || personal.corpus.texts.some(official))
+      !Array.isArray(pau.entries) || personal.corpus.texts.some(belongsToV2PauStore))
     throw Error('Almacenamiento PAU incompleto o incoherente. No se sobrescriben los datos.');
   const count = personal.corpus.texts.length + pau.entries.length;
   const byIndex = new Map();
   for (const entry of pau.entries) {
     if (!Array.isArray(entry) || entry.length !== 2 || !Number.isSafeInteger(entry[0]) ||
-        entry[0] < 0 || entry[0] >= count || byIndex.has(entry[0]) || !official(entry[1]))
+        entry[0] < 0 || entry[0] >= count || byIndex.has(entry[0]) || !belongsToV2PauStore(entry[1]))
       throw Error('Índice del corpus PAU inválido.');
     byIndex.set(entry[0],entry[1]);
   }

@@ -1,3 +1,5 @@
+import { isPauSource } from '../app/pau-corpus-policy.js';
+
 export const periods = [
   ['trimestre-1', 'Primer trimestre'],
   ['trimestre-2', 'Segundo trimestre'],
@@ -365,7 +367,7 @@ export const unknownSelectividad = '__unknown__';
 export function selectividadMetadata(text) {
   const current = text.selectividad;
   const keys = [text.pauCv, text.teacherDocx?.pauCv];
-  if (!current && !keys.some(Boolean) && !text.teacherDocx?.nationalPau) return null;
+  if (!isPauSource(text)) return null;
   const key = keys.map(value => /^(\d{4})\s+(.+?)\s*\/\s*([AB])$/iu.exec(value ?? '')).find(Boolean);
   const note = current && /^PAU CV\s*·\s*(.+?)\s+(\d{4})\s*·\s*Opción\s+([AB])\b/iu.exec(text.notes ?? '');
   const legacy = key || note;
