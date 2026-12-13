@@ -26,7 +26,7 @@ Esta primera migración contempla el borrador activo. Los demás registros de lo
 
 ## Compilación y rendimiento
 
-Se extrajeron los diarios de restauración y de copias de Dropbox de la persistencia principal. Se hicieron obligatorios los puntos de integración de subrayados, selección gramatical, bibliografía y registro PWA único de Cuadernos. Se cotejaron los cinco módulos emitidos por estos puntos de integración y el resultado fue idéntico byte a byte. El banco docente firmado y las dos bibliotecas vendorizadas también coincidieron byte a byte con A.
+Se extrajeron los diarios de restauración y de copias de Dropbox de la persistencia principal. Se hicieron obligatorios los puntos de integración de subrayados, selección gramatical, bibliografía y registro PWA único de Cuadernos. El selector de archivos de Examinator y sus puntos de exportación Word y PDF tienen ahora un módulo propio con anclajes comprobados. Se compararon los archivos generados para verificar que estas reorganizaciones conservan su contenido. El banco docente firmado y las dos bibliotecas vendorizadas coincidieron byte a byte con A.
 
 Historial carga su módulo al abrir la sección y construye el índice textual al buscar. Cada actualización de los registros y de sus referencias bibliográficas sustituye el índice. La retención del texto normalizado se limita a 4.194.304 unidades de código. La validación de una copia reutiliza la huella ya calculada del contenido y evita serializarlo una segunda vez para registrar los metadatos de lectura.
 
@@ -38,6 +38,8 @@ La medición alternó siete veces ambas implementaciones con Node 22, sobre 15.0
 | Once consultas siguientes | 1.063,26 ms | 239,58 ms |
 | Aumento del heap retenido | 0,01 MiB | 8,73 MiB |
 | Aumento máximo observado en las muestras del heap | 15,92 MiB | 24,18 MiB |
+
+También se leyó y verificó la misma copia integral V2 de 33.159.275 bytes, con 4.000 fichas y 15.000 exámenes sintéticos. Se alternaron cinco procesos por compilación. Las diez lecturas devolvieron la misma huella. Durante la ejecución concurrente de la matriz de navegadores, la mediana de lectura y validación fue 5.211 ms en A y 2.437 ms en B. La mediana del pico de memoria residente del proceso fue 275,8 MiB en A y 259,1 MiB en B.
 
 ## PWA y uso sin conexión
 

@@ -179,7 +179,7 @@ self.addEventListener('fetch', event => {
       // Both URLs are built from the same signed document. A browser can
       // evict just one cache entry while the other can still open offline.
       const alternate = await cache.match(assetUrl(path === './' ? './index.html' : './'));
-      if (await matchesDigest(alternate, path)) return alternate;
+      if (await matchesDigest(alternate, path).catch(() => false)) return alternate;
     }
     // La V1 viaja con su SHA-256 en la URL y el cargador verifica sus bytes.
     // Evita duplicar un recurso grande en memoria en el trabajador de Safari.

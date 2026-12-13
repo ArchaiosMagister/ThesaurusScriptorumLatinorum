@@ -1,5 +1,6 @@
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
+import { integrateExamFileAndPdf, integrateExamWord } from './exam-exports.mjs';
 import { validateExamStructure } from '../app/exam-file-validation.js';
 import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
 import { isPauModel } from '../app/pau-corpus-policy.js';
@@ -728,21 +729,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const utilities = integrateDialogFocus(integrateDialogEscape(integrateScreenNotices(await readFile(utilitiesFile, 'utf8'))));
     await writeFile(utilitiesFile, utilities);
     const shimPath = join(directory, 'js', 'shim.js');
-    const shim = await readFile(shimPath, 'utf8');
-    const pdfCall = '        const blob = await window.EXPdf.generate(html);';
-    if (shim.split(pdfCall).length !== 2) throw new Error('Revisar la exportación PDF de Examinator.');
-    // iOS/iPadOS maps accept extensions to UTTypes. Our private .examen
-    // extension is not registered, so valid documents can be disabled in Files.
-    // Accept any file in the picker; openExam validates the JSON and its schema.
-    const compatibleShim = requiredPatches(shim, [
-      ["const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.examen,.json';",
-        "const inp = document.createElement('input'); inp.type = 'file'; inp.hidden = true; document.body.appendChild(inp);"],
-      ["        finished = true;\n        if (error) reject(error); else resolve(result);",
-        "        finished = true;\n        inp.remove();\n        if (error) reject(error); else resolve(result);"],
-      ["      inp.click();", "      try { inp.click(); } catch (error) { finish(null, error); }"],
-      ["        if (!f) return finish(null);", "        if (!f) return finish(null);\n        if (f.size > 16 * 1024 * 1024) return finish(null, new Error('El archivo de examen supera el límite de 16 MiB.'));"]
-    ], 'Selector de archivos .examen compatible con iPadOS');
-    const integratedShim = compatibleShim.replace(pdfCall, '        await window.atlLoadPdfExporter();\n' + pdfCall);
+    const integratedShim = integrateExamFileAndPdf(await readFile(shimPath, 'utf8'));
     await writeFile(shimPath, integratedShim);
     await writeFile(join(directory, 'js', 'atl-pdf-loader.js'),
       await readFile(new URL('./lazy-pdf-loader.js', import.meta.url), 'utf8'));
@@ -751,27 +738,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const examReadingCard = join(directory, 'js', 'latin-reading-card.js');
     await writeFile(examReadingCard, integrateExamContextCard(await readFile(examReadingCard, 'utf8')));
     const renderFileWord = join(directory, 'js', 'render.js');
-    const originalRender = await readFile(renderFileWord, 'utf8');
-    const wordEntry = '  E.docx = async function (S) {';
-    if (originalRender.split(wordEntry).length !== 2)
-      throw new Error('Revisar el punto de exportación Word de Examinator.');
-    // Preserve the complete underline (including whitespace inside a
-    // compound form), not just the separate word tokens.
-    const compoundGap = '      if (t.s > pos) runs.push({ t: text.slice(pos, t.s) });';
-    if (originalRender.split(compoundGap).length !== 2) throw Error('Revisar subrayados compuestos en la exportación.');
-    await writeFile(renderFileWord, originalRender.replace(wordEntry,
-      wordEntry + '\n    await window.atlLoadWordExporter();')
-      .replace(compoundGap, "      if (t.s > pos) {\n" +
-        "        const gap = text.slice(pos, t.s);\n" +
-        "        const previous = toks.find(token => token.e === pos);\n" +
-        "        const together = previous && /^\\s+$/u.test(gap) && (S.subr || []).some(mark => mark.toks.includes(previous.i) && mark.toks.includes(t.i));\n" +
-        "        runs.push({ t: gap, u: Boolean(together) });\n" +
-        "      }")
-      // Imported PAU strings are already the authoritative exercise wording.
-      .replace("M.Propose.prevDisplay(S, x).trim().toLowerCase()", "(S.atlPauLexical ? String(x.txt).trim() : M.Propose.prevDisplay(S, x).trim().toLowerCase())")
-      .replace("x && M.Propose.evolDisplay(x.w)", "x && (S.atlPauLexical && !x.g ? x.w : M.Propose.evolDisplay(x.w))")
-      .replace("w && M.Propose.prefDisplay(String(w).trim())", "w && (S.atlPauLexical ? String(w).trim() : M.Propose.prefDisplay(String(w).trim()))")
-      .replace("w && M.Propose.latDisplay(String(w).trim())", "w && (S.atlPauLexical ? String(w).trim() : M.Propose.latDisplay(String(w).trim()))"));
+    await writeFile(renderFileWord, integrateExamWord(await readFile(renderFileWord, 'utf8')));
     await writeFile(join(directory, 'js', 'atl-word-loader.js'),
       await readFile(new URL('./lazy-word-loader.js', import.meta.url), 'utf8'));
     for (const file of ['exam-context.js', 'exam-context-academic.js'])
