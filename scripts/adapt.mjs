@@ -1,5 +1,6 @@
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
+import { integrateExamUndo } from './exam-undo-integration.mjs';
 import { integrateExamFormatProfiles } from './exam-format-profile-integration.mjs';
 import { integrateExamFileAndPdf, integrateExamWord } from './exam-exports.mjs';
 import { validateExamStructure } from '../app/exam-file-validation.js';
@@ -900,10 +901,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("const S = M.S, box = $('#editor .q4'); if (!box) return;",
         "const S = M.S, box = $('#editor .q4'); if (!box) return;\n    const editor = $('#editor'), scrollTop = editor.scrollTop;")
       .replace("    $$('select[data-q=prevn]', box).forEach", match => "    editor.scrollTop = scrollTop;\n" + match);
-    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), integrateExamAutosave(optionEditor(editorialEditor(integrateContextExam(
+    const integratedEditor = integrateExamUndo(integrateExamAutosave(optionEditor(editorialEditor(integrateContextExam(
       requiredPatch(editor, "    const saved = M.store.set('current', M.S);",
         "    if (M.atlReusePending?.()) return false;\n    const saved = M.store.set('current', M.S);",
         'Guardado automático pendiente de revisar'))))));
+    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), integratedEditor);
     const renderFile = join(directory, 'js', 'render.js');
     const rendering = integrateExamContextRender((await readFile(renderFile, 'utf8')).replace(
       ' }))\n      .sort((a, b) => coll.compare(a.txt, b.txt));', ' }));'));
@@ -1079,7 +1081,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const vocabularyPath = join(directory, 'js', 'vocabulario.js');
     await writeFile(motorPath, editorialMotor(await readFile(motorPath, 'utf8')));
     await writeFile(vocabularyPath, editorialVocabulary(await readFile(vocabularyPath, 'utf8')));
-    examRevision = createHash('sha256').update(integratedShim).update(editor).update(morphology).update(bankScript).update(integratedStart).update(usage).update(lists).update(library)
+    examRevision = createHash('sha256').update(integratedShim).update(integratedEditor).update(morphology).update(bankScript).update(integratedStart).update(usage).update(lists).update(library)
       .update(filters).update(distinctProposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
       .update(await readFile(new URL('../app/exam-variants.js', import.meta.url))).update(await readFile(new URL('../app/passage-comparison.js', import.meta.url)))
@@ -1140,6 +1142,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 .atl-exam-variant { display: grid; gap: .6rem; min-width: 0; }
 .atl-exam-variant select { min-width: 0; max-width: 100%; width: 100%; }
 .atl-exam-variant p { margin: 0; overflow-wrap: anywhere; }
+.atl-exam-undo { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; min-width:0; margin-bottom:.5rem; }
+.atl-exam-undo select { min-width:0; max-width:100%; flex:1 1 12rem; }
+.atl-exam-undo button { flex:0 0 auto; min-width:0; }
+.atl-undo-state { flex:1 0 100%; }
+@media (pointer:coarse) { .atl-exam-undo :is(select,button) { min-height:44px; } }
 .atl-exam-bank-list { display: grid; gap: .5rem; }
 .atl-exam-bank-text { display: grid; gap: .25rem; text-align: start; white-space: normal; }
 .atl-exam-bank-text i { font-family: var(--text-font); }

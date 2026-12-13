@@ -63,3 +63,17 @@ test('damaged draft protection keeps exact bytes and does not advance the baseli
   state.release();raw='external';
   assert.equal(await state.save({texto:'Nuevo'}),'conflict');assert.equal(raw,'external');
 });
+
+test('undo verification checks the persisted revision even when the editor is clean',async()=>{
+ let raw=JSON.stringify({texto:'Original'}),revision='one',stale=false;
+ const state=createExamAutosave({read:()=>raw,lock:work=>work({current:raw,revision,stale,write:()=>assert.fail('read only')})});
+ await state.start();state.markClean({texto:'Original'});
+ assert.equal(await state.verify({texto:'Original'}),true);
+ assert.equal(await state.verify({texto:'Dirty'}),false);
+ revision='two';
+ assert.equal(await state.verify({texto:'Original'}),false);
+ revision='one';stale=true;
+ assert.equal(await state.verify({texto:'Original'}),false);
+ stale=false;state.protect();
+ assert.equal(await state.verify({texto:'Original'}),false);
+});

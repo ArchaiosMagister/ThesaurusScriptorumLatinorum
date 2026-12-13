@@ -774,3 +774,70 @@ test('una variante selectiva de B conserva el original histórico y no traslada 
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('atl-v1:examinator.current'))?.atlArchiveId)).toBe(draft.atlArchiveId);
  expect(await root.evaluate(async(_,id)=>(await import('../shared/text-usage.js')).savedExam(id),original.atlArchiveId)).toEqual(original);
 });
+
+test('deshacer y rehacer del borrador separa A y B y protege la revisión',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const title=frame.locator('[data-k="titulo"]'),history=frame.locator('.atl-exam-undo');
+ const scope=history.getByRole('combobox',{name:'Ámbito de deshacer y rehacer'});
+ const undo=history.getByRole('button',{name:'Deshacer',exact:true}),redo=history.getByRole('button',{name:'Rehacer',exact:true});
+ await title.fill('Título A original');
+ await frame.getByRole('button',{name:'Añadir texto B',exact:true}).click();
+ await title.fill('Título B independiente');
+ await scope.selectOption('a');
+ await expect(undo).toBeEnabled();await undo.click();
+ await expect(redo).toBeEnabled();
+ expect(await root.evaluate(()=>[M.S.titulo,M.S.textoB.titulo])).toEqual(['','Título B independiente']);
+ await redo.click();await expect(undo).toBeEnabled();
+ expect(await root.evaluate(()=>[M.S.titulo,M.S.textoB.titulo])).toEqual(['Título A original','Título B independiente']);
+ await scope.selectOption('b');
+ page.once('dialog',dialog=>dialog.accept());
+ await frame.getByRole('button',{name:'Quitar texto B',exact:true}).click();
+ await scope.selectOption('b');
+ await undo.click();await expect(redo).toBeEnabled();
+ expect(await root.evaluate(()=>M.S.textoB.titulo)).toBe('Título B independiente');
+ await redo.click();await expect(undo).toBeEnabled();
+ expect(await root.evaluate(()=>M.S.textoB)).toBeUndefined();
+ await scope.selectOption('a');
+ await root.evaluate(()=>{window.realUndoVerify=M.atlVerifyUndoDraft;M.atlVerifyUndoDraft=async()=>false;});
+ await undo.click();await expect(undo).toBeEnabled();
+ await expect(frame.getByText('El borrador guardado cambió o no pudo verificarse. No se ha aplicado el paso.',{exact:true})).toBeVisible();
+ expect(await root.evaluate(()=>M.S.titulo)).toBe('Título A original');
+ await root.evaluate(()=>{M.atlVerifyUndoDraft=window.realUndoVerify;M.loadExam(M.newExam());});
+ await expect(undo).toBeDisabled();await expect(redo).toBeDisabled();
+});
+test('el historial de edición espera al análisis y conserva el glosario manual sin regenerarlo al deshacer',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const field=frame.locator('textarea[data-k="texto"]'),history=frame.locator('.atl-exam-undo');
+ await field.fill('Roma est.');
+ await expect.poll(()=>root.evaluate(()=>M.S.textAnalyzed)).toBe('Roma est.');
+ await frame.getByRole('button',{name:'Añadir una entrada a mano',exact:true}).click();
+ await frame.locator('.new-manual .vh').fill('Roma');
+ const manualIndex=await root.evaluate(()=>M.S.vocabItems.findIndex(v=>v.manual));
+ await frame.locator('.vrow[data-k="'+manualIndex+'"] .vt').fill('Roma manual');
+ const before=await root.evaluate(()=>structuredClone(M.S));
+ await root.evaluate(()=>{
+  const call=M.call;
+  window.undoAnalyses=0;
+  M.call=async(method,args)=>{
+   if(method==='analyze'){window.undoAnalyses++;await new Promise(resolve=>window.releaseUndoAnalysis=resolve);}
+   return call(method,args);
+  };
+ });
+ await field.fill('Roma fuit.');
+ await expect(history.getByRole('button',{name:'Deshacer',exact:true})).toBeDisabled();
+ await expect.poll(()=>root.evaluate(()=>typeof window.releaseUndoAnalysis)).toBe('function');
+ await root.evaluate(()=>window.releaseUndoAnalysis());
+ await expect.poll(()=>root.evaluate(()=>M.S.textAnalyzed)).toBe('Roma fuit.');
+ const undo=history.getByRole('button',{name:'Deshacer',exact:true}),redo=history.getByRole('button',{name:'Rehacer',exact:true});
+ await expect(undo).toBeEnabled();await undo.click();await expect(redo).toBeEnabled();
+ expect(await root.evaluate(()=>({texto:M.S.texto,tokens:M.S.tokens,vocabItems:M.S.vocabItems,subr:M.S.subr})))
+   .toEqual({texto:before.texto,tokens:before.tokens,vocabItems:before.vocabItems,subr:before.subr});
+ expect(await root.evaluate(()=>window.undoAnalyses)).toBe(1);
+ await redo.click();await expect(undo).toBeEnabled();
+ await expect(field).toHaveValue('Roma fuit.');
+ expect(await root.evaluate(()=>window.undoAnalyses)).toBe(1);
+});
