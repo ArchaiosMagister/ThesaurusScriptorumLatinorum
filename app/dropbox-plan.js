@@ -133,6 +133,23 @@ export function isRecoverablePreferenceCollection(current, before, after) {
   });
 }
 
+export function changedBankReviewKeys(before, after) {
+  const previous = new Map(before ?? []);
+  const target = new Map(after ?? []);
+  return [...new Set([...previous.keys(), ...target.keys()])]
+    .filter(key => JSON.stringify(previous.get(key)) !== JSON.stringify(target.get(key)));
+}
+
+export function projectBankReviewChanges(current, after, changed) {
+  const reviews = new Map(current);
+  const target = new Map(after);
+  for (const key of changed) {
+    if (target.has(key)) reviews.set(key, target.get(key));
+    else reviews.delete(key);
+  }
+  return [...reviews].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+}
+
 const reviewKey = row => [row.start, row.end, row.tagId].join(':');
 export function applyBankReviewDecision(cached, decision) {
   if (!decision) return null;

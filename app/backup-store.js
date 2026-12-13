@@ -12,7 +12,7 @@ import { openLocalDatabase, saveRecoveryCopy, finalizeRecoveryCopy, readRecovery
 import { assertNoPendingRestore, hasPendingRestore, readRestoreJournal, startRestoreJournal, updateRestoreJournal } from './workspace-restore-journal.js';
 import { archivedDropboxWithdrawals, collectDropboxRecovery, dropboxRecoveryName, mergeDropboxRecoveryRows, validateDropboxRecoveryRow, verifyDropboxRecoveryRows } from './dropbox-recovery-copy.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
-import { applyBankReviewDecision, editorForComparison, validateWithdrawals, unionWithdrawals, withoutWithdrawn, withdrawalCollections, withWorkspaceLock } from './dropbox-plan.js';
+import { applyBankReviewDecision, changedBankReviewKeys, editorForComparison, projectBankReviewChanges, validateWithdrawals, unionWithdrawals, withoutWithdrawn, withdrawalCollections, withWorkspaceLock } from './dropbox-plan.js';
 import { isPristineSeed } from './modulos/cuaderno-integrado/ui/atl-pau-cv-seed.js';
 import { isPristinePauFactory } from './modulos/cuaderno-integrado/ui/pau-national-seed.js';
 import nationalSeedSignatures from './modulos/cuaderno-integrado/ui/atl-pau-national-signatures.js';
@@ -1077,16 +1077,12 @@ function retainIndependentBankReviews(before, after, current) {
   const previous = new Map(before);
   const target = new Map(after);
   const present = new Map(current);
-  for (const key of new Set([...previous.keys(), ...target.keys()])) {
-    const old = previous.get(key);
-    const next = target.get(key);
-    if (equal(old, next)) continue;
-    if (!equal(present.get(key), old) && !equal(present.get(key), next))
+  const changed = changedBankReviewKeys(before, after);
+  for (const key of changed) {
+    if (!equal(present.get(key), previous.get(key)) && !equal(present.get(key), target.get(key)))
       throw Error('Una decisión del banco cambió durante la sincronización.');
-    if (next === undefined) present.delete(key);
-    else present.set(key, next);
   }
-  return [...present].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  return projectBankReviewChanges(current, after, changed);
 }
 
 export async function applySyncData(data, before, protectedBaseline) {

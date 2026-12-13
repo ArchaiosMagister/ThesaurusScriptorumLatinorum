@@ -3,7 +3,7 @@ import { findBlockingEditorDialog } from './shell-ui.js';
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
 import { assertNoPendingRestore } from './workspace-restore-journal.js';
 import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox, readArchivedDropboxWithdrawals } from './backup-store.js';
-import { checkpointWithdrawals, editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock, withdrawalCollections, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from './dropbox-plan.js';
+import { changedBankReviewKeys, checkpointWithdrawals, editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, projectBankReviewChanges, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock, withdrawalCollections, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from './dropbox-plan.js';
 
 const key = 'atl-v1:dropbox';
 const file = '/thesaurus-sync-v1.json';
@@ -379,27 +379,43 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
       }
     }
     const observed = await fingerprints(current);
-    // Review suggestions can finish while the bank is open. If the journal
-    // planned no review write, keep the current local reviews on replay.
-    const noReviewChanges = pending.applyLocal !== false && typeof pending.before?.bankReviews === 'string' &&
-      pending.before.bankReviews === pending.after?.bankReviews;
-    if (noReviewChanges) observed.bankReviews = pending.before.bankReviews;
     for (const name of preferenceCollections) {
       const history = pending.preferences?.[name];
       if (observed[name] !== pending.before?.[name] && observed[name] !== pending.after?.[name] &&
           history && isRecoverablePreferenceCollection(await fingerprintRows(current[name]), history.before, history.after))
         observed[name] = pending.before[name];
     }
-    const remoteRecovery = pending.restore === true ? restoreData : projectedRemote;
-    const recovered = noReviewChanges ? { ...remoteRecovery, bankReviews: current.bankReviews } : remoteRecovery;
+    const recovered = pending.restore === true ? restoreData : projectedRemote;
     const target = pending.applyLocal === false ? current : syncTargetRows(recovered, current);
     const targetHashes = await fingerprints(target);
-    if (noReviewChanges) targetHashes.bankReviews = pending.after.bankReviews;
+    const history = pending.preferences?.bankReviews;
+    const previousReviews = validCheckpointRows(history?.before);
+    const plannedReviews = validCheckpointRows(history?.after);
+    let recoveredReviews = target.bankReviews;
+    // Apply the review keys recorded in the journal. Reviews completed
+    // independently while the bank was open keep their local values.
+    if (typeof pending.before?.bankReviews === 'string' && pending.before.bankReviews === pending.after?.bankReviews) {
+      recoveredReviews = current.bankReviews;
+      observed.bankReviews = pending.before.bankReviews;
+      targetHashes.bankReviews = pending.after.bankReviews;
+    } else if (previousReviews && plannedReviews &&
+        typeof pending.before?.bankReviews === 'string' && typeof pending.after?.bankReviews === 'string') {
+      const changed = new Set(changedBankReviewKeys(previousReviews, plannedReviews));
+      const affected = rows => rows.filter(([key]) => changed.has(key));
+      const currentReviews = await fingerprintRows(affected(current.bankReviews));
+      const targetReviews = await fingerprintRows(affected(target.bankReviews));
+      if (isRecoverablePreferenceCollection(currentReviews, affected(previousReviews), affected(plannedReviews)) &&
+          await syncFingerprint(targetReviews) === await syncFingerprint(affected(plannedReviews))) {
+        recoveredReviews = projectBankReviewChanges(current.bankReviews, target.bankReviews, changed);
+        observed.bankReviews = pending.before.bankReviews;
+        targetHashes.bankReviews = pending.after.bankReviews;
+      }
+    }
     if (!isRecoverableSync(observed, pending.before ?? {}, pending.after ?? {}) ||
         !isRecoverableSync(targetHashes, pending.after ?? {}, pending.after ?? {}))
       throw new Error('Se detectaron cambios durante una sincronización interrumpida. Conserva los datos locales y revisa ambas copias.');
     if (pending.restore !== true) await persistWithdrawalLedger(session, known, ledger);
-    if (pending.applyLocal !== false) await applySyncData(recovered, current);
+    if (pending.applyLocal !== false) await applySyncData({ ...recovered, bankReviews: recoveredReviews }, current);
     await saveCheckpoint(projectedRemote, remote.revision);
     if (pending.restore !== true) clearTeacherWithdrawals(known.teacher ?? []);
     await removeSyncState(pendingKey);
@@ -521,7 +537,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   if (localChanges || remoteChanges) {
     await verifySyncData(data);
     const hash = remoteChanges ? await syncFingerprint(data) : remote.hash;
-    const after = localChanges ? syncTargetRows(data, local.rows) : local.rows;
+    const after = localChanges ? syncTargetRows(data, local.rows) : { ...local.rows };
     let protectedBaseline;
     if (localChanges) {
       await lockLocal();
@@ -530,12 +546,21 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     if (remoteChanges && remote) await archiveRemote(session, remote);
     const current = await readSyncData();
     const before = await fingerprints(local.rows);
-    if (!isRecoverableSync(await fingerprints(current.rows), before, before))
+    const observed = await fingerprints(current.rows);
+    // The bank can finish a review after the first snapshot. Rebase it
+    // only when neither the local write nor the upload touches that key.
+    const localReviewEdits = changedBankReviewKeys(local.rows.bankReviews, after.bankReviews);
+    const remoteReviewEdits = remoteChanges ? changedBankReviewKeys(remote?.data.bankReviews, data.bankReviews) : [];
+    const plannedReviews = new Set([...localReviewEdits, ...remoteReviewEdits]);
+    if (!isRecoverableSync({ ...observed, bankReviews: before.bankReviews }, before, before) ||
+        changedBankReviewKeys(local.rows.bankReviews, current.rows.bankReviews).some(key => plannedReviews.has(key)))
       throw new LocalSyncChanged('Los datos locales cambiaron durante la preparación. Vuelve a sincronizar.');
+    before.bankReviews = observed.bankReviews;
+    after.bankReviews = projectBankReviewChanges(current.rows.bankReviews, after.bankReviews, localReviewEdits);
     await saveSyncState(pendingKey, {
       hash, applyLocal: localChanges, revision: remote?.revision ?? null, previousHash: remote?.hash ?? null,
       before, after: await fingerprints(after),
-      ...(localChanges && { preferences: await preferenceFingerprints(local.rows, after) })
+      ...(localChanges && { preferences: await preferenceFingerprints(current.rows, after) })
     });
     if (remoteChanges) {
       try { await publish(session, data, remote?.revision, hash); }
@@ -558,7 +583,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     // locally from the committed remote snapshot on the next attempt.
     if (await syncFingerprint(committedWithdrawals) !== await syncFingerprint(withdrawn))
       throw Error('Otro dispositivo retiró registros durante la sincronización. Vuelve a comparar las copias.');
-    if (localChanges) await applySyncData(data, local.rows, protectedBaseline);
+    if (localChanges) await applySyncData({ ...data, bankReviews: after.bankReviews }, current.rows, protectedBaseline);
   }
   await saveCheckpoint(data, verifiedRevision);
   clearTeacherWithdrawals(withdrawn.teacher ?? []);

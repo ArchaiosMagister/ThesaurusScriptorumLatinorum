@@ -485,17 +485,31 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     expect(JSON.parse(files.get('/thesaurus-withdrawals-v1.json').body).rows.teacher).toContain(profileKey);
 
     const reservationKey = claims.find(([key]) => key.includes(':reservation:'))[0];
+    const preparationReviewPrefix = 'atl-v1:cuaderno-banco-review-v1:revision-en-preparacion-';
     const reviewKey = 'atl-v1:cuaderno-banco-review-v1:revision-independiente:' + 'b'.repeat(64);
     const laterReviewKey = 'atl-v1:cuaderno-banco-review-v1:revision-tardia:' + 'c'.repeat(64);
-    await second.evaluate(async ({ key, reviewKey, laterReviewKey }) => {
+    await second.evaluate(async ({ key, preparationReviewPrefix, reviewKey, laterReviewKey }) => {
       const { putTeacherRecord, readTeacherRecord } = await import('./teacher-records.js');
       const { readSyncState } = await import('./recovery-history.js');
       const status = document.getElementById('dropbox-status');
       let writes = 0;
+      let preparing = false;
+      let preparedReviews = 0;
+      const readItem = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(name) {
+        const value = readItem.call(this, name);
+        if (preparing && this === localStorage && name === key && preparedReviews < 8) {
+          const independent = preparationReviewPrefix + ++preparedReviews + ':' + 'e'.repeat(64);
+          queueMicrotask(() => localStorage.setItem(independent,
+            JSON.stringify({ rejected: ['revision-en-preparacion'], corrected: [], pending: [], version: 1 })));
+        }
+        return value;
+      };
       new MutationObserver(() => {
         if (status.textContent !== 'Aplicando cambios de Dropbox…') return;
         // A different local writer can still finish as the active editor pauses.
         putTeacherRecord(key, { ...readTeacherRecord(key), title: 'Reserva corregida ' + ++writes });
+        preparing = true;
       }).observe(status, { childList: true });
       const fetchBefore = window.fetch;
       window.fetch = async (input, options) => {
@@ -520,7 +534,7 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
         }
         return response;
       };
-    }, { key: reservationKey, reviewKey, laterReviewKey });
+    }, { key: reservationKey, preparationReviewPrefix, reviewKey, laterReviewKey });
     await syncAndReload(second, () => sync(second));
     await synced(second);
     expect(await second.evaluate(key => localStorage.getItem(key), profileKey)).toBeNull();
@@ -529,6 +543,8 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
       .find(([key]) => key === reservationKey)[1].title).toBe('Reserva corregida 1');
     expect(await second.evaluate(key => JSON.parse(localStorage.getItem(key)).rejected, reviewKey)).toEqual(['decision-local']);
     expect(await second.evaluate(key => JSON.parse(localStorage.getItem(key)).rejected, laterReviewKey)).toEqual(['decision-tardia']);
+    expect(await second.evaluate(prefix => Object.keys(localStorage).filter(key => key.startsWith(prefix)).length,
+      preparationReviewPrefix)).toBeGreaterThan(0);
   } finally { await device2.close(); }
 });
 
