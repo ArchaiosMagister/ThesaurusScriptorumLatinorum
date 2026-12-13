@@ -379,16 +379,24 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
       }
     }
     const observed = await fingerprints(current);
+    // Review suggestions can finish while the bank is open. If the journal
+    // planned no review write, keep the current local reviews on replay.
+    const noReviewChanges = pending.applyLocal !== false && typeof pending.before?.bankReviews === 'string' &&
+      pending.before.bankReviews === pending.after?.bankReviews;
+    if (noReviewChanges) observed.bankReviews = pending.before.bankReviews;
     for (const name of preferenceCollections) {
       const history = pending.preferences?.[name];
       if (observed[name] !== pending.before?.[name] && observed[name] !== pending.after?.[name] &&
           history && isRecoverablePreferenceCollection(await fingerprintRows(current[name]), history.before, history.after))
         observed[name] = pending.before[name];
     }
-    const recovered = pending.restore === true ? restoreData : projectedRemote;
+    const remoteRecovery = pending.restore === true ? restoreData : projectedRemote;
+    const recovered = noReviewChanges ? { ...remoteRecovery, bankReviews: current.bankReviews } : remoteRecovery;
     const target = pending.applyLocal === false ? current : syncTargetRows(recovered, current);
+    const targetHashes = await fingerprints(target);
+    if (noReviewChanges) targetHashes.bankReviews = pending.after.bankReviews;
     if (!isRecoverableSync(observed, pending.before ?? {}, pending.after ?? {}) ||
-        !isRecoverableSync(await fingerprints(target), pending.after ?? {}, pending.after ?? {}))
+        !isRecoverableSync(targetHashes, pending.after ?? {}, pending.after ?? {}))
       throw new Error('Se detectaron cambios durante una sincronización interrumpida. Conserva los datos locales y revisa ambas copias.');
     if (pending.restore !== true) await persistWithdrawalLedger(session, known, ledger);
     if (pending.applyLocal !== false) await applySyncData(recovered, current);
@@ -646,6 +654,7 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     }
   }
   async function lockForApply(automatic) {
+    if (releaseLocal) return;
     if (automatic && (!safeToSync() || !autoEnabled())) throw new AutoDeferred();
     const roots = [document.body, ...document.querySelectorAll('dialog[open]'), ...[...document.querySelectorAll('iframe')]
       .map(frame => frame.contentDocument?.documentElement).filter(Boolean)];
@@ -797,13 +806,15 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
         report: notify, resolution, restoreFromCloud, automatic
       });
       await withWorkspaceLock(async () => {
-        try { await work(); }
-        catch (error) {
-          // A delayed local write can race with the first snapshot. Start
-          // from a fresh comparison only before committing the sync journal.
-          if (!(error instanceof LocalSyncChanged) || resolution || restoreFromCloud) throw error;
-          releaseLocal?.();
-          await work();
+        const comparisonAttempts = 3;
+        for (let attempt = 1; attempt <= comparisonAttempts; attempt++) {
+          try { await work(); return; }
+          catch (error) {
+            // Recompare only before committing the journal. Keep the editor
+            // paused so another autosave cannot restart the same race.
+            if (!(error instanceof LocalSyncChanged) || resolution || restoreFromCloud || attempt === comparisonAttempts)
+              throw error;
+          }
         }
       });
     }, automatic).finally(() => { if (!automatic) scheduleAuto(autoInterval); });

@@ -1066,16 +1066,34 @@ function projectSyncPreferences(storage, before, after) {
   }
 }
 
+function retainIndependentBankReviews(before, after, current) {
+  const previous = new Map(before);
+  const target = new Map(after);
+  const present = new Map(current);
+  for (const key of new Set([...previous.keys(), ...target.keys()])) {
+    const old = previous.get(key);
+    const next = target.get(key);
+    if (equal(old, next)) continue;
+    if (!equal(present.get(key), old) && !equal(present.get(key), next))
+      throw Error('Una decisión del banco cambió durante la sincronización.');
+    if (next === undefined) present.delete(key);
+    else present.set(key, next);
+  }
+  return [...present].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+}
+
 export async function applySyncData(data, before, protectedBaseline) {
   const after = syncTargetRows(data, before);
   await verifyQuarterlyRows(after[workspaceName]);
   const local = await readLocal();
   const storage = preferenceStorage(local.preferences);
   const current = localSyncRows(local.databases, storage);
-  if (await fingerprint(current) !== await fingerprint({ ...before, teacher: before.teacher ?? [],
-    templates: before.templates ?? [], pauProgress: before.pauProgress ?? [] }))
+  const compared = { ...before, bankReviews: current.bankReviews, teacher: before.teacher ?? [],
+    templates: before.templates ?? [], pauProgress: before.pauProgress ?? [] };
+  if (await fingerprint(current) !== await fingerprint(compared))
     throw Error('Los datos locales cambiaron durante la sincronización.');
-  projectSyncPreferences(storage, before, after);
+  after.bankReviews = retainIndependentBankReviews(before.bankReviews, after.bankReviews, current.bankReviews);
+  projectSyncPreferences(storage, current, after);
   const databases = { ...local.databases, ...Object.fromEntries(syncNames.map(name => [name, after[name]])) };
   if (await fingerprint(localSyncRows(databases, storage)) !== await fingerprint(after))
     throw Error('No se pudo verificar el resultado local de la sincronización.');

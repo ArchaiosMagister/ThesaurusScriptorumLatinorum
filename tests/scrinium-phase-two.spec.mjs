@@ -483,9 +483,39 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await expect.poll(() => JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
       .some(([key]) => key === profileKey)).toBe(false);
     expect(JSON.parse(files.get('/thesaurus-withdrawals-v1.json').body).rows.teacher).toContain(profileKey);
+
+    const reservationKey = claims.find(([key]) => key.includes(':reservation:'))[0];
+    const reviewKey = 'atl-v1:cuaderno-banco-review-v1:revision-independiente:' + 'b'.repeat(64);
+    await second.evaluate(async ({ key, reviewKey }) => {
+      const { putTeacherRecord, readTeacherRecord } = await import('./teacher-records.js');
+      const { readSyncState } = await import('./recovery-history.js');
+      const status = document.getElementById('dropbox-status');
+      let writes = 0;
+      new MutationObserver(() => {
+        if (status.textContent !== 'Aplicando cambios de Dropbox…') return;
+        // A different local writer can still finish as the active editor pauses.
+        putTeacherRecord(key, { ...readTeacherRecord(key), title: 'Reserva corregida ' + ++writes });
+      }).observe(status, { childList: true });
+      const fetchBefore = window.fetch;
+      window.fetch = async (input, options) => {
+        const response = await fetchBefore(input, options);
+        const url = new URL(input instanceof Request ? input.url : input, location.href);
+        const arg = options?.headers?.['Dropbox-API-Arg'];
+        if (url.hostname === 'content.dropboxapi.com' && url.pathname.endsWith('/download') &&
+            arg && JSON.parse(arg).path === '/thesaurus-sync-v1.json' && localStorage.getItem(reviewKey) === null &&
+            await readSyncState('checkpoint-pending:scrinium:docente')) {
+          localStorage.setItem(reviewKey, JSON.stringify({ rejected: ['decision-local'], corrected: [], pending: [], version: 1 }));
+        }
+        return response;
+      };
+    }, { key: reservationKey, reviewKey });
     await syncAndReload(second, () => sync(second));
     await synced(second);
     expect(await second.evaluate(key => localStorage.getItem(key), profileKey)).toBeNull();
+    expect(await second.evaluate(key => JSON.parse(localStorage.getItem(key)).title, reservationKey)).toBe('Reserva corregida 1');
+    expect(JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
+      .find(([key]) => key === reservationKey)[1].title).toBe('Reserva corregida 1');
+    expect(await second.evaluate(key => JSON.parse(localStorage.getItem(key)).rejected, reviewKey)).toEqual(['decision-local']);
   } finally { await device2.close(); }
 });
 
