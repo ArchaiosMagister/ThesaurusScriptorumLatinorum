@@ -1326,3 +1326,21 @@ test('las colecciones personales filtran el banco y no alteran las fichas PAU ni
  expect(result.active).toBeNull();
  expect(result.withdrawal).toMatchObject({title:'Lecturas de diciembre',members:['fixture.other']});
 });
+
+test('el banco compara dos pasajes literalmente sin cambiar el corpus',{tag:'@banco-docente'},async({page})=>{
+ const {notebook,bank}=await seed(page);
+ const root=notebook.locator('html');
+ const source=()=>root.evaluate(async()=>{
+  const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+  return (await new IndexedDbCorpusRepository().load()).corpus.texts.filter(row=>row.id.startsWith('fixture.'));
+ });
+ const before=await source();
+ await cardAction(bank,'Pasaje PAU','atl-card-more','Comparar con otro texto…');
+ const modal=notebook.locator('.modal:has(.atl-passage-comparison)');
+ await modal.getByRole('searchbox',{name:'Buscar segundo pasaje'}).fill('Lectura breve');
+ await modal.getByRole('combobox',{name:'Segundo pasaje'}).selectOption('fixture.other');
+ await expect(modal.locator('.atl-comparison-latin')).toHaveText([latin,other]);
+ await expect(modal.locator('mark').first()).toBeVisible();
+ await modal.getByRole('button',{name:'Cerrar',exact:true}).click();
+ expect(await source()).toEqual(before);
+});

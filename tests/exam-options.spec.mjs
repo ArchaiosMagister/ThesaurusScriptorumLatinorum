@@ -656,6 +656,10 @@ test('Historial duplica un examen completo con identificador independiente', asy
   expect(draft.atlArchiveRevision).toBeUndefined();
   expect(draft.subr).toEqual(original.subr);
   expect(draft.textoB).toEqual(original.textoB);
+  await frame.getByRole('button',{name:'Comparar A y B',exact:true}).click();
+  const comparison=frame.locator('.modal:has(.atl-passage-comparison)');
+  await expect(comparison.locator('.atl-comparison-latin')).toHaveText([original.texto,original.textoB.texto]);
+  await comparison.getByRole('button',{name:'Cerrar',exact:true}).click();
   await frame.locator('[data-k="titulo"]').fill('Borrador derivado');
   await root.evaluate(async () => { await M.persistNow(); });
   await page.reload();
@@ -748,6 +752,10 @@ test('una variante selectiva de B conserva el original histórico y no traslada 
  await page.getByRole('tab',{name:'Historial'}).click();
  const card=page.locator('.history-card').filter({has:page.getByRole('heading',{name:original.titulo,exact:true})});
  await expect(card).toBeVisible();
+ await card.getByRole('button',{name:'Comparar A y B',exact:true}).click();
+ const comparison=page.getByRole('dialog',{name:'Comparar pasajes'});
+ await expect(comparison.locator('.atl-comparison-latin')).toHaveText([original.texto,original.textoB.texto]);
+ await comparison.getByRole('button',{name:'Cerrar',exact:true}).click();
  await card.getByRole('button',{name:'Crear variante…',exact:true}).click();
  const modal=frame.locator('.modal:has(.atl-exam-variant)');
  await expect(modal).toBeVisible();

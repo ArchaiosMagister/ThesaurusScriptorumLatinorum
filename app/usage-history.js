@@ -11,6 +11,7 @@ import { normalizedLatinKey } from './modulos/cuaderno-integrado/core/text-dupli
 import { questionDisplayText } from './modulos/cuaderno-integrado/core/edition-operations.js';
 import { displayedAcademicSlotValue } from './modulos/cuaderno-integrado/core/academic-engine.js';
 import { formattedVocabularyMeaning } from './modulos/cuaderno-integrado/core/vocabulary-format.js';
+import { comparisonPanel } from './passage-comparison.js';
 
 const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
 function field(name, input) {
@@ -291,6 +292,19 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     });
   }
 
+  function compareHistoryPair(row, trigger) {
+    const first=row.passages.find(p=>p.position==='Texto A');
+    const second=row.passages.find(p=>p.position==='Texto B');
+    if(!first||!second)return;
+    const passage=(p,id)=>({id,latin:p.latin,title:p.bibliography?.title||'Texto '+id,
+      attribution:[p.bibliography?.author,p.bibliography?.work,p.bibliography?.reference].filter(Boolean).join(' · ')});
+    const modal=node('dialog');modal.className='atl-history-comparison';
+    modal.setAttribute('aria-label','Comparar pasajes');
+    const close=button('Cerrar',()=>modal.close());
+    modal.append(node('h2','Comparar pasajes'),comparisonPanel(passage(first,'A'),[passage(second,'B')],{choose:false}),close);
+    modal.addEventListener('close',()=>{modal.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+    document.body.append(modal);modal.showModal();close.focus({preventScroll:true});
+  }
   function card(row, compact) {
     const article = node('article');
     const identity = row.key || 'archive:' + row.documentId;
@@ -351,6 +365,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       catch(issue){setStatus(issue.message);}
       finally{control.disabled=false;}
     }));
+    if(pair)actions.append(button('Comparar A y B',event=>compareHistoryPair(row,event.currentTarget)));
     actions.append(button(row.key ? 'Editar registro' : 'Registrar uso', () => openEdit(row)));
     actions.append(button(row.key ? 'Quitar registro' : 'Quitar del historial', event => void remove(row, event.currentTarget)));
     article.append(actions);

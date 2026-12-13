@@ -56,8 +56,13 @@ Se mantiene Duplicar como borrador sin cambios. Crear variante desde el historia
 
 Se añaden pruebas unitarias de variantes completas y selectivas, anclajes y léxico común/propio, y un recorrido real desde Historial con el original intacto. Dos pruebas focalizadas superadas en aislamiento (clonado JSON equivalente para los datos de prueba), sintaxis comprobada. Pendiente validación integral de CI.
 
+## C5b — Comparación de pasajes
+
+Comparación de dos fichas del banco, de A/B del historial y del editor activo: solo lectura; alineación de unidades literales mediante LCS acotada a un millón de celdas, sin plegar ligaduras, mayúsculas, diacríticos, puntuación ni espacios. Para textos muy extensos se indica que el bloque central no se alinea internamente; ambos textos permanecen completos. No calcula dificultad ni equivalencia documental. Búsqueda del segundo pasaje (máximo 50 resultados mostrados por consulta), usa los representantes visibles del banco. No crea registros, cambia fichas ni realiza consultas léxicas. Las columnas se apilan en pantallas estrechas.
+
+Pruebas de diferencias exactas, adiciones y omisiones, caracteres compuestos, y límite de complejidad. Se amplían los recorridos de duplicación/variante de Examinator e Historial con la comparación y se añade la del Banco, verificando el corpus original. Dos pruebas focalizadas y 256 pares sintéticos superados en aislamiento, sintaxis comprobada. Pendiente validación integral de CI.
+
 ## Siguientes bloques
 
-- C5b: comparación literal de pasajes.
 - C6: búsqueda transversal y otras mejoras; historial de versiones y deshacer/rehacer requieren diseño transaccional.
 - Mantener separados los pendientes técnicos de B (actualización de bibliotecas de PDF, migración gradual del resto de localStorage y puntos de integración restantes).

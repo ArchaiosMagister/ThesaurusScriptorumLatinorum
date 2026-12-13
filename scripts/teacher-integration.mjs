@@ -112,6 +112,7 @@ export function integrateTeacherBank(source, ratifiedRelease) {
   const patch = (before, after) => { source = requiredPatch(source, before, after, 'Funciones docentes del banco'); };
   source = `import { isTeacherKey, searchCriteria } from '../../../teacher-records.js';
 import { hasCollectionText, isBankCollectionKey } from '../../../bank-collections-model.js';
+import { comparisonPanel } from '../../../passage-comparison.js';
 import { compareLastUse, excludeForExam, profileFor, registerBankExam, restoreBankSession, saveBankSession,
     savedSearches, showTeacherHistory, teacherFilters, teacherUsageIndex, toggleFavorite, wordCount,
     activeReservationIndex, changeReservation, usageIndicators, showBankCollections } from './atl-teacher-bank.js';
@@ -225,6 +226,12 @@ watchUsageChanges(refreshTeacherUses);
         moreFilters.close();
         openCollections();
     });
+    function openComparison(text) {
+        const item = row => ({id:row.id,title:row.title,latin:row.latin,
+            attribution:[row.source?.author,row.source?.work,row.source?.reference].filter(Boolean).join(' · ')});
+        M.modal('Comparar pasajes',comparisonPanel(item(text),pauGroups.active.map(item)),[{label:'Cerrar'}],
+            {width:'min(60rem, 96vw)'});
+    }
     function openCollections(text) {
         try {
             showBankCollections({text, aliases: text ? pauGroups.membersById.get(text.id) ?? [] : [],
@@ -339,7 +346,8 @@ watchUsageChanges(refreshTeacherUses);
                 try { changeReservation(text, reservations); refreshTeacherUses(); refreshResults(); }
                 catch (error) { M.toast(error.message, 6500); }
             }, 'tbtn sm');
-            more.panel.append(favorite, button('Colecciones…', () => openCollections(text), 'tbtn sm'), reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
+            more.panel.append(favorite, button('Colecciones…', () => openCollections(text), 'tbtn sm'),
+                button('Comparar con otro texto…', () => { more.menu.open = false; openComparison(text); }, 'tbtn sm'), reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
                 button('Registrar uso en examen', () => registerTextExam(text), 'tbtn sm'));`);
   patch('                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,', `                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 constructions: bankState.highlight ? { tags: bankState.tags, time: bankState.infTime, voice: bankState.infVoice } : null,

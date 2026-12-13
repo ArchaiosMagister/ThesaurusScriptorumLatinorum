@@ -21,6 +21,7 @@ import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsage
 import { academicYear, examPassages, isTeacherKey, levelKey, levels, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { documentPassageSignature, historyKinds, labelOf } from '../../usage-history-model.js';
 import { createExamVariant } from '../../exam-variants.js';
+import { comparisonPanel } from '../../passage-comparison.js';
 import { choiceField, editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
@@ -135,6 +136,12 @@ exam.atlMarkUsage = registerExam;
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExamRevision;
 exam.atlImportArchivedExam = importArchivedExam;
+exam.atlComparePassages = () => {
+  const A=exam.S,B=A?.textoB;
+  if(!A?.texto?.trim()||!B?.texto?.trim()){exam.toast('Completa los textos A y B para compararlos.');return;}
+  const passage=(row,id)=>({id,title:row.titulo||'Texto '+id,latin:row.texto,attribution:[row.refAutor,row.refObra,row.refCita].filter(Boolean).join(' · ')});
+  exam.modal('Comparar pasajes',comparisonPanel(passage(A,'A'),[passage(B,'B')],{choose:false}),[{label:'Cerrar'}],{width:'min(60rem, 96vw)',noFocus:true});
+};
 function openExamVariant(snapshot,current) {
   const baseline=JSON.stringify(current);
   const body=document.createElement('div');body.className='atl-exam-variant';

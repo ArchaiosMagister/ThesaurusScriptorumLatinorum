@@ -722,7 +722,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .update(await readFile(new URL('./notebook-words.js', import.meta.url)))
       .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
       .update(academicRevision).update(usage).update(personalAcademic).update(academicControls).update(teacherSource)
-      .update(await readFile(new URL('./teacher-bank.js', import.meta.url))).update(await readFile(new URL('../app/bank-collections-model.js', import.meta.url)))
+      .update(await readFile(new URL('./teacher-bank.js', import.meta.url))).update(await readFile(new URL('../app/bank-collections-model.js', import.meta.url))).update(await readFile(new URL('../app/passage-comparison.js', import.meta.url)))
       .update(readingCard).update(pauSeedData).update(pauSeedScript).update(pauProjection)
       .digest('hex').slice(0, 12);
   } else {
@@ -1067,7 +1067,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     examRevision = createHash('sha256').update(integratedShim).update(editor).update(morphology).update(bankScript).update(integratedStart).update(usage).update(lists).update(library)
       .update(filters).update(distinctProposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
-      .update(await readFile(new URL('../app/exam-variants.js', import.meta.url)))
+      .update(await readFile(new URL('../app/exam-variants.js', import.meta.url))).update(await readFile(new URL('../app/passage-comparison.js', import.meta.url)))
       .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
       .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI).update(pauProjection)
       .digest('hex').slice(0, 12);
@@ -1165,6 +1165,19 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
   min-height: 1.5rem;
 }
 ` : '';
+    const comparisonStyles = (page === notebookPage || module === 'examinator') ? `
+.atl-passage-comparison { display: grid; gap: .55rem; min-width: 0; }
+.atl-passage-comparison > label { display: grid; gap: .25rem; min-width: 0; }
+.atl-passage-comparison :is(select,input) { min-width: 0; width: 100%; max-width: 100%; }
+.atl-comparison-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .85rem; }
+.atl-comparison-columns > article { min-width: 0; border: 1px solid var(--rule,#888); border-radius: .5rem; padding: .65rem; }
+.atl-comparison-columns h3 { font-size: 1rem; overflow-wrap: anywhere; margin: 0 0 .4rem; }
+.atl-comparison-latin { font-family: var(--text-font,var(--atl-display-font,serif)); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.atl-comparison-latin mark { color: inherit; text-decoration: underline solid #b7791f 2px; text-underline-offset: .15em; background-color: rgb(230 160 30 / 16%); }
+.atl-passage-comparison p { margin: 0; overflow-wrap: anywhere; }
+.atl-comparison-meta { font-size: .82rem; opacity: .8; }
+@media (max-width: 620px) { .atl-comparison-columns { grid-template-columns: minmax(0,1fr); } }
+` : '';
     const collectionStyles = page === notebookPage ? `
 .atl-bank-collection-filter, .atl-collections-manager { display: grid; gap: .5rem; min-width: 0; }
 .atl-bank-collection-filter label, .atl-collections-manager label { display: grid; gap: .2rem; min-width: 0; }
@@ -1175,7 +1188,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 .atl-collections-manager p:last-child { font-size: .82rem; opacity: .8; }
 ` : '';
     await writeFile(join(directory, page, stylesheet),
-      installControls + diagnostics + collectionStyles + examStyles + morphologyStyles + libraryStyles + (page === notebookPage || module === 'examinator' ? commonUI : '') + (page === notebookPage ? notebookStyles : '') + badgeAlignment);
+      installControls + diagnostics + comparisonStyles + collectionStyles + examStyles + morphologyStyles + libraryStyles + (page === notebookPage || module === 'examinator' ? commonUI : '') + (page === notebookPage ? notebookStyles : '') + badgeAlignment);
     const workerPath = join(directory, page, module === 'examinator' ? 'sw.js' : 'service-worker.js');
     const updates = await readFile(workerPath, 'utf8');
     const worker = page === notebookPage
