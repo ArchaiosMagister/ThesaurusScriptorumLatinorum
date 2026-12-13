@@ -367,7 +367,8 @@ document.getElementById('app-search').addEventListener('click', async () => {
       document.getElementById('global-search-dialog'),{
         readBank:async()=>{
           const frame=document.querySelector('#panel-cuaderno iframe')?.contentWindow;
-          if(frame?.atlReadSearchBank && frame.document.getElementById('editor')?.dataset.atlReady)
+          const bankState=frame?.document.body?.dataset.scriniumBank;
+          if(frame?.atlReadSearchBank && frame.document.getElementById('editor')?.dataset.atlReady && (!bankState || bankState==='ready'))
             return frame.atlReadSearchBank();
           return (await import('./modulos/cuaderno-integrado/ui/atl-global-search-bank.js')).loadBankSearchSnapshot();
         },

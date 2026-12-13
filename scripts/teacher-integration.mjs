@@ -130,9 +130,9 @@ let bankSuspended = false;
 let refreshBankCollections = () => {};
 
 window.atlReadSearchBank = async () => {
-    const latest=await loadCombinedCorpus();
+    const [latest,historical]=await Promise.all([loadCombinedCorpus(),repo.load()]);
     const groups=typeof groupRatifiedPau==='function'?groupRatifiedPau(latest.texts):groupPauPassages(latest.texts,pauCvIdentity);
-    return bankSearchSnapshot(latest,groups);
+    return bankSearchSnapshot(latest,groups,[],historical.corpus);
 };
 window.atlOpenSearchBankText = async reference => {
     if(document.querySelector('.modal-bg, dialog[open]'))throw Error('Cierra primero el diálogo abierto en el banco.');

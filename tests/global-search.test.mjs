@@ -50,4 +50,7 @@ test('resultados ordenados por título exacto y limitado índice transitorio',()
  const excerpt=matchingExcerpt(large,'itineribus');
  assert.ok(excerpt.includes('itineribus'));
  assert.ok(excerpt.length<=262);
+ const longWords={...bank,passages:[{latin:'x'.repeat(250)+' itineribus Roma est.'}]};
+ assert.ok(matchingExcerpt(longWords,'itineribus').includes('itineribus'));
+ assert.equal(matchingExcerpt({...bank,passages:[{latin:' '.repeat(400)}]},'Roma').length,261);
 });

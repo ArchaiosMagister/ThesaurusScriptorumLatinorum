@@ -67,10 +67,13 @@ export function matchingExcerpt(row,query,max=260) {
   // Offsets are deliberately from the original string, not a folded string
   // whose ligatures or combining marks may have changed length.
   const chunks=latin.match(/\S+\s*/gu)??[];
+  if(!chunks.length)return latin.slice(0,max)+'…';
   let at=chunks.findIndex(chunk=>terms.some(term=>foldSearch(chunk).includes(term)));
   if(at<0)at=0;
-  let start=Math.max(0,at-8),end=start,size=0;
-  while(end<chunks.length&&size+chunks[end].length<=max){size+=chunks[end++].length;}
-  const excerpt=end>start?chunks.slice(start,end).join('').trim():chunks[start].slice(0,max);
+  let start=at,end=at+1,size=chunks[at].length;
+  if(size>max)return (at?'…':'')+chunks[at].slice(0,max)+'…';
+  while(start>0&&at-start<8&&size+chunks[start-1].length<=max)size+=chunks[--start].length;
+  while(end<chunks.length&&size+chunks[end].length<=max)size+=chunks[end++].length;
+  const excerpt=chunks.slice(start,end).join('').trim();
   return (start?'…':'')+excerpt+(end<chunks.length?'…':'');
 }

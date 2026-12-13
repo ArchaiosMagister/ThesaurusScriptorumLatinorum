@@ -18,7 +18,7 @@ function sourceOf(text) {
 function passageOf(text) {
   return {latin:text.latin,bibliography:sourceOf(text),sourceId:text.id};
 }
-export function bankSearchSnapshot(combined,groups,warnings=[]) {
+export function bankSearchSnapshot(combined,groups,warnings=[],historicalCorpus=combined) {
   const sources=new Map(combined.texts.map(text=>[text.id,sourceOf(text)]));
   const rows=groups.active.map(text=>{
     const bibliography=sourceOf(text),members=groups.membersById.get(text.id)??[text];
@@ -28,9 +28,11 @@ export function bankSearchSnapshot(combined,groups,warnings=[]) {
       aliases:members.flatMap(item=>{const b=sourceOf(item);return [b.title,b.author,b.work,b.reference,selectividadLabel(item)];}),
       reference:{id:text.id,latin:text.latin}};
   });
-  const historical=combined.notebooks.map(book=>({kind:'notebook',id:'legacy:'+book.id,title:book.title,
+  // The legacy reader opens the historical repository, not the current
+  // projected PAU bank. Match that exact source and retained revisions.
+  const historical=historicalCorpus.notebooks.map(book=>({kind:'notebook',id:'legacy:'+book.id,title:book.title,
     meta:'Cuaderno histórico',legacyId:book.id,
-    passages:notebookTexts(combined,book).filter(Boolean).map(passageOf),
+    passages:notebookTexts(historicalCorpus,book).filter(Boolean).map(passageOf),
     reference:{id:book.id,type:'histórico'}}));
   return {rows,historical,sources,warnings};
 }
@@ -40,5 +42,5 @@ export async function loadBankSearchSnapshot() {
   const combined=combineNotebookCorpora(editorial.corpus,historical.corpus);
   const projected=await projectInstalledBank(combined,workspace);
   const groups=groupPauPassages(projected.texts,pauCvIdentity,projected.commonOptions);
-  return bankSearchSnapshot(combined,groups,projected.warnings);
+  return bankSearchSnapshot({...combined,texts:projected.texts},groups,projected.warnings,historical.corpus);
 }
