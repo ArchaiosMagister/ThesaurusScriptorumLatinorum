@@ -31,7 +31,7 @@ function examUndoControls() {
     controls.querySelector('select').value=undoScope;
     controls.querySelector('[data-undo="undo"]').disabled=!ready||!count.undo;
     controls.querySelector('[data-undo="redo"]').disabled=!ready||!count.redo;
-    controls.querySelector('.atl-undo-state').textContent=undoBusy?'Guardando…':!ready?'Edición o análisis pendiente':
+    controls.querySelector('.atl-undo-state').textContent=undoBusy?'Guardando…':M.atlReusePending?.()?'Termina la edición del texto y revisa sus usos anteriores':!ready?'Edición o análisis pendiente':
       count.oversize?'Pasaje demasiado extenso':count.undo+' pasos · '+count.redo+' para rehacer';
   }
   // Format profiles and academic context can save from a modal. Re-enable

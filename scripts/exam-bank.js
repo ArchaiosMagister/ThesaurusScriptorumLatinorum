@@ -251,7 +251,8 @@ async function openExamVersions(preferred) {
       const next=createExamVariant(entry.snapshot,{},crypto.randomUUID());
       latinContext.validateExamContext(next);
       if(!await exam.persistNow()||!await exam.atlVerifyUndoDraft())throw Error('No se pudo verificar el borrador activo.');
-      if(!body.isConnected||exam.S!==current||JSON.stringify(current)!==baseline)return false;
+      if(!body.isConnected)return false;
+      if(exam.S!==current||JSON.stringify(current)!==baseline)throw Error('El borrador activo cambió durante la comprobación. Vuelve a abrir las versiones.');
       exam.atlRestoreExam(next);
       if(!await exam.persistNow())exam.toast('La copia está abierta, pero no se pudo guardar. Descarga el archivo para conservarla.',8000);
       else exam.toast('Versión recuperada como borrador independiente.');

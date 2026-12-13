@@ -832,8 +832,10 @@ test('el historial de edición espera al análisis y conserva el glosario manual
  await field.fill('Roma fuit.');
  await expect(history.getByRole('button',{name:'Deshacer',exact:true})).toBeDisabled();
  await expect.poll(()=>root.evaluate(()=>typeof window.releaseUndoAnalysis)).toBe('function');
+ await field.blur();
  await root.evaluate(()=>window.releaseUndoAnalysis());
  await expect.poll(()=>root.evaluate(()=>M.S.textAnalyzed)).toBe('Roma fuit.');
+ await expect.poll(()=>root.evaluate(()=>M.atlReusePending())).toBe(false);
  const undo=history.getByRole('button',{name:'Deshacer',exact:true}),redo=history.getByRole('button',{name:'Rehacer',exact:true});
  await expect(undo).toBeEnabled();await undo.click();await expect(redo).toBeEnabled();
  expect(await root.evaluate(()=>({texto:M.S.texto,tokens:M.S.tokens,vocabItems:M.S.vocabItems,subr:M.S.subr})))
@@ -858,6 +860,7 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
   await recordExamRevision(id,second.titulo,second,first.atlArchiveRevision);
   return {first,second};
  });
+ if(!await frame.locator('#btnExamVersions').isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
  await frame.locator('#btnExamVersions').click();
  const modal=frame.locator('.modal:has(.atl-exam-versions)');
  await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveValue('version-recovery');
@@ -865,7 +868,9 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
  await expect(version.locator('option')).toHaveCount(2);
  await version.selectOption('1');
  await expect(modal.locator('.atl-version-preview')).toContainText('Roma est.');
+ await expect.poll(()=>root.evaluate(()=>M.atlVerifyUndoDraft())).toBe(true);
  await modal.getByRole('button',{name:'Abrir como borrador independiente',exact:true}).click();
+ await expect.poll(async()=>await modal.isVisible()?(await modal.getByRole('status').textContent())||'Abriendo…':'Cerrado').toBe('Cerrado');
  await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue(revisions.first.texto);
  const result=await root.evaluate(async()=>{
   const {savedExamVersions,loadArchivedExamUsages}=await import('../shared/text-usage.js');

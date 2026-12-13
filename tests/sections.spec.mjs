@@ -7,7 +7,7 @@ const path = '/ThesaurusScriptorumLatinorum/';
 
 test('la cabecera usa el margen seguro y reparte los controles sin desbordar', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path);
-  for (const [width, actionColumns] of [[320, 3], [340, 3], [360, 3], [390, 3], [760, 7], [820, 7], [1440, 7]]) {
+  for (const [width, actionColumns] of [[320, 3], [340, 3], [360, 3], [390, 3], [760, 8], [820, 8], [1440, 8]]) {
     await page.setViewportSize({ width, height: 900 });
     const layouts = await page.locator('header').evaluate(header => {
       const measure = selector => [...header.querySelectorAll(selector)].filter(control => control.getClientRects().length).map(control => {
