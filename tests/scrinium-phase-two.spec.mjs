@@ -483,9 +483,68 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     await expect.poll(() => JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
       .some(([key]) => key === profileKey)).toBe(false);
     expect(JSON.parse(files.get('/thesaurus-withdrawals-v1.json').body).rows.teacher).toContain(profileKey);
+
+    const reservationKey = claims.find(([key]) => key.includes(':reservation:'))[0];
+    const preparationReviewPrefix = 'atl-v1:cuaderno-banco-review-v1:revision-en-preparacion-';
+    const reviewKey = 'atl-v1:cuaderno-banco-review-v1:revision-independiente:' + 'b'.repeat(64);
+    const laterReviewKey = 'atl-v1:cuaderno-banco-review-v1:revision-tardia:' + 'c'.repeat(64);
+    await second.evaluate(async ({ key, preparationReviewPrefix, reviewKey, laterReviewKey }) => {
+      const { putTeacherRecord, readTeacherRecord } = await import('./teacher-records.js');
+      const { readSyncState } = await import('./recovery-history.js');
+      const status = document.getElementById('dropbox-status');
+      let writes = 0;
+      let preparing = false;
+      let preparedReviews = 0;
+      const readItem = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(name) {
+        const value = readItem.call(this, name);
+        if (preparing && this === localStorage && name === key && preparedReviews < 8) {
+          const independent = preparationReviewPrefix + ++preparedReviews + ':' + 'e'.repeat(64);
+          queueMicrotask(() => localStorage.setItem(independent,
+            JSON.stringify({ rejected: ['revision-en-preparacion'], corrected: [], pending: [], version: 1 })));
+        }
+        return value;
+      };
+      new MutationObserver(() => {
+        if (status.textContent !== 'Aplicando cambios de Dropbox…') return;
+        // A different local writer can still finish as the active editor pauses.
+        putTeacherRecord(key, { ...readTeacherRecord(key), title: 'Reserva corregida ' + ++writes });
+        preparing = true;
+      }).observe(status, { childList: true });
+      const fetchBefore = window.fetch;
+      window.fetch = async (input, options) => {
+        const response = await fetchBefore(input, options);
+        const url = new URL(input instanceof Request ? input.url : input, location.href);
+        const arg = options?.headers?.['Dropbox-API-Arg'];
+        if (url.hostname === 'content.dropboxapi.com' && url.pathname.endsWith('/download') &&
+            arg && JSON.parse(arg).path === '/thesaurus-sync-v1.json' && localStorage.getItem(reviewKey) === null &&
+            await readSyncState('checkpoint-pending:scrinium:docente')) {
+          localStorage.setItem(reviewKey, JSON.stringify({ rejected: ['decision-local'], corrected: [], pending: [], version: 1 }));
+          const getItem = Storage.prototype.getItem;
+          Storage.prototype.getItem = function(name) {
+            const value = getItem.call(this, name);
+            if (this === localStorage && name === reviewKey) {
+              Storage.prototype.getItem = getItem;
+              // Finish another review after this synchronization has read its snapshot.
+              queueMicrotask(() => localStorage.setItem(laterReviewKey,
+                JSON.stringify({ rejected: ['decision-tardia'], corrected: [], pending: [], version: 1 })));
+            }
+            return value;
+          };
+        }
+        return response;
+      };
+    }, { key: reservationKey, preparationReviewPrefix, reviewKey, laterReviewKey });
     await syncAndReload(second, () => sync(second));
     await synced(second);
     expect(await second.evaluate(key => localStorage.getItem(key), profileKey)).toBeNull();
+    expect(await second.evaluate(key => JSON.parse(localStorage.getItem(key)).title, reservationKey)).toBe('Reserva corregida 1');
+    expect(JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
+      .find(([key]) => key === reservationKey)[1].title).toBe('Reserva corregida 1');
+    expect(await second.evaluate(key => JSON.parse(localStorage.getItem(key)).rejected, reviewKey)).toEqual(['decision-local']);
+    expect(await second.evaluate(key => JSON.parse(localStorage.getItem(key)).rejected, laterReviewKey)).toEqual(['decision-tardia']);
+    expect(await second.evaluate(prefix => Object.keys(localStorage).filter(key => key.startsWith(prefix)).length,
+      preparationReviewPrefix)).toBeGreaterThan(0);
   } finally { await device2.close(); }
 });
 
@@ -763,6 +822,25 @@ test('la ficha de repaso registra sus dos versiones con fecha y no se confunde c
   expect(result.archiveMode).toBe('repaso');
 });
 
+
+test('Historial carga su módulo al abrirse y conserva un único formulario al regresar', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/usage-history.js')) requests.push(request.url());
+  });
+  await page.goto(path);
+  const history = page.getByRole('tab', { name: 'Historial' });
+  await expect(history).toBeEnabled();
+  expect(requests).toEqual([]);
+  await history.click();
+  const panel = page.getByRole('tabpanel', { name: 'Historial' });
+  await expect(panel.getByRole('searchbox')).toBeVisible();
+  expect(requests).toHaveLength(1);
+  await page.getByRole('tab', { name: 'Banco de textos' }).click();
+  await history.click();
+  await expect(panel.getByRole('searchbox')).toHaveCount(1);
+  expect(requests).toHaveLength(1);
+});
 
 test('Historial reúne usos A/B, permite corregir su estado y conserva el latín histórico', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path + '#historial');

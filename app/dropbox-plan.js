@@ -63,6 +63,12 @@ export function validCheckpointRows(rows) {
 
 export const withdrawalCollections = ['teacher', 'usages'];
 
+export function checkpointWithdrawals(checkpoint) {
+  return Object.fromEntries(withdrawalCollections.map(name => [
+    name, (validCheckpointRows(checkpoint?.[name]) ?? []).filter(([, hash]) => hash === null).map(([id]) => id)
+  ]));
+}
+
 export function validateWithdrawals(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       Object.keys(value).some(name => !withdrawalCollections.includes(name)))
@@ -125,6 +131,23 @@ export function isRecoverablePreferenceCollection(current, before, after) {
     const hash = present.get(key);
     return hash === previous.get(key) || hash === target.get(key);
   });
+}
+
+export function changedBankReviewKeys(before, after) {
+  const previous = new Map(before ?? []);
+  const target = new Map(after ?? []);
+  return [...new Set([...previous.keys(), ...target.keys()])]
+    .filter(key => JSON.stringify(previous.get(key)) !== JSON.stringify(target.get(key)));
+}
+
+export function projectBankReviewChanges(current, after, changed) {
+  const reviews = new Map(current);
+  const target = new Map(after);
+  for (const key of changed) {
+    if (target.has(key)) reviews.set(key, target.get(key));
+    else reviews.delete(key);
+  }
+  return [...reviews].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
 }
 
 const reviewKey = row => [row.start, row.end, row.tagId].join(':');

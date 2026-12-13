@@ -128,10 +128,12 @@ export function assertTeacherRecord(key, expected) {
   if (JSON.stringify(readTeacherRecord(key)) !== JSON.stringify(expected))
     throw Error('El registro cambió en otra pestaña. Vuelve a abrirlo antes de guardar.');
 }
-const withdrawalPrefix = 'atl-v1:docente-retirado:';
+export const teacherWithdrawalPrefix = 'atl-v1:docente-retirado:';
+export const isTeacherWithdrawalKey = key => typeof key === 'string' && key.startsWith(teacherWithdrawalPrefix) &&
+  isTeacherKey(key.slice(teacherWithdrawalPrefix.length));
 
 export function withdrawTeacherRecord(key, expected, storage = localStorage) {
-  const marker = withdrawalPrefix + key;
+  const marker = teacherWithdrawalPrefix + key;
   if (!isTeacherKey(key) || !expected) throw Error('No se puede identificar el registro que se quiere retirar.');
   const raw = storage.getItem(key);
   if (!raw || JSON.stringify(validateTeacherRow(key, JSON.parse(raw))) !== JSON.stringify(expected))
@@ -145,15 +147,15 @@ export function withdrawTeacherRecord(key, expected, storage = localStorage) {
 }
 
 export function pendingTeacherWithdrawals(storage = localStorage) {
-  return Object.keys(storage).filter(key => key.startsWith(withdrawalPrefix)).flatMap(marker => {
-    const key = marker.slice(withdrawalPrefix.length);
+  return Object.keys(storage).filter(key => key.startsWith(teacherWithdrawalPrefix)).flatMap(marker => {
+    const key = marker.slice(teacherWithdrawalPrefix.length);
     const raw = storage.getItem(marker);
     return raw !== null && storage.getItem(key) === null ? [[key, validateTeacherRow(key, JSON.parse(raw))]] : [];
   });
 }
 
 export function clearTeacherWithdrawals(published, storage = localStorage) {
-  for (const id of published) storage.removeItem(withdrawalPrefix + id);
+  for (const id of published) storage.removeItem(teacherWithdrawalPrefix + id);
 }
 
 export function putTeacherRecord(key, row) {

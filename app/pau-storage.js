@@ -63,11 +63,11 @@ export function upgradePauStore(db, tx) {
   };
 }
 
-export function pauTransaction(db, stores, mode) {
+export function pauTransaction(db, stores, mode, options) {
   const names = typeof stores === 'string' ? [stores] : [...stores];
   if (names.includes('corpus') && db.objectStoreNames.contains(PAU_STORE) &&
       !names.includes(PAU_STORE)) names.push(PAU_STORE);
-  return db.transaction(names,mode);
+  return db.transaction(names, mode, options);
 }
 
 // Keep request-style callbacks synchronous within the active IDB transaction.

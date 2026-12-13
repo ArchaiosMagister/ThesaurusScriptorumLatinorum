@@ -173,13 +173,21 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(cacheName);
     const saved = await cache.match(url.href);
     if (saved) return saved;
+    const path = paths.get(url.href);
+    const root = path === './' || path === './index.html';
+    if (root) {
+      // Both URLs are built from the same signed document. A browser can
+      // evict just one cache entry while the other can still open offline.
+      const alternate = await cache.match(assetUrl(path === './' ? './index.html' : './'));
+      if (await matchesDigest(alternate, path).catch(() => false)) return alternate;
+    }
     // La V1 viaja con su SHA-256 en la URL y el cargador verifica sus bytes.
     // Evita duplicar un recurso grande en memoria en el trabajador de Safari.
     if (/\/ratified-release-[0-9a-f]{64}\.json$/u.test(url.pathname)) return fetch(event.request);
     // Never mix an old application with a newer deployment's uncached files.
     // Online loading is still available as long as the bytes match this worker.
     try {
-      const response = await verifiedFetch(paths.get(url.href));
+      const response = await verifiedFetch(path);
       // Retain already verified runtime resources as well, even when the user
       // has not requested a complete offline pack. Quota errors must not block
       // the online response.
@@ -189,8 +197,7 @@ self.addEventListener('fetch', event => {
     } catch (error) {
       // If the root HTML itself was evicted, provide a recovery entry that the
       // old worker does not need to know about. Never substitute HTML for JS.
-      if (event.request.mode === 'navigate' &&
-          (url.href === assetUrl('./') || url.href === assetUrl('./index.html'))) {
+      if (event.request.mode === 'navigate' && root) {
         return new Response('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Scrinium</title><h1>Scrinium</h1><p>No se ha podido abrir esta versión.</p><p><a href="./recuperar.html">Recuperar el arranque sin borrar datos</a></p></html>', {
           status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' }
         });

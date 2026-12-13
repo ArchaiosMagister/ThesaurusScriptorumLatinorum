@@ -465,18 +465,24 @@ test('Dropbox termina una escritura local interrumpida entre registros docentes'
      preferences:{teacher:{before:await teacherRows(before.rows.teacher),after:await teacherRows(after.teacher)}}
    });
    localStorage.setItem(first,JSON.stringify(revised));
-   return {envelope:{format:'thesaurus-dropbox-v1',data,hash},original,revised,first,second};
+   const reviewKey = 'atl-v1:cuaderno-banco-review-v1:revision-durante-recuperacion:' + 'd'.repeat(64);
+   const review = { rejected: ['revision-local'], corrected: [], pending: [], version: 1 };
+   localStorage.setItem(reviewKey, JSON.stringify(review));
+   return {envelope:{format:'thesaurus-dropbox-v1',data,hash},original,revised,first,second,reviewKey,review};
  }, root);
  const calls = await mockDropbox(context,fixture.envelope);
  await page.goto(root+'#examinator');
  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),fixture.second)).toEqual(fixture.original);
  await clickAndReload(page, '#app-dropbox-sync');
  await expect(page.locator('#app-status')).toHaveText('Sincronización con Dropbox completada.', {timeout:30000});
- expect(await page.evaluate(async ({root,first,second}) => {
+ expect(await page.evaluate(async ({root,first,second,reviewKey}) => {
    const {readSyncState} = await import(root+'recovery-history.js');
    return {first:JSON.parse(localStorage.getItem(first)),second:JSON.parse(localStorage.getItem(second)),
+     review:JSON.parse(localStorage.getItem(reviewKey)),
      pending:await readSyncState('checkpoint-pending:fixture-app:fixture-account')};
- },{root,first:fixture.first,second:fixture.second})).toEqual({first:fixture.revised,second:fixture.revised,pending:null});
+ },{root,first:fixture.first,second:fixture.second,reviewKey:fixture.reviewKey})).toEqual({
+   first:fixture.revised,second:fixture.revised,review:fixture.review,pending:null
+ });
  expect(calls).toEqual(['/oauth2/token','/2/files/download','registro de bajas']);
 });
 

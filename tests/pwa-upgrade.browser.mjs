@@ -31,8 +31,8 @@ const test = base.extend({
 const path = '/ThesaurusScriptorumLatinorum/';
 const dependency = 'modulos/cuaderno-integrado/ui/boot-dependency.js';
 const shell = ['manifest.webmanifest', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
-  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js',
-  'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js',
+  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'workspace-restore-journal.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js',
+  'dropbox-plan.js', 'dropbox-recovery-copy.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js',
   'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
 
 async function build(root, version) {
@@ -60,10 +60,11 @@ async function fixture(work) {
   const next = await mkdtemp(join(tmpdir(), 'scrinium-pwa-new-'));
   await build(old, 'one');
   await build(next, 'two');
-  let current = old, denyUpdate = false;
+  let current = old, denyUpdate = false, denyNetwork = false;
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (denyNetwork) return res.writeHead(503).end();
       // A real, same-origin HTTP resource belonging to a different PWA.
       if (url.pathname === '/OtraAplicacion/prueba.js')
         return res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'max-age=3600' }).end('intacto');
@@ -82,7 +83,8 @@ async function fixture(work) {
   try {
     await work('http://127.0.0.1:' + server.address().port + path, {
       deploy(block = false) { current = next; denyUpdate = block; },
-      allowUpdate() { denyUpdate = false; }
+      allowUpdate() { denyUpdate = false; },
+      disconnect() { denyNetwork = true; }
     });
   } finally {
     server.close();
@@ -199,6 +201,26 @@ test('la página independiente recupera una instalación sin borrar el espacio d
     server.deploy();
     await page.goto(url + 'recuperar.html');
     await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 45000 });
+    await assertPreserved(page, browserName);
+  });
+});
+
+base('la portada abre sin red cuando se pierde una de las dos entradas de caché', async ({ page, browserName }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url, browserName);
+    async function evict(path) {
+      return page.evaluate(async ({ url, path }) => {
+        const prefix = 'atl-app:' + url + ':';
+        const names = (await caches.keys()).filter(name => name.startsWith(prefix));
+        const cache = await caches.open(names[0]);
+        return cache.delete(new URL(path, url).href);
+      }, { url, path });
+    }
+    expect(await evict('./')).toBe(true);
+    server.disconnect();
+    if (browserName === 'chromium') await page.context().setOffline(true);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'one');
     await assertPreserved(page, browserName);
   });
 });

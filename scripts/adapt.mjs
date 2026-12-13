@@ -1,5 +1,6 @@
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
+import { integrateExamFileAndPdf, integrateExamWord } from './exam-exports.mjs';
 import { validateExamStructure } from '../app/exam-file-validation.js';
 import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
 import { isPauModel } from '../app/pau-corpus-policy.js';
@@ -212,8 +213,9 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
     ], 'Metadatos de la V1');
     await writeFile(validation, corpusValidation);
     const editionValidation = join(directory, 'core', 'edition-validation.js');
-    const editionValidator = integrateNotebookExerciseValidation(integratePeriodValidation((await readFile(editionValidation, 'utf8'))
-      .replace("['morph-underline', 'editorial-roman']", "['morph-underline', 'editorial-roman', 'facsimile-bold']")));
+    const editionValidator = integrateNotebookExerciseValidation(integratePeriodValidation(requiredPatch(
+      await readFile(editionValidation, 'utf8'), "['morph-underline', 'editorial-roman']",
+      "['morph-underline', 'editorial-roman', 'facsimile-bold']", 'Anclajes tipográficos de Cuadernos')));
     await writeFile(editionValidation,
       "import { notebookLexicalId, validateLexicalRevisions } from '../../shared/scrinium-lexico/vocabulary-projection.mjs';\n" +
       requiredPatch(editionValidator, '    const sourceText = text(d.text, `${path}.text`);',
@@ -226,17 +228,18 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
         ...(previous?.latin === draft.latin.trim() && previous.facsimileBold ? { facsimileBold: previous.facsimileBold } : {}),`, 'Marcas de la V1')))));
     const editionOperations = join(directory, 'core', 'edition-operations.js');
     const editionSource = await readFile(editionOperations, 'utf8');
-    if (!editionSource.includes('function reanchorGrammarSpan(')) throw new Error('Revisar el anclaje gramatical.');
-    await writeFile(editionOperations, integrateNotebookQuestionAnchors(integrateContextGrammar(editionSource)).replace('function reanchorGrammarSpan(', 'export function reanchorGrammarSpan('));
+    await writeFile(editionOperations, requiredPatch(integrateNotebookQuestionAnchors(integrateContextGrammar(editionSource)),
+      'function reanchorGrammarSpan(', 'export function reanchorGrammarSpan(', 'Anclaje gramatical de Cuadernos'));
     await cp(new URL('./notebook-marked-latin.js', import.meta.url), join(directory, 'core', 'atl-marked-latin.js'));
     const factory = join(directory, 'core', 'edition-factory.js');
     for (const name of ['pau-bibliography.js', 'bibliographic-authority.js', 'authority-catalogue.js'])
       await cp(new URL('./' + name, import.meta.url), join(directory, 'core', name));
-    await writeFile(factory, requiredPatch(
+    await writeFile(factory, requiredPatches(
       "import { selectividadLabel } from '../ui/atl-bank-curriculum.js';\nimport { bibliographyOfText } from './pau-bibliography.js';\n" + integrateContextFactory(await readFile(factory, 'utf8')),
-      'author: text.source.author,\n        work: text.source.work, reference: text.source.reference,',
-      '...bibliographyOfText(text),', 'Bibliografía de Cuadernos').replace(
-        '    return placement;', "    const pauSource = selectividadLabel(text);\n    return pauSource ? { ...placement, pauSource } : placement;"));
+      [
+        ['author: text.source.author,\n        work: text.source.work, reference: text.source.reference,', '...bibliographyOfText(text),'],
+        ['    return placement;', "    const pauSource = selectividadLabel(text);\n    return pauSource ? { ...placement, pauSource } : placement;"]
+      ], 'Bibliografía y procedencia de Cuadernos'));
     for (const file of ['bank-editorial-context.js', 'notebook-context.js', 'notebook-context-academic.js', 'notebook-words.js']) {
       await cp(new URL('./' + file, import.meta.url), join(directory, 'ui', 'atl-' + file));
     }
@@ -701,15 +704,17 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         "  bg.dataset.atlBankOverlay = document.body.dataset.atlBank || 'false';\n  const m = M.el('div', { class: 'modal' });");
     await writeFile(utilitiesFile, utilities);
     const pwaFile = join(directory, 'ui', 'pwa-controls.js');
-    const pwa = (await readFile(pwaFile, 'utf8'))
-      .replace(/        const worker = new URL\([^\n]+\);\n/, '')
-      .replace(/registration = await navigator\.serviceWorker\.register\(worker\.href, \{[\s\S]*?\n\s*\}\);/,
-        'registration = await navigator.serviceWorker.getRegistration();\n            if (!registration) return;');
+    const pwa = requiredPatches(await readFile(pwaFile, 'utf8'), [
+      [/        const worker = new URL\([^\n]+\);\n/, ''],
+      [/registration = await navigator\.serviceWorker\.register\(worker\.href, \{[\s\S]*?\n\s*\}\);/,
+        'registration = await navigator.serviceWorker.getRegistration();\n            if (!registration) return;']
+    ], 'Registro PWA único de Scrinium');
     await writeFile(join(directory, 'ui', 'atl-pwa.js'), pwa);
     await writeFile(pwaFile, pwa);
     const classic = join(directory, 'ui', 'library-app.js');
-    await writeFile(classic, (await readFile(classic, 'utf8'))
-      .replace("navigator.serviceWorker.register('./service-worker.js')", 'navigator.serviceWorker.ready'));
+    await writeFile(classic, requiredPatch(await readFile(classic, 'utf8'),
+      "navigator.serviceWorker.register('./service-worker.js')", 'navigator.serviceWorker.ready',
+      'Biblioteca de Cuadernos bajo el registro PWA único'));
     notebookRevision = createHash('sha256').update(integrated).update(notebookStyles).update(commonUI)
       .update(await readFile(new URL('./authority-catalogue.js', import.meta.url))).update(await readFile(new URL('./bibliographic-authority.js', import.meta.url))).update(await readFile(new URL('./pau-bibliography.js', import.meta.url))).update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
       .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(finalComposer)
@@ -724,21 +729,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const utilities = integrateDialogFocus(integrateDialogEscape(integrateScreenNotices(await readFile(utilitiesFile, 'utf8'))));
     await writeFile(utilitiesFile, utilities);
     const shimPath = join(directory, 'js', 'shim.js');
-    const shim = await readFile(shimPath, 'utf8');
-    const pdfCall = '        const blob = await window.EXPdf.generate(html);';
-    if (shim.split(pdfCall).length !== 2) throw new Error('Revisar la exportación PDF de Examinator.');
-    // iOS/iPadOS maps accept extensions to UTTypes. Our private .examen
-    // extension is not registered, so valid documents can be disabled in Files.
-    // Accept any file in the picker; openExam validates the JSON and its schema.
-    const compatibleShim = requiredPatches(shim, [
-      ["const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.examen,.json';",
-        "const inp = document.createElement('input'); inp.type = 'file'; inp.hidden = true; document.body.appendChild(inp);"],
-      ["        finished = true;\n        if (error) reject(error); else resolve(result);",
-        "        finished = true;\n        inp.remove();\n        if (error) reject(error); else resolve(result);"],
-      ["      inp.click();", "      try { inp.click(); } catch (error) { finish(null, error); }"],
-      ["        if (!f) return finish(null);", "        if (!f) return finish(null);\n        if (f.size > 16 * 1024 * 1024) return finish(null, new Error('El archivo de examen supera el límite de 16 MiB.'));"]
-    ], 'Selector de archivos .examen compatible con iPadOS');
-    const integratedShim = compatibleShim.replace(pdfCall, '        await window.atlLoadPdfExporter();\n' + pdfCall);
+    const integratedShim = integrateExamFileAndPdf(await readFile(shimPath, 'utf8'));
     await writeFile(shimPath, integratedShim);
     await writeFile(join(directory, 'js', 'atl-pdf-loader.js'),
       await readFile(new URL('./lazy-pdf-loader.js', import.meta.url), 'utf8'));
@@ -747,27 +738,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const examReadingCard = join(directory, 'js', 'latin-reading-card.js');
     await writeFile(examReadingCard, integrateExamContextCard(await readFile(examReadingCard, 'utf8')));
     const renderFileWord = join(directory, 'js', 'render.js');
-    const originalRender = await readFile(renderFileWord, 'utf8');
-    const wordEntry = '  E.docx = async function (S) {';
-    if (originalRender.split(wordEntry).length !== 2)
-      throw new Error('Revisar el punto de exportación Word de Examinator.');
-    // Preserve the complete underline (including whitespace inside a
-    // compound form), not just the separate word tokens.
-    const compoundGap = '      if (t.s > pos) runs.push({ t: text.slice(pos, t.s) });';
-    if (originalRender.split(compoundGap).length !== 2) throw Error('Revisar subrayados compuestos en la exportación.');
-    await writeFile(renderFileWord, originalRender.replace(wordEntry,
-      wordEntry + '\n    await window.atlLoadWordExporter();')
-      .replace(compoundGap, "      if (t.s > pos) {\n" +
-        "        const gap = text.slice(pos, t.s);\n" +
-        "        const previous = toks.find(token => token.e === pos);\n" +
-        "        const together = previous && /^\\s+$/u.test(gap) && (S.subr || []).some(mark => mark.toks.includes(previous.i) && mark.toks.includes(t.i));\n" +
-        "        runs.push({ t: gap, u: Boolean(together) });\n" +
-        "      }")
-      // Imported PAU strings are already the authoritative exercise wording.
-      .replace("M.Propose.prevDisplay(S, x).trim().toLowerCase()", "(S.atlPauLexical ? String(x.txt).trim() : M.Propose.prevDisplay(S, x).trim().toLowerCase())")
-      .replace("x && M.Propose.evolDisplay(x.w)", "x && (S.atlPauLexical && !x.g ? x.w : M.Propose.evolDisplay(x.w))")
-      .replace("w && M.Propose.prefDisplay(String(w).trim())", "w && (S.atlPauLexical ? String(w).trim() : M.Propose.prefDisplay(String(w).trim()))")
-      .replace("w && M.Propose.latDisplay(String(w).trim())", "w && (S.atlPauLexical ? String(w).trim() : M.Propose.latDisplay(String(w).trim()))"));
+    await writeFile(renderFileWord, integrateExamWord(await readFile(renderFileWord, 'utf8')));
     await writeFile(join(directory, 'js', 'atl-word-loader.js'),
       await readFile(new URL('./lazy-word-loader.js', import.meta.url), 'utf8'));
     for (const file of ['exam-context.js', 'exam-context-academic.js'])

@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { buildRootWorker } from '../scripts/root-pwa.mjs';
 
 const shell = ['index.html', 'manifest.webmanifest', 'navigation.js', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
-  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
+  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'workspace-restore-journal.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'dropbox-recovery-copy.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
 
 function memoryCaches(network) {
   const databases = new Map();
@@ -20,8 +20,14 @@ function memoryCaches(network) {
       if (!databases.has(name)) {
         const entries = new Map();
         databases.set(name, {
-          async match(key) { return entries.get(asUrl(key))?.clone(); },
-          async put(key, response) { entries.set(asUrl(key), response.clone()); },
+          async match(key) {
+            const entry = entries.get(asUrl(key));
+            if (entry) return new Response(entry.bytes.slice(0), entry.options);
+          },
+          async put(key, response) {
+            entries.set(asUrl(key), { bytes: await response.arrayBuffer(),
+              options: { status: response.status, headers: response.headers } });
+          },
           async delete(key) { return entries.delete(asUrl(key)); },
           async addAll(requests) {
             // Cache.addAll is atomic for each batch.
@@ -30,7 +36,7 @@ function memoryCaches(network) {
               if (!response.ok) throw Error('HTTP ' + response.status);
               return [request.url, response];
             }));
-            for (const [url, response] of results) entries.set(url, response.clone());
+            for (const [url, response] of results) await this.put(url, response);
           }
         });
       }
@@ -119,6 +125,18 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     const again = await first('message', 'prepare-offline');
     assert.deepEqual({ ok: again.ok, downloaded: again.downloaded, reused: again.reused },
       { ok: true, downloaded: 0, reused: 10 });
+    const rootUrl = new URL('./', scope).href;
+    const indexUrl = new URL('index.html', scope).href;
+    await oldCache.delete(rootUrl);
+    deny = 'index.html';
+    assert.equal(await (await first('fetch', rootUrl)).text(), 'contenido de index.html');
+    await oldCache.put(rootUrl, await oldCache.match(indexUrl));
+    await oldCache.delete(indexUrl);
+    assert.equal(await (await first('fetch', indexUrl)).text(), 'contenido de index.html');
+    await oldCache.put(rootUrl, new Response('documento sin la huella de esta revisión'));
+    await assert.rejects(first('fetch', indexUrl), /no válido/);
+    deny = null;
+    await oldCache.delete(rootUrl);
     // Simulate eviction after the ready marker was written.
     await oldCache.delete(new URL('styles.css', scope).href);
     await oldCache.delete(new URL(assets[9], scope).href);

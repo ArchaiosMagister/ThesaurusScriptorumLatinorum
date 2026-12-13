@@ -1,7 +1,7 @@
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   notebookPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
-import { historyRows, filterHistoryRows, historyRecord, historyDefaults, historyKinds, historyStates,
+import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates,
   statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
   groupHistoryMonths, historyDay, historyUseCounts } from './usage-history-model.js';
 import { loadArchivedExamUsages, loadHistoryExamDocuments, removeArchivedExamUsage,
@@ -139,7 +139,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   originalsButton.className = 'history-recovery-download';
   moreFilters.append(originalsButton);
   const workspace = new WorkspaceRepository();
-  let rows = [], sources = new Map(), titles = new Map(), counts = new Map(), editions = new Map(), limit = 40;
+  let rows = [], filterLoadedHistory = createHistoryFilter(rows), sources = new Map(), counts = new Map(), editions = new Map(), limit = 40;
   let request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
   let latinKeys = new Map();
   const keyOf = ({ latin }) => {
@@ -298,7 +298,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   }
   function render() {
     const values = filterValues();
-    const visible = filterHistoryRows(rows, values, titles);
+    const visible = filterLoadedHistory(values);
     const count = visible.reduce((n, row) => n + row.passages.length, 0);
     const archived = visible.filter(row => !row.key).length;
     status.textContent = visible.length + ' registros · ' + count + ' pasajes' +
@@ -404,7 +404,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     } catch (issue) {
       if (revision !== request || panel.hidden) return;
       if (!records) {
-        rows = []; damaged = []; loadError = 'No se pudieron leer los registros: ' + issue.message;
+        rows = []; filterLoadedHistory = createHistoryFilter(rows); damaged = []; loadError = 'No se pudieron leer los registros: ' + issue.message;
         render(); return;
       }
       // A failure in the archive does not invalidate the explicit teacher records.
@@ -422,7 +422,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     if (revision !== request || panel.hidden) return;
     if (dialog.open || busy) { pending = true; return; }
     sources = bibliography.status === 'fulfilled' ? bibliography.value : new Map();
-    titles = new Map([...sources].map(([id, source]) => [id, source.title]));
+    const titles = new Map([...sources].map(([id, source]) => [id, source.title]));
     editions = new Map((notebooks.status === 'fulfilled' ? notebooks.value : []).map(({ edition }) => [edition.id, edition]));
     const archiveById = new Map(documents.map(entry => [entry.archive.id, entry]));
     for (const row of updated) {
@@ -453,6 +453,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     damaged = observedDamage;
     loadError = observedError;
     rows = updated;
+    filterLoadedHistory = createHistoryFilter(rows, titles);
     latinKeys = new Map();
     counts = historyUseCounts(rows, keyOf);
     updateYears();

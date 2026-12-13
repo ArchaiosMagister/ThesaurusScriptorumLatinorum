@@ -1,8 +1,9 @@
 import { clearTeacherWithdrawals } from './teacher-records.js';
 import { findBlockingEditorDialog } from './shell-ui.js';
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
-import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
-import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock, withdrawalCollections, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from './dropbox-plan.js';
+import { assertNoPendingRestore } from './workspace-restore-journal.js';
+import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox, readArchivedDropboxWithdrawals } from './backup-store.js';
+import { changedBankReviewKeys, checkpointWithdrawals, editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, projectBankReviewChanges, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock, withdrawalCollections, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from './dropbox-plan.js';
 
 const key = 'atl-v1:dropbox';
 const file = '/thesaurus-sync-v1.json';
@@ -252,6 +253,7 @@ function reloadAfterSync(result, value = true) {
 }
 
 async function synchronize(session, { prepareReload, lockLocal, report, resolution, restoreFromCloud, automatic }) {
+  await assertNoPendingRestore();
   const scope = session.appKey + ':' + session.account;
   const checkpointKey = 'checkpoint:' + scope;
   const pendingKey = 'checkpoint-pending:' + scope;
@@ -259,12 +261,14 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   let pending = await readSyncState(pendingKey);
   await prepareReload();
   const local = await readSyncData();
+  const archived = await readArchivedDropboxWithdrawals(scope);
   const localHash = await syncFingerprint(local.data);
   const localComparison = await syncComparisonFingerprint(local.data);
   const checkpointCandidate = checkpoint?.comparisonHash === undefined ? localHash : localComparison;
   const unsyncedWithdrawals = withdrawalCollections.some(name => {
     const hashes = new Map(validCheckpointRows(checkpoint?.[name]) ?? []);
-    return local.withdrawals[name].some(([id]) => hashes.get(id) !== null);
+    return local.withdrawals[name].some(([id]) => hashes.get(id) !== null) ||
+      (archived[name] ?? []).some(id => hashes.get(id) !== null);
   });
   if (automatic && !unsyncedWithdrawals && checkpoint?.revision && (checkpoint.comparisonHash ?? checkpoint.hash) === checkpointCandidate &&
       !pending && !restoreFromCloud && !resolution) {
@@ -296,11 +300,8 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   const [ledger, storedWithdrawals] = await Promise.all([
     readWithdrawalLedger(session), readSyncState(localLedgerKey)
   ]);
-  const checkpointWithdrawals = Object.fromEntries(withdrawalCollections.map(name => [
-    name, (validCheckpointRows(checkpoint?.[name]) ?? []).filter(([, hash]) => hash === null).map(([id]) => id)
-  ]));
-  const known = unionWithdrawals(ledger.rows, storedWithdrawals && validateWithdrawals(storedWithdrawals),
-    remote?.data.withdrawn, checkpointWithdrawals);
+  const known = unionWithdrawals(ledger.rows, archived, storedWithdrawals && validateWithdrawals(storedWithdrawals),
+    remote?.data.withdrawn, checkpointWithdrawals(checkpoint));
   if (Object.keys(known).length) await saveSyncState(localLedgerKey, known);
   const projectedRemote = remote && withoutWithdrawn(remote.data, known, local.rows.teacher);
   const localDeletions = Object.fromEntries(withdrawalCollections.map(name =>
@@ -337,7 +338,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     const before = await fingerprints(local.rows);
     const after = syncTargetRows(restoreData, local.rows);
     await lockLocal();
-    await protectLocal('Antes de sustituir este dispositivo por la copia de Dropbox');
+    const protectedBaseline = await protectLocal('Antes de sustituir este dispositivo por la copia de Dropbox');
     const current = await readSyncData();
     if (!isRecoverableSync(await fingerprints(current.rows), before, before))
       throw new Error('Los datos locales cambiaron durante la preparación. Vuelve a intentar la restauración.');
@@ -350,7 +351,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
       hash: remote.hash, applyLocal: true, restore: true, revision: remote.revision, previousHash: remote.hash,
       before, after: target, preferences: await preferenceFingerprints(local.rows, after)
     });
-    await applySyncData(restoreData, current.rows);
+    await applySyncData(restoreData, current.rows, protectedBaseline);
     await saveCheckpoint(projectedRemote, remote.revision);
     await removeSyncState(pendingKey);
     report('Sincronización con Dropbox completada.');
@@ -386,11 +387,35 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     }
     const recovered = pending.restore === true ? restoreData : projectedRemote;
     const target = pending.applyLocal === false ? current : syncTargetRows(recovered, current);
+    const targetHashes = await fingerprints(target);
+    const history = pending.preferences?.bankReviews;
+    const previousReviews = validCheckpointRows(history?.before);
+    const plannedReviews = validCheckpointRows(history?.after);
+    let recoveredReviews = target.bankReviews;
+    // Apply the review keys recorded in the journal. Reviews completed
+    // independently while the bank was open keep their local values.
+    if (typeof pending.before?.bankReviews === 'string' && pending.before.bankReviews === pending.after?.bankReviews) {
+      recoveredReviews = current.bankReviews;
+      observed.bankReviews = pending.before.bankReviews;
+      targetHashes.bankReviews = pending.after.bankReviews;
+    } else if (previousReviews && plannedReviews &&
+        typeof pending.before?.bankReviews === 'string' && typeof pending.after?.bankReviews === 'string') {
+      const changed = new Set(changedBankReviewKeys(previousReviews, plannedReviews));
+      const affected = rows => rows.filter(([key]) => changed.has(key));
+      const currentReviews = await fingerprintRows(affected(current.bankReviews));
+      const targetReviews = await fingerprintRows(affected(target.bankReviews));
+      if (isRecoverablePreferenceCollection(currentReviews, affected(previousReviews), affected(plannedReviews)) &&
+          await syncFingerprint(targetReviews) === await syncFingerprint(affected(plannedReviews))) {
+        recoveredReviews = projectBankReviewChanges(current.bankReviews, target.bankReviews, changed);
+        observed.bankReviews = pending.before.bankReviews;
+        targetHashes.bankReviews = pending.after.bankReviews;
+      }
+    }
     if (!isRecoverableSync(observed, pending.before ?? {}, pending.after ?? {}) ||
-        !isRecoverableSync(await fingerprints(target), pending.after ?? {}, pending.after ?? {}))
+        !isRecoverableSync(targetHashes, pending.after ?? {}, pending.after ?? {}))
       throw new Error('Se detectaron cambios durante una sincronización interrumpida. Conserva los datos locales y revisa ambas copias.');
     if (pending.restore !== true) await persistWithdrawalLedger(session, known, ledger);
-    if (pending.applyLocal !== false) await applySyncData(recovered, current);
+    if (pending.applyLocal !== false) await applySyncData({ ...recovered, bankReviews: recoveredReviews }, current);
     await saveCheckpoint(projectedRemote, remote.revision);
     if (pending.restore !== true) clearTeacherWithdrawals(known.teacher ?? []);
     await removeSyncState(pendingKey);
@@ -512,20 +537,30 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   if (localChanges || remoteChanges) {
     await verifySyncData(data);
     const hash = remoteChanges ? await syncFingerprint(data) : remote.hash;
-    const after = localChanges ? syncTargetRows(data, local.rows) : local.rows;
+    const after = localChanges ? syncTargetRows(data, local.rows) : { ...local.rows };
+    let protectedBaseline;
     if (localChanges) {
       await lockLocal();
-      await protectLocal('Antes de sincronizar con Dropbox');
+      protectedBaseline = await protectLocal('Antes de sincronizar con Dropbox');
     } else await prepareReload();
     if (remoteChanges && remote) await archiveRemote(session, remote);
     const current = await readSyncData();
     const before = await fingerprints(local.rows);
-    if (!isRecoverableSync(await fingerprints(current.rows), before, before))
+    const observed = await fingerprints(current.rows);
+    // The bank can finish a review after the first snapshot. Rebase it
+    // only when neither the local write nor the upload touches that key.
+    const localReviewEdits = changedBankReviewKeys(local.rows.bankReviews, after.bankReviews);
+    const remoteReviewEdits = remoteChanges ? changedBankReviewKeys(remote?.data.bankReviews, data.bankReviews) : [];
+    const plannedReviews = new Set([...localReviewEdits, ...remoteReviewEdits]);
+    if (!isRecoverableSync({ ...observed, bankReviews: before.bankReviews }, before, before) ||
+        changedBankReviewKeys(local.rows.bankReviews, current.rows.bankReviews).some(key => plannedReviews.has(key)))
       throw new LocalSyncChanged('Los datos locales cambiaron durante la preparación. Vuelve a sincronizar.');
+    before.bankReviews = observed.bankReviews;
+    after.bankReviews = projectBankReviewChanges(current.rows.bankReviews, after.bankReviews, localReviewEdits);
     await saveSyncState(pendingKey, {
       hash, applyLocal: localChanges, revision: remote?.revision ?? null, previousHash: remote?.hash ?? null,
       before, after: await fingerprints(after),
-      ...(localChanges && { preferences: await preferenceFingerprints(local.rows, after) })
+      ...(localChanges && { preferences: await preferenceFingerprints(current.rows, after) })
     });
     if (remoteChanges) {
       try { await publish(session, data, remote?.revision, hash); }
@@ -548,7 +583,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     // locally from the committed remote snapshot on the next attempt.
     if (await syncFingerprint(committedWithdrawals) !== await syncFingerprint(withdrawn))
       throw Error('Otro dispositivo retiró registros durante la sincronización. Vuelve a comparar las copias.');
-    if (localChanges) await applySyncData(data, local.rows);
+    if (localChanges) await applySyncData({ ...data, bankReviews: after.bankReviews }, current.rows, protectedBaseline);
   }
   await saveCheckpoint(data, verifiedRevision);
   clearTeacherWithdrawals(withdrawn.teacher ?? []);
@@ -644,6 +679,7 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     }
   }
   async function lockForApply(automatic) {
+    if (releaseLocal) return;
     if (automatic && (!safeToSync() || !autoEnabled())) throw new AutoDeferred();
     const roots = [document.body, ...document.querySelectorAll('dialog[open]'), ...[...document.querySelectorAll('iframe')]
       .map(frame => frame.contentDocument?.documentElement).filter(Boolean)];
@@ -795,13 +831,15 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
         report: notify, resolution, restoreFromCloud, automatic
       });
       await withWorkspaceLock(async () => {
-        try { await work(); }
-        catch (error) {
-          // A delayed local write can race with the first snapshot. Start
-          // from a fresh comparison only before committing the sync journal.
-          if (!(error instanceof LocalSyncChanged) || resolution || restoreFromCloud) throw error;
-          releaseLocal?.();
-          await work();
+        const comparisonAttempts = 3;
+        for (let attempt = 1; attempt <= comparisonAttempts; attempt++) {
+          try { await work(); return; }
+          catch (error) {
+            // Recompare only before committing the journal. Keep the editor
+            // paused so another autosave cannot restart the same race.
+            if (!(error instanceof LocalSyncChanged) || resolution || restoreFromCloud || attempt === comparisonAttempts)
+              throw error;
+          }
         }
       });
     }, automatic).finally(() => { if (!automatic) scheduleAuto(autoInterval); });
