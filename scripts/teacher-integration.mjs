@@ -111,9 +111,10 @@ import { notifyUsageChange, reservationMatcher } from '../../shared/text-usage.j
 export function integrateTeacherBank(source, ratifiedRelease) {
   const patch = (before, after) => { source = requiredPatch(source, before, after, 'Funciones docentes del banco'); };
   source = `import { isTeacherKey, searchCriteria } from '../../../teacher-records.js';
+import { hasCollectionText, isBankCollectionKey } from '../../../bank-collections-model.js';
 import { compareLastUse, excludeForExam, profileFor, registerBankExam, restoreBankSession, saveBankSession,
     savedSearches, showTeacherHistory, teacherFilters, teacherUsageIndex, toggleFavorite, wordCount,
-    activeReservationIndex, changeReservation, usageIndicators } from './atl-teacher-bank.js';
+    activeReservationIndex, changeReservation, usageIndicators, showBankCollections } from './atl-teacher-bank.js';
 ` + source;
   patch('import { findTextUses, loadUsageIndex, recordedSourceIds, usageList }', 'import { findTextUses, isRecordedUse, loadUsageIndex, watchUsageChanges }');
   patch('let bankSection = \'general\';\nconst bankScroll = new Map();', `const bankSession = restoreBankSession();
@@ -124,6 +125,7 @@ for (const [id, state] of Object.entries(bankStates)) {
 let bankSection = Object.hasOwn(bankSections, bankSession.section) ? bankSession.section : 'general';
 const bankScroll = new Map(bankSession.positions ?? []);
 let bankSuspended = false;
+let refreshBankCollections = () => {};
 function rememberBank() { saveBankSession(bankStates, bankScroll, bankSection); }
 function rememberBankScroll() {
     if (bankSuspended || window.frameElement?.parentElement.hidden || document.body.dataset.atlBank !== 'true' || !bankView?.isConnected || bankView.hidden) return;
@@ -149,6 +151,7 @@ document.addEventListener('scroll', () => {
         const position = returning && !window.frameElement?.parentElement.hidden && bankScroll.get(section);
         if (!window.frameElement?.parentElement.hidden) bankSuspended = false;
         if (position) restoreBankScroll(position);
+        if (returning) refreshBankCollections();
         const request = ++usageRequest;`);
   patch("if (bankView?.isConnected && !bankView.hidden) bankScroll.set(bankSection, captureBankScroll());",
     "if (!bankSuspended && !window.frameElement?.parentElement.hidden && bankView?.isConnected && !bankView.hidden) bankScroll.set(bankSection, captureBankScroll());");
@@ -182,7 +185,10 @@ function refreshTeacherUses() {
     activeReservations = activeReservationIndex();
     if (document.getElementById('editor').dataset.atlReady && document.body.dataset.atlBank === 'true') syncBankView();
 }
-window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refreshTeacherUses(); });
+window.addEventListener('storage', event => {
+    if (isBankCollectionKey(event.key)) refreshBankCollections();
+    else if (isTeacherKey(event.key)) refreshTeacherUses();
+});
 watchUsageChanges(refreshTeacherUses);
 ` + source.slice(historyEnd);
   patch(`            usedSourceIds = recordedSourceIds(corpus.texts, entries);
@@ -214,9 +220,35 @@ watchUsageChanges(refreshTeacherUses);
         }
     }
     function appendBankSection(title, texts) {`);
-  patch("    const bankState = bankStates[section];", "    const bankState = bankStates[section];\n    const teacher = teacherFilters({ ...searchCriteria(bankState) }, () => populate());");
+  patch("    const bankState = bankStates[section];", `    const bankState = bankStates[section];
+    const teacher = teacherFilters({ ...searchCriteria(bankState) }, () => populate(), () => {
+        moreFilters.close();
+        openCollections();
+    });
+    function openCollections(text) {
+        try {
+            showBankCollections({text, aliases: text ? pauGroups.membersById.get(text.id) ?? [] : [],
+                availableIds: new Set(corpus.texts.map(item=>item.id)),
+                initial: teacher.controls.collection.input.value,
+                modal: (...args) => M.modal(...args),
+                updated: () => refreshBankCollections(),
+                report: message => M.toast(message,6500)});
+        } catch (error) { M.toast(error.message,6500); }
+    }
+    refreshBankCollections = () => {
+        if (!bank.isConnected || administration) return;
+        const changed = teacher.refreshCollections();
+        if (changed && teacher.controls.collection.input.value) {
+            const position = !bankSuspended && !window.frameElement?.parentElement.hidden ? captureBankScroll() : null;
+            refreshResults();
+            if (position) restoreBankScroll(position);
+        } else if (teacher.controls.collection.input.value) {
+            // Rename/withdrawal also updates the visible filter chip.
+            refreshResults();
+        }
+    };`);
   patch("    const advancedTop = el('div', 'atl-advanced-top');",
-    "    characteristics.append(...teacher.main);\n    filters.panel.append(teacher.highlight);\n    provenance.append(teacher.exam);\n    const advancedTop = el('div', 'atl-advanced-top');");
+    "    characteristics.append(...teacher.main);\n    if (!administration) characteristics.append(teacher.collectionPanel);\n    filters.panel.append(teacher.highlight);\n    provenance.append(teacher.exam);\n    const advancedTop = el('div', 'atl-advanced-top');");
   patch("    moreFilters.append(filterHeader, advancedTop);", `    if (!administration) advancedTop.append(savedSearches({
         section, state: () => ({ ...bankState, ...teacher.read(), ...filters.read(), query: search.value, sort: sortSelect.value }),
         load: criteria => {
@@ -237,12 +269,14 @@ watchUsageChanges(refreshTeacherUses);
   patch("        filters.reset();\n        populate();", "        filters.reset();\n        teacher.reset();\n        populate();");
   patch('        const referenceNeedle = foldLatin(reference);', `        const referenceNeedle = foldLatin(reference);
         const criteria = teacher.read();
+        const selectedCollection = teacher.collectionMembers();
         const scope = { year: yearKey(criteria.prepareYear), level: criteria.prepareLevel };`);
   patch("            if (usage && usedSourceIds.has(t.id) !== (usage === 'used')) return false;", `            if (criteria.minWords || criteria.maxWords) {
                 const count = wordCount(t.latin);
                 if (criteria.minWords && count < Number(criteria.minWords) || criteria.maxWords && count > Number(criteria.maxWords)) return false;
             }
             if (criteria.favorites && !profileFor(t).favorite) return false;
+            if (selectedCollection && !hasCollectionText(selectedCollection,t,pauGroups.membersById.get(t.id) ?? [])) return false;
             if (criteria.reservedOnly && !bankReservations(t).length) return false;
             if (usage && bankUses(t).some(isRecordedUse) !== (usage === 'used')) return false;
             if (criteria.prepare && (!validYear(scope.year) || !scope.level || !usesReady || usesUnavailable ||
@@ -262,6 +296,7 @@ watchUsageChanges(refreshTeacherUses);
         if (criteria.maxWords) clearFacet('Máximo: ' + criteria.maxWords + ' palabras', teacher.controls.maxWords.input, '');
         if (criteria.reservedOnly) clearFacet('Reservas activas', teacher.controls.reservedOnly.input, '');
         if (criteria.favorites) clearFacet('Favoritos', teacher.controls.favorites.input, '');
+        activeSelect(teacher.controls.collection.input, 'Colección');
         if (criteria.highlight) clearFacet('Resaltar construcciones', teacher.controls.highlight.input, '');
         if (criteria.prepare) {
             const chip = button('Preparar examen ×', () => {
@@ -305,7 +340,7 @@ watchUsageChanges(refreshTeacherUses);
                 try { changeReservation(text, reservations); refreshTeacherUses(); refreshResults(); }
                 catch (error) { M.toast(error.message, 6500); }
             }, 'tbtn sm');
-            more.panel.append(favorite, reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
+            more.panel.append(favorite, button('Colecciones…', () => openCollections(text), 'tbtn sm'), reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
                 button('Registrar uso en examen', () => registerTextExam(text), 'tbtn sm'));`);
   patch('                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,', `                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 constructions: bankState.highlight ? { tags: bankState.tags, time: bankState.infTime, voice: bankState.infVoice } : null,

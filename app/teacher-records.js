@@ -1,4 +1,5 @@
 import { validateExamFormatProfile } from './exam-format-model.js';
+import { isBankCollectionKey, validateBankCollection } from './bank-collections-model.js';
 
 export const levels = [
   ['latin-4eso', 'Latín 4.º ESO'],
@@ -32,7 +33,7 @@ export const sameCohort = (left, right) => Boolean(left?.year && left?.level &&
 
 const prefix = 'atl-v1:docente:';
 export const isTeacherKey = key => typeof key === 'string' &&
-  /^atl-v1:docente:(?:profile|reservation|exam|notebook|search|format):[^\s]{1,400}$/u.test(key);
+  /^atl-v1:docente:(?:profile|reservation|exam|notebook|search|format|collection):[^\s]{1,400}$/u.test(key);
 const bounded = (value, limit) => typeof value === 'string' && value.length <= limit;
 const has = (choices, value) => choices.some(([id]) => id === value);
 const date = value => bounded(value, 10) && /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
@@ -48,7 +49,7 @@ export const searchFields = {
   query: '', author: 'all', sort: 'author-asc', difficulty: '', work: '', reference: '', origin: '', course: '',
   usage: '', exam: false, excludeExam: false, examYear: '', examCommunity: '', examProgress: '', examSession: '',
   examModel: '', examOption: '', mode: 'all', tags: [], includePending: false, infTime: '', infVoice: '',
-  literaryForm: '', minWords: '', maxWords: '', favorites: false, highlight: false, prepare: false,
+  literaryForm: '', minWords: '', maxWords: '', favorites: false, collection: '', highlight: false, prepare: false,
   prepareYear: '', prepareLevel: '', excludeNotebooks: true, excludeExams: true,
   excludeUnknown: true, reservedOnly: false
 };
@@ -65,6 +66,7 @@ export function validateTeacherRow(key, row) {
   const valid = {
     profile: () => typeof row.favorite === 'boolean' && bounded(row.note, 20000),
     format: () => Boolean(validateExamFormatProfile(row)),
+    collection: () => Boolean(validateBankCollection(row)),
     reservation: () => stamp && passage(row) && (row.endedAt === undefined ||
       (bounded(row.endedAt, 30) && Number.isFinite(Date.parse(row.endedAt)))),
     exam: () => stamp && scope && validYear(row.year) && has(levels, row.level) && has(evaluations, row.evaluation) &&
@@ -78,6 +80,7 @@ export function validateTeacherRow(key, row) {
     search: () => row.title.trim() && ['general', 'exams', 'supplements'].includes(row.section) &&
       row.criteria && typeof row.criteria === 'object' && !Array.isArray(row.criteria) && Object.entries(row.criteria).every(([name, value]) => Object.hasOwn(searchFields, name) &&
         (Array.isArray(searchFields[name]) ? Array.isArray(value) && value.length <= 1000 && value.every(id => bounded(id, 400))
+          : name === 'collection' ? value === '' || isBankCollectionKey(value)
           : typeof searchFields[name] === 'string' ? bounded(value, 1000) : typeof value === 'boolean'))
   }[kind]();
   if (!valid) throw Error('Registro docente inválido: ' + row.title);

@@ -1224,17 +1224,26 @@ test('una copia histórica conserva perfiles de formato nuevos y las bajas impid
   const row={title:'Examen compacto',recordedAt:'2026-12-13T10:00:00.000Z',
     format:{fuente:'Palatino Linotype',tamano:10.5,interlineado:3,interlineadoPuntos:30,espacioVocabularioPuntos:null,espacioPreguntas:0.3,hueco:2.6}};
   t.putTeacherRecord(id,row);
+  const collectionId=t.teacherKey('collection','collection-test');
+  const collection={title:'Lecturas de prueba',members:['pau.test.missing'],recordedAt:row.recordedAt};
+  t.putTeacherRecord(collectionId,collection);
   const copy=await backup.captureBackup({track:false});
   const checked=await backup.readBackupFile(JSON.stringify(copy));
-  const synced=backup.validateSyncData((await backup.readSyncData()).data).teacher.find(([key])=>key===id);
+  const syncRows=backup.validateSyncData((await backup.readSyncData()).data).teacher;
+  const synced=syncRows.find(([key])=>key===id);
+  const syncedCollection=syncRows.find(([key])=>key===collectionId);
   const earlier=await backup.readBackupFile(JSON.stringify(old));
   await backup.restoreExact(earlier,await backup.previewExactRestore(earlier));
   const kept=t.readTeacherRecord(id);
+  const keptCollection=t.readTeacherRecord(collectionId);
+  t.withdrawTeacherRecord(collectionId,keptCollection);
   t.withdrawTeacherRecord(id,kept);
   const withdrawal=(await backup.readSyncData()).withdrawals.teacher.find(([key])=>key===id);
   await backup.restoreExact(checked,await backup.previewExactRestore(checked));
   return {id,row,exported:JSON.parse(checked.preferences[id]),synced,kept,withdrawal,
-    afterRestore:t.readTeacherRecord(id),marker:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+id))};
+    afterRestore:t.readTeacherRecord(id),marker:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+id)),
+    collectionId,collection,exportedCollection:JSON.parse(checked.preferences[collectionId]),syncedCollection,keptCollection,
+    collectionAfterRestore:t.readTeacherRecord(collectionId),collectionMarker:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+collectionId))};
  });
  expect(result.exported).toEqual(result.row);
  expect(result.synced).toEqual([result.id,result.row]);
@@ -1242,4 +1251,78 @@ test('una copia histórica conserva perfiles de formato nuevos y las bajas impid
  expect(result.withdrawal).toEqual([result.id,result.row]);
  expect(result.afterRestore).toBeNull();
  expect(result.marker).toEqual(result.row);
+ expect(result.exportedCollection).toEqual(result.collection);
+ expect(result.syncedCollection).toEqual([result.collectionId,result.collection]);
+ expect(result.keptCollection).toEqual(result.collection);
+ expect(result.collectionAfterRestore).toBeNull();
+ expect(result.collectionMarker).toEqual(result.collection);
+});
+
+test('las colecciones personales filtran el banco y no alteran las fichas PAU ni los favoritos',{tag:'@banco-docente'},async({page})=>{
+ const {notebook,bank}=await seed(page);
+ const original=await notebook.locator('html').evaluate(async(_,id)=>{
+  const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+  return (await new IndexedDbCorpusRepository().load()).corpus.texts.find(row=>row.id===id);
+ },id);
+ const manager=notebook.locator('.atl-collections-manager');
+ await cardAction(bank,'Pasaje PAU','atl-card-more','Colecciones…');
+ await manager.getByRole('textbox',{name:'Nombre de colección'}).fill('Para el examen de diciembre');
+ await manager.getByRole('button',{name:'Crear y añadir texto',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Colección creada y texto añadido.');
+ const key=await manager.getByRole('combobox',{name:'Colección guardada'}).inputValue();
+ expect(key).toMatch(/^atl-v1:docente:collection:/u);
+ await notebook.locator('.modal:has(.atl-collections-manager) .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await openBankFilters(bank,'characteristics');
+ const choice=bank.getByRole('combobox',{name:'Colección',exact:true});
+ await choice.selectOption(key);
+ await closeBankFilters(bank);
+ await expect(card(bank,'Pasaje PAU')).toBeVisible();
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ await expect(bank.getByRole('button',{name:'Quitar filtro «Colección: Para el examen de diciembre»'})).toBeVisible();
+ await page.reload();
+ await expect(card(bank,'Pasaje PAU')).toBeVisible();
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ await bank.getByRole('button',{name:'Quitar filtro «Colección: Para el examen de diciembre»'}).click();
+ await expect(card(bank,'Lectura breve')).toBeVisible();
+ await cardAction(bank,'Lectura breve','atl-card-more','Colecciones…');
+ await manager.getByRole('combobox',{name:'Colección guardada'}).selectOption(key);
+ await manager.getByRole('button',{name:'Añadir a colección',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Texto añadido a la colección.');
+ await notebook.locator('.modal:has(.atl-collections-manager) .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await openBankFilters(bank,'characteristics');
+ await choice.selectOption(key);
+ await closeBankFilters(bank);
+ await expect(card(bank,'Pasaje PAU')).toBeVisible();
+ await expect(card(bank,'Lectura breve')).toBeVisible();
+ await expect(card(bank,'Pasaje paralelo')).toHaveCount(0);
+ await cardAction(bank,'Pasaje PAU','atl-card-more','Colecciones…');
+ await expect(manager.getByRole('button',{name:'Quitar de colección',exact:true})).toBeEnabled();
+ await manager.getByRole('button',{name:'Quitar de colección',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Texto retirado de la colección.');
+ await notebook.locator('.modal:has(.atl-collections-manager) .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await expect(card(bank,'Pasaje PAU')).toHaveCount(0);
+ await expect(card(bank,'Lectura breve')).toBeVisible();
+ await openBankFilters(bank,'characteristics');
+ await bank.getByRole('button',{name:'Gestionar colecciones…',exact:true}).click();
+ await manager.getByRole('textbox',{name:'Nombre de colección'}).fill('Lecturas de diciembre');
+ await manager.getByRole('button',{name:'Renombrar colección',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Colección renombrada.');
+ page.once('dialog',dialog=>dialog.accept());
+ await manager.getByRole('button',{name:'Eliminar colección',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Colección eliminada.');
+ await notebook.locator('.modal:has(.atl-collections-manager) .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ await bank.getByRole('button',{name:'Quitar filtro «Colección: Colección no disponible»'}).click();
+ await expect(card(bank,'Pasaje PAU')).toBeVisible();
+ const result=await notebook.locator('html').evaluate(async(_,{id,key})=>{
+  const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+  const {teacherKey}=await import('../../../teacher-records.js');
+  return {source:(await new IndexedDbCorpusRepository().load()).corpus.texts.find(row=>row.id===id),
+   favorite:localStorage.getItem(teacherKey('profile',id)),active:localStorage.getItem(key),
+   withdrawal:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+key))};
+ },{id,key});
+ expect(result.source).toEqual(original);
+ expect(result.favorite).toBeNull();
+ expect(result.active).toBeNull();
+ expect(result.withdrawal).toMatchObject({title:'Lecturas de diciembre',members:['fixture.other']});
 });

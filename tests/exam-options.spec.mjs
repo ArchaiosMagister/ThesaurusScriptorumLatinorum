@@ -670,7 +670,7 @@ test('los perfiles de formato conservan A y B, el léxico y las preguntas, y sob
  const frame=page.frameLocator('#panel-examinator iframe'), root=frame.locator('html');
  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
  const fields=['fuente','tamano','interlineado','interlineadoPuntos','espacioVocabularioPuntos','espacioPreguntas','hueco'];
- const original=await root.evaluate(fields=>{
+ const original=await root.evaluate((_,fields)=>{
   const A=M.S;
   Object.assign(A,{titulo:'Perfil A',texto:'Gallia est.',textAnalyzed:'Gallia est.',tokens:[],subr:[],
    vocabItems:[{manual:true,on:true,head:'Gallia, -ae',trad:'Galia'}],pref:['anteponer'],
@@ -704,7 +704,7 @@ test('los perfiles de formato conservan A y B, el léxico y las preguntas, y sob
  await profiles.getByRole('combobox',{name:'Perfil guardado'}).selectOption(id);
  await profiles.getByRole('button',{name:'Aplicar',exact:true}).click();
  await expect(profiles.getByRole('status')).toHaveText('Perfil aplicado a este examen.');
- const applied=await root.evaluate(fields=>({
+ const applied=await root.evaluate((_,fields)=>({
    format:Object.fromEntries(fields.map(k=>[k,M.S[k]])),
    content:Object.fromEntries(Object.entries(M.S).filter(([k])=>!fields.includes(k))),
    defaults:fields.map(k=>M.store.get(k,null))
@@ -717,13 +717,13 @@ test('los perfiles de formato conservan A y B, el léxico y las preguntas, y sob
  profiles=await settings();
  await profiles.getByRole('combobox',{name:'Perfil guardado'}).selectOption(id);
  await expect(profiles.getByRole('textbox',{name:'Nombre del perfil'})).toHaveValue('Examen espacioso');
- expect(await root.evaluate(fields=>Object.fromEntries(fields.map(k=>[k,M.S[k]])),fields)).toEqual(original.format);
+ expect(await root.evaluate((_,fields)=>Object.fromEntries(fields.map(k=>[k,M.S[k]])),fields)).toEqual(original.format);
  // Profiles are ordinary independently identified teacher records. Deleting
  // one uses the existing withdrawal mechanism, not a document operation.
  page.once('dialog',dialog=>dialog.accept());
  await profiles.getByRole('button',{name:'Eliminar perfil',exact:true}).click();
  await expect(profiles.getByRole('status')).toHaveText('Perfil eliminado.');
- expect(await root.evaluate(id=>({active:localStorage.getItem(id),withdrawal:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+id))}),id))
+ expect(await root.evaluate((_,id)=>({active:localStorage.getItem(id),withdrawal:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+id))}),id))
   .toEqual({active:null,withdrawal:expect.objectContaining({title:'Examen espacioso',format:original.format})});
- expect(await root.evaluate(fields=>Object.fromEntries(fields.map(k=>[k,M.S[k]])),fields)).toEqual(original.format);
+ expect(await root.evaluate((_,fields)=>Object.fromEntries(fields.map(k=>[k,M.S[k]])),fields)).toEqual(original.format);
 });

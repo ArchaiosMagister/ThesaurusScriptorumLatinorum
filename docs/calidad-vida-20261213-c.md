@@ -36,9 +36,22 @@ Los perfiles son registros docentes independientes `format`, con identificador p
 
 Se añaden pruebas unitarias de formato, aislamiento del contenido, integración con los registros docentes y reconciliación de Dropbox; recorrido de creación, aplicación, recarga y eliminación con dos textos y vocabulario manual. Se añade una regresión específica que verifica exportación/lectura de copia integral, proyección real de Dropbox, conservación ante restauración histórica y protección de la retirada frente a una copia anterior. Dos pruebas focalizadas del modelo y registros docentes superadas en aislamiento; se comprobó la transformación y sintaxis del arranque nativo. Se mantiene la validación en CI como requisito de publicación.
 
+### Ajuste de validaciones de C3
+
+El commit `b3699e53` supera unitarias, compilación, PWA (Chromium/WebKit) y WebKit prioritario. La batería WebKit iPhone detecta un fallo de la nueva prueba de perfiles: `locator.evaluate` recibe primero el elemento y después los parámetros, no directamente el array de propiedades. Se corrigen todas las llamadas de esa prueba que pasan parámetros; no se modifican las aserciones. La misma batería confirma el recorrido de diagnóstico, navegación y restauración histórica.
+
+## C4 — Colecciones personales del banco
+
+Se incorpora un filtro Colección dentro de Características del texto y el acceso Gestionar colecciones. Desde el menú de cada ficha se abre el mismo gestor en contexto para crear una colección con esa ficha, añadirla o retirarla de una colección existente. Se puede renombrar o eliminar la colección sin tocar ningún texto. Una colección guarda solo título, fecha e identificadores exactos de fichas; no copia latín, etiquetas ni metadatos. Si hay un representante PAU agrupado, se consultan exclusivamente los alias documentales ya reconocidos por el banco. Un pasaje de texto idéntico con identidad distinta no se incorpora automáticamente. No se eliminan referencias temporalmente no disponibles; se indica su número. Límite por colección: 4096 referencias.
+
+El filtro se combina con los anteriores, se conserva en sesión y puede formar parte de una búsqueda guardada. Si la colección desaparece, el filtro no se amplía silenciosamente a todo el banco: devuelve cero resultados y permite quitarlo con la ficha de filtro. Las búsquedas sin colección no incorporan el nuevo campo al guardarse. La lectura tolera registros de colección dañados sin modificar sus originales.
+
+Las colecciones se integran como registros docentes `collection` independientes, usando la misma validación, bloqueo, revisión y bajas que los perfiles de formato. Se incluyen en copias integrales y Dropbox; una copia anterior no elimina una colección nueva por ausencia y una baja conocida impide su reaparición. También se exige actualizar todos los dispositivos antes de sincronizar una vez creadas colecciones. Las escrituras del gestor se limitan a un registro cada vez.
+
+Se añaden pruebas unitarias de identidad, alias, referencias ausentes, registro dañado, búsqueda y reconciliación; pruebas de interfaz de creación, filtrado combinado con el banco, recarga, alta/baja de miembros, renombrado y eliminación, comprobando la ficha PAU original. Se amplía la prueba de copia histórica del perfil de formato para incluir colecciones. Cuatro pruebas focalizadas superadas en ejecución aislada; sintaxis comprobada. No se cambia el corpus firmado ni se activa ningún contenido académico. Falta la validación completa en CI.
+
 ## Siguientes bloques
 
-- C4: colecciones personales sin alterar testigos PAU.
 - C5: variantes de documentos y comparación de pasajes; respetar independencia A/B.
 - C6: búsqueda transversal y otras mejoras; historial de versiones y deshacer/rehacer requieren diseño transaccional.
 - Mantener separados los pendientes técnicos de B (actualización de bibliotecas de PDF, migración gradual del resto de localStorage y puntos de integración restantes).

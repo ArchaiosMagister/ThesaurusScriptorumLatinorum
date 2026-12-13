@@ -722,6 +722,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .update(await readFile(new URL('./notebook-words.js', import.meta.url)))
       .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
       .update(academicRevision).update(usage).update(personalAcademic).update(academicControls).update(teacherSource)
+      .update(await readFile(new URL('./teacher-bank.js', import.meta.url))).update(await readFile(new URL('../app/bank-collections-model.js', import.meta.url)))
       .update(readingCard).update(pauSeedData).update(pauSeedScript).update(pauProjection)
       .digest('hex').slice(0, 12);
   } else {
@@ -1160,8 +1161,17 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
   min-height: 1.5rem;
 }
 ` : '';
+    const collectionStyles = page === notebookPage ? `
+.atl-bank-collection-filter, .atl-collections-manager { display: grid; gap: .5rem; min-width: 0; }
+.atl-bank-collection-filter label, .atl-collections-manager label { display: grid; gap: .2rem; min-width: 0; }
+.atl-bank-collection-filter select, .atl-collections-manager :is(select,input) { width: 100%; min-width: 0; max-width: 100%; }
+.atl-collections-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.atl-collections-actions button { min-width: 0; max-width: 100%; white-space: normal; }
+.atl-collections-manager p, .atl-bank-collection-filter p { margin: 0; overflow-wrap: anywhere; }
+.atl-collections-manager p:last-child { font-size: .82rem; opacity: .8; }
+` : '';
     await writeFile(join(directory, page, stylesheet),
-      installControls + diagnostics + examStyles + morphologyStyles + libraryStyles + (page === notebookPage || module === 'examinator' ? commonUI : '') + (page === notebookPage ? notebookStyles : '') + badgeAlignment);
+      installControls + diagnostics + collectionStyles + examStyles + morphologyStyles + libraryStyles + (page === notebookPage || module === 'examinator' ? commonUI : '') + (page === notebookPage ? notebookStyles : '') + badgeAlignment);
     const workerPath = join(directory, page, module === 'examinator' ? 'sw.js' : 'service-worker.js');
     const updates = await readFile(workerPath, 'utf8');
     const worker = page === notebookPage

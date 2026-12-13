@@ -2,6 +2,7 @@ import { withExamDraftLock } from './exam-draft-lock.js';
 import { examLexicalId, literatureLexicalId, validateLexicalRevisions } from './modulos/shared/scrinium-lexico/vocabulary-projection.mjs';
 import { validateExamStructure } from './exam-file-validation.js';
 import { isExamFormatProfileKey } from './exam-format-model.js';
+import { isBankCollectionKey } from './bank-collections-model.js';
 import { isTeacherKey, isTeacherWithdrawalKey, teacherWithdrawalPrefix, localTeacherRecords, pendingTeacherWithdrawals, validateTeacherRow } from './teacher-records.js';
 import { PAU_DATABASE_VERSION, PAU_STORE, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
@@ -402,11 +403,12 @@ async function protectedRestoreData(payload, local) {
   }
   // Earlier copies did not declare the completeness of these preferences.
   // A missing quarterly program is not a deletion: the planner has no such operation.
-  // Named exam formats did not exist in historical backups. Only a known
-  // withdrawal, not absence in an older copy, may remove a local format.
+  // Named exam formats and bank collections did not exist in historical
+  // backups. Only a known withdrawal, not absence in an older copy, may
+  // remove these independently maintained teacher records.
   const completeTeacherRecords = metadata.get(payload)?.teacherRecords;
   for (const [key, value] of Object.entries(local.preferences)) {
-    if ((isQuarterlyKey(key) || isExamFormatProfileKey(key) || (!completeTeacherRecords && isTeacherKey(key))) &&
+    if ((isQuarterlyKey(key) || isExamFormatProfileKey(key) || isBankCollectionKey(key) || (!completeTeacherRecords && isTeacherKey(key))) &&
         !Object.hasOwn(result.preferences, key)) result.preferences[key] = value;
   }
   const confirmed = unionWithdrawals(archivedDropboxWithdrawals(journals),
