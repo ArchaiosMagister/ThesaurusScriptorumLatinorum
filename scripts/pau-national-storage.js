@@ -1,9 +1,21 @@
 export { isPauModel } from '../app/pau-corpus-policy.js';
 import { isPauModel } from '../app/pau-corpus-policy.js';
 
-// Identidad documental, not a fuzzy Latin comparison. A new PDF must not
-// silently discard a distinct reading of the same official passage.
+// Historical seed reconciliation retains its previous key. It includes
+// models and passages without an explicit option; it is NOT evidence for
+// discarding newly imported official witnesses.
 export function nationalExamTextIdentity(text) {
+  const exam = text.selectividad;
+  if (!exam?.community || !exam.year) return '';
+  const latin = text.latin.toLowerCase().replace(/[æœ]/gu, char => char === 'æ' ? 'ae' : 'oe')
+    .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}]+/gu, ' ').trim();
+  return JSON.stringify([exam.community, exam.year, exam.session ?? '', exam.model ?? 'Examen oficial',
+    (exam.option ?? '').toUpperCase(), exam.series ?? '', latin]);
+}
+
+// Documentary identity, not a fuzzy Latin comparison. A new PDF must not
+// silently discard a distinct reading of the same official passage.
+export function nationalDocumentaryKey(text) {
   const exam = text?.selectividad;
   if (!exam?.community || exam.community === 'Comunidad Valenciana' ||
       !Number.isInteger(exam.year) || isPauModel(text) ||
@@ -26,7 +38,7 @@ export async function appendNationalPassages(corpus, existing, records, {upsertT
   const ids=new Set([...corpus.texts,...existing.texts].map(text=>text.id));
   // Incomplete historical metadata is not evidence of identity. Keep those
   // records distinct unless their original PDF/source identifier matches.
-  const identity = nationalExamTextIdentity;
+  const identity = nationalDocumentaryKey;
   const known = new Set([...corpus.texts,...existing.texts].map(identity).filter(Boolean));
   let next=corpus, duplicates=0, saved=0;
   const documents=new Map();
@@ -63,7 +75,7 @@ export function pauDocumentaryKey(text, cvIdentity) {
     if (!key || !new RegExp('^'+exam.year+' (?:junio|julio|septiembre)(?: reserva)? [ab]$','u').test(key)) return '';
     return JSON.stringify(['cv',key,exam.series??'',latin]);
   }
-  return nationalExamTextIdentity(text);
+  return nationalDocumentaryKey(text);
 }
 
 // Logical archive: retain every original object and ID. The representative

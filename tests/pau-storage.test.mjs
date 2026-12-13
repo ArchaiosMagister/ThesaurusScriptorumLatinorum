@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {splitCorpusRow,joinCorpusRow} from '../app/pau-storage.js';
-import {appendNationalPassages,nationalExamTextIdentity,pauDocumentaryKey} from '../scripts/pau-national-storage.js';
+import {appendNationalPassages,nationalDocumentaryKey,pauDocumentaryKey} from '../scripts/pau-national-storage.js';
 
 const personal={id:'doc.a',latin:'Roma est.'};
 const official={id:'doc.b',latin:'Caesar venit.',selectividad:{year:2025},notes:'Nota docente'};
@@ -37,7 +37,7 @@ test('no duplica exámenes con otro PDF pero conserva convocatorias y series dis
 test('importación nacional y agrupación documental comparten identidad estricta',()=>{
  const selectividad={community:'Cataluña',year:2025,session:'Ordinaria',option:' A '};
  const original={selectividad,latin:'Caesar venit, inquit. Rōma.'};
- const identity=text=>nationalExamTextIdentity(text);
+ const identity=text=>nationalDocumentaryKey(text);
  const equivalent={...original,latin:'Caesar venit,  inquit.\nRo\u0304ma.',selectividad:{...selectividad,option:'a'}};
  assert.ok(identity(original));
  assert.equal(identity(original),identity(equivalent));

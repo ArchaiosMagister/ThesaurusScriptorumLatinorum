@@ -12,6 +12,10 @@ Base: `d76eeb17ba22d57e0651bdc41f120da208ddc48a`. No se modifica la fuente canó
 - La importación nacional comparte la identidad documental de convocatoria con la agrupación posterior. Se conservan diferencias de puntuación, ligaduras, mayúsculas y cantidades; solo NFC y espacios se normalizan. Metadatos de convocatoria incompletos no acreditan identidad. La identidad del PDF exacto y del candidato original se mantiene. No hay deduplicación retrospectiva ni migración.
 - Dos pruebas focalizadas ejecutadas en aislamiento: identidad estricta y alta de variantes. La segunda utiliza una implementación simulada de huella únicamente para distinguir PDFs sintéticos; se incorpora al archivo de pruebas Node para ejecutar con SHA-256 real en CI.
 
+### Corrección de la regresión del catálogo histórico
+
+CI detectó dos fallos en `pau-national-seed.test.mjs`: el catálogo necesita identificar modelos y fichas antiguas sin opción explícita. Se conserva exactamente la función histórica `nationalExamTextIdentity` para la instalación/reconciliación previa. La nueva `nationalDocumentaryKey` se usa exclusivamente para acreditar duplicados documentales durante la importación y la agrupación. No se modifican las pruebas preexistentes ni sus umbrales.
+
 ## Pendientes
 
 - Confirmar todos los checks de la PR antes de publicar; reproducir apertura real A/B, edición pendiente, copias históricas y exportación con ligaduras.
