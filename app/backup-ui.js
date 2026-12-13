@@ -6,6 +6,8 @@ export function setupBackup(prepare, status, pauseAutosave) {
   const preview = document.getElementById('backup-preview');
   const apply = document.getElementById('backup-restore');
   const download = document.getElementById('backup-export');
+  const emergency = document.getElementById('backup-emergency');
+  const emergencyStatus = document.getElementById('backup-emergency-status');
   let payload;
   let plan;
   let exactBaseline, dropboxData, dropboxPreview;
@@ -90,7 +92,9 @@ export function setupBackup(prepare, status, pauseAutosave) {
         count = 1;
         message = description.texts + ' textos, ' + description.editions.length + ' cuadernos, ' +
           description.templates.length + ' plantillas, ' + description.exams + ' exámenes archivados y ' +
-          description.preferences + ' configuraciones o decisiones de revisión, además de los otros datos locales incluidos.';
+          description.preferences + ' configuraciones o decisiones de revisión' +
+          (description.recoveryOriginals ? ', ' + description.recoveryOriginals + ' originales de recuperación' : '') +
+          ', además de los otros datos locales incluidos.';
       } else if (type === 'bank' || type === 'tag-exchange') {
         if (selection !== 'all') {
           ids = (selection === 'selected' ? bankSelection ?? bankScope()?.selected : bankScope()?.filtered) ?? [];
@@ -110,9 +114,34 @@ export function setupBackup(prepare, status, pauseAutosave) {
       download.textContent = type === 'full' ? 'Descargar copia integral' : 'Descargar JSON';
       download.disabled = !count;
     } catch (error) {
-      if (ticket === revision) exportSummary.textContent = error.message;
+      if (ticket === revision) exportSummary.textContent = error.message + ' Puedes descargar los datos legibles en Recuperación de emergencia.';
     }
   }
+
+  emergency.addEventListener('click', async () => {
+    if (restoring || emergency.disabled) return;
+    emergency.disabled = true;
+    emergencyStatus.textContent = 'Leyendo los datos locales sin modificarlos…';
+    try {
+      const { captureEmergencyBackup } = await import('./backup-store.js');
+      // Deliberately skip prepare(): saving a broken draft or validating a
+      // damaged teacher row can be precisely what blocks normal exports.
+      const copy = await withWorkspaceLock(() => captureEmergencyBackup());
+      const blob = new Blob([JSON.stringify(copy)], {type:'application/json;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const link = element('a');
+      link.href = url;
+      link.download = 'Scrinium-emergencia-' + copy.exportedAt.slice(0,10) + '.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      emergencyStatus.textContent = 'Descarga de emergencia preparada. No es una copia restaurable.' +
+        (copy.issues.length ? ' Incidencias de lectura: ' + copy.issues.length + '. Consulta el archivo.' : '');
+    } catch (error) {
+      emergencyStatus.textContent = 'No se pudo preparar la descarga: ' + error.message;
+    } finally { if (!restoring) emergency.disabled = false; }
+  });
 
   function openExport(ids = null) {
     if (restoring) return;
@@ -380,7 +409,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
   }
 
   apply.addEventListener('click', async () => {
-    if (restoring || apply.disabled) return;
+    if (restoring || apply.disabled || emergency.disabled) return;
     // Freeze the exact operation and payload confirmed by the teacher before
     // awaiting the workspace lock, autosave or any other asynchronous work.
     let confirmation, restore, success, migrationSuccess;
@@ -415,7 +444,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
     ++revision;
     ++importRevision;
     apply.disabled = select.disabled = download.disabled = exact.disabled = true;
-    const controls = [...new Set([...importItems.querySelectorAll('input'), kind, scope,
+    const controls = [...new Set([...importItems.querySelectorAll('input'), kind, scope, emergency,
       ...dialog.querySelectorAll('.backup-footer button, #app-dropbox')])].map(control => [control, control.disabled]);
     for (const [control] of controls) control.disabled = true;
     try {

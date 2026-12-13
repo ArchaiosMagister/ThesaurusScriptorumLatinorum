@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectPauCorpus, projectPauEditor, restorePauRows, restorePauJournal} from '../app/pau-corpus-policy.js';
-import {reconcilePauCorpus} from '../scripts/pau-canonical.js';
+import {projectPauCorpus, projectPauEditor, restorePauRows, restorePauJournal, isPauSource, isOfficialPauSource, isBundledPau, isPauModel} from '../app/pau-corpus-policy.js';
+import {reconcilePauCorpus,requiresPauRecovery} from '../scripts/pau-canonical.js';
+import {isPauPassage} from '../scripts/pau-national-storage.js';
+import {selectividadMetadata,matchesPauFilters} from '../scripts/bank-curriculum.js';
+import {updatePauProgress} from '../app/pau-progress.js';
+import {splitCorpusRow,joinCorpusRow} from '../app/pau-storage.js';
 
 const factory = {id:'pau.cv.2026.junio.a',latin:'Roma est.',tagIds:['gram.nom'],selectividad:{year:2026}};
 const imported = {id:'doc.a',latin:'Caesar venit.',tagIds:[],selectividad:{year:2010}};
@@ -105,4 +109,39 @@ test('Dropbox admite las mismas etiquetas antiguas con los campos JSON en otro o
     for(const preserveHistory of [undefined,reconcilePauCorpus])
       assert.throws(()=>restorePauRows(incompatible,local,{validate,preserveHistory}),/incompatible/i);
   }
+});
+
+test('procedencia PAU histórica: filtros, progreso, auditoría y protección comparten criterio',()=>{
+ const expanded={id:'pau.national.ampliacion.legacy',latin:'Roma.',tagIds:[]};
+ const provenance={id:'doc.legacy',latin:'Caesar.',tagIds:[],bankProvenance:'selectividad'};
+ const cv={id:'doc.cv',latin:'Gallia.',tagIds:[],pauCv:'2026 JUNIO / A'};
+ const model={id:'pau.national.seed.extremadura-2025-ordinaria.texto',latin:'Modelum.',tagIds:[],selectividad:{model:'Examen oficial'}};
+ const own={id:'doc.own',latin:'Roma.',tagIds:[]};
+ const texts=[expanded,provenance,cv,model,own];
+ for(const row of [expanded,provenance,cv]){
+   assert.ok(isPauSource(row));
+   assert.ok(isOfficialPauSource(row));
+   assert.ok(isPauPassage(row));
+   assert.ok(selectividadMetadata(row));
+   assert.ok(matchesPauFilters(row,{exam:true}));
+   assert.ok(!matchesPauFilters(row,{excludeExam:true}));
+ }
+ assert.equal(selectividadMetadata(expanded).year,undefined);
+ assert.ok(isBundledPau(expanded));
+ assert.ok(!isBundledPau(provenance));
+ assert.ok(isPauSource(model)&&isPauModel(model)&&!isOfficialPauSource(model));
+ assert.ok(!isPauSource(own));
+ assert.equal(selectividadMetadata(own),null);
+ assert.deepEqual(updatePauProgress([],texts,null,true).map(([id])=>id),[cv.id,provenance.id,expanded.id]);
+ const state={...corpus,texts,tags:[],notebooks:[]};
+ const removed={...state,texts:[own]};
+ assert.equal(requiresPauRecovery(state,removed),true);
+ assert.throws(()=>restorePauRows(stores(removed),stores(state),{validate}),/no contiene/);
+ const restored=get(restorePauRows(stores(removed),stores(state),{validate,retainImported:true}));
+ assert.deepEqual(restored.texts,[own,expanded,provenance,cv]);
+ // Physical v2 storage retains the precise historical placement rule.
+ const row={key:'current',revision:1,corpus:state};
+ const {personal,pau}=splitCorpusRow(row);
+ assert.ok(personal.corpus.texts.includes(expanded));
+ assert.deepEqual(joinCorpusRow(personal,pau),row);
 });

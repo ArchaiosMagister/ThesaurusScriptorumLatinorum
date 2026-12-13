@@ -2,13 +2,13 @@ import { withExamDraftLock } from './exam-draft-lock.js';
 import { examLexicalId, literatureLexicalId, validateLexicalRevisions } from './modulos/shared/scrinium-lexico/vocabulary-projection.mjs';
 import { validateExamStructure } from './exam-file-validation.js';
 import { isTeacherKey, localTeacherRecords, pendingTeacherWithdrawals, validateTeacherRow } from './teacher-records.js';
-import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
+import { PAU_DATABASE_VERSION, PAU_STORE, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
 import { projectPauEditor, restorePauRows, restorePauJournal, keepsInstalledTeachingJournal } from './pau-corpus-policy.js';
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
 import { ratifiedJournalKey, r30JournalSchema, validRatifiedId, validateRatifiedJournal, assertR30RestoreCompatible } from './ratified-journal.js';
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
-import { openLocalDatabase, saveRecoveryCopy, finalizeRecoveryCopy, readLocalWithdrawalLedgers } from './recovery-history.js';
+import { openLocalDatabase, saveRecoveryCopy, finalizeRecoveryCopy, readLocalWithdrawalLedgers, captureEmergencySnapshot, emergencyFormat, emergencySyncKey, teacherRecoveryName, validateRecoveryOriginal, mergeRecoveryOriginals } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision, editorForComparison, validateWithdrawals, unionWithdrawals, withoutWithdrawn, withdrawalCollections } from './dropbox-plan.js';
 import { isPristineSeed } from './modulos/cuaderno-integrado/ui/atl-pau-cv-seed.js';
@@ -33,7 +33,8 @@ const schemas = {
   'atl-v1:cuaderno-textos-latinos-biblioteca-examinator2': { works: 'urn' },
   'atl-v1:examinator': { fs: null },
   'atl-v1:cuaderno-collatinus-examinator-v1': { fs: null },
-  'atl-v1:exam-archive': { exams: 'id' }
+  'atl-v1:exam-archive': { exams: 'id' },
+  [teacherRecoveryName]: { records: 'id' }
 };
 const workspaceName = 'atl-v1:cuaderno-textos-latinos-workspace';
 async function verifyQuarterlyRows(workspace) {
@@ -139,6 +140,7 @@ function validateData(data) {
   if (!recordObject(data) || !recordObject(data.databases) || !recordObject(data.preferences)) throw new Error('La copia no contiene un espacio de trabajo.');
   for (const [name, stores] of Object.entries(data.databases)) {
     if (!Object.hasOwn(schemas, name) || !recordObject(stores)) throw new Error('Almacén ajeno a Administrator.');
+    if (name === teacherRecoveryName && !Array.isArray(stores.records)) throw Error('Archivo de originales docentes incompleto.');
     for (const [store, rows] of Object.entries(stores)) {
       if (!Object.hasOwn(schemas[name], store) || !Array.isArray(rows)) throw new Error('Colección inválida en la copia.');
       const keyPath = schemas[name][store];
@@ -151,6 +153,7 @@ function validateData(data) {
         const identifier = JSON.stringify(key);
         if (seen.has(identifier) || (keyPath && !equal(row?.[keyPath], key))) throw new Error('Identificador duplicado o incoherente.');
         seen.add(identifier);
+        if (name === teacherRecoveryName) validateRecoveryOriginal(row);
         if (store === 'works' && (!Array.isArray(row.lines) || !row.lines.length)) throw new Error('Obra descargada inválida.');
         if (store === 'fs' && (typeof row !== 'string' || !key.startsWith('/datos/textos/'))) throw new Error('Archivo local inválido.');
         if (store === 'exams') {
@@ -239,8 +242,29 @@ const fingerprint = data => sha256(data, orderedObject);
 
 async function readLocal() {
   const databases = Object.fromEntries(await Promise.all(Object.keys(schemas).map(async name => [name, await readDatabase(name)])));
+  // Keep the historical fingerprint for devices with no archived originals.
+  if (!databases[teacherRecoveryName].records.length) delete databases[teacherRecoveryName];
   const preferences = Object.fromEntries(Object.keys(localStorage).filter(safeLocal).map(key => [key, localStorage.getItem(key)]));
   return validateData({ databases, preferences });
+}
+
+// Manual rescue only. Capture the ordinary known stores, both raw halves
+// of the PAU corpus and auxiliary recovery journals. Credentials, caches,
+// old recovery copies and unrelated origin data are deliberately excluded.
+export async function captureEmergencyBackup() {
+  const sources = Object.fromEntries(Object.entries(schemas).map(([name, stores]) => [name,
+    Object.fromEntries(Object.keys(stores).map(store => [store,
+      store === 'fs' ? key => typeof key === 'string' && key.startsWith('/datos/textos/') : null]))]));
+  sources[corpusName][PAU_STORE] = null;
+  sources[workspaceName][PAU_STORE] = null;
+  sources[teacherRecoveryName] = {records:null};
+  sources['atl-v1:dropbox-state'] = {state:emergencySyncKey};
+  sources['atl-v1:exam-draft-revision'] = {revision:key => key === 'atl-v1:examinator.current'};
+  const withdrawal = 'atl-v1:docente-retirado:';
+  const sync = 'atl-v1:dropbox:';
+  return captureEmergencySnapshot({sources, allowedPreference:key => safeLocal(key) ||
+    (key.startsWith(withdrawal) && isTeacherKey(key.slice(withdrawal.length))) ||
+    (key.startsWith(sync) && emergencySyncKey(key.slice(sync.length)))});
 }
 
 export async function captureBackup({ track = true, onTrackingFailure } = {}) {
@@ -295,6 +319,7 @@ function workspaceRows(snapshot) {
 export async function readBackupFile(contents, { verifyCurriculum = true } = {}) {
   const data = JSON.parse(contents);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('El JSON no contiene una copia de Scrinium.');
+  if (data.format === emergencyFormat) throw Error('Es una descarga de emergencia para recuperación manual, no una copia integral restaurable. No se ha modificado ningún dato.');
   if (data.format === format) {
     const { exportedAt, ancestors, contentHash, payload, teacherRecords } = data;
     const validTime = typeof exportedAt === 'string' && Number.isFinite(Date.parse(exportedAt));
@@ -309,6 +334,7 @@ export async function readBackupFile(contents, { verifyCurriculum = true } = {})
     validateData(payload);
     if (verifyCurriculum) await verifyQuarterlyRows(payload.databases[workspaceName]);
     if (data.version === 2 && Object.entries(schemas).some(([name, stores]) =>
+      (name !== teacherRecoveryName || Object.hasOwn(payload.databases, name)) &&
       Object.keys(stores).some(store => !Object.hasOwn(payload.databases[name] ?? {}, store)))) {
       throw new Error('La copia integral está incompleta.');
     }
@@ -337,6 +363,10 @@ function protectedRestoreData(payload, local) {
   const localJournal = workspaceJournal(local);
   assertR30RestoreCompatible(workspaceJournal(payload)?.[1].value, localJournal?.[1].value);
   const result = structuredClone(payload);
+  const originals = mergeRecoveryOriginals(local.databases[teacherRecoveryName]?.records ?? [],
+    result.databases[teacherRecoveryName]?.records ?? []);
+  if (originals.length) result.databases[teacherRecoveryName] = {records:originals};
+  else delete result.databases[teacherRecoveryName];
   const workspace = result.databases[workspaceName];
   if (workspace && localJournal?.[1].value.provenanceSchema === r30JournalSchema) {
     const meta = new Map(workspace.meta ?? []);
@@ -426,7 +456,7 @@ export async function planRestore(payload) {
   let pristineReplacement;
   const effective = protectedRestoreData(payload, local);
   for (const [name, stores] of Object.entries(effective.databases)) {
-    const existing = local.databases[name];
+    const existing = local.databases[name] ?? (name === teacherRecoveryName ? {records:[]} : undefined);
     // On a fresh installation only, the bundled corpus is a default, not
     // teacher data. A verified backup may replace it, with a guarded rollback.
     if (name === corpusName && stores.corpus?.length === 1 && existing.corpus.length === 1 &&
@@ -530,7 +560,7 @@ async function installNewer(payload, baseline) {
   const changed = [];
   try {
     for (const [name, stores] of Object.entries(effective.databases)) {
-      await replaceDatabase(name, local.databases[name], stores);
+      await replaceDatabase(name, local.databases[name] ?? (name === teacherRecoveryName ? {records:[]} : undefined), stores);
       committed.push(name);
     }
     for (const key of new Set([...Object.keys(local.preferences), ...Object.keys(effective.preferences)])) {
@@ -546,7 +576,8 @@ async function installNewer(payload, baseline) {
     remember([...version.ancestors, version.contentHash, expectedHash]);
   } catch (error) {
     const reverted = await Promise.allSettled([
-      ...committed.reverse().map(name => replaceDatabase(name, effective.databases[name], local.databases[name])),
+      ...committed.reverse().map(name => replaceDatabase(name, effective.databases[name],
+        local.databases[name] ?? (name === teacherRecoveryName ? {records:[]} : undefined))),
       ...changed.reverse().map(([key, before, after]) => replacePreference(key, after, before))
     ]);
     if (reverted.some(result => result.status === 'rejected')) throw new Error('La reversión no se pudo verificar. Conserva la copia de seguridad.');
@@ -984,7 +1015,8 @@ export async function describeBackup() {
     templates: Object.entries(data.preferences).filter(([key]) => isTemplateKey(key))
       .map(([key, value]) => [key, validateTemplate(JSON.parse(value)).name]),
     exams: data.databases[archiveName].exams.length,
-    preferences: Object.keys(data.preferences).length
+    preferences: Object.keys(data.preferences).length,
+    recoveryOriginals: data.databases[teacherRecoveryName]?.records.length ?? 0
   };
 }
 

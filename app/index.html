@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#1d5466">
@@ -96,6 +97,12 @@
       <fieldset id="backup-export-items" hidden><legend>Elementos de la copia</legend></fieldset>
       <p id="backup-export-summary" role="status"></p>
       <button type="button" id="backup-export" class="backup-primary">Descargar copia integral</button>
+      <details>
+        <summary>Recuperación de emergencia</summary>
+        <p class="hint">Si la copia normal falla, descarga los datos locales disponibles y los registros dañados para su recuperación manual. No es una copia restaurable.</p>
+        <button type="button" id="backup-emergency" class="backup-secondary">Descargar datos de emergencia</button>
+        <p id="backup-emergency-status" role="status"></p>
+      </details>
     </div>
     <div class="backup-group">
       <h3>Recuperar</h3>

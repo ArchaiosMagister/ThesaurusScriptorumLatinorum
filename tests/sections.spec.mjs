@@ -2142,7 +2142,14 @@ test('las copias manuales distinguen una versión idéntica, nueva, antigua y di
   await isolateBank(context);
   try {
     const other = await context.newPage();
-    await other.goto(page.url());
+    // Esta prueba llama al almacén de copias directamente. Una página sin
+    // editores evita las escrituras de arranque que coordina la interfaz.
+    const target = new URL('./acceptance-manual-backup', page.url()).href;
+    await other.route(target, route => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>Copias manuales</title>'
+    }));
+    await other.goto(target);
     await compare(other, initial, true);
     expect((await compare(other, initial)).comparison).toBe('same');
     await page.evaluate(() => localStorage.setItem('atl-v1:examinator.asig', 'Versión actualizada'));

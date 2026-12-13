@@ -11,6 +11,13 @@ const extremaduraModelIds = new Set([
 export const isPauModel = text => text?.selectividad?.model === 'Modelo orientativo' ||
   extremaduraModelIds.has(text?.id);
 
+// Documentary provenance is independent of storage layout, availability of
+// complete call metadata, and the factory release's additional ID census.
+export const isPauSource = text => Boolean(isBundledPau(text) || isPauModel(text) ||
+  text?.selectividad || text?.pauCv || text?.teacherDocx?.pauCv ||
+  text?.teacherDocx?.nationalPau || text?.bankProvenance === 'selectividad');
+export const isOfficialPauSource = text => isPauSource(text) && !isPauModel(text);
+
 const versions = ['pauCvSeedVersion', 'pauNationalSeedVersion'];
 
 // A validated legacy backup can serialize these four fields in any order.
@@ -148,7 +155,7 @@ export function restorePauRows(incoming, local, { validate, retainImported = fal
   const source = installed.corpus;
   const factoryPauIds = factoryPauIdsOf(ratifiedJournalRow(local)?.value);
   const factory = text => isBundledPau(text) || factoryPauIds.has(text.id);
-  const official = source.texts.filter(text => text.selectividad || text.pauCv || text.teacherDocx?.pauCv || text.teacherDocx?.nationalPau || factory(text));
+  const official = source.texts.filter(text => isPauSource(text) || factory(text));
   if (!official.length && !versions.some(key => source[key])) return next;
   let row = next.corpus?.[0]?.[1];
   if (!row) {

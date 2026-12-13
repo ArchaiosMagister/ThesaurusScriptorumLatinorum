@@ -1,6 +1,7 @@
+import { isOfficialPauSource } from './pau-corpus-policy.js';
+
 // Teacher progress has its own lifecycle, independent of documentary sources.
 export const pauProgressKey = 'atl-v1:pau-progress-v1';
-const isPau = text => Boolean(text?.selectividad || text?.pauCv || text?.teacherDocx?.pauCv || text?.teacherDocx?.nationalPau);
 
 export function validatePauProgress(rows) {
   if (!Array.isArray(rows) || rows.length > 200000) throw Error('Estado docente PAU inválido.');
@@ -38,7 +39,7 @@ export function updatePauProgress(rows, texts, id, done, aliases = []) {
   const next = new Map(progressWithLegacy(rows, texts));
   const targets = new Set([id, ...aliases]);
   for (const text of texts) {
-    if (!isPau(text) || text.selectividad?.model === 'Modelo orientativo' ||
+    if (!isOfficialPauSource(text) ||
         (id !== null && !targets.has(text.id))) continue;
     if (Boolean(next.get(text.id)?.done) !== done) next.set(text.id, { done });
   }

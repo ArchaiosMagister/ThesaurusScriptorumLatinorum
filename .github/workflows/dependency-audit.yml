@@ -1,0 +1,52 @@
+name: Auditoría de dependencias npm
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
+      - vendor/cuaderno/package.json
+      - vendor/cuaderno/package-lock.json
+      - .github/workflows/dependency-audit.yml
+  schedule:
+    - cron: '17 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependencias (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Scrinium
+            directory: .
+          - name: Cuaderno
+            directory: vendor/cuaderno
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # No se instala ningún paquete, no se ejecutan scripts de dependencias
+      # y no se modifica el lockfile ni se aplica npm audit fix.
+      - name: Consultar avisos del registro npm
+        working-directory: ${{ matrix.directory }}
+        shell: bash
+        run: |
+          set -o pipefail
+          npm audit --package-lock-only --ignore-scripts --audit-level=high --json | tee "$RUNNER_TEMP/npm-audit-${{ matrix.name }}.json"
+      - name: Conservar informe de auditoría
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-${{ matrix.name }}
+          path: ${{ runner.temp }}/npm-audit-${{ matrix.name }}.json
+          if-no-files-found: warn
+          retention-days: 30

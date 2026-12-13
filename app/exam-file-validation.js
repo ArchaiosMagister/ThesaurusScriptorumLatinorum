@@ -10,6 +10,24 @@ export function validateExamStructure(exam) {
   const fail = field => { throw Error('Estructura de examen inválida: ' + field + '.'); };
   const indexList = (values, size) => Array.isArray(values) &&
     values.every(i => number(i) && (size === undefined || i < size));
+  // Match the motor's visual projection: only ae/oe -> æ/œ, with the
+  // original first-letter case. Combining marks may disappear only on the
+  // two letters being ligated, never on unrelated characters.
+  function validLigatures(word, rendered) {
+    if (!rendered || rendered === word) return true;
+    const clusters = value => value.normalize('NFD').match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
+    const source = clusters(word);
+    const base = part => (part ?? '').replace(/\p{M}/gu, '');
+    const pairs = { æ:'a', Æ:'A', œ:'o', Œ:'O' };
+    let i = 0;
+    for (const part of clusters(rendered)) {
+      if (part === source[i]) { i++; continue; }
+      if (!Object.hasOwn(pairs, part) || base(source[i]) !== pairs[part] ||
+          base(source[i + 1]).toLowerCase() !== 'e') return false;
+      i += 2;
+    }
+    return i === source.length;
+  }
   function anchors(values, text, field) {
     if (!Array.isArray(values) || values.length > 3000 || values.some(mark => !object(mark) ||
         !number(mark.startUtf16) || !number(mark.endUtf16) || mark.endUtf16 <= mark.startUtf16 ||
@@ -22,7 +40,7 @@ export function validateExamStructure(exam) {
       if (!Array.isArray(row.subr)) fail(field + '.subrayados');
       for (const mark of row.subr) {
         if (!object(mark) || typeof mark.cat !== 'string' || !/^[a-zA-Z0-9_-]+$/u.test(mark.cat) ||
-            !indexList(mark.toks, tokenCount)) fail(field + '.subrayados');
+            !indexList(mark.toks, tokenCount) || new Set(mark.toks).size !== mark.toks.length) fail(field + '.subrayados');
         if (mark.anchor !== undefined) {
           if (mark.cat !== 'editorial' || mark.toks.length) fail(field + '.subrayados editoriales');
           anchors([mark.anchor], text, field + '.subrayados editoriales');
@@ -43,14 +61,19 @@ export function validateExamStructure(exam) {
     }
     const tokens = row.tokens;
     const pending = row.atlContextPending === row.texto;
-    const bound = Math.max(row.texto.length, row.textAnalyzed?.length ?? 0);
+    // Pending contextual edits have already projected the surviving tokens
+    // onto the new text. A normal unsaved edit may still have the previous
+    // complete analysis; validate against that exact text, not the longer one.
+    const tokenText = pending ? row.texto : (row.textAnalyzed ?? row.texto);
     if (tokens?.some((t,i) => !object(t) || !string(t.w) ||
-        t.i !== i || !number(t.s) || !number(t.e) || t.e <= t.s || t.e > bound ||
-        !optionalStrings(t,['lig','lemma','lplain','cat']) ||
+        t.i !== i || !number(t.s) || !number(t.e) || t.e <= t.s || t.e > tokenText.length ||
+        (i > 0 && t.s < tokens[i - 1].e) || tokenText.slice(t.s, t.e) !== t.w ||
+        !optionalStrings(t,['lig','lemma','lplain','cat']) || !validLigatures(t.w,t.lig) ||
         !Array.isArray(t.cands) || t.cands.some(c => !object(c) || !number(c.lid) ||
           !string(c.lemma) || !strings(c.morphos) || !optionalStrings(c,['im','pos','trad']) ||
           (c.cats !== undefined && !strings(c.cats))) ||
-        (t.sel != null && (!object(t.sel) || !number(t.sel.lid) || !string(t.sel.morpho))) ||
+        (t.sel != null && (!object(t.sel) || !number(t.sel.lid) || !string(t.sel.morpho) ||
+          !t.cands.some(candidate => candidate.lid === t.sel.lid))) ||
         (t.group != null && !indexList(t.group,pending ? undefined : tokens.length)) ||
         (t.rows !== undefined && !indexList(t.rows)))) fail(field + '.análisis morfológico');
     if (row.vocabItems?.some(v => !object(v) || !optionalStrings(v,['head','trad','note']) ||

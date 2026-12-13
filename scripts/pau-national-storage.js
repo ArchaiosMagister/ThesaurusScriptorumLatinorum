@@ -1,6 +1,9 @@
 export { isPauModel } from '../app/pau-corpus-policy.js';
-import { isPauModel } from '../app/pau-corpus-policy.js';
+import { isPauModel, isBundledPau, isOfficialPauSource } from '../app/pau-corpus-policy.js';
 
+// Historical seed reconciliation retains its previous key. It includes
+// models and passages without an explicit option; it is NOT evidence for
+// discarding newly imported official witnesses.
 export function nationalExamTextIdentity(text) {
   const exam = text.selectividad;
   if (!exam?.community || !exam.year) return '';
@@ -8,6 +11,20 @@ export function nationalExamTextIdentity(text) {
     .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}]+/gu, ' ').trim();
   return JSON.stringify([exam.community, exam.year, exam.session ?? '', exam.model ?? 'Examen oficial',
     (exam.option ?? '').toUpperCase(), exam.series ?? '', latin]);
+}
+
+// Documentary identity, not a fuzzy Latin comparison. A new PDF must not
+// silently discard a distinct reading of the same official passage.
+export function nationalDocumentaryKey(text) {
+  const exam = text?.selectividad;
+  if (!exam?.community || exam.community === 'Comunidad Valenciana' ||
+      !Number.isInteger(exam.year) || isPauModel(text) ||
+      !['Ordinaria','Extraordinaria'].includes(exam.session) ||
+      typeof exam.option !== 'string' || !exam.option.trim()) return '';
+  const latin = pauLatinKey(text.latin);
+  if (!latin) return '';
+  return JSON.stringify(['national',exam.community,exam.year,exam.session,exam.model??'Examen oficial',
+    exam.option.trim().toUpperCase(),exam.series??'',latin]);
 }
 
 /** Stable only for the same PDF bytes and the same source candidate. */
@@ -21,8 +38,7 @@ export async function appendNationalPassages(corpus, existing, records, {upsertT
   const ids=new Set([...corpus.texts,...existing.texts].map(text=>text.id));
   // Incomplete historical metadata is not evidence of identity. Keep those
   // records distinct unless their original PDF/source identifier matches.
-  const identity = text => text.selectividad?.session && text.selectividad?.option
-    ? nationalExamTextIdentity(text) : '';
+  const identity = nationalDocumentaryKey;
   const known = new Set([...corpus.texts,...existing.texts].map(identity).filter(Boolean));
   let next=corpus, duplicates=0, saved=0;
   const documents=new Map();
@@ -59,16 +75,13 @@ export function pauDocumentaryKey(text, cvIdentity) {
     if (!key || !new RegExp('^'+exam.year+' (?:junio|julio|septiembre)(?: reserva)? [ab]$','u').test(key)) return '';
     return JSON.stringify(['cv',key,exam.series??'',latin]);
   }
-  if (!['Ordinaria','Extraordinaria'].includes(exam.session) || !exam.option?.trim()) return '';
-  return JSON.stringify(['national',exam.community,exam.year,exam.session,exam.model??'Examen oficial',
-    exam.option.trim().toUpperCase(),exam.series??'',latin]);
+  return nationalDocumentaryKey(text);
 }
 
 // Logical archive: retain every original object and ID. The representative
 // is deterministic across devices and prefers the distributed official source.
 export function groupPauDuplicates(texts, cvIdentity) {
   const buckets=new Map(), membersById=new Map(), hiddenIds=new Set();
-  const bundled=t=>t.id.startsWith('pau.cv.')||t.id.startsWith('pau.national.seed.')||t.id.startsWith('pau.national.ampliacion.');
   const compare=(a,b)=>a<b?-1:a>b?1:0;
   for(const text of texts){
     const key=pauDocumentaryKey(text,cvIdentity);
@@ -78,7 +91,7 @@ export function groupPauDuplicates(texts, cvIdentity) {
   }
   for(const items of buckets.values()){
     if(items.length<2)continue;
-    items.sort((a,b)=>Number(bundled(b))-Number(bundled(a))||compare(a.createdAt??'',b.createdAt??'')||compare(a.id,b.id));
+    items.sort((a,b)=>Number(isBundledPau(b))-Number(isBundledPau(a))||compare(a.createdAt??'',b.createdAt??'')||compare(a.id,b.id));
     for(const text of items)membersById.set(text.id,items);
     for(const text of items.slice(1))hiddenIds.add(text.id);
   }
@@ -90,8 +103,7 @@ export function pauLatinKey(latin) {
 }
 
 export function isPauPassage(text) {
-  return !isPauModel(text) && Boolean(text.selectividad || text.pauCv || text.teacherDocx?.pauCv ||
-    text.teacherDocx?.nationalPau || text.bankProvenance === 'selectividad');
+  return isOfficialPauSource(text);
 }
 
 const genericTitle = /^(?:(?:texto|traducci[oó]n|pasaje|fragmento)(?:\s+(?:[a-d]|\d+|de\s+(?:traducci[oó]n|lat[ií]n)))?\.?$|.+\s·\s(?:19|20)\d\d\s·\s)/iu;

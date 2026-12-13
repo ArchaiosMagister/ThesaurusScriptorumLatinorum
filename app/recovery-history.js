@@ -1,3 +1,5 @@
+import { isTeacherKey } from './teacher-records.js';
+
 const name = 'atl-v1:recovery-history';
 
 // A blocked open is not cancelled by rejecting its promise. Close a late
@@ -222,9 +224,38 @@ export async function removeSyncState(name) {
   await syncStateAccess('readwrite', store => store.delete(name));
 }
 
+// Archived originals remain raw strings: their contents are deliberately
+// never parsed or installed as current teacher records or examination drafts.
+export const teacherRecoveryName = 'atl-v1:teacher-recovery';
+
+export function validateRecoveryOriginal(row) {
+  if (!row || typeof row !== 'object' || Array.isArray(row) ||
+      Object.keys(row).length !== 4 || !['id','key','raw','date'].every(key => Object.hasOwn(row,key)) ||
+      typeof row.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(row.id) ||
+      !(isTeacherKey(row.key) || row.key === 'atl-v1:examinator.current') ||
+      typeof row.raw !== 'string' || typeof row.date !== 'string' ||
+      !Number.isFinite(Date.parse(row.date))) throw Error('Original docente de recuperación inválido.');
+  return row;
+}
+
+// Recovery originals form an append-only archive. Older full copies may
+// lack it entirely; identical IDs must never overwrite different raw bytes.
+export function mergeRecoveryOriginals(local, incoming) {
+  const known = new Map();
+  for (const [id,row] of [...local,...incoming]) {
+    validateRecoveryOriginal(row);
+    if (row.id !== id) throw Error('Identidad del original docente incoherente.');
+    const previous = known.get(id);
+    if (previous && ['key','raw','date'].some(field => previous[field] !== row[field]))
+      throw Error('Hay originales docentes incompatibles con el mismo identificador.');
+    if (!previous) known.set(id,row);
+  }
+  return [...known].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
+}
+
 // Store damaged raw strings independently of validated backup envelopes.
 async function teacherRecoveryAccess(mode, work) {
-  const db = await openLocalDatabase('atl-v1:teacher-recovery',
+  const db = await openLocalDatabase(teacherRecoveryName,
     db => db.createObjectStore('records', { keyPath: 'id' }),
     'Otra ventana bloquea la recuperación de registros docentes.');
   try {
@@ -238,7 +269,7 @@ async function teacherRecoveryAccess(mode, work) {
 }
 
 export async function preserveDamagedTeacherRecord({ key, raw }) {
-  const row = { id: crypto.randomUUID(), key, raw, date: new Date().toISOString() };
+  const row = validateRecoveryOriginal({ id: crypto.randomUUID(), key, raw, date: new Date().toISOString() });
   await teacherRecoveryAccess('readwrite', store => store.add(row));
   const verified = await teacherRecoveryAccess('readonly', store => store.get(row.id));
   if (!verified || verified.key !== key || verified.raw !== raw || verified.date !== row.date)
@@ -254,4 +285,117 @@ export function readDamagedTeacherOriginals() {
 export function preserveDamagedExamDraft(raw) {
   if (typeof raw !== 'string') throw Error('No se puede conservar una copia automática sin sus bytes originales.');
   return preserveDamagedTeacherRecord({key:'atl-v1:examinator.current',raw});
+}
+
+// The rescue envelope is intentionally not accepted by any restore or sync
+// path. Read committed data without installing schemas or repairing anything.
+export const emergencyFormat = 'administrator-textorum-latinorum-emergency';
+export const emergencySyncKey = key => typeof key === 'string' &&
+  /^(?:withdrawn|checkpoint|checkpoint-pending|damaged-checkpoint|damaged-checkpoint-pending):.+$/u.test(key);
+
+export function openEmergencyDatabase(name, factory = globalThis.indexedDB) {
+  return new Promise((resolve, reject) => {
+    const request = factory.open(name);
+    let absent = false, abandoned = false;
+    request.onblocked = () => {
+      abandoned = true;
+      reject(Error('Otra ventana bloquea la lectura de emergencia.'));
+    };
+    request.onupgradeneeded = () => {
+      // Opening a nonexistent database would create it. Abort instead.
+      absent = !abandoned;
+      request.transaction.abort();
+    };
+    request.onerror = () => {
+      if (absent) resolve(null);
+      else reject(request.error ?? Error('No se pudo abrir el almacén.'));
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      if (abandoned) db.close();
+      else resolve(db);
+    };
+  });
+}
+
+// Read the physical stores individually so that a damaged or mismatched
+// PAU split cannot prevent access to the other half or unrelated collections.
+export async function readEmergencyDatabase(name, allowed, factory = globalThis.indexedDB) {
+  const db = await openEmergencyDatabase(name, factory);
+  const stores = {}, absentStores = [], issues = [];
+  if (!db) return { status:'absent', stores, absentStores, issues };
+  try {
+    for (const [store, include] of Object.entries(allowed)) {
+      if (!db.objectStoreNames.contains(store)) { absentStores.push(store); continue; }
+      try {
+        const rows = await new Promise((resolve,reject) => {
+          const tx = db.transaction(store,'readonly');
+          const result = [];
+          tx.oncomplete = () => resolve(result);
+          tx.onabort = () => reject(tx.error ?? Error('Lectura cancelada.'));
+          const request = tx.objectStore(store).openCursor();
+          request.onerror = () => reject(request.error ?? Error('No se pudo leer la colección.'));
+          request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor) return;
+            try {
+              if (!include || include(cursor.key)) {
+                const entry = [cursor.key,cursor.value];
+                // Most persisted values are already JSON. Do not lose an
+                // entire collection if one row cannot be serialized.
+                let nonJson = false;
+                JSON.stringify(entry, function(key,value) {
+                  const raw = this[key];
+                  if (raw === undefined || (typeof raw === 'number' && !Number.isFinite(raw)) ||
+                      (raw && typeof raw === 'object' && !Array.isArray(raw) &&
+                       ![Object.prototype,null].includes(Object.getPrototypeOf(raw)))) nonJson = true;
+                  return value;
+                });
+                result.push(entry);
+                if (nonJson) issues.push({store, message:'Un registro tiene valores fuera del modelo JSON; se conserva su representación JSON.'});
+              }
+            } catch {
+              issues.push({store, message:'Un registro no se pudo representar como JSON.'});
+            }
+            cursor.continue();
+          };
+        });
+        stores[store] = rows;
+      } catch (error) {
+        issues.push({store,message:error.message});
+      }
+    }
+    return { status:issues.length ? 'partial' : 'read', version:db.version, stores, absentStores, issues };
+  } finally { db.close(); }
+}
+
+export async function captureEmergencySnapshot({ storage = globalThis.localStorage,
+  allowedPreference, sources, reader = readEmergencyDatabase, now = () => new Date().toISOString() }) {
+  const exportedAt = now(), preferences = {}, databases = {}, issues = [];
+  // The caller supplies the same allowlist as ordinary backups plus the
+  // explicit recovery keys. Never enumerate arbitrary origin data into JSON.
+  try {
+    for (const key of Object.keys(storage).filter(allowedPreference)) {
+      try {
+        const raw = storage.getItem(key);
+        if (typeof raw === 'string') preferences[key] = raw;
+        else issues.push({section:'preferences',message:'Un registro desapareció durante la lectura.'});
+      } catch (error) { issues.push({section:'preferences',message:error.message}); }
+    }
+  } catch (error) { issues.push({section:'preferences',message:error.message}); }
+  // Read sequentially to limit peak memory and retain every accessible store
+  // even when an independent database cannot be opened.
+  for (const [name, allowed] of Object.entries(sources)) {
+    try {
+      const {issues:problems, ...result} = await reader(name, allowed);
+      databases[name] = result;
+      issues.push(...problems.map(problem => ({section:name,...problem})));
+    } catch (error) {
+      databases[name] = {status:'unavailable'};
+      issues.push({section:name,message:error.message});
+    }
+  }
+  return {format:emergencyFormat,version:1,exportedAt,restorable:false,
+    preferences,databases,issues};
 }
