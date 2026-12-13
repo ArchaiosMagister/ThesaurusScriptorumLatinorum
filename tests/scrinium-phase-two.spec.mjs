@@ -1126,3 +1126,51 @@ test('la recuperación limita las nuevas copias rutinarias sin borrar puntos cr�
   expect(result).toEqual({routine:Array.from({length:12},(_,i)=>'snapshot-'+(14-i)),critical:'protected',
     legacy:true,latestProtected:true,staleProtected:true,removed:true,newest:true});
 });
+
+test('Historial conserva búsqueda, vista, páginas y posición al volver y recargar', {tag:'@banco-docente'}, async({page})=>{
+ await page.goto(path+'#historial');
+ const panel=page.locator('#panel-historial');
+ await expect(panel.locator('#history-status')).toContainText('registros');
+ await page.evaluate(async()=>{
+  const t=await import('./teacher-records.js');
+  const {notifyUsageChange}=await import('./modulos/shared/text-usage.js');
+  for(let i=1;i<=48;i++){
+   const id=String(i).padStart(2,'0');
+   t.putTeacherRecord(t.teacherKey('exam','view-'+id),{
+    title:'Continuidad '+id,year:'2026-2027',level:'latin-ii',evaluation:'2',type:'final',status:'held',
+    date:'2026-12-01',recordedAt:'2026-12-01T10:00:00.000Z',documentId:'view-'+id,
+    passages:[{latin:'Gallia est omnis divisa in partes tres.',position:'Texto A'}]
+   });
+  }
+  notifyUsageChange();
+ });
+ await expect(panel.locator('#history-status')).toContainText('48 registros');
+ await panel.getByRole('searchbox').fill('Continuidad');
+ await panel.getByLabel('Vista',{exact:true}).selectOption('list');
+ await panel.getByText('Más filtros y opciones',{exact:true}).click();
+ await panel.getByLabel('Curso académico',{exact:true}).selectOption('2026-2027');
+ await panel.getByLabel('Orden',{exact:true}).selectOption('title');
+ await expect(panel.locator('.history-card[data-record-key]')).toHaveCount(40);
+ await panel.getByRole('button',{name:'Mostrar más registros'}).click();
+ const cards=panel.locator('.history-card[data-record-key]');
+ await expect(cards).toHaveCount(48);
+ const card=panel.locator('[data-record-key="atl-v1:docente:exam:view-42"]');
+ await card.locator('details[data-history-disclosure] summary').click();
+ await expect(card.locator('details[data-history-disclosure]')).toHaveAttribute('open','');
+ await card.evaluate(el=>{const panel=el.closest('#panel-historial');panel.scrollTop+=el.getBoundingClientRect().top-panel.getBoundingClientRect().top-20;});
+ const offset=()=>card.evaluate(el=>el.getBoundingClientRect().top-el.closest('#panel-historial').getBoundingClientRect().top);
+ const before=await offset();
+ await page.getByRole('tab',{name:'Banco de textos',exact:true}).click();
+ await page.getByRole('tab',{name:'Historial',exact:true}).click();
+ await expect(panel.locator('#history-status')).toContainText('48 registros');
+ await expect.poll(async()=>Math.abs(await offset()-before)).toBeLessThan(35);
+ await page.reload();
+ await expect(panel.locator('#history-status')).toContainText('48 registros');
+ await expect(panel.getByRole('searchbox')).toHaveValue('Continuidad');
+ await expect(panel.getByLabel('Vista',{exact:true})).toHaveValue('list');
+ await expect(panel.getByLabel('Curso académico',{exact:true})).toHaveValue('2026-2027');
+ await expect(panel.getByLabel('Orden',{exact:true})).toHaveValue('title');
+ await expect(cards).toHaveCount(48);
+ await expect(card.locator('details[data-history-disclosure]')).toHaveAttribute('open','');
+ await expect.poll(async()=>Math.abs(await offset()-before)).toBeLessThan(35);
+});

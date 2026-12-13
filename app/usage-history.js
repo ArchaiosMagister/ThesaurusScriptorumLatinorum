@@ -3,7 +3,7 @@ import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, 
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
 import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates,
   statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
-  groupHistoryMonths, historyDay, historyUseCounts } from './usage-history-model.js';
+  groupHistoryMonths, historyDay, historyUseCounts, historySessionKey, normalizeHistorySession } from './usage-history-model.js';
 import { loadArchivedExamUsages, loadHistoryExamDocuments, removeArchivedExamUsage,
   loadUsageSourceBibliography, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
 import { WorkspaceRepository } from './modulos/cuaderno-integrado/storage/workspace-repository.js';
@@ -105,6 +105,17 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     evaluation: selectField('Evaluación', [...evaluations, ['unknown', 'Sin especificar']]),
     order: selectField('Orden', [['newest', 'Más recientes'], ['oldest', 'Más antiguos'], ['title', 'Título dentro del mes']], 'newest', null)
   };
+  let remembered;
+  try { remembered = normalizeHistorySession(JSON.parse(sessionStorage.getItem(historySessionKey))); }
+  catch { remembered = normalizeHistorySession(null); }
+  for (const [key,control] of Object.entries(controls)) {
+    const value = remembered.filters[key];
+    // The available academic years are populated after loading records.
+    if (key === 'year' && value && ![...control.input.options].some(option=>option.value===value))
+      control.input.add(new Option(value,value));
+    control.input.value = value;
+  }
+  view.input.value = remembered.view;
   function downloadRecovery(records, filename) {
     const payload = { format: 'scrinium-teacher-recovery', version: 1,
       exportedAt: new Date().toISOString(), records };
@@ -119,7 +130,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   toolbar.append(search.label, view.label);
   const moreFilters = node('details');
   moreFilters.className = 'history-more-filters';
-  moreFilters.open = false;
+  moreFilters.open = remembered.advanced;
   const secondary = node('div');
   secondary.className = 'history-secondary-filters';
   secondary.append(controls.status.label, controls.year.label, controls.level.label, controls.evaluation.label);
@@ -139,7 +150,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   originalsButton.className = 'history-recovery-download';
   moreFilters.append(originalsButton);
   const workspace = new WorkspaceRepository();
-  let rows = [], filterLoadedHistory = createHistoryFilter(rows), sources = new Map(), counts = new Map(), editions = new Map(), limit = 40;
+  let rows = [], filterLoadedHistory = createHistoryFilter(rows), sources = new Map(), counts = new Map(), editions = new Map(), limit = remembered.limit;
   let request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
   let latinKeys = new Map();
   const keyOf = ({ latin }) => {
@@ -148,6 +159,44 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   };
 
   const filterValues = () => Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.input.value]));
+  let returning = true, rendered = false, renderingOpened = new Set(), viewTimer;
+  const openDisclosures = () => [...list.querySelectorAll('details[data-history-disclosure][open]')]
+    .map(detail => detail.dataset.historyDisclosure);
+  function capturePosition() {
+    const top = panel.getBoundingClientRect().top;
+    const card = [...list.querySelectorAll('[data-history-identity]')]
+      .find(item => item.getBoundingClientRect().bottom > top);
+    return {scroll:panel.scrollTop, identity:card?.dataset.historyIdentity ?? '',
+      offset:card ? card.getBoundingClientRect().top - top : 0};
+  }
+  function restorePosition(position) {
+    if (!position || panel.hidden) return;
+    const card = position.identity && [...list.querySelectorAll('[data-history-identity]')]
+      .find(item => item.dataset.historyIdentity === position.identity);
+    if (card && position.scroll > 0) panel.scrollTop +=
+      card.getBoundingClientRect().top - panel.getBoundingClientRect().top - position.offset;
+    else panel.scrollTop = position.scroll;
+  }
+  function rememberView() {
+    if (panel.hidden || returning || !rendered) return;
+    remembered = normalizeHistorySession({filters:filterValues(),view:view.input.value,
+      advanced:moreFilters.open,limit,opened:openDisclosures(),position:capturePosition()});
+    try { sessionStorage.setItem(historySessionKey,JSON.stringify(remembered)); }
+    catch { /* Optional, per-tab view state must not block editing. */ }
+  }
+  function scheduleRememberView() {
+    clearTimeout(viewTimer);
+    viewTimer = setTimeout(rememberView,150);
+  }
+  panel.addEventListener('atl-history-leave',()=>{
+    clearTimeout(viewTimer);
+    rememberView();
+    returning = true;
+  });
+  panel.addEventListener('scroll',scheduleRememberView,{passive:true});
+  moreFilters.addEventListener('toggle',scheduleRememberView);
+  list.addEventListener('toggle',scheduleRememberView,true);
+  window.addEventListener('pagehide',rememberView);
   function sourceFor(row, passage, index) {
     const stored = passage.bibliography ?? row.bibliography?.[index];
     const bank = sources.get(passage.sourceId);
@@ -160,6 +209,10 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const details = node('details');
     details.dataset.historyDisclosure = identity;
     details.append(summary);
+    if (renderingOpened.has(identity)) {
+      details.open = true;
+      fill(details);
+    }
     details.addEventListener('toggle', () => {
       if (details.open && details.childElementCount === 1) fill(details);
     });
@@ -241,6 +294,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   function card(row, compact) {
     const article = node('article');
     const identity = row.key || 'archive:' + row.documentId;
+    article.dataset.historyIdentity = identity;
     article.className = 'history-card ' + (compact ? 'history-compact' : 'history-reading') + (row.key ? '' : ' history-archive');
     if (row.key) article.dataset.recordKey = row.key;
     else article.dataset.archiveId = row.documentId;
@@ -296,15 +350,15 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     article.append(actions);
     return article;
   }
-  function render() {
+  function render({keepPosition = false} = {}) {
+    const position = returning ? remembered.position : keepPosition ? capturePosition() : null;
+    renderingOpened = new Set(returning ? remembered.opened : openDisclosures());
     const values = filterValues();
     const visible = filterLoadedHistory(values);
     const count = visible.reduce((n, row) => n + row.passages.length, 0);
     const archived = visible.filter(row => !row.key).length;
     status.textContent = visible.length + ' registros · ' + count + ' pasajes' +
       (archived ? ' · ' + archived + ' sin registro docente' : '') + (loadError ? ' · ' + loadError : '');
-    const opened = new Set([...list.querySelectorAll('details[data-history-disclosure][open]')]
-      .map(detail => detail.dataset.historyDisclosure));
     const sections = [];
     let remaining = limit;
     for (const [month, entries] of groupHistoryMonths(visible, values.order)) {
@@ -318,9 +372,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       remaining -= entries.length;
     }
     list.replaceChildren(...sections);
-    for (const detail of list.querySelectorAll('details[data-history-disclosure]')) {
-      if (opened.has(detail.dataset.historyDisclosure)) detail.open = true;
-    }
+    renderingOpened = new Set();
     if (damaged.length) {
       const warning = node('section');
       warning.className = 'history-card';
@@ -375,12 +427,22 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     }
     if (!visible.length && !loadError) list.append(node('p', 'No hay registros que coincidan.'));
     more.hidden = visible.length <= limit;
+    returning = false;
+    rendered = true;
+    restorePosition(position);
+    rememberView();
   }
   for (const control of Object.values(controls)) {
-    control.input.addEventListener(control === search ? 'input' : 'change', () => { limit = 40; render(); });
+    control.input.addEventListener(control === search ? 'input' : 'change', () => {
+      // An explicit change of search is a new result list, not a return.
+      returning = false;
+      limit = 40;
+      panel.scrollTop = 0;
+      render();
+    });
   }
-  view.input.addEventListener('change', render);
-  more.addEventListener('click', () => { limit += 40; render(); });
+  view.input.addEventListener('change', () => render({keepPosition:true}));
+  more.addEventListener('click', () => { limit += 40; render({keepPosition:true}); });
 
   function updateYears() {
     const current = controls.year.input.value;
@@ -391,6 +453,12 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   }
   async function refresh() {
     if (panel.hidden || dialog.open || busy) { pending = true; return; }
+    // Reuse the already rendered list immediately on returning. The later
+    // asynchronous refresh preserves the user's latest position, not a stale one.
+    if (returning && rendered) {
+      restorePosition(remembered.position);
+      returning = false;
+    }
     const revision = ++request;
     pending = false;
     status.textContent = 'Consultando el historial…';
@@ -457,7 +525,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     latinKeys = new Map();
     counts = historyUseCounts(rows, keyOf);
     updateYears();
-    render();
+    render({keepPosition:true});
   }
   let timer;
   function changed() {

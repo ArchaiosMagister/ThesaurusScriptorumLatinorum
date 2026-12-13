@@ -123,12 +123,17 @@ for (const [id, state] of Object.entries(bankStates)) {
 }
 let bankSection = Object.hasOwn(bankSections, bankSession.section) ? bankSession.section : 'general';
 const bankScroll = new Map(bankSession.positions ?? []);
+let bankSuspended = false;
 function rememberBank() { saveBankSession(bankStates, bankScroll, bankSection); }
 function rememberBankScroll() {
-    if (document.body.dataset.atlBank !== 'true' || !bankView?.isConnected || bankView.hidden) return;
+    if (bankSuspended || window.frameElement?.parentElement.hidden || document.body.dataset.atlBank !== 'true' || !bankView?.isConnected || bankView.hidden) return;
     bankScroll.set(bankSection, captureBankScroll());
     rememberBank();
 }
+window.addEventListener('atl-bank-suspend', () => {
+    rememberBankScroll();
+    bankSuspended = true;
+});
 window.addEventListener('pagehide', rememberBankScroll);
 let scrollFrame;
 document.addEventListener('scroll', () => {
@@ -137,13 +142,16 @@ document.addEventListener('scroll', () => {
 }, true);`);
   patch("            bankSection = id;\n            bankView.replaceChildren(renderBank());", "            bankSection = id;\n            rememberBank();\n            bankView.replaceChildren(renderBank());");
   patch("    const showBank = view === 'banco';", `    const showBank = view === 'banco';
-    const returning = showBank && (document.body.dataset.atlBank !== 'true' || !bankView);
+    const returning = showBank && (bankSuspended || document.body.dataset.atlBank !== 'true' || !bankView);
     if (!showBank) rememberBankScroll();`);
   patch("    if (showBank) {\n        const request = ++usageRequest;", `    if (showBank) {
         const section = bankSection;
-        const position = returning && bankScroll.get(section);
+        const position = returning && !window.frameElement?.parentElement.hidden && bankScroll.get(section);
+        if (!window.frameElement?.parentElement.hidden) bankSuspended = false;
         if (position) restoreBankScroll(position);
         const request = ++usageRequest;`);
+  patch("if (bankView?.isConnected && !bankView.hidden) bankScroll.set(bankSection, captureBankScroll());",
+    "if (!bankSuspended && !window.frameElement?.parentElement.hidden && bankView?.isConnected && !bankView.hidden) bankScroll.set(bankSection, captureBankScroll());");
   const historyStart = source.indexOf('async function showTextUses(text) {');
   const historyEnd = source.indexOf('let usesReady', historyStart);
   if (historyStart === -1 || historyEnd === -1) throw Error('Historial del banco no localizado.');
@@ -193,7 +201,7 @@ watchUsageChanges(refreshTeacherUses);
             updateUseBadges(bankView);
             refreshBankUses();`);
   patch("            usesUnavailable = false;\n            updateUseBadges(bankView);\n            refreshBankUses();",
-    "            usesUnavailable = false;\n            updateUseBadges(bankView);\n            refreshBankUses(section === bankSection ? position : null);");
+    "            usesUnavailable = false;\n            updateUseBadges(bankView);\n            refreshBankUses(section === bankSection && !bankSuspended && !window.frameElement?.parentElement.hidden ? position : null);");
   patch("    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };", `    let scrollAfterUsage;
     refreshBankUses = position => {
         if (!bank.isConnected || administration || !(bankState.usage || bankState.prepare || bankState.sort === 'last-use' || bankState.reservedOnly)) return;

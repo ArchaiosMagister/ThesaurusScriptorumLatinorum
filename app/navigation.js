@@ -147,6 +147,14 @@ function openSection(section) {
   const active = match === -1 ? 0 : match;
   const tab = tabs[active];
   const panel = panels[active];
+  // Capture viewport state while the old panel still has its real geometry.
+  const previous = tabs.find(item => item.getAttribute('aria-selected') === 'true');
+  if (previous?.dataset.section !== tab.dataset.section) {
+    if (previous?.dataset.section === 'historial')
+      document.getElementById('panel-historial').dispatchEvent(new Event('atl-history-leave'));
+    if (previous?.dataset.section === 'banco')
+      document.querySelector('#panel-cuaderno iframe')?.contentWindow?.dispatchEvent(new Event('atl-bank-suspend'));
+  }
   for (const candidate of new Set(panels)) candidate.hidden = candidate !== panel;
   tabs.forEach((tab, index) => {
     const selected = index === active;
