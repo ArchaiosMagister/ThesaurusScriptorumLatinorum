@@ -239,11 +239,10 @@ watchUsageChanges(refreshTeacherUses);
         if (!bank.isConnected || administration) return;
         const changed = teacher.refreshCollections();
         if (changed && teacher.controls.collection.input.value) {
-            const position = !bankSuspended && !window.frameElement?.parentElement.hidden ? captureBankScroll() : null;
-            refreshResults();
-            if (position) restoreBankScroll(position);
-        } else if (teacher.controls.collection.input.value) {
-            // Rename/withdrawal also updates the visible filter chip.
+            // The refresh may be deferred until the manager or action menu
+            // closes. Restore after populate(), never before that rebuild.
+            if (!bankSuspended && !window.frameElement?.parentElement.hidden)
+                scrollAfterUsage = captureBankScroll();
             refreshResults();
         }
     };`);
