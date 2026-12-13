@@ -29,3 +29,46 @@ test('copias y formularios comparten controles legibles en los tres temas',async
   await modal.getByRole('button',{name:'Cancelar',exact:true}).click();
  }
 });
+
+test('la descarga de emergencia conserva originales dañados y no permite restaurarlos automáticamente',async({page})=>{
+ const {readFile}=await import('node:fs/promises');
+ await page.goto('/ThesaurusScriptorumLatinorum/');
+ const keys=await page.evaluate(async()=>{
+  const {preserveDamagedTeacherRecord}=await import('./recovery-history.js');
+  const valid='atl-v1:docente:profile:rescue-valid', broken='atl-v1:docente:profile:rescue-broken';
+  const withdrawal='atl-v1:docente-retirado:atl-v1:docente:profile:rescue-withdrawn';
+  const credential='atl-v1:dropbox:connection';
+  const good=JSON.stringify({title:'Ficha conservada',favorite:true,note:''});
+  localStorage.setItem(valid,good);
+  localStorage.setItem(broken,'{registro dañado');
+  localStorage.setItem(withdrawal,good);
+  localStorage.setItem(credential,JSON.stringify({refresh:'secret-fixture-not-a-token'}));
+  await preserveDamagedTeacherRecord({key:broken,raw:'original anterior'});
+  return {valid,broken,withdrawal,credential,good};
+ });
+ await openShellSettings(page);
+ await page.locator('#app-backup').click();
+ const dialog=page.locator('#backup-dialog');
+ await expect(dialog.locator('#backup-export-summary')).toContainText('Recuperación de emergencia');
+ await expect(dialog.locator('#backup-export')).toBeDisabled();
+ await dialog.getByText('Recuperación de emergencia',{exact:true}).click();
+ const pending=page.waitForEvent('download');
+ await dialog.getByRole('button',{name:'Descargar datos de emergencia'}).click();
+ const download=await pending;
+ expect(download.suggestedFilename()).toMatch(/^Scrinium-emergencia-.*\.json$/u);
+ const buffer=await readFile(await download.path());
+ const copy=JSON.parse(buffer.toString());
+ expect(copy.format).toBe('administrator-textorum-latinorum-emergency');
+ expect(copy.restorable).toBe(false);
+ expect(copy.preferences[keys.valid]).toBe(keys.good);
+ expect(copy.preferences[keys.broken]).toBe('{registro dañado');
+ expect(copy.preferences[keys.withdrawal]).toBe(keys.good);
+ expect(Object.hasOwn(copy.preferences,keys.credential)).toBe(false);
+ expect(buffer.toString()).not.toContain('secret-fixture-not-a-token');
+ expect(copy.databases['atl-v1:teacher-recovery'].stores.records.some(([,row])=>row.key===keys.broken&&row.raw==='original anterior')).toBe(true);
+ await dialog.locator('#backup-file').setInputFiles({name:'emergencia.json',mimeType:'application/json',buffer});
+ await expect(dialog.locator('#backup-preview')).toContainText('recuperación manual');
+ await expect(dialog.getByRole('button',{name:'Recuperar copia'})).toBeDisabled();
+ expect(await page.evaluate(({valid,broken,withdrawal})=>[valid,broken,withdrawal].map(key=>localStorage.getItem(key)),keys))
+  .toEqual([keys.good,'{registro dañado',keys.good]);
+});
