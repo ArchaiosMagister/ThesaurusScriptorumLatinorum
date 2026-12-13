@@ -1344,3 +1344,56 @@ test('el banco compara dos pasajes literalmente sin cambiar el corpus',{tag:'@ba
  await modal.getByRole('button',{name:'Cerrar',exact:true}).click();
  expect(await source()).toEqual(before);
 });
+
+test('la búsqueda global reúne fichas, cuadernos y usos sin alterar filtros ni datos',{tag:'@banco-docente'},async({page})=>{
+ const {notebook,bank}=await seed(page);
+ await page.evaluate(async()=>{
+  const {WorkspaceRepository}=await import('./modulos/cuaderno-integrado/storage/workspace-repository.js');
+  const {createEdition,createPlacement}=await import('./modulos/cuaderno-integrado/core/edition-factory.js');
+  const {putTeacherRecord,teacherKey}=await import('./teacher-records.js');
+  const {notifyUsageChange}=await import('./modulos/shared/text-usage.js');
+  const date='2026-12-13T10:00:00.000Z';
+  const workspace=new WorkspaceRepository();
+  const placement=createPlacement({id:'search-placement',title:'Lectura de búsqueda',author:'Auctor',work:null,reference:null,
+    source:{kind:'manual',sourceId:null,urn:null,importedAt:date},latin:'Puella librum legit.'},()=>crypto.randomUUID());
+  const edition=createEdition({id:'search-book',title:'Cuaderno buscable',legacyNotebookId:null,timestamp:date,placements:[placement]});
+  await workspace.commitEdition(edition.id,0,{command:'ui.edit-notebook-metadata',targetId:edition.id,timestamp:date},()=>edition);
+  putTeacherRecord(teacherKey('exam','search-history'),{title:'Examen buscable',year:'2026-2027',level:'latin-ii',evaluation:'1',
+    type:'final',status:'held',date:'2026-12-13',recordedAt:date,documentId:'search-document',passages:[{latin:'Puella librum legit.',position:'Texto A'}]});
+  notifyUsageChange();
+ });
+ await bank.getByRole('searchbox').fill('Pasaje PAU');
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ async function global(){
+  await openShellSettings(page);
+  await page.locator('#app-search').click();
+  const dialog=page.locator('#global-search-dialog');
+  await dialog.getByRole('searchbox').fill('puella librum');
+  await expect(dialog.locator('#global-status')).toContainText('resultados');
+  return dialog;
+ }
+ let dialog=await global();
+ await expect(dialog.locator('[data-search-kind="bank"][data-search-id="fixture.other"]')).toBeVisible();
+ await expect(dialog.locator('[data-search-kind="notebook"][data-search-id="search-book"]')).toBeVisible();
+ await expect(dialog.locator('[data-search-kind="history"][data-search-id="atl-v1:docente:exam:search-history"]')).toBeVisible();
+ await dialog.getByRole('button',{name:'Abrir ficha «Lectura breve»',exact:true}).click();
+ await expect(notebook.locator('.atl-bank-reader .atl-reader-latin')).toHaveText(other);
+ await notebook.locator('.atl-bank-reader').locator('xpath=ancestor::div[contains(@class,"modal")][1]').getByRole('button',{name:'Volver al listado',exact:true}).click();
+ await expect(bank.getByRole('searchbox')).toHaveValue('Pasaje PAU');
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ await page.getByRole('tab',{name:'Historial',exact:true}).click();
+ const panel=page.locator('#panel-historial');
+ await panel.getByRole('searchbox').fill('Filtro que no coincide');
+ await expect(panel.locator('#history-status')).toContainText('0 registros');
+ dialog=await global();
+ await dialog.getByRole('button',{name:'Ver registro «Examen buscable»',exact:true}).click();
+ await expect(panel.locator('.history-located')).toContainText('Examen buscable');
+ await expect(panel.getByRole('searchbox')).toHaveValue('Filtro que no coincide');
+ await panel.getByRole('button',{name:'Volver a mis filtros',exact:true}).click();
+ await expect(panel.locator('.history-located')).toBeHidden();
+ await expect(panel.locator('#history-status')).toContainText('0 registros');
+ dialog=await global();
+ await dialog.getByRole('button',{name:'Abrir cuaderno «Cuaderno buscable»',exact:true}).click();
+ await expect(page.getByRole('tab',{name:'Cuadernos',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(notebook.getByText('Cuaderno buscable',{exact:true}).first()).toBeVisible();
+});

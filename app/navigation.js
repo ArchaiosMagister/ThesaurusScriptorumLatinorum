@@ -358,6 +358,39 @@ window.atlOpenRelated = async (related, placementId, { duplicate = false } = {})
   }
 };
 
+let globalSearchModule;
+document.getElementById('app-search').addEventListener('click', async () => {
+  const control=document.getElementById('app-search');
+  control.disabled=true;
+  try {
+    globalSearchModule??=import('./global-search.js').then(({setupGlobalSearch})=>setupGlobalSearch(
+      document.getElementById('global-search-dialog'),{
+        readBank:async()=>{
+          const frame=document.querySelector('#panel-cuaderno iframe')?.contentWindow;
+          if(frame?.atlReadSearchBank && frame.document.getElementById('editor')?.dataset.atlReady)
+            return frame.atlReadSearchBank();
+          return (await import('./modulos/cuaderno-integrado/ui/atl-global-search-bank.js')).loadBankSearchSnapshot();
+        },
+        openResult:async row=>{
+          if(row.kind==='notebook')return window.atlOpenRelated(row.reference);
+          if(row.kind==='bank'){
+            const runtime=await openRuntime('banco',child=>child.atlOpenSearchBankText&&child.document.getElementById('editor')?.dataset.atlReady);
+            return runtime.atlOpenSearchBankText(row.reference);
+          }
+          if(row.kind==='history'){
+            const tab=tabs.find(item=>item.dataset.section==='historial');
+            if(!await navigate(tab))throw Error(status.textContent||'Historial no disponible.');
+            const refresh=await historyModule;
+            return refresh.reveal(row.reference.identity);
+          }
+        },
+        report:message=>setStatus(message)
+      })).catch(error=>{globalSearchModule=undefined;throw error;});
+    (await globalSearchModule)();
+  } catch(error){setStatus(error.message);}
+  finally{control.disabled=false;}
+});
+
 document.getElementById('app-academic').addEventListener('click', async () => {
   try {
     const runtime = await openRuntime('examinator', child => child.M?.S && child.M?.lists && child.M?.openLists);

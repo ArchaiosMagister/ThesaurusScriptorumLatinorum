@@ -62,7 +62,18 @@ Comparación de dos fichas del banco, de A/B del historial y del editor activo: 
 
 Pruebas de diferencias exactas, adiciones y omisiones, caracteres compuestos, y límite de complejidad. Se amplían los recorridos de duplicación/variante de Examinator e Historial con la comparación y se añade la del Banco, verificando el corpus original. Dos pruebas focalizadas y 256 pares sintéticos superados en aislamiento, sintaxis comprobada. Pendiente validación integral de CI.
 
+## C6 — Búsqueda global
+
+La cabecera ofrece Buscar en Scrinium (dentro de Ajustes en pantallas compactas). Un único diálogo consulta el banco, cuadernos y registros de Historial, por título, autor, latín, referencia y metadatos. Los términos pueden coincidir con distintas partes del mismo documento; la búsqueda pliega caja, diacríticos y ligaduras únicamente para localizar, nunca para mostrar, modificar ni identificar testigos. Se buscan también los títulos/referencias de alias PAU reconocidos por la proyección activa, mostrando el representante. Se respetan los snapshots de cuadernos históricos y registros docentes, sin sustituir el latín por la ficha vigente. Se omiten los cuadernos históricos ya migrados a una edición.
+
+Se reutiliza la proyección PAU autenticada del banco, extraída sin cambiar su lógica a projectActiveBankTexts. Si está abierto el motor de Cuadernos, se usa su lector de datos; en otro caso se consultan los repositorios locales y, cuando existe un diario activo, su paquete ratificado. No se instala ningún banco ni se activa ningún contenido por buscar. Si el banco público aún no se ha preparado o una fuente no puede leerse, se comunica la limitación; las otras fuentes siguen disponibles. Las consultas son de lectura (la apertura normal de IndexedDB puede inicializar su esquema vacío). No se crean índices persistentes, ni se guardan búsquedas, ni se leen diccionarios; el índice normalizado está acotado a 4 Mi caracteres y se descarta al cerrar. Las filas se muestran por sección, de 20 en 20 hasta 200; se pide afinar consultas más amplias.
+
+Abrir ficha usa su identificador y exige latín idéntico al resultado consultado; reutiliza el lector habitual en modo solo lectura, con acceso a usos anteriores, sin modificar filtros. Abrir cuaderno usa el identificador de la edición actual o del histórico. Ver registro localiza el registro exacto encima del listado de Historial sin alterar sus filtros; se retira al cerrar la localización, cambiar filtro o sección, restaurando la posición habitual. Se preserva la navegación y guardado de borradores existente. La búsqueda no sincroniza ni modifica registros.
+
+Validación anterior C1–C5 en `74b44244`: superadas todas las comprobaciones (integrated, verify, PWA, compilación, unitarias, WebKit y doce suites docentes). El despliegue fue omitido por tratarse de una PR en borrador. C6 añade pruebas unitarias de plegado, identidad, alias, límite de índice, cuadernos migrados, snapshots históricos y un recorrido real con apertura de las tres fuentes preservando filtros. Tres pruebas focalizadas superadas en ejecución aislada; sintaxis comprobada. Pendiente matriz completa.
+
 ## Siguientes bloques
 
-- C6: búsqueda transversal y otras mejoras; historial de versiones y deshacer/rehacer requieren diseño transaccional.
+- C7: deshacer y rehacer, diseño transaccional y separación A/B.
+- C8: historial de versiones, sin confundir versiones de documentos con registros de uso.
 - Mantener separados los pendientes técnicos de B (actualización de bibliotecas de PDF, migración gradual del resto de localStorage y puntos de integración restantes).

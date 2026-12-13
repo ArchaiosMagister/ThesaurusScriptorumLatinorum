@@ -330,6 +330,30 @@ export function lexicalValuesForDocument(option) {
     const pauSeedScript = await readFile(new URL('./pau-cv-seed.js', import.meta.url), 'utf8');
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.json'), pauSeedData);
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.js'), pauSeedScript);
+    const searchBankSource=await readFile(new URL('./global-search-bank.js',import.meta.url),'utf8');
+    const searchBank=ratifiedRelease ?
+      "import { loadRatifiedReleaseForSha, immutablePublicBank } from './ratified-install.js';\n"+
+      "import { projectActiveBankTexts } from './ratified-bank.js';\n"+
+      "import { prepareCommonOptions } from './r30-common-options.js';\n"+
+      requiredPatch(searchBankSource,
+        "async function projectInstalledBank(combined, workspace) {\n  return {texts:combined.texts, warnings:[]};\n}",
+        `async function projectInstalledBank(combined, workspace) {
+  const journal=await workspace.readRatifiedSeed();
+  if(!journal?.active)return {texts:combined.texts,warnings:immutablePublicBank?
+    ['El banco PAU de esta versión aún no está preparado en el dispositivo. Abre Banco de textos y vuelve a buscar.']:[]};
+  try {
+    const release=await loadRatifiedReleaseForSha(journal.releaseSha256);
+    return {texts:await projectActiveBankTexts(combined.texts,release),
+      commonOptions:release.commonOptions?await prepareCommonOptions(release.seed.texts,release.commonOptions):undefined,
+      warnings:[]};
+  } catch(error) {
+    // Do not display a partial bank as though the current signed projection
+    // had been verified. Other sections can still be searched.
+    throw Error('No se pudo verificar la proyección del banco activo: '+error.message);
+  }
+}`, 'Búsqueda del banco ratificado') : searchBankSource;
+    await writeFile(join(directory,'ui','atl-global-search-bank.js'),searchBank);
+
     // Keep documentary models in the source audit, not the distributed catalogue.
     const nationalSeed = JSON.stringify(JSON.parse(await readFile(new URL('./pau-national-seed-data.json', import.meta.url), 'utf8'))
       .filter(exam => exam.model === 'Examen oficial' &&
@@ -383,7 +407,7 @@ export function lexicalValuesForDocument(option) {
       ["button('Gestionar cuadernos', openNotebooks", "button('Todos los cuadernos', openNotebooks"]
     ], 'Entradas de Cuadernos');
     if (ratifiedRelease) {
-      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness, isExactAuditedWitness, auditedReadingSpans } from './ratified-bank.js';\n" +
+      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness, projectActiveBankTexts, isExactAuditedWitness, auditedReadingSpans } from './ratified-bank.js';\n" +
         "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit, stageHistoricalAudit, supportsHistoricalAudit, immutablePublicBank } from './ratified-install.js';\n" +
         "import { prepareCommonOptions } from './r30-common-options.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
@@ -433,16 +457,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       integrated = integrated.replaceAll(oldWorkspaceExport, "window.parent.document.getElementById('app-backup').click();");
       integrated = requiredPatch(integrated, '    return combineNotebookCorpora(editorial.corpus, historical.corpus);', `    const combined = combineNotebookCorpora(editorial.corpus, historical.corpus);
     if (!ratifiedJournal?.active) return combined;
-    return { ...combined, texts: await Promise.all(combined.texts.map(async stored => {
-        const canonical = ratifiedRelease.data.texts.get(stored.id);
-        if (!canonical) return stored;
-        const text = (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? await projectR29OfficialWitness(stored,canonical) : stored;
-        const audited = (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? projectAuditedTags(text, canonical) : text;
-        if (canonical.latin !== text.latin) return { ...audited, bankProvenance: canonical.bankProvenance };
-        return { ...audited, bankProvenance: canonical.bankProvenance,
-            literaryForm: (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
-            ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
-    })) };`, 'Metadatos aditivos de la V1');
+    return { ...combined, texts: await projectActiveBankTexts(combined.texts,ratifiedRelease) };`, 'Metadatos aditivos de la V1');
       integrated = requiredPatch(integrated, 'groupPauPassages(corpus.texts, pauCvIdentity)',
         'groupRatifiedPau(corpus.texts)', 'Proyección del banco activo');
       integrated = requiredReplaceAll(integrated, 'groupPauPassages(latest.texts, pauCvIdentity)',
@@ -723,7 +738,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
       .update(academicRevision).update(usage).update(personalAcademic).update(academicControls).update(teacherSource)
       .update(await readFile(new URL('./teacher-bank.js', import.meta.url))).update(await readFile(new URL('../app/bank-collections-model.js', import.meta.url))).update(await readFile(new URL('../app/passage-comparison.js', import.meta.url)))
-      .update(readingCard).update(pauSeedData).update(pauSeedScript).update(pauProjection)
+      .update(readingCard).update(pauSeedData).update(pauSeedScript).update(pauProjection).update(searchBank)
       .digest('hex').slice(0, 12);
   } else {
     // Conservar el generador PDF en caché, pero no ejecutarlo hasta su uso en iOS.

@@ -113,6 +113,7 @@ export function integrateTeacherBank(source, ratifiedRelease) {
   source = `import { isTeacherKey, searchCriteria } from '../../../teacher-records.js';
 import { hasCollectionText, isBankCollectionKey } from '../../../bank-collections-model.js';
 import { comparisonPanel } from '../../../passage-comparison.js';
+import { bankSearchSnapshot } from './atl-global-search-bank.js';
 import { compareLastUse, excludeForExam, profileFor, registerBankExam, restoreBankSession, saveBankSession,
     savedSearches, showTeacherHistory, teacherFilters, teacherUsageIndex, toggleFavorite, wordCount,
     activeReservationIndex, changeReservation, usageIndicators, showBankCollections } from './atl-teacher-bank.js';
@@ -127,6 +128,27 @@ let bankSection = Object.hasOwn(bankSections, bankSession.section) ? bankSession
 const bankScroll = new Map(bankSession.positions ?? []);
 let bankSuspended = false;
 let refreshBankCollections = () => {};
+
+window.atlReadSearchBank = async () => {
+    const latest=await loadCombinedCorpus();
+    const groups=typeof groupRatifiedPau==='function'?groupRatifiedPau(latest.texts):groupPauPassages(latest.texts,pauCvIdentity);
+    return bankSearchSnapshot(latest,groups);
+};
+window.atlOpenSearchBankText = async reference => {
+    if(document.querySelector('.modal-bg, dialog[open]'))throw Error('Cierra primero el diálogo abierto en el banco.');
+    const latest=await loadCombinedCorpus();
+    const groups=typeof groupRatifiedPau==='function'?groupRatifiedPau(latest.texts):groupPauPassages(latest.texts,pauCvIdentity);
+    const text=groups.active.find(item=>item.id===reference.id);
+    if(!text||text.latin!==reference.latin)throw Error('La ficha cambió o ya no está disponible. Actualiza la búsqueda.');
+    const position=captureBankScroll();
+    const readOnly=()=>{throw Error('Abre la ficha desde su listado para modificarla.');};
+    openBankReader({texts:[text],selected:text,catalogue:allGrammarTags(latest),modal:(...args)=>M.modal(...args),
+        readOnly:true,edit:readOnly,tag:readOnly,remove:readOnly,usage:showTextUses,
+        difficultyFor:item=>assessBankDifficulty(item),isProtected:()=>true,
+        membersFor:item=>groups.membersById.get(item.id)??[item],
+        onClose:()=>restoreBankScroll(position),onError:error=>M.toast(error.message,7000)});
+};
+
 function rememberBank() { saveBankSession(bankStates, bankScroll, bankSection); }
 function rememberBankScroll() {
     if (bankSuspended || window.frameElement?.parentElement.hidden || document.body.dataset.atlBank !== 'true' || !bankView?.isConnected || bankView.hidden) return;

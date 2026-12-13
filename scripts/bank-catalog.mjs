@@ -480,7 +480,7 @@ export function pauSessionsDisclosure(members, choose, chosen) {
 }
 
 export function openBankReader(options) {
-  const { texts, selected, catalogue, modal, edit, tag, remove, usage, pendingTags, automaticFor = () => [], difficultyFor, isProtected, onClose, onError, consultLatin, useExam, useNotebook, membersFor = text => [text], constructions, teacherNote, verifiedSpans } = options;
+  const { texts, selected, catalogue, modal, edit, tag, remove, usage, readOnly = false, pendingTags, automaticFor = () => [], difficultyFor, isProtected, onClose, onError, consultLatin, useExam, useNotebook, membersFor = text => [text], constructions, teacherNote, verifiedSpans } = options;
   let index = texts.findIndex(text => text.id === selected.id);
   if (index < 0) return;
   const content = element('div', { className: 'atl-bank-reader' });
@@ -632,7 +632,7 @@ export function openBankReader(options) {
       element('dt', { textContent: entry.headword, lang: 'la' }),
       element('dd', { textContent: [entry.meaning, entry.note].filter(Boolean).join(' · ') })
     ]));
-    editButton.hidden = tagButton.hidden = removeButton.hidden = Boolean(selectividadMetadata(text));
+    editButton.hidden = tagButton.hidden = removeButton.hidden = readOnly || Boolean(selectividadMetadata(text));
     removeButton.disabled = Boolean(selectividadMetadata(text)) || isProtected(text);
     if (!witnessChanged) reader.body.scrollTop = 0;
   }

@@ -98,6 +98,19 @@ export function projectAuditedTags(text, canonical) {
     ...(spans && {grammaticalSpans:spans})};
 }
 
+export async function projectActiveBankTexts(texts, release) {
+    return Promise.all(texts.map(async stored => {
+        const canonical = release.data.texts.get(stored.id);
+        if (!canonical) return stored;
+        const text = (release.data.r30Scope || release.data.r29Scope) ? await projectR29OfficialWitness(stored,canonical) : stored;
+        const audited = (release.data.r30Scope || release.data.r29Scope) ? projectAuditedTags(text, canonical) : text;
+        if (canonical.latin !== text.latin) return { ...audited, bankProvenance: canonical.bankProvenance };
+        return { ...audited, bankProvenance: canonical.bankProvenance,
+            literaryForm: (release.data.r30Scope || release.data.r29Scope) ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
+            ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
+    }));
+}
+
 export function bindLocalRatifiedTexts(data, liveTexts) {
   const live = new Map(liveTexts.map(text => [text.id, text]));
   const unavailable = new Set(data.unavailable ?? []);

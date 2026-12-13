@@ -161,6 +161,25 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
 
   const filterValues = () => Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.input.value]));
   let returning = true, rendered = false, renderingOpened = new Set(), viewTimer;
+  let locatedIdentity='';
+  const located=node('section');
+  located.className='history-located';located.hidden=true;
+  located.setAttribute('aria-label','Registro localizado');
+  list.before(located);
+  const historyIdentity=row=>row.key||'archive:'+row.documentId;
+  function clearLocated(restore=true){
+    if(!locatedIdentity)return;
+    locatedIdentity='';located.hidden=true;located.replaceChildren();
+    if(restore)restorePosition(remembered.position);
+  }
+  function renderLocated(){
+    if(!locatedIdentity)return;
+    const row=rows.find(item=>historyIdentity(item)===locatedIdentity);
+    if(!row){clearLocated();setStatus('El registro ya no está disponible.');return;}
+    const close=button('Volver a mis filtros',()=>{clearLocated();rememberView();});
+    located.replaceChildren(node('p','Registro localizado por la búsqueda global. Tus filtros no han cambiado.'),close,card(row,true));
+    located.hidden=false;
+  }
   const openDisclosures = () => [...list.querySelectorAll('details[data-history-disclosure][open]')]
     .map(detail => detail.dataset.historyDisclosure);
   function capturePosition() {
@@ -179,7 +198,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     else panel.scrollTop = position.scroll;
   }
   function rememberView() {
-    if (panel.hidden || returning || !rendered) return;
+    if (panel.hidden || returning || !rendered || locatedIdentity) return;
     remembered = normalizeHistorySession({filters:filterValues(),view:view.input.value,
       advanced:moreFilters.open,limit,opened:openDisclosures(),position:capturePosition()});
     try { sessionStorage.setItem(historySessionKey,JSON.stringify(remembered)); }
@@ -192,6 +211,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   panel.addEventListener('atl-history-leave',()=>{
     clearTimeout(viewTimer);
     rememberView();
+    clearLocated(false);
     returning = true;
   });
   panel.addEventListener('scroll',scheduleRememberView,{passive:true});
@@ -450,12 +470,14 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     more.hidden = visible.length <= limit;
     returning = false;
     rendered = true;
-    restorePosition(position);
+    restorePosition(locatedIdentity?remembered.position:position);
+    renderLocated();
     rememberView();
   }
   for (const control of Object.values(controls)) {
     control.input.addEventListener(control === search ? 'input' : 'change', () => {
       // An explicit change of search is a new result list, not a return.
+      clearLocated(false);
       returning = false;
       limit = 40;
       panel.scrollTop = 0;
@@ -666,5 +688,14 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     } catch (issue) { setStatus(issue.message); }
     finally { busy = false; control.disabled = false; await refresh(); }
   }
+  refresh.reveal = async identity => {
+    if(panel.hidden||dialog.open||busy)throw Error('Cierra primero el formulario abierto en Historial.');
+    await refresh();
+    if(!rows.some(row=>historyIdentity(row)===identity))throw Error('El registro ya no está disponible. Actualiza la búsqueda.');
+    if(!locatedIdentity)rememberView();
+    locatedIdentity=identity;renderLocated();
+    located.scrollIntoView({block:'start'});
+    located.querySelector('button')?.focus({preventScroll:true});
+  };
   return refresh;
 }
