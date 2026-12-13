@@ -72,6 +72,10 @@ Abrir ficha usa su identificador y exige latín idéntico al resultado consultad
 
 Validación anterior C1–C5 en `74b44244`: superadas todas las comprobaciones (integrated, verify, PWA, compilación, unitarias, WebKit y doce suites docentes). El despliegue fue omitido por tratarse de una PR en borrador. C6 añade pruebas unitarias de plegado, identidad, alias, límite de índice, cuadernos migrados, snapshots históricos y un recorrido real con apertura de las tres fuentes preservando filtros. Tres pruebas focalizadas superadas en ejecución aislada; sintaxis comprobada. Las unitarias completas y preparación de la candidata docente de `87d7cf43` también superadas. Se protege además el fragmento encontrado frente a palabras precedentes de gran longitud y texto compuesto solo de espacios. Pendiente matriz completa de la cabecera final de C6.
 
+## C7a — Modelo de historial de edición
+
+Modelo aislado de estados estables por ámbitos A (incluidas las preguntas comunes), B, formato/datos documentales y literatura. Sin almacenamiento persistente, sin modificar identidad/revisión archivada. Hasta 24 pasos y 2 Mi caracteres por ámbito; coalescencia de escritura; espera del análisis; no se recupera una versión antigua de B si se retiró durante análisis pendiente. Propuestas verificadas contra el documento completo para no perder ediciones concurrentes de otro ámbito. Cinco pruebas focalizadas superadas en aislamiento. Pendiente integración y validaciones de navegador.
+
 ## Siguientes bloques
 
 - C7: deshacer y rehacer, diseño transaccional y separación A/B.
