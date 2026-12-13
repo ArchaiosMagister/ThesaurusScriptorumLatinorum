@@ -853,7 +853,7 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
  const revisions=await root.evaluate(async()=>{
   const {recordExamRevision}=await import('../shared/text-usage.js');
   const id='version-recovery',first={...structuredClone(M.S),titulo:'Examen con versiones',texto:'Roma est.',textAnalyzed:'Roma est.',
-   tokens:[],subr:[],textoB:{titulo:'B original',texto:'Gallia est.',textAnalyzed:'Gallia est.',tokens:[],subr:[],prev:[],qty:'modelo',vocMode:'elegir'},
+   tokens:[],subr:[],textoB:{titulo:'B original',texto:'Gallia est.',textAnalyzed:'Gallia est.',tokens:[],subr:[],vocabItems:[{manual:true,on:true,head:'Gallia',trad:'Galia'}],prev:[],qty:'modelo',vocMode:'elegir'},
    atlArchiveId:id,atlArchiveRevision:crypto.randomUUID()};
   await recordExamRevision(id,first.titulo,first,null);
   const second={...first,titulo:'Examen revisado',texto:'Roma fuit.',textAnalyzed:'Roma fuit.',atlArchiveRevision:crypto.randomUUID()};
@@ -880,6 +880,7 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
  expect(result.draft.atlArchiveId).not.toBe(revisions.first.atlArchiveId);
  expect(result.draft.atlArchiveRevision).toBeUndefined();
  expect(result.draft.textoB.texto).toBe(revisions.first.textoB.texto);
+ expect(result.draft.textoB.vocabItems).toEqual(revisions.first.textoB.vocabItems);
  expect(result.versions).toEqual([revisions.second,revisions.first]);
  expect(result.uses).toHaveLength(1);
  expect(result.uses[0].passages[0].latin).toBe(revisions.second.texto);
