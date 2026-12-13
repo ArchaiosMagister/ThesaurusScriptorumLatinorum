@@ -1209,3 +1209,37 @@ test('Mantenimiento muestra un diagnóstico local sin solicitar copias ni sincro
  await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
  await expect(dialog).toBeHidden();
 });
+
+test('una copia histórica conserva perfiles de formato nuevos y las bajas impiden recuperarlos accidentalmente',{tag:'@banco-docente'},async({page})=>{
+ await page.goto(path+'#historial');
+ // The direct restore API is exercised without editors or competing autosave.
+ const blank=new URL('./acceptance-format-profiles',page.url()).href;
+ await page.route(blank,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Perfiles de formato</title>'}));
+ await page.goto(blank);
+ const result=await page.evaluate(async()=>{
+  const backup=await import('./backup-store.js');
+  const t=await import('./teacher-records.js');
+  const old=await backup.captureBackup({track:false});
+  const id=t.teacherKey('format','profile-test');
+  const row={title:'Examen compacto',recordedAt:'2026-12-13T10:00:00.000Z',
+    format:{fuente:'Palatino Linotype',tamano:10.5,interlineado:3,interlineadoPuntos:30,espacioVocabularioPuntos:null,espacioPreguntas:0.3,hueco:2.6}};
+  t.putTeacherRecord(id,row);
+  const copy=await backup.captureBackup({track:false});
+  const checked=await backup.readBackupFile(JSON.stringify(copy));
+  const synced=backup.validateSyncData((await backup.readSyncData()).data).teacher.find(([key])=>key===id);
+  const earlier=await backup.readBackupFile(JSON.stringify(old));
+  await backup.restoreExact(earlier,await backup.previewExactRestore(earlier));
+  const kept=t.readTeacherRecord(id);
+  t.withdrawTeacherRecord(id,kept);
+  const withdrawal=(await backup.readSyncData()).withdrawals.teacher.find(([key])=>key===id);
+  await backup.restoreExact(checked,await backup.previewExactRestore(checked));
+  return {id,row,exported:JSON.parse(checked.preferences[id]),synced,kept,withdrawal,
+    afterRestore:t.readTeacherRecord(id),marker:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+id))};
+ });
+ expect(result.exported).toEqual(result.row);
+ expect(result.synced).toEqual([result.id,result.row]);
+ expect(result.kept).toEqual(result.row);
+ expect(result.withdrawal).toEqual([result.id,result.row]);
+ expect(result.afterRestore).toBeNull();
+ expect(result.marker).toEqual(result.row);
+});

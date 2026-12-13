@@ -55,6 +55,12 @@ async function mountFormatProfiles(body, exam) {
     catch (error) { showError(error); }
     finally { busy=false; paint(); }
   }
+  function withProfileLock(work) {
+    // When Web Locks are unavailable, share the shell's same-document queue
+    // with backup and Dropbox rather than creating a separate iframe queue.
+    const parentLock = window.parent?.atlWithWorkspaceLock;
+    return parentLock ? parentLock(work) : api.lock.withWorkspaceLock(work);
+  }
   function formatNameConflict(title, except='') {
     const key=api.model.formatTitleKey(title);
     if(api.teacher.teacherRecordsOf('format').some(([id,row])=>id!==except && api.model.formatTitleKey(row.title)===key))
@@ -85,7 +91,7 @@ async function mountFormatProfiles(body, exam) {
     const title=api.model.normalizeFormatTitle(name.value);
     const format=api.model.captureExamFormat(exam,M.Exam);
     const id=api.teacher.teacherKey('format');
-    await api.lock.withWorkspaceLock(async()=>{
+    await withProfileLock(async()=>{
       await api.journal.assertNoPendingRestore();
       formatNameConflict(title);
       api.teacher.putTeacherRecord(id,{title,format,recordedAt:new Date().toISOString()});
@@ -98,7 +104,7 @@ async function mountFormatProfiles(body, exam) {
     const title=api.model.normalizeFormatTitle(name.value);
     const format=api.model.captureExamFormat(exam,M.Exam);
     if(!window.confirm('¿Sustituir el nombre y el formato guardado de «'+expected.title+'»?'))return;
-    await api.lock.withWorkspaceLock(async()=>{
+    await withProfileLock(async()=>{
       await api.journal.assertNoPendingRestore();
       api.teacher.assertTeacherRecord(id,expected);
       formatNameConflict(title,id);
@@ -109,7 +115,7 @@ async function mountFormatProfiles(body, exam) {
   const remove=button('Eliminar perfil',()=>void run(async()=>{
     const id=select.value, expected=selected();
     if(!expected || !window.confirm('¿Eliminar el perfil «'+expected.title+'»? Los exámenes no cambiarán.'))return;
-    await api.lock.withWorkspaceLock(async()=>{
+    await withProfileLock(async()=>{
       await api.journal.assertNoPendingRestore();
       api.teacher.withdrawTeacherRecord(id,expected);
     });
