@@ -1,6 +1,7 @@
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
 import { integrateExamUndo } from './exam-undo-integration.mjs';
+import { integrateNotebookHistoryRepository, integrateNotebookHistoryControls } from './notebook-history-integration.mjs';
 import { integrateExamFormatProfiles } from './exam-format-profile-integration.mjs';
 import { integrateExamFileAndPdf, integrateExamWord } from './exam-exports.mjs';
 import { validateExamStructure } from '../app/exam-file-validation.js';
@@ -163,13 +164,15 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
       'for (const id of [...text.tagIds, ...(text.grammaticalSpans ?? []).flatMap(span => span.tagIds)])\n            include(id);',
       'Dependencias de etiquetas de fragmentos en copias de cuadernos'));
     await cp(new URL('./quarterly-snapshot.js', import.meta.url), join(directory, 'core', 'quarterly-snapshot.js'));
+    const workspaceHistoryFile = join(directory, 'storage', 'workspace-repository.js');
+    await writeFile(workspaceHistoryFile, integrateNotebookHistoryRepository(await readFile(workspaceHistoryFile,'utf8')));
     if (ratifiedRelease) {
       const workspaceFile = join(directory, 'storage', 'workspace-repository.js');
       await writeFile(workspaceFile, integrateRatifiedJournal(await readFile(workspaceFile, 'utf8')));
       const repository = requiredPatches(await readFile(workspaceFile, 'utf8'), [
         ['const after = validateEdition(imported?.edition ?? update(before ? structuredClone(before) : null));',
           'const after = validateEdition(imported?.edition ?? update(before ? structuredClone(before) : null));\n                    assertQuarterlyStructure(before, after);'],
-        ['const restored = validateEdition(last.before);', 'const restored = validateEdition(last.before);\n                    assertQuarterlyStructure(old.edition, restored);']
+        ['const restored = validateEdition(direction === \'undo\' ? last.before : last.after);', 'const restored = validateEdition(direction === \'undo\' ? last.before : last.after);\n                    assertQuarterlyStructure(old.edition, restored);']
       ], 'Estructura del cuaderno trimestral');
       await writeFile(workspaceFile, "import { assertQuarterlyStructure } from '../core/quarterly-snapshot.js';\n" + repository);
     }
@@ -677,7 +680,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       ['option.slots.forEach((slot, index) => {', 'lexicalValuesForDocument(option).forEach((value, index) => {'],
       ['displayedAcademicSlotValue(option.kind, slot)', 'value']
     ], 'Presentación léxica de Cuadernos');
-    await writeFile(join(directory, 'ui', 'atl-edition.js'), ratifiedRelease ? protectQuarterlyComposer(finalComposer) : finalComposer);
+    const historyComposer = integrateNotebookHistoryControls(ratifiedRelease ? protectQuarterlyComposer(finalComposer) : finalComposer);
+    await writeFile(join(directory, 'ui', 'atl-edition.js'), historyComposer);
     const teacher = join(directory, 'core', 'academic-teacher-bank.js');
     const teacherSource = "import { withPersonalLists } from '../../shared/personal-academic.js';\n" +
       (await readFile(teacher, 'utf8')).replace('return importTeacherAcademicSources(academicTeacherSnapshotV1);',
@@ -734,7 +738,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       'Biblioteca de Cuadernos bajo el registro PWA único'));
     notebookRevision = createHash('sha256').update(integrated).update(notebookStyles).update(commonUI)
       .update(await readFile(new URL('./authority-catalogue.js', import.meta.url))).update(await readFile(new URL('./bibliographic-authority.js', import.meta.url))).update(await readFile(new URL('./pau-bibliography.js', import.meta.url))).update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
-      .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(finalComposer)
+      .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(historyComposer).update(await readFile(workspaceHistoryFile))
       .update(await readFile(new URL('./notebook-words.js', import.meta.url)))
       .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
       .update(academicRevision).update(usage).update(personalAcademic).update(academicControls).update(teacherSource)

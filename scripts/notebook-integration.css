@@ -2536,3 +2536,12 @@
     #editor .edition-preview .edition-preview-bar .edition-zoom-controls .edition-zoom-step { flex-basis: 44px; min-width: 44px; min-height: 44px; }
   }
 }
+
+  #editor .atl-notebook-history {
+    display:flex; flex-wrap:wrap; gap:.3rem; justify-content:flex-end; min-width:0;
+  }
+  #editor .atl-notebook-history .btn { flex:0 1 auto; min-width:0; max-width:100%; padding-inline:.65rem; }
+  #editor .edition-workbar[data-view="preview"] .atl-notebook-history { display:none; }
+  @media (pointer:coarse) {
+    #editor .atl-notebook-history .btn { min-height:44px; }
+  }
