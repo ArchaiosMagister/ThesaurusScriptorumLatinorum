@@ -146,7 +146,8 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     const requestCount = requests.length;
     const beforeEviction = await first('message','cache-status');
     assert.equal(beforeEviction.marker,true);
-    assert.equal(beforeEviction.present,beforeEviction.total-1);
+    // The root fallback reads the alternate response without recreating either alias.
+    assert.equal(beforeEviction.present,beforeEviction.total-2);
     await oldCache.delete(new URL('styles.css', scope).href);
     const afterEviction = await first('message','cache-status');
     assert.equal(afterEviction.marker,true,'a surviving marker does not imply all assets exist');
