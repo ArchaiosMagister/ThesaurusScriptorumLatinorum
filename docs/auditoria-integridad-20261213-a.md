@@ -49,9 +49,25 @@ CI detectó dos fallos en `pau-national-seed.test.mjs`: el catálogo necesita id
 - Prueba de compilación con verificación de ambas huellas y rechazo de política ausente, y prueba Chromium/WebKit que exige ejecutar el arranque autorizado y bloquear un script y un manejador de eventos no autorizados. Transformación de las dos páginas y normalización de saltos verificadas en aislamiento; Node verificará la huella real y la matriz de navegadores en CI.
 - Alcance: defensa adicional para las dos páginas raíz, no aislamiento de los iframes del mismo origen ni protección completa frente a XSS en módulos incorporados o cualquier otra aplicación que comparta origen. GitHub Pages no permite configurar aquí cabeceras HTTP de CSP/frame-ancestors. Se mantienen las credenciales OAuth fuera de las copias.
 
+## Tanda 8 — Inventario y auditoría de dependencias
+
+Revisión de los dos lockfiles versionados:
+
+| Ámbito | Dependencias directas | Tipo |
+| --- | --- | --- |
+| Scrinium | pdfjs-dist 5.4.624, highs 1.16.0 | Distribuidas en el producto |
+| Scrinium | @playwright/test 1.56.1 | Desarrollo y pruebas |
+| Cuaderno | @playwright/test 1.56.1, @types/node 22.15.30, @xmldom/xmldom 0.8.15, fake-indexeddb 6.2.8, TypeScript 5.8.3 | Desarrollo y pruebas |
+
+El lockfile raíz contiene también paquetes opcionales de Canvas para plataformas nativas y las dependencias transitivas de Playwright. Examinator no contiene un lockfile npm propio: conserva `lib/html2pdf.bundle.min.js` y `lib/jszip.min.js` en el motor incorporado (el aviso de licencia del primero identifica html2pdf.js 0.14.0 y html2canvas 1.4.1). La revisión de npm **no cubre** esas bibliotecas incrustadas ni certifica sus licencias. Se deben inventariar todas las versiones del bundle y consultar sus avisos antes de sustituirlo; hacerlo en la fase de Codex, con comparación PDF/Word y sellado del motor si cambia.
+
+- Se añade un workflow de auditoría de ambos lockfiles, de solo lectura y sin instalaciones ni `npm audit fix`. Conserva informes JSON, marca fallos de nivel alto/crítico o fallos de la consulta. Se ejecuta al cambiar manifiestos/lockfiles, bajo demanda y semanalmente tras la fusión. No modifica la ruta de despliegue existente ni actualiza versiones automáticamente.
+- Estado real de avisos: no se ha consultado aún el registro npm desde este entorno; la API disponible rechaza los endpoints de alertas Dependabot. No se afirma que las dependencias estén libres de vulnerabilidades.
+- Protección de `main`: comprobado que el ruleset Default (29135713) está activo, pero solo impide eliminación y non-fast-forward. La compilación de producción exige actualmente el check `verify`, y el flujo de PR exige `integrated`. Se recomienda configurar la rama para exigir PR y ambos checks con resultados satisfactorios antes de fusionar. La integración disponible no tiene acceso a los ajustes de protección (403) y no ofrece herramientas de edición de rulesets. No se han alterado los permisos ni la configuración de GitHub.
+
 ## Pendientes
 
 - Confirmar todos los checks de la PR antes de publicar; reproducir apertura real A/B, edición pendiente, copias históricas y exportación con ligaduras.
 - Clasificación física PAU: no modificar el esquema IndexedDB v2 sin migración compatible y pruebas; la clasificación documental lógica ya está centralizada.
-- Cobertura restante de la copia integral: restauración segura de marcas de retirada y diarios de sincronización, segunda revisión de otros parches de integración y rendimiento. Seguridad restante: dependencias y políticas de rama; no modificar protecciones del repositorio hasta comprobar los nombres y resultados de los checks requeridos.
+- Cobertura restante de la copia integral: restauración segura de marcas de retirada y diarios de sincronización, segunda revisión de otros parches de integración y rendimiento. Seguridad restante: resultados de auditoría npm, inventario de las bibliotecas incorporadas y activación de la protección de rama desde una sesión con permiso administrativo.
 - Reservar las migraciones de almacenamiento y el diario transaccional general para una fase separada.
