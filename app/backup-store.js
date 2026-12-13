@@ -8,9 +8,10 @@ import { projectPauEditor, restorePauRows, restorePauJournal, keepsInstalledTeac
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
 import { ratifiedJournalKey, r30JournalSchema, validRatifiedId, validateRatifiedJournal, assertR30RestoreCompatible } from './ratified-journal.js';
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
-import { openLocalDatabase, saveRecoveryCopy, finalizeRecoveryCopy, readLocalWithdrawalLedgers, captureEmergencySnapshot, emergencyFormat, emergencySyncKey, teacherRecoveryName, validateRecoveryOriginal, mergeRecoveryOriginals } from './recovery-history.js';
+import { openLocalDatabase, saveRecoveryCopy, finalizeRecoveryCopy, readRecoveryCopy, readLocalWithdrawalLedgers, captureEmergencySnapshot, emergencyFormat, emergencySyncKey, teacherRecoveryName, validateRecoveryOriginal, mergeRecoveryOriginals } from './recovery-history.js';
+import { assertNoPendingRestore, hasPendingRestore, readRestoreJournal, startRestoreJournal, updateRestoreJournal } from './workspace-restore-journal.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
-import { applyBankReviewDecision, editorForComparison, validateWithdrawals, unionWithdrawals, withoutWithdrawn, withdrawalCollections } from './dropbox-plan.js';
+import { applyBankReviewDecision, editorForComparison, validateWithdrawals, unionWithdrawals, withoutWithdrawn, withdrawalCollections, withWorkspaceLock } from './dropbox-plan.js';
 import { isPristineSeed } from './modulos/cuaderno-integrado/ui/atl-pau-cv-seed.js';
 import { isPristinePauFactory } from './modulos/cuaderno-integrado/ui/pau-national-seed.js';
 import nationalSeedSignatures from './modulos/cuaderno-integrado/ui/atl-pau-national-signatures.js';
@@ -240,12 +241,13 @@ function orderedObject(_, value) {
 // Order one JSON object at a time instead of retaining a full sorted clone.
 const fingerprint = data => sha256(data, orderedObject);
 
-async function readLocal() {
+async function readLocal({ validate = true } = {}) {
   const databases = Object.fromEntries(await Promise.all(Object.keys(schemas).map(async name => [name, await readDatabase(name)])));
   // Keep the historical fingerprint for devices with no archived originals.
   if (!databases[teacherRecoveryName].records.length) delete databases[teacherRecoveryName];
   const preferences = Object.fromEntries(Object.keys(localStorage).filter(safeLocal).map(key => [key, localStorage.getItem(key)]));
-  return validateData({ databases, preferences });
+  const data = { databases, preferences };
+  return validate ? validateData(data) : data;
 }
 
 // Manual rescue only. Capture the ordinary known stores, both raw halves
@@ -279,6 +281,7 @@ export async function captureBackup({ track = true, onTrackingFailure } = {}) {
 }
 
 export async function protectLocal(reason) {
+  await assertNoPendingRestore();
   const copy = await captureBackup({ track: false });
   const verified = await saveRecoveryCopy(copy, reason);
   await readBackupFile(JSON.stringify(verified), { verifyCurriculum: false });
@@ -488,25 +491,6 @@ export async function planRestore(payload) {
   return { comparison, baseline, databases, preferences, conflicts, ...(pristineReplacement && { pristineReplacement }) };
 }
 
-async function applyRows(name, stores, undo = false) {
-  const db = await database(name);
-  try {
-    const tx = pauTransaction(db, Object.keys(stores), 'readwrite');
-    const done = transactionDone(tx);
-    const actions = Object.entries(stores).flatMap(([store, rows]) => rows.map(([key, row]) => {
-      const collection = pauObjectStore(tx, store);
-      if (!undo) return request(collection.keyPath ? collection.add(row) : collection.add(row, key));
-      const get = collection.get(key);
-      get.onsuccess = () => {
-        if (equal(get.result, row)) collection.delete(key);
-        else if (get.result !== undefined) tx.abort();
-      };
-      return Promise.resolve();
-    }));
-    await Promise.all([...actions, done]);
-  } finally { db.close(); }
-}
-
 async function replaceDatabase(name, before, after) {
   const db = await database(name);
   try {
@@ -552,41 +536,107 @@ async function replacePreference(key, before, after) {
   return write();
 }
 
+const restoreConflict = 'Hay cambios locales ajenos a la restauración interrumpida. Conserva la copia de recuperación.';
+
+function restoreDatabases(data, name) {
+  return data.databases[name] ?? (name === teacherRecoveryName ? { records: [] } : undefined);
+}
+
+// Each database commits on its own. A restart can observe either complete
+// version of each database and each preference, but must preserve a third value
+// written by a different editor or tab.
+async function applyRestoreVersion(before, after, current, expectedHash) {
+  const databases = Object.keys(schemas).map(name => ({
+    name, previous: restoreDatabases(before, name), target: restoreDatabases(after, name),
+    current: restoreDatabases(current, name)
+  }));
+  const preferences = [...new Set([before, after, current].flatMap(data => Object.keys(data.preferences)))].map(key => ({
+    key, previous: before.preferences[key] ?? null, target: after.preferences[key] ?? null,
+    current: current.preferences[key] ?? null
+  }));
+  if (databases.some(row => !equal(row.current, row.previous) && !equal(row.current, row.target)) ||
+      preferences.some(row => row.current !== row.previous && row.current !== row.target))
+    throw Error(restoreConflict);
+
+  for (const row of databases)
+    if (!equal(row.current, row.target)) await replaceDatabase(row.name, row.current, row.target);
+  for (const row of preferences)
+    await replacePreference(row.key, row.current, row.target);
+  if (await fingerprint(await readLocal()) !== expectedHash)
+    throw Error('La verificación posterior detectó diferencias.');
+}
+
+function validRestorePayload(data) {
+  validateData(data);
+  if (Object.entries(schemas).some(([name, stores]) => {
+    const rows = restoreDatabases(data, name);
+    return !rows || Object.keys(stores).some(store => !Object.hasOwn(rows, store));
+  })) throw Error('La restauración interrumpida no contiene un espacio completo.');
+  return data;
+}
+
+export async function recoverPendingWorkspaceRestore() {
+  if (!await hasPendingRestore()) return;
+  await withWorkspaceLock(async () => {
+    const operation = await readRestoreJournal();
+    if (!operation) return;
+    if (operation.version !== 1 || typeof operation.id !== 'string' ||
+        !['apply', 'revert'].includes(operation.direction) ||
+        ![operation.baseline, operation.targetHash].every(value => typeof value === 'string' && hashPattern.test(value)) ||
+        (operation.ancestry !== null && (!Array.isArray(operation.ancestry) || operation.ancestry.length > 130 ||
+        operation.ancestry.some(value => typeof value !== 'string' || !hashPattern.test(value)))))
+      throw Error('El diario de restauración no es válido.');
+    const saved = await readRecoveryCopy(operation.baseline);
+    const before = saved?.verified === true && validRestorePayload(saved.copy?.payload);
+    const after = validRestorePayload(operation.target);
+    if (!before || await fingerprint(before) !== operation.baseline || await fingerprint(after) !== operation.targetHash)
+      throw Error('Las huellas de la restauración interrumpida no coinciden.');
+    const reverting = operation.direction === 'revert';
+    const observed = await readLocal({ validate: false });
+    await applyRestoreVersion(reverting ? after : before, reverting ? before : after, observed,
+      reverting ? operation.baseline : operation.targetHash);
+    if (!reverting && operation.ancestry) remember(operation.ancestry);
+    await updateRestoreJournal(operation, null);
+  });
+}
+
 async function installNewer(payload, baseline) {
   const local = await readLocal();
-  if (await fingerprint(local) !== baseline) throw new Error('La versión local cambió. Vuelve a comparar la copia.');
-  const effective = protectedRestoreData(payload, local);
-  const committed = [];
-  const changed = [];
+  if (await fingerprint(local) !== baseline) throw Error('La versión local cambió. Vuelve a comparar la copia.');
+  const target = protectedRestoreData(payload, local);
+  const version = metadata.get(payload);
+  await commitWorkspaceRestore(local, target, baseline, [...version.ancestors, version.contentHash]);
+}
+
+async function commitWorkspaceRestore(local, target, baseline, previousAncestry = null) {
+  validRestorePayload(target);
+  const targetHash = await fingerprint(target);
+  const ancestry = previousAncestry && [...previousAncestry, targetHash];
+  if (targetHash === baseline) {
+    if (ancestry) remember(ancestry);
+    return;
+  }
+  const operation = { version: 1, id: crypto.randomUUID(), direction: 'apply', baseline, targetHash, target, ancestry };
+  await startRestoreJournal(operation);
   try {
-    for (const [name, stores] of Object.entries(effective.databases)) {
-      await replaceDatabase(name, local.databases[name] ?? (name === teacherRecoveryName ? {records:[]} : undefined), stores);
-      committed.push(name);
-    }
-    for (const key of new Set([...Object.keys(local.preferences), ...Object.keys(effective.preferences)])) {
-      const before = local.preferences[key] ?? null, after = effective.preferences[key] ?? null;
-      await replacePreference(key, before, after);
-      if (before === after) continue;
-      changed.push([key, before, after]);
-    }
-    const version = metadata.get(payload);
-    const expectedHash = await fingerprint(effective);
-    if (await fingerprint(await readLocal()) !== expectedHash)
-      throw new Error('La verificación posterior detectó diferencias.');
-    remember([...version.ancestors, version.contentHash, expectedHash]);
+    await applyRestoreVersion(local, target, local, targetHash);
   } catch (error) {
-    const reverted = await Promise.allSettled([
-      ...committed.reverse().map(name => replaceDatabase(name, effective.databases[name],
-        local.databases[name] ?? (name === teacherRecoveryName ? {records:[]} : undefined))),
-      ...changed.reverse().map(([key, before, after]) => replacePreference(key, after, before))
-    ]);
-    if (reverted.some(result => result.status === 'rejected')) throw new Error('La reversión no se pudo verificar. Conserva la copia de seguridad.');
+    try {
+      await updateRestoreJournal(operation, 'revert');
+      await applyRestoreVersion(target, local, await readLocal({ validate: false }), baseline);
+      await updateRestoreJournal({ ...operation, direction: 'revert' }, null);
+    } catch (cause) {
+      throw Error('La reversión sigue pendiente. Conserva la copia de recuperación.', { cause });
+    }
     throw error;
   }
+  if (ancestry) remember(ancestry);
+  await updateRestoreJournal(operation, null);
 }
 
 export async function restoreBackup(payload, preview) {
-  if (preview.comparison !== 'migration') await protectLocal('Antes de importar una copia integral');
+  const protectedBaseline = preview.comparison === 'migration' ? undefined :
+    await protectLocal('Antes de importar una copia integral');
   const plan = await planRestore(payload);
   if (plan.conflicts.length || !equal(plan, preview)) throw new Error('El estado local ha cambiado. Vuelve a revisar la copia.');
   if (plan.comparison === 'same' || plan.comparison === 'older')
@@ -598,38 +648,24 @@ export async function restoreBackup(payload, preview) {
     if (await migrateTeachingBankForDropbox({ editor: payload.databases }, local.databases)) return { migrated: true };
     throw Error('El banco local cambió. Vuelve a abrir la copia.');
   }
-  if (plan.comparison === 'newer') return installNewer(payload, plan.baseline);
-  const committed = [];
-  const preferences = [];
-  let replaced = false;
-  try {
-    if (plan.pristineReplacement) {
-      await replaceDatabase(corpusName, plan.pristineReplacement.before, plan.pristineReplacement.after);
-      replaced = true;
-    }
-    for (const [name, stores] of Object.entries(plan.databases)) {
-      await applyRows(name, stores);
-      committed.push([name, stores]);
-    }
-    for (const [key, value] of Object.entries(plan.preferences)) {
-      await replacePreference(key, null, value);
-      preferences.push([key, value]);
-    }
-    const verified = await planRestore(payload);
-    if (verified.conflicts.length || verified.pristineReplacement || Object.keys(verified.databases).length || Object.keys(verified.preferences).length) {
-      throw new Error('La verificación posterior detectó diferencias.');
-    }
-    const version = metadata.get(payload);
-    if (version) remember([...version.ancestors, version.contentHash, await fingerprint(await readLocal())]);
-  } catch (error) {
-    const reverted = await Promise.allSettled([
-      ...committed.map(([name, stores]) => applyRows(name, stores, true)),
-      ...(replaced ? [replaceDatabase(corpusName, plan.pristineReplacement.after, plan.pristineReplacement.before)] : []),
-      ...preferences.reverse().map(([key, value]) => replacePreference(key, value, null))
-    ]);
-    if (reverted.some(result => result.status === 'rejected')) throw new Error('La reversión no se pudo verificar. Conserva la copia de seguridad.');
-    throw error;
+  if (plan.baseline !== undefined && plan.baseline !== protectedBaseline)
+    throw Error('El estado local ha cambiado. Vuelve a revisar la copia.');
+  if (plan.comparison === 'newer') return installNewer(payload, protectedBaseline);
+  const local = await readLocal();
+  if (await fingerprint(local) !== protectedBaseline) throw Error('El estado local ha cambiado. Vuelve a revisar la copia.');
+  const databases = { ...local.databases };
+  if (plan.pristineReplacement) databases[corpusName] = plan.pristineReplacement.after;
+  for (const [name, stores] of Object.entries(plan.databases)) {
+    const before = restoreDatabases(local, name);
+    const target = { ...before };
+    for (const [store, rows] of Object.entries(stores))
+      target[store] = [...before[store], ...rows].sort(([a], [b]) => indexedDB.cmp(a, b));
+    databases[name] = target;
   }
+  const target = { databases, preferences: { ...local.preferences, ...plan.preferences } };
+  const version = metadata.get(payload);
+  await commitWorkspaceRestore(local, target, protectedBaseline,
+    version ? [...version.ancestors, version.contentHash] : null);
 }
 
 const archiveName = 'atl-v1:exam-archive';
@@ -1235,44 +1271,28 @@ export async function planPartial(envelope, { removeCustom = false, selected = n
 }
 
 export async function restorePartial(envelope, expected, options) {
-  await protectLocal('Antes de una importación parcial');
+  const baseline = await protectLocal('Antes de una importación parcial');
   const next = await planPartial(envelope, options);
   const comparison = plan => ({ ...plan, banks: Object.fromEntries(
     Object.entries(plan.banks).map(([name, { before }]) => [name, before])) });
   if (!next.changes || next.conflicts.length || !equal(comparison(next), comparison(expected)))
     throw Error('La copia no tiene cambios aplicables o los datos locales cambiaron. Repite la comparación.');
-  const committed = [], saved = [];
-  try {
-    for (const [name, { before, after }] of Object.entries(next.banks)) {
-      await replaceDatabase(name, before, after);
-      committed.push(name);
-    }
-    for (const row of next.items) {
-      if (row.reviewKey && localStorage.getItem(row.reviewKey) !== row.localReview)
-        throw Error('Cambió una decisión docente durante la importación.');
-    }
-    for (const [key, { before, after }] of Object.entries(next.preferences)) {
-      if (localStorage.getItem(key) !== before) throw Error('Los datos locales cambiaron durante la importación.');
-      localStorage.setItem(key, after);
-      saved.push(key);
-    }
-    for (const [name, { after }] of Object.entries(next.banks)) {
-      if (await fingerprint(await readDatabase(name, Object.keys(after))) !== await fingerprint(after))
-        throw Error('La verificación posterior detectó diferencias en el banco.');
-    }
-    for (const [key, { after }] of Object.entries(next.preferences)) {
-      if (localStorage.getItem(key) !== after) throw Error('La verificación posterior detectó diferencias en las preferencias.');
-    }
-  } catch (error) {
-    const reverted = await Promise.allSettled([
-      ...committed.reverse().map(name => replaceDatabase(name, next.banks[name].after, next.banks[name].before)),
-      ...saved.reverse().map(key => {
-        const { before, after } = next.preferences[key];
-        return replacePreference(key, after, before);
-      })
-    ]);
-    if (reverted.some(result => result.status === 'rejected'))
-      throw Error('Otra pestaña modificó los datos durante la importación. No se pudo verificar la reversión.');
-    throw error;
+  const local = await readLocal();
+  if (await fingerprint(local) !== baseline)
+    throw Error('Los datos locales cambiaron durante la importación. Repite la comparación.');
+  const databases = { ...local.databases };
+  const preferences = { ...local.preferences };
+  for (const [name, { before, after }] of Object.entries(next.banks)) {
+    const current = restoreDatabases(local, name);
+    if (Object.entries(before).some(([store, rows]) => !equal(current[store], rows)))
+      throw Error('El banco cambió durante la importación.');
+    databases[name] = { ...current, ...after };
   }
+  if (next.items.some(row => row.reviewKey && localStorage.getItem(row.reviewKey) !== row.localReview))
+    throw Error('Cambió una decisión docente durante la importación.');
+  for (const [key, { before, after }] of Object.entries(next.preferences)) {
+    if ((local.preferences[key] ?? null) !== before) throw Error('Los datos locales cambiaron durante la importación.');
+    preferences[key] = after;
+  }
+  await commitWorkspaceRestore(local, { databases, preferences }, baseline);
 }

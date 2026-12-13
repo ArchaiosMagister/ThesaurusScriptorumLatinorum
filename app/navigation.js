@@ -5,13 +5,19 @@ import { withWorkspaceLock } from './dropbox-plan.js';
 // to coordinate a destructive write with backups and synchronisation.
 window.atlWithWorkspaceLock = work => withWorkspaceLock(work);
 import { setupBackup } from './backup-ui.js';
+import { recoverPendingWorkspaceRestore } from './backup-store.js';
 import { setupUsageHistory } from './usage-history.js';
 import { installApplication, prepareOffline, runningRevision, startApplicationWorker, updateApplication } from './pwa.js';
 
 // A slow module graph can finish after the independent recovery action began.
 // Do not create an editing runtime in that case.
-if (document.documentElement.dataset.scriniumStartup === 'recovering')
-  throw new Error('Arranque aplazado durante la recuperación.');
+function assertStartupActive() {
+  if (document.documentElement.dataset.scriniumStartup === 'recovering')
+    throw new Error('Arranque aplazado durante la recuperación.');
+}
+assertStartupActive();
+await recoverPendingWorkspaceRestore();
+assertStartupActive();
 
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));

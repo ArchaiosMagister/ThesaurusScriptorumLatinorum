@@ -1,6 +1,7 @@
 import { clearTeacherWithdrawals } from './teacher-records.js';
 import { findBlockingEditorDialog } from './shell-ui.js';
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
+import { assertNoPendingRestore } from './workspace-restore-journal.js';
 import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
 import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock, withdrawalCollections, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from './dropbox-plan.js';
 
@@ -252,6 +253,7 @@ function reloadAfterSync(result, value = true) {
 }
 
 async function synchronize(session, { prepareReload, lockLocal, report, resolution, restoreFromCloud, automatic }) {
+  await assertNoPendingRestore();
   const scope = session.appKey + ':' + session.account;
   const checkpointKey = 'checkpoint:' + scope;
   const pendingKey = 'checkpoint-pending:' + scope;

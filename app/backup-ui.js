@@ -1,4 +1,5 @@
 import { withWorkspaceLock } from './dropbox-plan.js';
+import { assertNoPendingRestore } from './workspace-restore-journal.js';
 
 export function setupBackup(prepare, status, pauseAutosave) {
   const dialog = document.getElementById('backup-dialog');
@@ -280,7 +281,10 @@ export function setupBackup(prepare, status, pauseAutosave) {
             try {
               if (label === 'Eliminar copia') {
                 if (!window.confirm('¿Eliminar esta copia local de recuperación? Descárgala antes si quieres conservarla. No se modificarán tus documentos actuales ni Dropbox.')) return;
-                await withWorkspaceLock(() => removeRecoveryCopy(entry));
+                await withWorkspaceLock(async () => {
+                  await assertNoPendingRestore();
+                  await removeRecoveryCopy(entry);
+                });
                 await renderRecoveryHistory();
                 summary('Copia de recuperación eliminada.');
                 return;
