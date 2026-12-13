@@ -991,7 +991,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     });
   });`, 'Disponibilidad real de Examinator');
     guardedStart = requiredPatch(guardedStart, "    const saved = M.store.get('current', null);",
-      "    M.atlStartAutosave();\n    const saved = M.store.get('current', null);", 'Captura de revisión del examen al abrir la sesión');
+      "    await M.atlStartAutosave();\n    const saved = M.store.get('current', null);", 'Captura de revisión del examen al abrir la sesión');
     guardedStart = requiredPatch(guardedStart, '  function validateExam(saved) {',
       `  const validateStructure = ${validateExamStructure.toString()};
   function validateExam(saved) {
