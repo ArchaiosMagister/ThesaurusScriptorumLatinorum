@@ -545,7 +545,7 @@ export async function planRestore(payload) {
 async function replaceDatabase(name, before, after) {
   const db = await database(name);
   try {
-    const tx = pauTransaction(db, Object.keys(before), 'readwrite');
+    const tx = pauTransaction(db, Object.keys(before), 'readwrite', { durability: 'strict' });
     const done = transactionDone(tx);
     const checks = Object.entries(before).map(async ([store, rows]) => {
       const collection = pauObjectStore(tx, store);

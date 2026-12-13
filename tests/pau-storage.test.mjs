@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {splitCorpusRow,joinCorpusRow} from '../app/pau-storage.js';
+import {splitCorpusRow,joinCorpusRow,pauTransaction,PAU_STORE} from '../app/pau-storage.js';
 import {appendNationalPassages,nationalDocumentaryKey,pauDocumentaryKey} from '../scripts/pau-national-storage.js';
 
 const personal={id:'doc.a',latin:'Roma est.'};
@@ -22,6 +22,19 @@ test('rechaza revisiones incompatibles, pérdida de un almacén y posiciones rep
  assert.throws(()=>joinCorpusRow(undefined,pau),/incompleto/);
  assert.throws(()=>joinCorpusRow(personal,{...pau,revision:8}),/incoherente/);
  assert.throws(()=>joinCorpusRow(personal,{...pau,entries:[[1,official],[1,factory]]}),/Índice/);
+});
+test('la restauración pide durabilidad estricta para ambas mitades del corpus', () => {
+  const transaction = {};
+  const db = {
+    objectStoreNames: { contains: name => name === PAU_STORE },
+    transaction(names, mode, options) {
+      assert.deepEqual(names, ['corpus', 'meta', PAU_STORE]);
+      assert.equal(mode, 'readwrite');
+      assert.deepEqual(options, { durability: 'strict' });
+      return transaction;
+    }
+  };
+  assert.equal(pauTransaction(db, ['corpus', 'meta'], 'readwrite', { durability: 'strict' }), transaction);
 });
 test('no duplica exámenes con otro PDF pero conserva convocatorias y series distintas',async()=>{
  const existing={...official,selectividad:{community:'Aragón',year:2025,session:'Ordinaria',option:'A',model:'Examen oficial'}};

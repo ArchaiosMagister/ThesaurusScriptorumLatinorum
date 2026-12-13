@@ -8,6 +8,8 @@ Las restauraciones integrales, las importaciones aditivas y las importaciones pa
 
 El arranque retoma la operación antes de montar los editores. Un cierre entre almacenes aplica los pasos que faltan. Ante un fallo de escritura detectado, se registra primero la dirección de reversión y se verifica la vuelta al origen. Si aparece un tercer valor, se conserva la modificación ajena y el punto de recuperación y se detiene la aplicación automática. El nuevo almacén funciona con los formatos de copias y almacenes existentes. El service worker incluye el diario entre los recursos de arranque.
 
+La copia de recuperación, las escrituras de restauración y los puntos de Dropbox solicitan durabilidad estricta a IndexedDB. El diario espera la confirmación de las bases y comprueba el espacio resultante antes de cerrarse. Las pruebas inducen el cierre de la pestaña durante la escritura. La persistencia física de las preferencias que aún usan localStorage depende del navegador.
+
 Se verificaron 38 casos focalizados en Chromium y WebKit, con iPad e iPhone emulados. Las pruebas nuevas cierran la pestaña cuando la base ya contiene la versión de destino y la preferencia del borrador conserva la versión previa. Exigen recuperar la huella completa al reabrir en los casos integral y aditivo. También comprueban que una edición concurrente quede intacta y mantenga el diario y la copia anteriores. Se repitieron las pruebas preexistentes de originales dañados, copias históricas y errores inducidos en las escrituras integrales y parciales.
 
 ## Sincronización y bajas

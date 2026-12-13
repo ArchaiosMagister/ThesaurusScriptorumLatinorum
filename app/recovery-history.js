@@ -28,7 +28,7 @@ async function access(mode, work) {
     'Otra pestaña bloquea el historial de recuperación. Ciérrala y vuelve a intentarlo.');
   try {
     return await new Promise((resolve, reject) => {
-      const tx = db.transaction('copies', mode);
+      const tx = db.transaction('copies', mode, mode === 'readwrite' ? { durability: 'strict' } : undefined);
       const request = work(tx.objectStore('copies'));
       tx.oncomplete = () => resolve(request.result);
       tx.onabort = () => reject(tx.error ?? Error('No se pudo guardar el historial.'));
@@ -173,7 +173,7 @@ async function syncStateAccess(mode, work) {
     'Otra pestaña bloquea el estado de Dropbox.');
   try {
     return await new Promise((resolve, reject) => {
-      const tx = db.transaction('state', mode);
+      const tx = db.transaction('state', mode, mode === 'readwrite' ? { durability: 'strict' } : undefined);
       const request = work(tx.objectStore('state'));
       tx.oncomplete = () => resolve(request.result);
       tx.onabort = () => reject(tx.error ?? Error('No se pudo guardar el estado de Dropbox.'));
