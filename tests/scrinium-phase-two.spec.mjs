@@ -486,7 +486,8 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
 
     const reservationKey = claims.find(([key]) => key.includes(':reservation:'))[0];
     const reviewKey = 'atl-v1:cuaderno-banco-review-v1:revision-independiente:' + 'b'.repeat(64);
-    await second.evaluate(async ({ key, reviewKey }) => {
+    const laterReviewKey = 'atl-v1:cuaderno-banco-review-v1:revision-tardia:' + 'c'.repeat(64);
+    await second.evaluate(async ({ key, reviewKey, laterReviewKey }) => {
       const { putTeacherRecord, readTeacherRecord } = await import('./teacher-records.js');
       const { readSyncState } = await import('./recovery-history.js');
       const status = document.getElementById('dropbox-status');
@@ -505,10 +506,21 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
             arg && JSON.parse(arg).path === '/thesaurus-sync-v1.json' && localStorage.getItem(reviewKey) === null &&
             await readSyncState('checkpoint-pending:scrinium:docente')) {
           localStorage.setItem(reviewKey, JSON.stringify({ rejected: ['decision-local'], corrected: [], pending: [], version: 1 }));
+          const getItem = Storage.prototype.getItem;
+          Storage.prototype.getItem = function(name) {
+            const value = getItem.call(this, name);
+            if (this === localStorage && name === reviewKey) {
+              Storage.prototype.getItem = getItem;
+              // Finish another review after this synchronization has read its snapshot.
+              queueMicrotask(() => localStorage.setItem(laterReviewKey,
+                JSON.stringify({ rejected: ['decision-tardia'], corrected: [], pending: [], version: 1 })));
+            }
+            return value;
+          };
         }
         return response;
       };
-    }, { key: reservationKey, reviewKey });
+    }, { key: reservationKey, reviewKey, laterReviewKey });
     await syncAndReload(second, () => sync(second));
     await synced(second);
     expect(await second.evaluate(key => localStorage.getItem(key), profileKey)).toBeNull();
@@ -516,6 +528,7 @@ test('los registros viajan por Dropbox entre dos perfiles y se restauran desde u
     expect(JSON.parse(files.get('/thesaurus-sync-v1.json').body).data.teacher
       .find(([key]) => key === reservationKey)[1].title).toBe('Reserva corregida 1');
     expect(await second.evaluate(key => JSON.parse(localStorage.getItem(key)).rejected, reviewKey)).toEqual(['decision-local']);
+    expect(await second.evaluate(key => JSON.parse(localStorage.getItem(key)).rejected, laterReviewKey)).toEqual(['decision-tardia']);
   } finally { await device2.close(); }
 });
 

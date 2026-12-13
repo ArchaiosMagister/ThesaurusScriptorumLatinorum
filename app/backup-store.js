@@ -275,7 +275,10 @@ export async function captureEmergencyBackup() {
 }
 
 export async function captureBackup({ track = true, onTrackingFailure, includeDropboxRecovery = true } = {}) {
-  const payload = await readLocal();
+  return createBackup(await readLocal(), { track, onTrackingFailure, includeDropboxRecovery });
+}
+
+async function createBackup(payload, { track, onTrackingFailure, includeDropboxRecovery }) {
   const exportedAt = new Date().toISOString();
   const ancestors = ancestry();
   const contentHash = await fingerprint(payload);
@@ -287,9 +290,13 @@ export async function captureBackup({ track = true, onTrackingFailure, includeDr
   return backup;
 }
 
-export async function protectLocal(reason) {
+export function protectLocal(reason) {
+  return protectWorkspaceSnapshot(reason);
+}
+
+async function protectWorkspaceSnapshot(reason, snapshot) {
   await assertNoPendingRestore();
-  const copy = await captureBackup({ track: false, includeDropboxRecovery: false });
+  const copy = await createBackup(snapshot ?? await readLocal(), { track: false, includeDropboxRecovery: false });
   const verified = await saveRecoveryCopy(copy, reason);
   await readBackupFile(JSON.stringify(verified), { verifyCurriculum: false });
   await finalizeRecoveryCopy(verified);
@@ -1099,8 +1106,7 @@ export async function applySyncData(data, before, protectedBaseline) {
     throw Error('No se pudo verificar el resultado local de la sincronización.');
   const baseline = await fingerprint(local);
   if (await fingerprint({ databases, preferences: { ...storage } }) === baseline) return;
-  if (protectedBaseline !== baseline && await protectLocal('Antes de sincronizar con Dropbox') !== baseline)
-    throw Error('Los datos locales cambiaron durante la sincronización.');
+  if (protectedBaseline !== baseline) await protectWorkspaceSnapshot('Antes de sincronizar con Dropbox', local);
   await commitWorkspaceRestore(local, { databases, preferences: { ...storage } }, baseline);
 }
 
