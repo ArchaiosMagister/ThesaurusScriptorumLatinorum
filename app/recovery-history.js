@@ -1,3 +1,5 @@
+import { isTeacherKey } from './teacher-records.js';
+
 const name = 'atl-v1:recovery-history';
 
 // A blocked open is not cancelled by rejecting its promise. Close a late
@@ -222,9 +224,38 @@ export async function removeSyncState(name) {
   await syncStateAccess('readwrite', store => store.delete(name));
 }
 
+// Archived originals remain raw strings: their contents are deliberately
+// never parsed or installed as current teacher records or examination drafts.
+export const teacherRecoveryName = 'atl-v1:teacher-recovery';
+
+export function validateRecoveryOriginal(row) {
+  if (!row || typeof row !== 'object' || Array.isArray(row) ||
+      Object.keys(row).length !== 4 || !['id','key','raw','date'].every(key => Object.hasOwn(row,key)) ||
+      typeof row.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(row.id) ||
+      !(isTeacherKey(row.key) || row.key === 'atl-v1:examinator.current') ||
+      typeof row.raw !== 'string' || typeof row.date !== 'string' ||
+      !Number.isFinite(Date.parse(row.date))) throw Error('Original docente de recuperación inválido.');
+  return row;
+}
+
+// Recovery originals form an append-only archive. Older full copies may
+// lack it entirely; identical IDs must never overwrite different raw bytes.
+export function mergeRecoveryOriginals(local, incoming) {
+  const known = new Map();
+  for (const [id,row] of [...local,...incoming]) {
+    validateRecoveryOriginal(row);
+    if (row.id !== id) throw Error('Identidad del original docente incoherente.');
+    const previous = known.get(id);
+    if (previous && ['key','raw','date'].some(field => previous[field] !== row[field]))
+      throw Error('Hay originales docentes incompatibles con el mismo identificador.');
+    if (!previous) known.set(id,row);
+  }
+  return [...known].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
+}
+
 // Store damaged raw strings independently of validated backup envelopes.
 async function teacherRecoveryAccess(mode, work) {
-  const db = await openLocalDatabase('atl-v1:teacher-recovery',
+  const db = await openLocalDatabase(teacherRecoveryName,
     db => db.createObjectStore('records', { keyPath: 'id' }),
     'Otra ventana bloquea la recuperación de registros docentes.');
   try {
@@ -238,7 +269,7 @@ async function teacherRecoveryAccess(mode, work) {
 }
 
 export async function preserveDamagedTeacherRecord({ key, raw }) {
-  const row = { id: crypto.randomUUID(), key, raw, date: new Date().toISOString() };
+  const row = validateRecoveryOriginal({ id: crypto.randomUUID(), key, raw, date: new Date().toISOString() });
   await teacherRecoveryAccess('readwrite', store => store.add(row));
   const verified = await teacherRecoveryAccess('readonly', store => store.get(row.id));
   if (!verified || verified.key !== key || verified.raw !== raw || verified.date !== row.date)

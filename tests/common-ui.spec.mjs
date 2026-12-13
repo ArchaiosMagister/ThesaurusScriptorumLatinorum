@@ -72,3 +72,41 @@ test('la descarga de emergencia conserva originales dañados y no permite restau
  expect(await page.evaluate(({valid,broken,withdrawal})=>[valid,broken,withdrawal].map(key=>localStorage.getItem(key)),keys))
   .toEqual([keys.good,'{registro dañado',keys.good]);
 });
+
+test('una copia integral conserva los originales reparados incluso al recuperar una versión anterior',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#historial');
+ // Do not run any editor while directly exercising exact restoration.
+ const blank=new URL('./acceptance-backup-originals',page.url()).href;
+ await page.route(blank,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Recuperación de originales</title>'}));
+ await page.goto(blank);
+ const result=await page.evaluate(async()=>{
+  const backup=await import('./backup-store.js');
+  const r=await import('./recovery-history.js');
+  const name=r.teacherRecoveryName;
+  const old=await backup.captureBackup({track:false});
+  const first=await r.preserveDamagedTeacherRecord({key:'atl-v1:docente:profile:old',raw:'{original dañado'});
+  const incoming=await backup.captureBackup({track:false});
+  // Simulate transfer to another device with a different recovery archive.
+  const db=await r.openLocalDatabase(name,d=>d.createObjectStore('records',{keyPath:'id'}),'Bloqueado');
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('records','readwrite');
+   tx.objectStore('records').delete(first);
+   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+  });
+  db.close();
+  const second=await r.preserveDamagedExamDraft('borrador antiguo');
+  for(const copy of [incoming,old]){
+   const payload=await backup.readBackupFile(JSON.stringify(copy));
+   await backup.restoreExact(payload,await backup.previewExactRestore(payload));
+  }
+  const rows=await r.readDamagedTeacherOriginals();
+  return {oldHadArchive:Object.hasOwn(old.payload.databases,name),
+   incoming:incoming.payload.databases[name].records.map(([id,row])=>[id,row.raw]),
+   restored:rows.map(row=>[row.id,row.raw]).sort(),first,second,
+   current:localStorage.getItem('atl-v1:docente:profile:old')};
+ });
+ expect(result.oldHadArchive).toBe(false);
+ expect(result.incoming).toEqual([[result.first,'{original dañado']]);
+ expect(result.restored).toEqual([[result.first,'{original dañado'],[result.second,'borrador antiguo']].sort());
+ expect(result.current).toBeNull();
+});

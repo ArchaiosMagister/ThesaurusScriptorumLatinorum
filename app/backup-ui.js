@@ -92,7 +92,9 @@ export function setupBackup(prepare, status, pauseAutosave) {
         count = 1;
         message = description.texts + ' textos, ' + description.editions.length + ' cuadernos, ' +
           description.templates.length + ' plantillas, ' + description.exams + ' exámenes archivados y ' +
-          description.preferences + ' configuraciones o decisiones de revisión, además de los otros datos locales incluidos.';
+          description.preferences + ' configuraciones o decisiones de revisión' +
+          (description.recoveryOriginals ? ', ' + description.recoveryOriginals + ' originales de recuperación' : '') +
+          ', además de los otros datos locales incluidos.';
       } else if (type === 'bank' || type === 'tag-exchange') {
         if (selection !== 'all') {
           ids = (selection === 'selected' ? bankSelection ?? bankScope()?.selected : bankScope()?.filtered) ?? [];

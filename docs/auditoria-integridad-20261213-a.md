@@ -29,9 +29,15 @@ CI detectó dos fallos en `pau-national-seed.test.mjs`: el catálogo necesita id
 - Se comprueba también la reescritura de rutas de la política PAU compartida. La revisión de caché del Examinator integrado incorpora ahora el archivo de arranque final, incluidos todos sus validadores y guardas, no la versión intermedia.
 - Equivalencia comprobada ejecutando los cinco bloques de transformación antes/después sobre los archivos reales de los motores incorporados: salida idéntica byte a byte para start, lists, library, lexico-filtros y propose. No se modifican los motores ni su comportamiento. Compilación y pruebas de actualización completas pendientes de CI.
 
+## Tanda 5 — Originales de recuperación dentro de la copia integral
+
+- Se incluye el almacén de originales docentes/borradores dañados conservados tras reparaciones verificadas. No se interpreta el contenido bruto ni se instala como registro activo. Se valida exclusivamente identidad, origen admitido, fecha y tipo del original.
+- La recuperación es acumulativa, sin eliminar originales locales aunque se restaure una copia integral anterior. Las colisiones con el mismo UUID y contenido distinto se rechazan. El almacén solo se serializa cuando contiene originales, para preservar la huella de las copias anteriores en instalaciones que no tienen este archivo. Las copias históricas sin esta colección siguen siendo aceptadas. Las versiones antiguas de Scrinium no reconocerán la colección adicional si está presente; deben actualizarse antes de recuperar una copia nueva con originales.
+- Se incorporan dos pruebas focalizadas y una prueba de navegador con recuperación exacta de una copia de otro dispositivo y de una versión anterior. Las dos pruebas focalizadas superadas en ejecución aislada; la prueba de navegador queda pendiente de CI. Los originales nunca vuelven automáticamente a registros activos. Las marcas de retirada y los diarios de Dropbox continúan en la descarga de emergencia; requieren una política independiente de reconciliación.
+
 ## Pendientes
 
 - Confirmar todos los checks de la PR antes de publicar; reproducir apertura real A/B, edición pendiente, copias históricas y exportación con ligaduras.
 - Unificar la política PAU con precaución: la clasificación física de IndexedDB forma parte de una representación existente. Cambiarla sin migración puede invalidar registros anteriores; no tocarla hasta diseñar compatibilidad de lectura y pruebas.
-- Cobertura de recuperación en el formato integral ordinario (compatible con versiones anteriores), restauración segura de marcas de retirada, segunda revisión de otros parches de integración, seguridad y rendimiento.
+- Cobertura restante de la copia integral: restauración segura de marcas de retirada y diarios de sincronización, segunda revisión de otros parches de integración, seguridad y rendimiento.
 - Reservar las migraciones de almacenamiento y el diario transaccional general para una fase separada.
