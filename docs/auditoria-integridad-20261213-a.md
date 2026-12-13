@@ -7,10 +7,14 @@ Base: `d76eeb17ba22d57e0651bdc41f120da208ddc48a`. No se modifica la fuente canó
 - Se comprueba la correspondencia exacta de cada token con su texto, el orden sin solapamientos, la pertenencia de la identidad elegida a sus candidatos y la proyección visual de ligaduras. Se rechazan índices repetidos dentro de un mismo subrayado. Se conserva la compatibilidad con referencias Dropbox reducidas, análisis anteriores durante la escritura, y tokens proyectados por una edición contextual pendiente. Las cantidades de los paradigmas pueden desaparecer solo en el par que se liga. No se restringe la descripción morfológica a las cadenas de los candidatos porque el etiquetador contextual puede suministrar otra descripción. No se endurecen los límites de formato antiguos, que ya cuentan con valores de seguridad en el renderizador.
 - Pruebas: 6 casos ejecutados en aislamiento usando las funciones reales y las pruebas de examen. La clonación local está bloqueada por DNS; no se ha ejecutado la compilación ni la matriz real de navegadores.
 
+## Tanda 2 — Identidad documental PAU
+
+- La importación nacional comparte la identidad documental de convocatoria con la agrupación posterior. Se conservan diferencias de puntuación, ligaduras, mayúsculas y cantidades; solo NFC y espacios se normalizan. Metadatos de convocatoria incompletos no acreditan identidad. La identidad del PDF exacto y del candidato original se mantiene. No hay deduplicación retrospectiva ni migración.
+- Dos pruebas focalizadas ejecutadas en aislamiento: identidad estricta y alta de variantes. La segunda utiliza una implementación simulada de huella únicamente para distinguir PDFs sintéticos; se incorpora al archivo de pruebas Node para ejecutar con SHA-256 real en CI.
+
 ## Pendientes
 
 - Confirmar todos los checks de la PR antes de publicar; reproducir apertura real A/B, edición pendiente, copias históricas y exportación con ligaduras.
-- Identidad documental de importación nacional PAU.
 - Unificar la política PAU con precaución: la clasificación física de IndexedDB forma parte de una representación existente. Cambiarla sin migración puede invalidar registros anteriores; no tocarla hasta diseñar compatibilidad de lectura y pruebas.
 - Copias de emergencia y cobertura de recuperación, marcas de retirada, parches obligatorios de integración, seguridad y rendimiento.
 - Reservar las migraciones de almacenamiento y el diario transaccional general para una fase separada.

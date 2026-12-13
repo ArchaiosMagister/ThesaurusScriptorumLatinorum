@@ -1,13 +1,18 @@
 export { isPauModel } from '../app/pau-corpus-policy.js';
 import { isPauModel } from '../app/pau-corpus-policy.js';
 
+// Identidad documental, not a fuzzy Latin comparison. A new PDF must not
+// silently discard a distinct reading of the same official passage.
 export function nationalExamTextIdentity(text) {
-  const exam = text.selectividad;
-  if (!exam?.community || !exam.year) return '';
-  const latin = text.latin.toLowerCase().replace(/[æœ]/gu, char => char === 'æ' ? 'ae' : 'oe')
-    .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}]+/gu, ' ').trim();
-  return JSON.stringify([exam.community, exam.year, exam.session ?? '', exam.model ?? 'Examen oficial',
-    (exam.option ?? '').toUpperCase(), exam.series ?? '', latin]);
+  const exam = text?.selectividad;
+  if (!exam?.community || exam.community === 'Comunidad Valenciana' ||
+      !Number.isInteger(exam.year) || isPauModel(text) ||
+      !['Ordinaria','Extraordinaria'].includes(exam.session) ||
+      typeof exam.option !== 'string' || !exam.option.trim()) return '';
+  const latin = pauLatinKey(text.latin);
+  if (!latin) return '';
+  return JSON.stringify(['national',exam.community,exam.year,exam.session,exam.model??'Examen oficial',
+    exam.option.trim().toUpperCase(),exam.series??'',latin]);
 }
 
 /** Stable only for the same PDF bytes and the same source candidate. */
@@ -21,8 +26,7 @@ export async function appendNationalPassages(corpus, existing, records, {upsertT
   const ids=new Set([...corpus.texts,...existing.texts].map(text=>text.id));
   // Incomplete historical metadata is not evidence of identity. Keep those
   // records distinct unless their original PDF/source identifier matches.
-  const identity = text => text.selectividad?.session && text.selectividad?.option
-    ? nationalExamTextIdentity(text) : '';
+  const identity = nationalExamTextIdentity;
   const known = new Set([...corpus.texts,...existing.texts].map(identity).filter(Boolean));
   let next=corpus, duplicates=0, saved=0;
   const documents=new Map();
@@ -59,9 +63,7 @@ export function pauDocumentaryKey(text, cvIdentity) {
     if (!key || !new RegExp('^'+exam.year+' (?:junio|julio|septiembre)(?: reserva)? [ab]$','u').test(key)) return '';
     return JSON.stringify(['cv',key,exam.series??'',latin]);
   }
-  if (!['Ordinaria','Extraordinaria'].includes(exam.session) || !exam.option?.trim()) return '';
-  return JSON.stringify(['national',exam.community,exam.year,exam.session,exam.model??'Examen oficial',
-    exam.option.trim().toUpperCase(),exam.series??'',latin]);
+  return nationalExamTextIdentity(text);
 }
 
 // Logical archive: retain every original object and ID. The representative

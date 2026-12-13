@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {splitCorpusRow,joinCorpusRow} from '../app/pau-storage.js';
-import {appendNationalPassages} from '../scripts/pau-national-storage.js';
+import {appendNationalPassages,nationalExamTextIdentity,pauDocumentaryKey} from '../scripts/pau-national-storage.js';
 
 const personal={id:'doc.a',latin:'Roma est.'};
 const official={id:'doc.b',latin:'Caesar venit.',selectividad:{year:2025},notes:'Nota docente'};
@@ -32,4 +32,35 @@ test('no duplica exámenes con otro PDF pero conserva convocatorias y series dis
  assert.equal(result.duplicates,2);
  assert.equal(result.saved,2);
  assert.equal(result.corpus.texts[0],existing);
+});
+
+test('importación nacional y agrupación documental comparten identidad estricta',()=>{
+ const selectividad={community:'Cataluña',year:2025,session:'Ordinaria',option:' A '};
+ const original={selectividad,latin:'Caesar venit, inquit. Rōma.'};
+ const identity=text=>nationalExamTextIdentity(text);
+ const equivalent={...original,latin:'Caesar venit,  inquit.\nRo\u0304ma.',selectividad:{...selectividad,option:'a'}};
+ assert.ok(identity(original));
+ assert.equal(identity(original),identity(equivalent));
+ assert.equal(identity(original),pauDocumentaryKey(original,()=>{throw Error('No es CV');}));
+ for(const latin of ['Caesar venit inquit. Rōma.','Cæsar venit, inquit. Rōma.','caesar venit, inquit. Rōma.','Caesar venit, inquit. Roma.'])
+  assert.notEqual(identity(original),identity({...original,latin}));
+ for(const override of [{session:'?'},{option:''},{year:'2025'},{model:'Modelo orientativo'}])
+  assert.equal(identity({...original,selectividad:{...selectividad,...override}}),'');
+});
+
+test('importación conserva variantes documentales y deduplica solo equivalencias exactas de convocatoria',async()=>{
+ const existing={...official,latin:'Caesar venit, inquit.',selectividad:{community:'Aragón',year:2025,session:'Ordinaria',option:'A'}};
+ const corpus={texts:[existing]};
+ const row={doc:{title:'Examen',latin:existing.latin},...existing.selectividad,digest:'nuevo',source:'A'};
+ const helpers={upsertText:(c,d,id)=>({...c,texts:[...c.texts,{...d,id}]}),validateCorpus:x=>x,now:'2026-12-13'};
+ const result=await appendNationalPassages(corpus,corpus,[
+  row,
+  {...row,digest:'variante',doc:{...row.doc,latin:'Caesar venit inquit.'}},
+  {...row,digest:'variante-duplicada',doc:{...row.doc,latin:'Caesar  venit inquit.'}},
+  {...row,digest:'serie-2',series:'2'}
+ ],helpers);
+ assert.equal(result.duplicates,2);
+ assert.equal(result.saved,2);
+ assert.equal(result.corpus.texts[0],existing);
+ assert.equal(result.corpus.texts[1].latin,'Caesar venit inquit.');
 });
