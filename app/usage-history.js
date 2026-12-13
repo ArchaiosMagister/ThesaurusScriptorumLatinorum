@@ -345,6 +345,12 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         finally { control.disabled = false; }
       }));
     }
+    if (row.related?.type === 'examen') actions.append(button('Crear variante…', async event => {
+      const control=event.currentTarget;control.disabled=true;
+      try{await window.atlOpenRelated(row.related,undefined,{duplicate:'variant'});}
+      catch(issue){setStatus(issue.message);}
+      finally{control.disabled=false;}
+    }));
     actions.append(button(row.key ? 'Editar registro' : 'Registrar uso', () => openEdit(row)));
     actions.append(button(row.key ? 'Quitar registro' : 'Quitar del historial', event => void remove(row, event.currentTarget)));
     article.append(actions);

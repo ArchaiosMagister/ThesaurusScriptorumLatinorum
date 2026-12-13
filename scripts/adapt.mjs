@@ -1067,6 +1067,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     examRevision = createHash('sha256').update(integratedShim).update(editor).update(morphology).update(bankScript).update(integratedStart).update(usage).update(lists).update(library)
       .update(filters).update(distinctProposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
+      .update(await readFile(new URL('../app/exam-variants.js', import.meta.url)))
       .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
       .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI).update(pauProjection)
       .digest('hex').slice(0, 12);
@@ -1121,6 +1122,9 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 .atl-format-profile-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
 .atl-format-profile-actions button { min-width: 0; white-space: normal; }
 .atl-format-profiles p { margin: 0; overflow-wrap: anywhere; }
+.atl-exam-variant { display: grid; gap: .6rem; min-width: 0; }
+.atl-exam-variant select { min-width: 0; max-width: 100%; width: 100%; }
+.atl-exam-variant p { margin: 0; overflow-wrap: anywhere; }
 .atl-exam-bank-list { display: grid; gap: .5rem; }
 .atl-exam-bank-text { display: grid; gap: .25rem; text-align: start; white-space: normal; }
 .atl-exam-bank-text i { font-family: var(--text-font); }

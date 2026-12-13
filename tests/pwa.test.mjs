@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { buildRootWorker } from '../scripts/root-pwa.mjs';
 
 const shell = ['index.html', 'manifest.webmanifest', 'navigation.js', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
-  'backup-ui.js', 'maintenance.js', 'recovery-history.js', 'backup-store.js', 'workspace-restore-journal.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'dropbox-recovery-copy.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'exam-format-model.js', 'bank-collections-model.js', 'usage-history.js', 'usage-history-model.js'];
+  'backup-ui.js', 'maintenance.js', 'recovery-history.js', 'backup-store.js', 'workspace-restore-journal.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'dropbox-recovery-copy.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'exam-format-model.js', 'bank-collections-model.js', 'exam-variants.js', 'usage-history.js', 'usage-history-model.js'];
 
 function memoryCaches(network) {
   const databases = new Map();

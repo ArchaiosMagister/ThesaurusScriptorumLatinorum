@@ -727,3 +727,42 @@ test('los perfiles de formato conservan A y B, el léxico y las preguntas, y sob
   .toEqual({active:null,withdrawal:expect.objectContaining({title:'Examen espacioso',format:original.format})});
  expect(await root.evaluate((_,fields)=>Object.fromEntries(fields.map(k=>[k,M.S[k]])),fields)).toEqual(original.format);
 });
+
+test('una variante selectiva de B conserva el original histórico y no traslada las referencias de A',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const original=await root.evaluate(async()=>{
+  const {recordExamRevision}=await import('../shared/text-usage.js');
+  const A='Caesar venit.',B='Roma ardet.';
+  const snapshot={...structuredClone(M.S),titulo:'Original de variantes',texto:A,textAnalyzed:A,tokens:[],subr:[],
+    prev:[{txt:'venit',n:3,i:1,lplain:'venio',rows:[2]},{txt:'manual',n:2}],
+    atlSyntax:{startUtf16:0,endUtf16:6,exact:'Caesar'},
+    textoB:{titulo:'B independiente',texto:B,textAnalyzed:B,tokens:[],subr:[],prev:[],qty:'modelo',vocMode:'elegir',
+     vocabItems:[{manual:true,on:true,head:'Roma',trad:'Roma'}],atlSyntax:{startUtf16:0,endUtf16:4,exact:'Roma'}},
+    literatura:{texto:'Liber.',traduccion:'Libro',autor:'',obra:'',cita:'',urn:''},
+    atlArchiveId:'selective-variant',atlArchiveRevision:crypto.randomUUID()};
+  await recordExamRevision(snapshot.atlArchiveId,snapshot.titulo,snapshot,null);
+  return snapshot;
+ });
+ await page.getByRole('tab',{name:'Historial'}).click();
+ const card=page.locator('.history-card').filter({has:page.getByRole('heading',{name:original.titulo,exact:true})});
+ await expect(card).toBeVisible();
+ await card.getByRole('button',{name:'Crear variante…',exact:true}).click();
+ const modal=frame.locator('.modal:has(.atl-exam-variant)');
+ await expect(modal).toBeVisible();
+ await modal.getByRole('combobox',{name:'Textos que se conservan'}).selectOption('b');
+ await modal.getByRole('checkbox',{name:'Conservar literatura'}).uncheck();
+ await modal.getByRole('button',{name:'Crear variante',exact:true}).click();
+ await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue(original.textoB.texto);
+ const draft=await root.evaluate(()=>structuredClone(M.S));
+ expect(draft.atlArchiveId).not.toBe(original.atlArchiveId);
+ expect(draft.atlArchiveRevision).toBeUndefined();
+ expect(draft.textoB).toBeUndefined();
+ expect(draft.atlSyntax).toEqual(original.textoB.atlSyntax);
+ expect(draft.vocabItems).toEqual(original.textoB.vocabItems);
+ expect(draft.prev).toEqual([{txt:'',n:3,rows:[],lplain:''},{txt:'manual',n:2}]);
+ expect(draft.literatura.texto).toBe('');
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('atl-v1:examinator.current'))?.atlArchiveId)).toBe(draft.atlArchiveId);
+ expect(await root.evaluate(async(_,id)=>(await import('../shared/text-usage.js')).savedExam(id),original.atlArchiveId)).toEqual(original);
+});

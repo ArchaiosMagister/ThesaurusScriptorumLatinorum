@@ -20,6 +20,7 @@ import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsage
 
 import { academicYear, examPassages, isTeacherKey, levelKey, levels, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { documentPassageSignature, historyKinds, labelOf } from '../../usage-history-model.js';
+import { createExamVariant } from '../../exam-variants.js';
 import { choiceField, editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
@@ -134,12 +135,60 @@ exam.atlMarkUsage = registerExam;
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExamRevision;
 exam.atlImportArchivedExam = importArchivedExam;
+function openExamVariant(snapshot,current) {
+  const baseline=JSON.stringify(current);
+  const body=document.createElement('div');body.className='atl-exam-variant';
+  const choice=choiceField('Textos que se conservan',[
+    ['both',snapshot.textoB?'Textos A y B':'Texto original'],
+    ...(snapshot.textoB&&snapshot.texto.trim()?[['a','Solo texto A']]:[]),
+    ...(snapshot.textoB?.texto.trim()?[['b','Solo texto B']]:[])
+  ],'both',null);
+  const literature=document.createElement('input');literature.type='checkbox';literature.checked=true;
+  const literatureLabel=document.createElement('label');
+  literatureLabel.append(literature,document.createTextNode(' Conservar literatura'));
+  const info=document.createElement('p');info.className='small muted';
+  function paint(){
+    info.textContent=choice.input.value==='b'&&!snapshot.textoB?.atlPauLexical
+      ? 'B conserva sus análisis y vocabulario. Del léxico común se mantienen los ejercicios independientes; los vinculados a A se vacían para que los revises.'
+      : 'Se conservan los análisis, vocabulario y preguntas de los textos seleccionados.';
+  }
+  choice.input.addEventListener('change',paint);paint();
+  const status=document.createElement('p');status.setAttribute('role','status');
+  const warning=document.createElement('p');
+  warning.textContent='Se creará un borrador independiente. No cambiará el documento guardado ni sus registros de uso. Guarda antes el borrador activo si quieres conservarlo como documento.';
+  body.append(choice.label,literatureLabel,info,warning,status);
+  let busy=false;
+  exam.modal('Crear variante de examen',body,[
+    {label:'Cancelar'},
+    {label:'Crear variante',primary:true,onclick:async()=>{
+      if(busy)return false;
+      busy=true;status.textContent='';
+      try{
+        if(exam.S!==current||JSON.stringify(current)!==baseline||!exam.atlRequireReviewed())
+          throw Error('El borrador activo ha cambiado. Cierra y vuelve a abrir la variante.');
+        const next=createExamVariant(snapshot,{passages:choice.input.value,literature:literature.checked},crypto.randomUUID());
+        latinContext.validateExamContext(next);
+        if(!await exam.persistNow())throw Error('No se pudo guardar el borrador activo.');
+        if(!body.isConnected)return false;
+        if(exam.S!==current||JSON.stringify(current)!==baseline)throw Error('El borrador activo ha cambiado.');
+        exam.atlRestoreExam(next);
+        if(!await exam.persistNow()){
+          exam.toast('La variante está abierta, pero no se pudo guardar. Descarga el archivo para conservarla.',8000);
+        }else exam.toast('Variante creada. El original se conserva.');
+        return true;
+      }catch(error){status.textContent=error.message;return false;}
+      finally{busy=false;}
+    }}
+  ]);
+}
+
 window.atlOpenRelated = async (id, placementId, type, archiveSignature, duplicate = false) => {
   if (!exam.atlRequireReviewed()) return;
   const current = exam.S;
   const snapshot = await savedExam(id, archiveSignature);
   if (!snapshot) throw new Error('La copia local no está disponible o ya no coincide con la referencia histórica.');
   if (exam.S !== current || !exam.atlRequireReviewed()) return;
+  if (duplicate === 'variant') { openExamVariant(snapshot,current); return; }
   const message = duplicate ? '¿Duplicar el documento guardado y sustituir el borrador activo?' :
     '¿Abrir el examen guardado? Sustituirá el examen que estás editando.';
   if ((examPassages(current).length || current.titulo) && !window.confirm(message)) return;

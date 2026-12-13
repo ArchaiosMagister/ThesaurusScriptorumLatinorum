@@ -50,8 +50,14 @@ Las colecciones se integran como registros docentes `collection` independientes,
 
 Se añaden pruebas unitarias de identidad, alias, referencias ausentes, registro dañado, búsqueda y reconciliación; pruebas de interfaz de creación, filtrado combinado con el banco, recarga, alta/baja de miembros, renombrado y eliminación, comprobando la ficha PAU original. Se amplía la prueba de copia histórica del perfil de formato para incluir colecciones. Cuatro pruebas focalizadas superadas en ejecución aislada; sintaxis comprobada. No se cambia el corpus firmado ni se activa ningún contenido académico. Falta la validación completa en CI.
 
+## C5a — Variantes de examen
+
+Se mantiene Duplicar como borrador sin cambios. Crear variante desde el historial permite conservar A y B, A solo o B solo y excluir literatura expresamente. Siempre crea una identidad independiente, sin revisar ni alterar la copia histórica ni sus usos. B se promueve conservando sus propias decisiones, anclajes y procedencia, con las propiedades documentales de la raíz. Si B no tiene léxico propio, se conservan las preguntas comunes independientes y se vacían las bases o ejercicios ligados a A (o las preguntas propias de un A PAU). Se informa antes de crear; no se inventan ejercicios ni se copian anclajes entre textos. El borrador activo se comprueba y guarda antes de sustituirlo; la nueva variante se valida y persiste mediante el mecanismo existente.
+
+Se añaden pruebas unitarias de variantes completas y selectivas, anclajes y léxico común/propio, y un recorrido real desde Historial con el original intacto. Dos pruebas focalizadas superadas en aislamiento (clonado JSON equivalente para los datos de prueba), sintaxis comprobada. Pendiente validación integral de CI.
+
 ## Siguientes bloques
 
-- C5: variantes de documentos y comparación de pasajes; respetar independencia A/B.
+- C5b: comparación literal de pasajes.
 - C6: búsqueda transversal y otras mejoras; historial de versiones y deshacer/rehacer requieren diseño transaccional.
 - Mantener separados los pendientes técnicos de B (actualización de bibliotecas de PDF, migración gradual del resto de localStorage y puntos de integración restantes).
