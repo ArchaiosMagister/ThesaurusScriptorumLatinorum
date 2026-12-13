@@ -65,6 +65,11 @@ El lockfile raíz contiene también paquetes opcionales de Canvas para plataform
 - Estado real de avisos: no se ha consultado aún el registro npm desde este entorno; la API disponible rechaza los endpoints de alertas Dependabot. No se afirma que las dependencias estén libres de vulnerabilidades.
 - Protección de `main`: comprobado que el ruleset Default (29135713) está activo, pero solo impide eliminación y non-fast-forward. La compilación de producción exige actualmente el check `verify`, y el flujo de PR exige `integrated`. Se recomienda configurar la rama para exigir PR y ambos checks con resultados satisfactorios antes de fusionar. La integración disponible no tiene acceso a los ajustes de protección (403) y no ofrece herramientas de edición de rulesets. No se han alterado los permisos ni la configuración de GitHub.
 
+## Estabilización de la prueba de copias manuales
+
+- La comparación directa del almacén se ejecuta en una página del mismo origen con un perfil nuevo y sin editores. Antes, el banco del perfil de destino podía escribir durante el arranque y cambiar la versión que se comparaba o acababa de restaurar, fuera de la coordinación que aplica el diálogo de copias. Se mantienen las aserciones de igualdad, anterioridad, sucesión, divergencia, retirada de una ficha y verificación de la huella.
+- La repetición de esta prueba pasó en Chromium y WebKit, en escritorio y en el perfil iPad. Los casos separados de restauración desde la interfaz continúan comprobando el diálogo, el arranque posterior y la recuperación de los datos.
+
 ## Pendientes
 
 - Confirmar todos los checks de la PR antes de publicar; reproducir apertura real A/B, edición pendiente, copias históricas y exportación con ligaduras.
