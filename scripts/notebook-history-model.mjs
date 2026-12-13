@@ -22,7 +22,10 @@ export function replayNotebookHistory(items, expected) {
       const before=event.command==='undo'?target?.after:target?.before;
       const after=event.command==='undo'?target?.before:target?.after;
       if(!target||target.id!==event.targetId||!same(event.before,before)||!same(event.after,after))fail();
-      from.pop();to.push(target);
+      // A reapplication is itself the latest application of the change.
+      // Older readers regarded redo as an ordinary reversible operation;
+      // targeting its event on a subsequent undo keeps their journals valid.
+      from.pop();to.push(event.command==='redo'?event:target);
     }else{
       if(event.before!==null)undo.push(event);
       redo.length=0;

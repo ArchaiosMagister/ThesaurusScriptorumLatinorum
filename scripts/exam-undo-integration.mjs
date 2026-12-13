@@ -130,7 +130,7 @@ export function integrateExamUndo(source){
   fix("    const result = await autosave.save(M.S);","    observeUndo(null);\n    const result = await autosave.save(M.S);");
   fix("  const syncBusy = () => $('#busy').classList.toggle('hidden', !analyses.has(M.editPassage()));",
     "  const syncBusy = () => { $('#busy').classList.toggle('hidden', !analyses.has(M.editPassage())); refreshUndoControls(); };");
-  fix('    clearTimeout(timers.get(S));','    clearTimeout(timers.get(S));\n    timers.delete(S);');
+  fix('    clearTimeout(timers.get(S));','    clearTimeout(timers.get(S));\n    timers.delete(S);\n    refreshUndoControls();');
   fix('    editingB = useB;',"    editingB = useB;\n    undoScope = editingB ? 'b' : 'a';");
   fix('    ed.onclick = onClick;',
     "    ed.onclick = event => {\n      if(event.target.closest('.atl-exam-undo'))return;\n      void trackUndoTask(()=>onClick(event)).catch(error=>M.toast(error.message,6500));\n    };\n    mountUndoControls(ed);");

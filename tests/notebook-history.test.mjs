@@ -13,8 +13,12 @@ test('deshacer y rehacer reconstruyen una rama sin modificar el historial origin
  const raw=JSON.stringify(items);
  assert.deepEqual(ids(replayNotebookHistory(items,snapshot(items,initial))),{undo:[],redo:['evt.3','evt.2']});
  items.push(evt(6,'redo',initial,a,'evt.2'),evt(7,'redo',a,b,'evt.3'));
- assert.deepEqual(ids(replayNotebookHistory(items,snapshot(items,b))),{undo:['evt.2','evt.3'],redo:[]});
+ assert.deepEqual(ids(replayNotebookHistory(items,snapshot(items,b))),{undo:['evt.6','evt.7'],redo:[]});
  assert.equal(JSON.stringify(items.slice(0,5)),raw);
+ // A legacy undo after redo targets the last applied event, rather than
+ // the original event which is still withdrawn in the legacy journal.
+ items.push(evt(8,'undo',b,a,'evt.7'),evt(9,'redo',a,b,'evt.7'));
+ assert.deepEqual(ids(replayNotebookHistory(items,snapshot(items,b))),{undo:['evt.6','evt.9'],redo:[]});
 });
 test('una edición nueva cancela exclusivamente la rama de rehacer',()=>{
  const items=[...chain,evt(4,'undo',b,a,'evt.3'),evt(5,'ui.edit',a,c)];

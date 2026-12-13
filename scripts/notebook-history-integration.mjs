@@ -82,7 +82,7 @@ export function integrateNotebookHistoryControls(source){
     "            const control=action(label,callback,'btn btn-outline');\n"+
     "            control.dataset.atlNotebookHistory=direction;\n"+
     "            control.title=label+' el último cambio guardado del cuaderno completo';\n"+
-    "            control.disabled=!current||current.revision<=1;\n"+
+    "            control.disabled=!current||!draft;\n"+
     "            historyControls.append(control);\n"+
     "        }\n"+
     "        workbar.append(navMenus,historyControls);");
