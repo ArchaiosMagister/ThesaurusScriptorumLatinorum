@@ -614,7 +614,7 @@
       },
       {
         "path": "src/export/notebook-cover.test.ts",
-        "sha256": "5740c9a3d242b658e9d9d7c3cfe4c90bfdf9666498e1d1ddd50c02589b090d1b"
+        "sha256": "fd79fb6bdbf383623044abf688b64d5d05fa95405b8e043c18058a1a1f73062c"
       },
       {
         "path": "src/export/notebook-documents.test.ts",
@@ -622,7 +622,7 @@
       },
       {
         "path": "src/export/notebook-documents.ts",
-        "sha256": "deb6f6eb6b94d732f01f27f696ac201db472a8b6f97a693af965176048798c37"
+        "sha256": "daca519a6842470d9e7781a0eed1eed3e3f323efc276be286ab7f4b583eeec17"
       },
       {
         "path": "src/export/zip-store.ts",
