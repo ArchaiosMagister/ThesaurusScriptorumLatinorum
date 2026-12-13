@@ -132,6 +132,10 @@ header :is(button, select):disabled { opacity: .6; cursor: wait; }
 @media (max-width: 339px) {
   .app-actions { grid-template-columns: repeat(2, minmax(0, 8.25rem)); }
 }
+@media screen and (max-width: 365px) {
+  header nav { padding-inline: max(.25rem, var(--app-safe-left)) max(.25rem, var(--app-safe-right)); }
+  header nav button { padding-inline: 0; font-size: clamp(.7rem, 3.55vw, .75rem); overflow-wrap: normal; }
+}
 @media (min-width: 760px) {
   .app-actions { grid-template-columns: repeat(7, minmax(0, 8.25rem)); }
 }

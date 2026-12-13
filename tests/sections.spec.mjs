@@ -64,6 +64,20 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
     }
   }
   const tabs = page.getByRole('tablist').getByRole('tab');
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  for (const tab of (await tabs.all()).slice(1)) {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    expect(await tab.evaluate(button => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const [text, ...nextLines] = range.getClientRects();
+      const box = button.getBoundingClientRect();
+      return text && !nextLines.length && text.left >= box.left && text.right <= box.right;
+    }), await tab.textContent()).toBe(true);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   const selectedColors = new Set();
   await tabs.last().click();
   for (const tab of await tabs.all()) {

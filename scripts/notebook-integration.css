@@ -2530,6 +2530,8 @@
     #editor .edition-cover-editor > summary,
     #editor .edition-preview-bar :is(button,select),
     body[data-has-editor="true"] > header.atl-notebook-header :is(.cuaderno-header-nav,.atl-notebook-header-actions) :is(button,summary) { min-height: 44px; box-sizing: border-box; }
+    /* WebKit's native select can ignore min-height while keeping its arrow. */
+    #editor .atl-organize-order > select { height: 44px; }
     #editor .atl-organize-order > button { min-width: 44px; }
     #editor .edition-preview .edition-preview-bar .edition-zoom-controls .edition-zoom-step { flex-basis: 44px; min-width: 44px; min-height: 44px; }
   }
