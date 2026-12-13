@@ -44,3 +44,38 @@ test('archive revision comparison rejects obsolete, withdrawn and ambiguous lega
  assert.throws(()=>assertExamArchiveRevision({id,snapshot:{texto:'Caesar'}},id,snapshot,null),/antiguo/);
  assert.throws(()=>validateExamStructure({texto:'Roma',atlArchiveId:id,atlArchiveRevision:'bad'}),/revisión/);
 });
+
+test('validate token content, ordering, selected identity and visual ligatures',()=>{
+  const valid = {...good,tokens:[{...token,lig:'Cæsar'}]};
+  assert.equal(validateExamStructure(valid),valid);
+  for (const [w,lig] of [['CAESAR','CÆSAR'],['prōelium','prœlium'],['quae','quæ'],
+    ['poeta','poeta'],['Cæsar','Cæsar'],['Caesar',''],['a\u0304eris','æris']]) {
+    const row={texto:w,tokens:[{...token,s:0,e:w.length,w,lig}]};
+    assert.equal(validateExamStructure(row),row);
+  }
+  const badTokens=[
+    [{...token,w:'Cicero'}],
+    [{...token,lig:'Roma'}],
+    [{...token,lig:'cæsar'}],
+    [{...token,lig:'Caesār'}],
+    [{...token,sel:{lid:999,morpho:token.sel.morpho}}],
+    [token,{...token,i:1}],
+    [{...token,i:0,s:7,e:12,w:'venit'},{...token,i:1}]
+  ];
+  for (const tokens of badTokens) {
+    const bad={...good,tokens};
+    assert.throws(()=>validateExamStructure(bad),/análisis morfológico/);
+    assert.throws(()=>validateExamStructure({...good,textoB:bad}),/análisis morfológico/);
+  }
+  assert.throws(()=>validateExamStructure({...good,subr:[{cat:'n',toks:[0,0]}]}),/subrayados/);
+});
+
+test('validate old analysis against its original text and projected pending tokens against the new text',()=>{
+  const old={...good,texto:'Roma venit.'};
+  assert.equal(validateExamStructure(old),old);
+  const pending={...good,texto:'In Caesar venit.',atlContextPending:'In Caesar venit.',
+    tokens:[{...token,s:3,e:9}]};
+  assert.equal(validateExamStructure(pending),pending);
+  assert.throws(()=>validateExamStructure({...pending,tokens:[token]}),/análisis morfológico/);
+  assert.throws(()=>validateExamStructure({...good,texto:'Ante Caesar venit.',tokens:[{...token,s:5,e:11}]}),/análisis morfológico/);
+});
