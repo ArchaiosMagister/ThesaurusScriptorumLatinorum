@@ -1,3 +1,5 @@
+import { validateExamFormatProfile } from './exam-format-model.js';
+
 export const levels = [
   ['latin-4eso', 'Latín 4.º ESO'],
   ['latin-i', 'Latín I'],
@@ -30,7 +32,7 @@ export const sameCohort = (left, right) => Boolean(left?.year && left?.level &&
 
 const prefix = 'atl-v1:docente:';
 export const isTeacherKey = key => typeof key === 'string' &&
-  /^atl-v1:docente:(?:profile|reservation|exam|notebook|search):[^\s]{1,400}$/u.test(key);
+  /^atl-v1:docente:(?:profile|reservation|exam|notebook|search|format):[^\s]{1,400}$/u.test(key);
 const bounded = (value, limit) => typeof value === 'string' && value.length <= limit;
 const has = (choices, value) => choices.some(([id]) => id === value);
 const date = value => bounded(value, 10) && /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
@@ -62,6 +64,7 @@ export function validateTeacherRow(key, row) {
     (row.evaluation === '' || has(evaluations, row.evaluation));
   const valid = {
     profile: () => typeof row.favorite === 'boolean' && bounded(row.note, 20000),
+    format: () => Boolean(validateExamFormatProfile(row)),
     reservation: () => stamp && passage(row) && (row.endedAt === undefined ||
       (bounded(row.endedAt, 30) && Number.isFinite(Date.parse(row.endedAt)))),
     exam: () => stamp && scope && validYear(row.year) && has(levels, row.level) && has(evaluations, row.evaluation) &&

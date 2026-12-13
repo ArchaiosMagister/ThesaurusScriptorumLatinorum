@@ -1,5 +1,6 @@
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
+import { integrateExamFormatProfiles } from './exam-format-profile-integration.mjs';
 import { integrateExamFileAndPdf, integrateExamWord } from './exam-exports.mjs';
 import { validateExamStructure } from '../app/exam-file-validation.js';
 import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
@@ -976,7 +977,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       `  const validateStructure = ${validateExamStructure.toString()};
   function validateExam(saved) {
     validateStructure(saved);`, 'Validación estructural compartida de documentos');
-    const integratedStart = integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart)));
+    const integratedStart = integrateExamFormatProfiles(integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart))));
     await writeFile(join(directory, 'js', 'atl-exam-start.js'), integratedStart);
     const lists = requiredReplaceAll(await readFile(join(directory, 'js', 'lists.js'), 'utf8'),
       "if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '', 'Evitar regeneración al editar repertorios');
@@ -1112,6 +1113,13 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     }
     const examStyles = module === 'examinator' ? `
 [data-atl-startup-control]:disabled { opacity: .6; cursor: wait; }
+.atl-format-profiles summary { cursor: pointer; font-weight: 650; }
+.atl-format-profiles[open] { display: grid; gap: .45rem; }
+.atl-format-profiles > label { display: grid; gap: .2rem; min-width: 0; }
+.atl-format-profiles :is(select,input) { width: 100%; min-width: 0; }
+.atl-format-profile-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.atl-format-profile-actions button { min-width: 0; white-space: normal; }
+.atl-format-profiles p { margin: 0; overflow-wrap: anywhere; }
 .atl-exam-bank-list { display: grid; gap: .5rem; }
 .atl-exam-bank-text { display: grid; gap: .25rem; text-align: start; white-space: normal; }
 .atl-exam-bank-text i { font-family: var(--text-font); }

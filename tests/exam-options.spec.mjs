@@ -664,3 +664,66 @@ test('Historial duplica un examen completo con identificador independiente', asy
   expect(await root.evaluate(async (_, id) => (await import('../shared/text-usage.js')).savedExam(id), original.atlArchiveId))
     .toEqual(original);
 });
+
+test('los perfiles de formato conservan A y B, el léxico y las preguntas, y sobreviven a la recarga',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'), root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const fields=['fuente','tamano','interlineado','interlineadoPuntos','espacioVocabularioPuntos','espacioPreguntas','hueco'];
+ const original=await root.evaluate(fields=>{
+  const A=M.S;
+  Object.assign(A,{titulo:'Perfil A',texto:'Gallia est.',textAnalyzed:'Gallia est.',tokens:[],subr:[],
+   vocabItems:[{manual:true,on:true,head:'Gallia, -ae',trad:'Galia'}],pref:['anteponer'],
+   textoB:{titulo:'Perfil B',texto:'Roma ardet.',textAnalyzed:'Roma ardet.',tokens:[],subr:[],
+    vocabItems:[{manual:true,on:true,head:'Roma, -ae',trad:'Roma'}],prev:[],evol:[],pref:[],latin:[],qty:'modelo',vocMode:'elegir'},
+   fuente:'Palatino Linotype',tamano:10.5,interlineado:3,interlineadoPuntos:31.5,
+   espacioVocabularioPuntos:0,espacioPreguntas:0.6,hueco:2.2});
+  const content=Object.fromEntries(Object.entries(A).filter(([k])=>!fields.includes(k)));
+  return {format:Object.fromEntries(fields.map(k=>[k,A[k]])),content:JSON.parse(JSON.stringify(content)),
+   defaults:fields.map(k=>M.store.get(k,null))};
+ },fields);
+ async function settings(){
+  const control=frame.locator('#btnSettings');
+  if(!await control.isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
+  await control.click();
+  const profiles=frame.locator('.atl-format-profiles');
+  await profiles.locator('summary').click();
+  await expect(profiles.getByRole('button',{name:'Guardar formato actual',exact:true})).toBeEnabled();
+  return profiles;
+ }
+ let profiles=await settings();
+ await profiles.getByRole('textbox',{name:'Nombre del perfil'}).fill('Examen espacioso');
+ await profiles.getByRole('button',{name:'Guardar formato actual',exact:true}).click();
+ await expect(profiles.getByRole('status')).toHaveText('Perfil guardado.');
+ const id=await profiles.getByRole('combobox',{name:'Perfil guardado'}).inputValue();
+ expect(id).toMatch(/^atl-v1:docente:format:/u);
+ await frame.locator('.modal .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await root.evaluate(()=>Object.assign(M.S,{fuente:'Georgia',tamano:12,interlineado:2,interlineadoPuntos:null,
+   espacioVocabularioPuntos:null,espacioPreguntas:1,hueco:3}));
+ profiles=await settings();
+ await profiles.getByRole('combobox',{name:'Perfil guardado'}).selectOption(id);
+ await profiles.getByRole('button',{name:'Aplicar',exact:true}).click();
+ await expect(profiles.getByRole('status')).toHaveText('Perfil aplicado a este examen.');
+ const applied=await root.evaluate(fields=>({
+   format:Object.fromEntries(fields.map(k=>[k,M.S[k]])),
+   content:Object.fromEntries(Object.entries(M.S).filter(([k])=>!fields.includes(k))),
+   defaults:fields.map(k=>M.store.get(k,null))
+ }),fields);
+ expect(applied).toEqual(original);
+ await frame.locator('.modal .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ expect(await root.evaluate(()=>M.persistNow())).toBe(true);
+ await page.reload();
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ profiles=await settings();
+ await profiles.getByRole('combobox',{name:'Perfil guardado'}).selectOption(id);
+ await expect(profiles.getByRole('textbox',{name:'Nombre del perfil'})).toHaveValue('Examen espacioso');
+ expect(await root.evaluate(fields=>Object.fromEntries(fields.map(k=>[k,M.S[k]])),fields)).toEqual(original.format);
+ // Profiles are ordinary independently identified teacher records. Deleting
+ // one uses the existing withdrawal mechanism, not a document operation.
+ page.once('dialog',dialog=>dialog.accept());
+ await profiles.getByRole('button',{name:'Eliminar perfil',exact:true}).click();
+ await expect(profiles.getByRole('status')).toHaveText('Perfil eliminado.');
+ expect(await root.evaluate(id=>({active:localStorage.getItem(id),withdrawal:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+id))}),id))
+  .toEqual({active:null,withdrawal:expect.objectContaining({title:'Examen espacioso',format:original.format})});
+ expect(await root.evaluate(fields=>Object.fromEntries(fields.map(k=>[k,M.S[k]])),fields)).toEqual(original.format);
+});

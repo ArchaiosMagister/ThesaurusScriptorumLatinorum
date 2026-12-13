@@ -1183,10 +1183,9 @@ test('Mantenimiento muestra un diagnóstico local sin solicitar copias ni sincro
   const {recordFullExport}=await import('./maintenance.js');
   recordFullExport(date);
   localStorage.setItem('atl-v1:maintenance:fixture','conservar');
-  if(navigator.storage){
-   Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>({usage:64*1048576,quota:256*1048576})});
-   Object.defineProperty(navigator.storage,'persisted',{configurable:true,value:async()=>false});
-  }
+  Object.defineProperty(navigator,'storage',{configurable:true,value:{
+   estimate:async()=>({usage:64*1048576,quota:256*1048576}),persisted:async()=>false
+  }});
  },date);
  await openShellSettings(page);
  await page.locator('#app-backup').click();
@@ -1202,7 +1201,10 @@ test('Mantenimiento muestra un diagnóstico local sin solicitar copias ni sincro
  await expect(dialog.locator('#maintenance-pending')).toHaveText('Ninguna detectada');
  const marker=await page.evaluate(()=>localStorage.getItem('atl-v1:maintenance:fixture'));
  expect(marker).toBe('conservar');
+ await page.evaluate(()=>Object.defineProperty(navigator,'storage',{configurable:true,value:undefined}));
  await dialog.getByRole('button',{name:'Actualizar diagnóstico'}).click();
+ await expect(dialog.locator('#maintenance-usage')).toHaveText('No disponible');
+ await expect(dialog.locator('#maintenance-persistence')).toHaveText('No disponible');
  await expect(dialog.locator('#maintenance-status')).toContainText('Consultado');
  await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
  await expect(dialog).toBeHidden();

@@ -24,9 +24,20 @@ Se guardan solo dos constancias auxiliares locales (fecha de preparación de una
 
 Pruebas: normalización, estado parcial con marca, ausencia de API/worker y constancias; pruebas del trabajador simulado y Chromium/WebKit, incluida la expulsión de una entrada; recorrido integrado del desplegable. Tres pruebas puras superadas en ejecución aislada y sintaxis comprobada. El primer CI confirma el fallo de una aserción del escenario sintético: faltan ambas entradas de portada (la lectura alternativa no recrea la entrada ausente), no una sola. Se corrige el recuento esperado de forma exacta, manteniendo las pruebas de expulsión y de no acceso a red. Pendientes de validación completa en CI.
 
+### Ajuste de validaciones de C2
+
+CI confirma que C1 supera su recorrido de Historial en WebKit iPhone. La prueba de diagnóstico necesita instalar su API de almacenamiento simulada incluso en navegadores que no la ofrecen; se verifica también el estado real no disponible. Para la prueba de expulsión de caché se usa el contexto limpio que emplea el caso preexistente de expulsión en WebKit, en lugar del perfil persistente de la batería de instalación/actualización cuyo CacheStorage puede resultar ilegible en el runner. Se mantienen los recuentos exactos, la marca de descarga y se exige además que la expulsión haya ocurrido.
+
+## C3 — Perfiles de formato de Examinator
+
+Desplegable en Ajustes del editor. Permite guardar, aplicar, actualizar (incluido el nombre) y retirar perfiles con confirmación. Solo se guardan siete propiedades del formato del documento: fuente, tamaño, multiplicador histórico y puntos exactos de interlineado, separación de vocabulario (null automática o puntos, incluido cero), espacio de preguntas y apartados de pregunta 4. No se toca la apariencia, el tipo de documento, el contenido ni los ajustes globales por defecto de futuros documentos al aplicar. Se usa el guardado del borrador existente y una única actualización de vista previa; no se llama a análisis ni regeneraciones.
+
+Los perfiles son registros docentes independientes `format`, con identificador propio, título y fecha de actualización. Se validan estrictamente y usan el bloqueo de espacio de trabajo, la comprobación de revisión y las marcas de baja existentes. Las copias integrales y Dropbox los incluyen mediante el protocolo docente actual. La ausencia de perfiles en una copia histórica no elimina los locales; una baja conocida sí prevalece. Un cliente antiguo no reconoce el nuevo tipo de registro: actualizar todos los dispositivos antes de sincronizar una vez creados perfiles. Sin migración de esquema IndexedDB ni cambios del motor vendorizado. No se guarda ningún perfil automáticamente.
+
+Se añaden pruebas unitarias de formato, aislamiento del contenido, integración con los registros docentes y reconciliación de Dropbox; recorrido de creación, aplicación, recarga y eliminación con dos textos y vocabulario manual. Dos pruebas focalizadas del modelo y registros docentes superadas en aislamiento; se comprobó la transformación y sintaxis del arranque nativo. Se mantiene la validación en CI como requisito de publicación.
+
 ## Siguientes bloques
 
-- C3: perfiles de formato de Examinator, sin copiar texto, preguntas ni léxico.
 - C4: colecciones personales sin alterar testigos PAU.
 - C5: variantes de documentos y comparación de pasajes; respetar independencia A/B.
 - C6: búsqueda transversal y otras mejoras; historial de versiones y deshacer/rehacer requieren diseño transaccional.
