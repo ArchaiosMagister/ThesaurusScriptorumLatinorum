@@ -39,7 +39,33 @@ export function historyRows(records, archives) {
 
 const fold = value => String(value ?? '').toLowerCase().replace(/æ/g, 'ae').replace(/œ/g, 'oe')
   .normalize('NFD').replace(/\p{M}/gu, '');
+const titleCollator = new Intl.Collator('es', { sensitivity: 'base' });
+const historySearchText = (row, titles) => fold([row.title, historyKindLabel(row), labelOf(historyStates, row.status),
+  row.year, labelOf(levels, row.level), labelOf(evaluations, row.evaluation), row.date,
+  ...row.passages.flatMap((p, index) => [p.latin, p.sourceId, titles.get(p.sourceId),
+    p.bibliography?.title, p.bibliography?.author, row.bibliography?.[index]?.title, row.bibliography?.[index]?.author])].join(' '));
+
 export function filterHistoryRows(rows, filters = {}, titles = new Map()) {
+  return filterRows(rows, filters, row => historySearchText(row, titles));
+}
+
+export function createHistoryFilter(rows, titles = new Map()) {
+  // Keep the index local to one loaded snapshot and bound the retained text.
+  const index = new WeakMap();
+  let remaining = 4 * 1024 * 1024;
+  return (filters = {}) => filterRows(rows, filters, row => {
+    const indexed = index.get(row);
+    if (indexed !== undefined) return indexed;
+    const value = historySearchText(row, titles);
+    if (value.length <= remaining) {
+      index.set(row, value);
+      remaining -= value.length;
+    }
+    return value;
+  });
+}
+
+function filterRows(rows, filters, searchText) {
   const terms = fold(filters.query).trim().split(/\s+/u).filter(Boolean);
   return rows.filter(row => {
     if (filters.mode && !(filters.mode === 'exam' ? ['partial', 'final', 'unknown'].includes(row.mode) : row.mode === filters.mode)) return false;
@@ -47,13 +73,10 @@ export function filterHistoryRows(rows, filters = {}, titles = new Map()) {
     for (const field of ['year', 'level', 'evaluation']) if (filters[field] &&
         (filters[field] === 'unknown' ? Boolean(row[field]) : row[field] !== filters[field])) return false;
     if (!terms.length) return true;
-    const search = fold([row.title, historyKindLabel(row), labelOf(historyStates, row.status),
-      row.year, labelOf(levels, row.level), labelOf(evaluations, row.evaluation), row.date,
-      ...row.passages.flatMap((p, index) => [p.latin, p.sourceId, titles.get(p.sourceId),
-        p.bibliography?.title, p.bibliography?.author, row.bibliography?.[index]?.title, row.bibliography?.[index]?.author])].join(' '));
+    const search = searchText(row);
     return terms.every(term => search.includes(term));
   }).sort((a, b) => {
-    if (filters.order === 'title') return a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
+    if (filters.order === 'title') return titleCollator.compare(a.title, b.title);
     const dateA = historyDay(a), dateB = historyDay(b);
     // Records with unknown dates are never guessed; keep them at the end.
     if (!dateA || !dateB) return Number(!dateA) - Number(!dateB);

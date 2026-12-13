@@ -1,7 +1,7 @@
 import { withExamDraftLock } from './exam-draft-lock.js';
 import { examLexicalId, literatureLexicalId, validateLexicalRevisions } from './modulos/shared/scrinium-lexico/vocabulary-projection.mjs';
 import { validateExamStructure } from './exam-file-validation.js';
-import { isTeacherKey, localTeacherRecords, pendingTeacherWithdrawals, validateTeacherRow } from './teacher-records.js';
+import { isTeacherKey, isTeacherWithdrawalKey, teacherWithdrawalPrefix, localTeacherRecords, pendingTeacherWithdrawals, validateTeacherRow } from './teacher-records.js';
 import { PAU_DATABASE_VERSION, PAU_STORE, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
 import { projectPauEditor, restorePauRows, restorePauJournal, keepsInstalledTeachingJournal } from './pau-corpus-policy.js';
@@ -10,6 +10,7 @@ import { ratifiedJournalKey, r30JournalSchema, validRatifiedId, validateRatified
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
 import { openLocalDatabase, saveRecoveryCopy, finalizeRecoveryCopy, readRecoveryCopy, readLocalWithdrawalLedgers, captureEmergencySnapshot, emergencyFormat, emergencySyncKey, teacherRecoveryName, validateRecoveryOriginal, mergeRecoveryOriginals } from './recovery-history.js';
 import { assertNoPendingRestore, hasPendingRestore, readRestoreJournal, startRestoreJournal, updateRestoreJournal } from './workspace-restore-journal.js';
+import { archivedDropboxWithdrawals, collectDropboxRecovery, dropboxRecoveryName, mergeDropboxRecoveryRows, validateDropboxRecoveryRow, verifyDropboxRecoveryRows } from './dropbox-recovery-copy.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision, editorForComparison, validateWithdrawals, unionWithdrawals, withoutWithdrawn, withdrawalCollections, withWorkspaceLock } from './dropbox-plan.js';
 import { isPristineSeed } from './modulos/cuaderno-integrado/ui/atl-pau-cv-seed.js';
@@ -35,8 +36,10 @@ const schemas = {
   'atl-v1:examinator': { fs: null },
   'atl-v1:cuaderno-collatinus-examinator-v1': { fs: null },
   'atl-v1:exam-archive': { exams: 'id' },
-  [teacherRecoveryName]: { records: 'id' }
+  [teacherRecoveryName]: { records: 'id' },
+  [dropboxRecoveryName]: { entries: 'id' }
 };
+const optionalDatabases = new Set([teacherRecoveryName, dropboxRecoveryName]);
 const workspaceName = 'atl-v1:cuaderno-textos-latinos-workspace';
 async function verifyQuarterlyRows(workspace) {
   const editions = [ ...(workspace?.editions ?? []).map(([, row]) => row.edition),
@@ -83,7 +86,7 @@ function validateQuarterlyPreference(value) {
 }
 function safeLocal(key) {
   const prefix = 'atl-v1:examinator.';
-  return isTeacherKey(key) || key === pauProgressKey || isTemplateKey(key) || isQuarterlyKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
+  return isTeacherKey(key) || isTeacherWithdrawalKey(key) || key === pauProgressKey || isTemplateKey(key) || isQuarterlyKey(key) || scopedLocal.test(key) || (key.startsWith(prefix) && examKeys.has(key.slice(prefix.length)));
 }
 
 const request = req => new Promise((resolve, reject) => {
@@ -141,7 +144,8 @@ function validateData(data) {
   if (!recordObject(data) || !recordObject(data.databases) || !recordObject(data.preferences)) throw new Error('La copia no contiene un espacio de trabajo.');
   for (const [name, stores] of Object.entries(data.databases)) {
     if (!Object.hasOwn(schemas, name) || !recordObject(stores)) throw new Error('Almacén ajeno a Administrator.');
-    if (name === teacherRecoveryName && !Array.isArray(stores.records)) throw Error('Archivo de originales docentes incompleto.');
+    if (optionalDatabases.has(name) && Object.keys(schemas[name]).some(store => !Array.isArray(stores[store])))
+      throw Error('Archivo de recuperación incompleto.');
     for (const [store, rows] of Object.entries(stores)) {
       if (!Object.hasOwn(schemas[name], store) || !Array.isArray(rows)) throw new Error('Colección inválida en la copia.');
       const keyPath = schemas[name][store];
@@ -155,6 +159,7 @@ function validateData(data) {
         if (seen.has(identifier) || (keyPath && !equal(row?.[keyPath], key))) throw new Error('Identificador duplicado o incoherente.');
         seen.add(identifier);
         if (name === teacherRecoveryName) validateRecoveryOriginal(row);
+        if (name === dropboxRecoveryName) validateDropboxRecoveryRow(row);
         if (store === 'works' && (!Array.isArray(row.lines) || !row.lines.length)) throw new Error('Obra descargada inválida.');
         if (store === 'fs' && (typeof row !== 'string' || !key.startsWith('/datos/textos/'))) throw new Error('Archivo local inválido.');
         if (store === 'exams') {
@@ -198,6 +203,7 @@ function validateData(data) {
   for (const [key, val] of Object.entries(data.preferences)) {
     if (!safeLocal(key) || typeof val !== 'string') throw new Error('Preferencia ajena a esta copia.');
     if (isTeacherKey(key)) validateTeacherRow(key, JSON.parse(val));
+    if (isTeacherWithdrawalKey(key)) validateTeacherRow(key.slice(teacherWithdrawalPrefix.length), JSON.parse(val));
     if (isTemplateKey(key)) validateTemplate(JSON.parse(val));
     if (key === pauProgressKey) validatePauProgress(JSON.parse(val));
     if (isQuarterlyKey(key)) validateQuarterlyPreference(val);
@@ -243,8 +249,9 @@ const fingerprint = data => sha256(data, orderedObject);
 
 async function readLocal({ validate = true } = {}) {
   const databases = Object.fromEntries(await Promise.all(Object.keys(schemas).map(async name => [name, await readDatabase(name)])));
-  // Keep the historical fingerprint for devices with no archived originals.
-  if (!databases[teacherRecoveryName].records.length) delete databases[teacherRecoveryName];
+  // An empty optional archive must preserve the historical fingerprint.
+  for (const name of optionalDatabases)
+    if (Object.values(databases[name]).every(rows => !rows.length)) delete databases[name];
   const preferences = Object.fromEntries(Object.keys(localStorage).filter(safeLocal).map(key => [key, localStorage.getItem(key)]));
   const data = { databases, preferences };
   return validate ? validateData(data) : data;
@@ -262,19 +269,19 @@ export async function captureEmergencyBackup() {
   sources[teacherRecoveryName] = {records:null};
   sources['atl-v1:dropbox-state'] = {state:emergencySyncKey};
   sources['atl-v1:exam-draft-revision'] = {revision:key => key === 'atl-v1:examinator.current'};
-  const withdrawal = 'atl-v1:docente-retirado:';
   const sync = 'atl-v1:dropbox:';
   return captureEmergencySnapshot({sources, allowedPreference:key => safeLocal(key) ||
-    (key.startsWith(withdrawal) && isTeacherKey(key.slice(withdrawal.length))) ||
     (key.startsWith(sync) && emergencySyncKey(key.slice(sync.length)))});
 }
 
-export async function captureBackup({ track = true, onTrackingFailure } = {}) {
+export async function captureBackup({ track = true, onTrackingFailure, includeDropboxRecovery = true } = {}) {
   const payload = await readLocal();
   const exportedAt = new Date().toISOString();
   const ancestors = ancestry();
   const contentHash = await fingerprint(payload);
-  const signed = { exportedAt, ancestors, contentHash, payload, teacherRecords: true };
+  const dropboxRecovery = includeDropboxRecovery ? await collectDropboxRecovery(fingerprint) : [];
+  const signed = { exportedAt, ancestors, contentHash, payload, teacherRecords: true,
+    ...(dropboxRecovery.length && { dropboxRecovery }) };
   const backup = { format, version: 2, ...signed, sha256: await sha256(signed) };
   if (track && !remember([...ancestors, contentHash])) onTrackingFailure?.();
   return backup;
@@ -282,7 +289,7 @@ export async function captureBackup({ track = true, onTrackingFailure } = {}) {
 
 export async function protectLocal(reason) {
   await assertNoPendingRestore();
-  const copy = await captureBackup({ track: false });
+  const copy = await captureBackup({ track: false, includeDropboxRecovery: false });
   const verified = await saveRecoveryCopy(copy, reason);
   await readBackupFile(JSON.stringify(verified), { verifyCurriculum: false });
   await finalizeRecoveryCopy(verified);
@@ -324,24 +331,30 @@ export async function readBackupFile(contents, { verifyCurriculum = true } = {})
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('El JSON no contiene una copia de Scrinium.');
   if (data.format === emergencyFormat) throw Error('Es una descarga de emergencia para recuperación manual, no una copia integral restaurable. No se ha modificado ningún dato.');
   if (data.format === format) {
-    const { exportedAt, ancestors, contentHash, payload, teacherRecords } = data;
+    const { exportedAt, ancestors, contentHash, payload, teacherRecords, dropboxRecovery } = data;
     const validTime = typeof exportedAt === 'string' && Number.isFinite(Date.parse(exportedAt));
     const validAncestors = Array.isArray(ancestors) && ancestors.length <= 128 &&
       ancestors.every(hash => typeof hash === 'string' && hashPattern.test(hash));
-    const signed = data.version === 2 && validAncestors ? { exportedAt, ancestors, contentHash, payload, ...(teacherRecords === true && { teacherRecords }) }
+    const signed = data.version === 2 && validAncestors ? { exportedAt, ancestors, contentHash, payload,
+      ...(teacherRecords === true && { teacherRecords }), ...(dropboxRecovery !== undefined && { dropboxRecovery }) }
       : data.version === 1 ? { exportedAt, payload } : null;
     if (!validTime || !signed || (teacherRecords !== undefined && teacherRecords !== true) || data.sha256 !== await sha256(signed) ||
-        (data.version === 2 && contentHash !== await fingerprint(payload))) {
+        (dropboxRecovery !== undefined && (data.version !== 2 || !Array.isArray(dropboxRecovery)))) {
       throw new Error('La versión o la huella SHA-256 de la copia es incorrecta.');
     }
+    const payloadHash = await fingerprint(payload);
+    if (data.version === 2 && contentHash !== payloadHash) throw Error('La versión o la huella SHA-256 de la copia es incorrecta.');
     validateData(payload);
     if (verifyCurriculum) await verifyQuarterlyRows(payload.databases[workspaceName]);
     if (data.version === 2 && Object.entries(schemas).some(([name, stores]) =>
-      (name !== teacherRecoveryName || Object.hasOwn(payload.databases, name)) &&
+      (!optionalDatabases.has(name) || Object.hasOwn(payload.databases, name)) &&
       Object.keys(stores).some(store => !Object.hasOwn(payload.databases[name] ?? {}, store)))) {
       throw new Error('La copia integral está incompleta.');
     }
-    metadata.set(payload, { complete: data.version === 2, teacherRecords, exportedAt, ancestors: data.version === 2 ? ancestors : [], contentHash: await fingerprint(payload) });
+    const recovery = mergeDropboxRecoveryRows(payload.databases[dropboxRecoveryName]?.entries ?? [], dropboxRecovery ?? []);
+    await verifyDropboxRecoveryRows(recovery, fingerprint);
+    metadata.set(payload, { complete: data.version === 2, teacherRecords, exportedAt, ancestors: data.version === 2 ? ancestors : [],
+      contentHash: payloadHash, dropboxRecovery: recovery });
     return payload;
   }
   const payload = { databases: {}, preferences: {} };
@@ -362,7 +375,7 @@ export async function readBackupFile(contents, { verifyCurriculum = true } = {})
 // A backup is authenticated before this transformation. Its documentary data
 // is never allowed to replace a locally installed official source. Personal
 // editions and the progress register remain part of the backup.
-function protectedRestoreData(payload, local) {
+async function protectedRestoreData(payload, local) {
   const localJournal = workspaceJournal(local);
   assertR30RestoreCompatible(workspaceJournal(payload)?.[1].value, localJournal?.[1].value);
   const result = structuredClone(payload);
@@ -370,6 +383,9 @@ function protectedRestoreData(payload, local) {
     result.databases[teacherRecoveryName]?.records ?? []);
   if (originals.length) result.databases[teacherRecoveryName] = {records:originals};
   else delete result.databases[teacherRecoveryName];
+  const journals = mergedRestoreJournals(payload, local);
+  if (journals.length) result.databases[dropboxRecoveryName] = { entries: journals };
+  else delete result.databases[dropboxRecoveryName];
   const workspace = result.databases[workspaceName];
   if (workspace && localJournal?.[1].value.provenanceSchema === r30JournalSchema) {
     const meta = new Map(workspace.meta ?? []);
@@ -382,6 +398,34 @@ function protectedRestoreData(payload, local) {
   for (const [key, value] of Object.entries(local.preferences)) {
     if ((isQuarterlyKey(key) || (!completeTeacherRecords && isTeacherKey(key))) &&
         !Object.hasOwn(result.preferences, key)) result.preferences[key] = value;
+  }
+  const confirmed = unionWithdrawals(archivedDropboxWithdrawals(journals),
+    ...(await readLocalWithdrawalLedgers()).map(validateWithdrawals));
+  const retiredTeacher = new Set((confirmed.teacher ?? []).filter(isTeacherKey));
+  for (const data of [payload, local]) {
+    for (const [marker, raw] of Object.entries(data.preferences)) {
+      if (!isTeacherWithdrawalKey(marker)) continue;
+      const key = marker.slice(teacherWithdrawalPrefix.length);
+      if (Object.hasOwn(data.preferences, key)) continue;
+      if (retiredTeacher.has(key) && Object.hasOwn(result.preferences, marker) && result.preferences[marker] !== raw)
+        throw Error('Hay dos originales distintos para el mismo registro retirado.');
+      retiredTeacher.add(key);
+      result.preferences[marker] = raw;
+    }
+  }
+  for (const key of retiredTeacher) delete result.preferences[key];
+  if (result.databases[archiveName]) {
+    const currentExams = new Map(local.databases[archiveName].exams);
+    const restoredExams = new Map(result.databases[archiveName].exams);
+    const retiredUsages = new Set(confirmed.usages ?? []);
+    for (const [id, row] of currentExams) if (row.syncSuppressed) retiredUsages.add(id);
+    for (const id of retiredUsages) {
+      const current = currentExams.get(id);
+      const incoming = restoredExams.get(id);
+      const retained = incoming && !incoming.usageOnly ? incoming : current && !current.usageOnly ? current : incoming ?? current;
+      if (retained) restoredExams.set(id, { ...retained, syncSuppressed: true });
+    }
+    result.databases[archiveName].exams = [...restoredExams].sort(([a], [b]) => indexedDB.cmp(a, b));
   }
   const editor = Object.fromEntries([corpusName, workspaceName]
     .filter(name => Object.hasOwn(result.databases, name))
@@ -433,6 +477,11 @@ function describeBackupConflict(store, key, local, incoming) {
 
 const teachingMigrationBaseline = databases => fingerprint([databases[corpusName], databases[workspaceName]]);
 
+function mergedRestoreJournals(payload, local) {
+  return mergeDropboxRecoveryRows(local.databases[dropboxRecoveryName]?.entries ?? [],
+    payload.databases[dropboxRecoveryName]?.entries ?? [], metadata.get(payload)?.dropboxRecovery ?? []);
+}
+
 export async function planRestore(payload) {
   validateData(payload);
   const version = metadata.get(payload);
@@ -450,6 +499,8 @@ export async function planRestore(payload) {
     comparison = baseline === version.contentHash ? 'same' :
       ancestry().includes(version.contentHash) ? 'older' :
       version.ancestors.includes(baseline) ? 'newer' : 'unknown';
+    const journals = local.databases[dropboxRecoveryName]?.entries ?? [];
+    if (comparison === 'same' && mergedRestoreJournals(payload, local).length > journals.length) comparison = 'unknown';
     if (['same', 'older', 'newer'].includes(comparison))
       return { comparison, baseline, databases: {}, preferences: {}, conflicts: [] };
   }
@@ -457,7 +508,7 @@ export async function planRestore(payload) {
   const preferences = {};
   const conflicts = [];
   let pristineReplacement;
-  const effective = protectedRestoreData(payload, local);
+  const effective = await protectedRestoreData(payload, local);
   for (const [name, stores] of Object.entries(effective.databases)) {
     const existing = local.databases[name] ?? (name === teacherRecoveryName ? {records:[]} : undefined);
     // On a fresh installation only, the bundled corpus is a default, not
@@ -539,7 +590,8 @@ async function replacePreference(key, before, after) {
 const restoreConflict = 'Hay cambios locales ajenos a la restauración interrumpida. Conserva la copia de recuperación.';
 
 function restoreDatabases(data, name) {
-  return data.databases[name] ?? (name === teacherRecoveryName ? { records: [] } : undefined);
+  return data.databases[name] ?? (optionalDatabases.has(name)
+    ? Object.fromEntries(Object.keys(schemas[name]).map(store => [store, []])) : undefined);
 }
 
 // Each database commits on its own. A restart can observe either complete
@@ -603,7 +655,7 @@ export async function recoverPendingWorkspaceRestore() {
 async function installNewer(payload, baseline) {
   const local = await readLocal();
   if (await fingerprint(local) !== baseline) throw Error('La versión local cambió. Vuelve a comparar la copia.');
-  const target = protectedRestoreData(payload, local);
+  const target = await protectedRestoreData(payload, local);
   const version = metadata.get(payload);
   await commitWorkspaceRestore(local, target, baseline, [...version.ancestors, version.contentHash]);
 }
@@ -729,10 +781,10 @@ function bankDecisions(record) {
   return { rejected, corrected, pending, ...(version !== undefined && { version }) };
 }
 
-function localBankDecisions() {
-  return Object.keys(localStorage).filter(key => bankReviewPattern.test(key)).sort().flatMap(key => {
+function localBankDecisions(storage) {
+  return Object.keys(storage).filter(key => bankReviewPattern.test(key)).sort().flatMap(key => {
     try {
-      const decision = bankDecisions(JSON.parse(localStorage.getItem(key)));
+      const decision = bankDecisions(JSON.parse(storage.getItem(key)));
       return decision.rejected.length || decision.corrected.length || decision.version !== undefined
         ? [[key, decision]] : [];
     } catch {
@@ -741,12 +793,18 @@ function localBankDecisions() {
   });
 }
 
+function localSyncRows(databases, storage) {
+  const rows = Object.fromEntries(syncNames.map(name => [name, databases[name]]));
+  rows.bankReviews = localBankDecisions(storage);
+  rows.templates = localTemplates(storage);
+  rows.teacher = localTeacherRecords(storage);
+  rows.pauProgress = readPauProgress(storage, syncPauTexts(rows));
+  return rows;
+}
+
 export async function readSyncData() {
-  const rows = Object.fromEntries(await Promise.all(syncNames.map(async name => [name, await readDatabase(name)])));
-  rows.bankReviews = localBankDecisions();
-  rows.templates = localTemplates();
-  rows.teacher = localTeacherRecords();
-  rows.pauProgress = readPauProgress(localStorage, syncPauTexts(rows));
+  const databases = Object.fromEntries(await Promise.all(syncNames.map(async name => [name, await readDatabase(name)])));
+  const rows = localSyncRows(databases, localStorage);
   const withdrawals = {
     teacher: pendingTeacherWithdrawals(),
     usages: rows[archiveName].exams.filter(([, row]) => row.syncSuppressed)
@@ -863,7 +921,12 @@ async function withdrawalsForRestore(data, local) {
   const localDeletions = Object.fromEntries(withdrawalCollections.map(name =>
     [name, local.withdrawals[name].map(([id]) => id)]));
   const saved = (await readLocalWithdrawalLedgers()).map(validateWithdrawals);
-  return unionWithdrawals(data.withdrawn, localDeletions, ...saved);
+  return unionWithdrawals(data.withdrawn, localDeletions, await readArchivedDropboxWithdrawals(), ...saved);
+}
+
+export async function readArchivedDropboxWithdrawals(scope) {
+  const data = await readDatabase(dropboxRecoveryName);
+  return archivedDropboxWithdrawals(data.entries, scope === undefined ? undefined : await fingerprint(scope));
 }
 
 export async function previewDropboxRestore(data) {
@@ -883,8 +946,8 @@ export async function restoreDropboxBackup(data, baseline) {
   if (await fingerprint([local.rows, known]) !== baseline) throw Error('Los datos locales cambiaron. Vuelve a comparar la copia.');
   data = withoutWithdrawn(data, known, local.rows.teacher);
   if (await migrateTeachingBankForDropbox(data, local.rows)) return { migrated: true };
-  await protectLocal('Antes de importar una copia de Dropbox');
-  await applySyncData(data, local.rows);
+  const protectedBaseline = await protectLocal('Antes de importar una copia de Dropbox');
+  await applySyncData(data, local.rows, protectedBaseline);
 }
 
 export function isEmptySyncEditor(editor) {
@@ -966,75 +1029,52 @@ export function syncTargetRows(data, before) {
   } };
 }
 
-export async function applySyncData(data, before) {
+function preferenceStorage(preferences) {
+  const storage = { ...preferences };
+  return Object.defineProperties(storage, {
+    getItem: { value: key => storage[key] ?? null },
+    setItem: { value: (key, value) => { storage[key] = value; } },
+    removeItem: { value: key => { delete storage[key]; } }
+  });
+}
+
+function projectSyncPreferences(storage, before, after) {
+  writePauProgress(storage, after.pauProgress);
+  for (const name of ['teacher', 'templates', 'bankReviews']) {
+    const previous = new Map(before[name] ?? []);
+    const target = new Map(after[name]);
+    for (const key of new Set([...previous.keys(), ...target.keys()])) {
+      if (equal(previous.get(key), target.get(key))) continue;
+      let value = target.get(key) ?? null;
+      if (name === 'bankReviews') {
+        let cached = {};
+        try { cached = JSON.parse(storage.getItem(key) ?? '{}') ?? {}; } catch { /* The verified decision replaces this cache. */ }
+        value = applyBankReviewDecision(cached, target.get(key));
+      }
+      if (value === null) storage.removeItem(key);
+      else storage.setItem(key, JSON.stringify(value));
+    }
+  }
+}
+
+export async function applySyncData(data, before, protectedBaseline) {
   const after = syncTargetRows(data, before);
   await verifyQuarterlyRows(after[workspaceName]);
-  const committed = [];
-  const savedPreferences = [];
-  try {
-    for (const name of syncNames) {
-      // Comprueba toda revisión local en la misma transacción que aplica el cambio.
-      await replaceDatabase(name, before[name], after[name]);
-      committed.push(name);
-    }
-    if (!equal(localBankDecisions(), before.bankReviews))
-      throw new Error('Las decisiones de etiquetas cambiaron durante la sincronización.');
-    if (!equal(localTemplates(), before.templates ?? []))
-      throw new Error('Las plantillas cambiaron durante la sincronización.');
-    if (!equal(readPauProgress(localStorage, syncPauTexts(before)), before.pauProgress ?? []))
-      throw Error('El estado docente PAU cambió durante la sincronización.');
-    const previousProgress = localStorage.getItem(pauProgressKey);
-    writePauProgress(localStorage, after.pauProgress);
-    const newProgress = localStorage.getItem(pauProgressKey);
-    if (previousProgress !== newProgress) savedPreferences.push([pauProgressKey, previousProgress, newProgress]);
-    if (!equal(localTeacherRecords(), before.teacher ?? []))
-      throw Error('Los datos docentes cambiaron durante la sincronización.');
-    const beforeTeacher = new Map(before.teacher ?? []);
-    const afterTeacher = new Map(after.teacher);
-    for (const key of new Set([...beforeTeacher.keys(), ...afterTeacher.keys()])) {
-      if (equal(beforeTeacher.get(key), afterTeacher.get(key))) continue;
-      const original = localStorage.getItem(key);
-      if (!equal(original === null ? undefined : JSON.parse(original), beforeTeacher.get(key)))
-        throw Error('Un registro docente cambió durante la sincronización.');
-      const value = afterTeacher.has(key) ? JSON.stringify(afterTeacher.get(key)) : null;
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-      savedPreferences.push([key, original, value]);
-    }
-    const beforeTemplates = new Map(before.templates ?? []);
-    const afterTemplates = new Map(after.templates);
-    for (const key of new Set([...beforeTemplates.keys(), ...afterTemplates.keys()])) {
-      if (equal(beforeTemplates.get(key), afterTemplates.get(key))) continue;
-      const original = localStorage.getItem(key);
-      const value = afterTemplates.has(key) ? JSON.stringify(afterTemplates.get(key)) : null;
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-      savedPreferences.push([key, original, value]);
-    }
-    const previous = new Map(before.bankReviews);
-    const next = new Map(after.bankReviews);
-    for (const key of new Set([...previous.keys(), ...next.keys()])) {
-      if (equal(previous.get(key), next.get(key))) continue;
-      const original = localStorage.getItem(key);
-      let cached = {};
-      try { cached = JSON.parse(original ?? '{}') ?? {}; } catch { /* Replace a damaged cache with the verified remote decision. */ }
-      const decision = applyBankReviewDecision(cached, next.get(key));
-      const value = decision === null ? null : JSON.stringify(decision);
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-      savedPreferences.push([key, original, value]);
-    }
-    if (await fingerprint((await readSyncData()).rows) !== await fingerprint(after))
-      throw Error('No se pudo verificar el resultado local de la sincronización.');
-  } catch (error) {
-    const reverted = await Promise.allSettled([
-      ...committed.reverse().map(name => replaceDatabase(name, after[name], before[name])),
-      ...savedPreferences.reverse().map(([key, original, value]) => revertPreference(key, original, value))
-    ]);
-    if (reverted.some(result => result.status === 'rejected'))
-      throw new Error('Otra pestaña modificó los datos durante la sincronización. Revisa el estado local antes de repetirla.');
-    throw error;
-  }
+  const local = await readLocal();
+  const storage = preferenceStorage(local.preferences);
+  const current = localSyncRows(local.databases, storage);
+  if (await fingerprint(current) !== await fingerprint({ ...before, teacher: before.teacher ?? [],
+    templates: before.templates ?? [], pauProgress: before.pauProgress ?? [] }))
+    throw Error('Los datos locales cambiaron durante la sincronización.');
+  projectSyncPreferences(storage, before, after);
+  const databases = { ...local.databases, ...Object.fromEntries(syncNames.map(name => [name, after[name]])) };
+  if (await fingerprint(localSyncRows(databases, storage)) !== await fingerprint(after))
+    throw Error('No se pudo verificar el resultado local de la sincronización.');
+  const baseline = await fingerprint(local);
+  if (await fingerprint({ databases, preferences: { ...storage } }) === baseline) return;
+  if (protectedBaseline !== baseline && await protectLocal('Antes de sincronizar con Dropbox') !== baseline)
+    throw Error('Los datos locales cambiaron durante la sincronización.');
+  await commitWorkspaceRestore(local, { databases, preferences: { ...storage } }, baseline);
 }
 
 function corpora(data) {

@@ -764,6 +764,25 @@ test('la ficha de repaso registra sus dos versiones con fecha y no se confunde c
 });
 
 
+test('Historial carga su módulo al abrirse y conserva un único formulario al regresar', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/usage-history.js')) requests.push(request.url());
+  });
+  await page.goto(path);
+  const history = page.getByRole('tab', { name: 'Historial' });
+  await expect(history).toBeEnabled();
+  expect(requests).toEqual([]);
+  await history.click();
+  const panel = page.getByRole('tabpanel', { name: 'Historial' });
+  await expect(panel.getByRole('searchbox')).toBeVisible();
+  expect(requests).toHaveLength(1);
+  await page.getByRole('tab', { name: 'Banco de textos' }).click();
+  await history.click();
+  await expect(panel.getByRole('searchbox')).toHaveCount(1);
+  expect(requests).toHaveLength(1);
+});
+
 test('Historial reúne usos A/B, permite corregir su estado y conserva el latín histórico', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path + '#historial');
   const panel = page.getByRole('tabpanel', { name: 'Historial' });

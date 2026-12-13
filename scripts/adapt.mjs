@@ -212,8 +212,9 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
     ], 'Metadatos de la V1');
     await writeFile(validation, corpusValidation);
     const editionValidation = join(directory, 'core', 'edition-validation.js');
-    const editionValidator = integrateNotebookExerciseValidation(integratePeriodValidation((await readFile(editionValidation, 'utf8'))
-      .replace("['morph-underline', 'editorial-roman']", "['morph-underline', 'editorial-roman', 'facsimile-bold']")));
+    const editionValidator = integrateNotebookExerciseValidation(integratePeriodValidation(requiredPatch(
+      await readFile(editionValidation, 'utf8'), "['morph-underline', 'editorial-roman']",
+      "['morph-underline', 'editorial-roman', 'facsimile-bold']", 'Anclajes tipográficos de Cuadernos')));
     await writeFile(editionValidation,
       "import { notebookLexicalId, validateLexicalRevisions } from '../../shared/scrinium-lexico/vocabulary-projection.mjs';\n" +
       requiredPatch(editionValidator, '    const sourceText = text(d.text, `${path}.text`);',
@@ -226,17 +227,18 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
         ...(previous?.latin === draft.latin.trim() && previous.facsimileBold ? { facsimileBold: previous.facsimileBold } : {}),`, 'Marcas de la V1')))));
     const editionOperations = join(directory, 'core', 'edition-operations.js');
     const editionSource = await readFile(editionOperations, 'utf8');
-    if (!editionSource.includes('function reanchorGrammarSpan(')) throw new Error('Revisar el anclaje gramatical.');
-    await writeFile(editionOperations, integrateNotebookQuestionAnchors(integrateContextGrammar(editionSource)).replace('function reanchorGrammarSpan(', 'export function reanchorGrammarSpan('));
+    await writeFile(editionOperations, requiredPatch(integrateNotebookQuestionAnchors(integrateContextGrammar(editionSource)),
+      'function reanchorGrammarSpan(', 'export function reanchorGrammarSpan(', 'Anclaje gramatical de Cuadernos'));
     await cp(new URL('./notebook-marked-latin.js', import.meta.url), join(directory, 'core', 'atl-marked-latin.js'));
     const factory = join(directory, 'core', 'edition-factory.js');
     for (const name of ['pau-bibliography.js', 'bibliographic-authority.js', 'authority-catalogue.js'])
       await cp(new URL('./' + name, import.meta.url), join(directory, 'core', name));
-    await writeFile(factory, requiredPatch(
+    await writeFile(factory, requiredPatches(
       "import { selectividadLabel } from '../ui/atl-bank-curriculum.js';\nimport { bibliographyOfText } from './pau-bibliography.js';\n" + integrateContextFactory(await readFile(factory, 'utf8')),
-      'author: text.source.author,\n        work: text.source.work, reference: text.source.reference,',
-      '...bibliographyOfText(text),', 'Bibliografía de Cuadernos').replace(
-        '    return placement;', "    const pauSource = selectividadLabel(text);\n    return pauSource ? { ...placement, pauSource } : placement;"));
+      [
+        ['author: text.source.author,\n        work: text.source.work, reference: text.source.reference,', '...bibliographyOfText(text),'],
+        ['    return placement;', "    const pauSource = selectividadLabel(text);\n    return pauSource ? { ...placement, pauSource } : placement;"]
+      ], 'Bibliografía y procedencia de Cuadernos'));
     for (const file of ['bank-editorial-context.js', 'notebook-context.js', 'notebook-context-academic.js', 'notebook-words.js']) {
       await cp(new URL('./' + file, import.meta.url), join(directory, 'ui', 'atl-' + file));
     }
@@ -701,15 +703,17 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         "  bg.dataset.atlBankOverlay = document.body.dataset.atlBank || 'false';\n  const m = M.el('div', { class: 'modal' });");
     await writeFile(utilitiesFile, utilities);
     const pwaFile = join(directory, 'ui', 'pwa-controls.js');
-    const pwa = (await readFile(pwaFile, 'utf8'))
-      .replace(/        const worker = new URL\([^\n]+\);\n/, '')
-      .replace(/registration = await navigator\.serviceWorker\.register\(worker\.href, \{[\s\S]*?\n\s*\}\);/,
-        'registration = await navigator.serviceWorker.getRegistration();\n            if (!registration) return;');
+    const pwa = requiredPatches(await readFile(pwaFile, 'utf8'), [
+      [/        const worker = new URL\([^\n]+\);\n/, ''],
+      [/registration = await navigator\.serviceWorker\.register\(worker\.href, \{[\s\S]*?\n\s*\}\);/,
+        'registration = await navigator.serviceWorker.getRegistration();\n            if (!registration) return;']
+    ], 'Registro PWA único de Scrinium');
     await writeFile(join(directory, 'ui', 'atl-pwa.js'), pwa);
     await writeFile(pwaFile, pwa);
     const classic = join(directory, 'ui', 'library-app.js');
-    await writeFile(classic, (await readFile(classic, 'utf8'))
-      .replace("navigator.serviceWorker.register('./service-worker.js')", 'navigator.serviceWorker.ready'));
+    await writeFile(classic, requiredPatch(await readFile(classic, 'utf8'),
+      "navigator.serviceWorker.register('./service-worker.js')", 'navigator.serviceWorker.ready',
+      'Biblioteca de Cuadernos bajo el registro PWA único'));
     notebookRevision = createHash('sha256').update(integrated).update(notebookStyles).update(commonUI)
       .update(await readFile(new URL('./authority-catalogue.js', import.meta.url))).update(await readFile(new URL('./bibliographic-authority.js', import.meta.url))).update(await readFile(new URL('./pau-bibliography.js', import.meta.url))).update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
       .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(finalComposer)

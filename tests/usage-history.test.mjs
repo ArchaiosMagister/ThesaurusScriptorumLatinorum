@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, filterHistoryRows, historyRecord, passageSignature } from '../app/usage-history-model.js';
+import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature } from '../app/usage-history-model.js';
 import { validateTeacherRow } from '../app/teacher-records.js';
 
 const passages = [{ latin: 'Cæsar in Galliam venit.', position: 'Texto A', sourceId: 'caesar' },
@@ -40,4 +40,23 @@ test('corregir un uso cambia sus datos académicos y conserva íntegra la instan
   validateTeacherRow(key, exam.record);
   assert.equal(exam.record.purpose, undefined);
   assert.deepEqual(exam.record.passages, passages);
+});
+
+test('el índice del historial conserva orden y filtros y solo usa la bibliografía de su instantánea', () => {
+  const rows = historyRows([[key, record], [key + '2', { ...record, title: 'Álbum' }]], [
+    { id: 'sin-fecha', title: 'Anonimo', mode: 'final', passages }
+  ]);
+  rows[0].bibliography = [{ title: 'Gāllia', author: 'Júlio Cæsar' }];
+  const titles = new Map([['bridge', 'El puente']]);
+  const search = createHistoryFilter(rows, titles);
+  for (const filters of [{}, { query: 'caesar puente', order: 'title' }, { query: 'julio gallia' },
+    { query: 'romani', year: 'unknown', mode: 'exam' }, { query: 'cesar', status: 'held' }]) {
+    assert.deepEqual(search(filters), filterHistoryRows(rows, filters, titles));
+    assert.deepEqual(search(filters), filterHistoryRows(rows, filters, titles));
+  }
+  assert.deepEqual(search({ query: 'julio gallia' }), [rows[0]]);
+  const refreshed = createHistoryFilter(rows, new Map([['bridge', 'El arco']]));
+  assert.equal(refreshed({ query: 'puente' }).length, 0);
+  assert.equal(refreshed({ query: 'arco' }).length, 3);
+  assert.equal(search({ query: 'puente' }).length, 3);
 });

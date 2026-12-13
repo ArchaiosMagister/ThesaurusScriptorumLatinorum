@@ -6,7 +6,6 @@ import { withWorkspaceLock } from './dropbox-plan.js';
 window.atlWithWorkspaceLock = work => withWorkspaceLock(work);
 import { setupBackup } from './backup-ui.js';
 import { recoverPendingWorkspaceRestore } from './backup-store.js';
-import { setupUsageHistory } from './usage-history.js';
 import { installApplication, prepareOffline, runningRevision, startApplicationWorker, updateApplication } from './pwa.js';
 
 // A slow module graph can finish after the independent recovery action began.
@@ -122,7 +121,14 @@ function setStatus(message, options = {}) {
   showStatus(message, { ...options, duration });
 }
 const closeSettings = bindShellSettings();
-const refreshUsageHistory = setupUsageHistory(document.getElementById('panel-historial'), { setStatus, withWorkspaceLock });
+let historyModule;
+async function openUsageHistory(panel) {
+  historyModule ??= import('./usage-history.js')
+    .then(({ setupUsageHistory }) => setupUsageHistory(panel, { setStatus, withWorkspaceLock }))
+    .catch(issue => { historyModule = undefined; throw issue; });
+  try { await (await historyModule)(); }
+  catch (issue) { setStatus('No se pudo abrir el historial. ' + issue.message); }
+}
 const showBankStatus = createTransientStatus(bankStatus);
 let lastBankState;
 function refreshBankStatus() {
@@ -150,7 +156,7 @@ function openSection(section) {
   panel.setAttribute('aria-labelledby', tab.id);
   panel.dataset.view = tab.dataset.section;
   if (panel.id === 'panel-historial') {
-    void refreshUsageHistory();
+    void openUsageHistory(panel);
     refreshBankStatus();
     return;
   }

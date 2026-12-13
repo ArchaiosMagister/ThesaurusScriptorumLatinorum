@@ -1,4 +1,5 @@
 import { isTeacherKey } from './teacher-records.js';
+import { checkpointWithdrawals } from './dropbox-plan.js';
 
 const name = 'atl-v1:recovery-history';
 
@@ -182,9 +183,15 @@ async function syncStateAccess(mode, work) {
 
 const legacyStateKey = name => 'atl-v1:dropbox:' + name;
 
-export function readLocalWithdrawalLedgers() {
-  const keys = IDBKeyRange.bound('withdrawn:', 'withdrawn;', false, true);
-  return syncStateAccess('readonly', store => store.getAll(keys));
+export async function readLocalWithdrawalLedgers() {
+  const [ledgers, checkpoints] = await Promise.all(['withdrawn', 'checkpoint'].map(async kind => {
+    const keys = IDBKeyRange.bound(kind + ':', kind + ';', false, true);
+    const stored = await syncStateAccess('readonly', store => store.getAll(keys));
+    const legacy = Object.keys(localStorage).filter(key => key.startsWith(legacyStateKey(kind + ':')))
+      .map(key => localStorage.getItem(key)).filter(raw => raw !== null).map(raw => JSON.parse(raw));
+    return [...stored, ...legacy];
+  }));
+  return [...ledgers, ...checkpoints.map(checkpointWithdrawals)];
 }
 
 export async function readSyncState(name, {ignoreInvalidLegacy = false} = {}) {

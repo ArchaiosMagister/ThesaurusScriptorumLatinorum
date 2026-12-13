@@ -2,8 +2,8 @@ import { clearTeacherWithdrawals } from './teacher-records.js';
 import { findBlockingEditorDialog } from './shell-ui.js';
 import { readSyncState, saveSyncState, removeSyncState } from './recovery-history.js';
 import { assertNoPendingRestore } from './workspace-restore-journal.js';
-import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox } from './backup-store.js';
-import { editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock, withdrawalCollections, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from './dropbox-plan.js';
+import { applySyncData, assertSyncJournalCompatible, protectLocal, isEmptySyncEditor, maxBackupSize, readSyncData, syncComparisonFingerprint, syncFingerprint, syncTargetRows, validateSyncData, verifySyncData, needsTeachingBankForDropbox, migrateTeachingBankForDropbox, readArchivedDropboxWithdrawals } from './backup-store.js';
+import { checkpointWithdrawals, editorForComparison, fingerprintEditorParts, isRecoverablePreferenceCollection, isRecoverableSync, mergeEditorParts, mergeUsages, mapInBatches, retainKnownAbsences, validCheckpointRows, selectEditor, SyncConflict, unchangedCheckpoint, withWorkspaceLock, withdrawalCollections, validateWithdrawals, unionWithdrawals, withoutWithdrawn } from './dropbox-plan.js';
 
 const key = 'atl-v1:dropbox';
 const file = '/thesaurus-sync-v1.json';
@@ -261,12 +261,14 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   let pending = await readSyncState(pendingKey);
   await prepareReload();
   const local = await readSyncData();
+  const archived = await readArchivedDropboxWithdrawals(scope);
   const localHash = await syncFingerprint(local.data);
   const localComparison = await syncComparisonFingerprint(local.data);
   const checkpointCandidate = checkpoint?.comparisonHash === undefined ? localHash : localComparison;
   const unsyncedWithdrawals = withdrawalCollections.some(name => {
     const hashes = new Map(validCheckpointRows(checkpoint?.[name]) ?? []);
-    return local.withdrawals[name].some(([id]) => hashes.get(id) !== null);
+    return local.withdrawals[name].some(([id]) => hashes.get(id) !== null) ||
+      (archived[name] ?? []).some(id => hashes.get(id) !== null);
   });
   if (automatic && !unsyncedWithdrawals && checkpoint?.revision && (checkpoint.comparisonHash ?? checkpoint.hash) === checkpointCandidate &&
       !pending && !restoreFromCloud && !resolution) {
@@ -298,11 +300,8 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
   const [ledger, storedWithdrawals] = await Promise.all([
     readWithdrawalLedger(session), readSyncState(localLedgerKey)
   ]);
-  const checkpointWithdrawals = Object.fromEntries(withdrawalCollections.map(name => [
-    name, (validCheckpointRows(checkpoint?.[name]) ?? []).filter(([, hash]) => hash === null).map(([id]) => id)
-  ]));
-  const known = unionWithdrawals(ledger.rows, storedWithdrawals && validateWithdrawals(storedWithdrawals),
-    remote?.data.withdrawn, checkpointWithdrawals);
+  const known = unionWithdrawals(ledger.rows, archived, storedWithdrawals && validateWithdrawals(storedWithdrawals),
+    remote?.data.withdrawn, checkpointWithdrawals(checkpoint));
   if (Object.keys(known).length) await saveSyncState(localLedgerKey, known);
   const projectedRemote = remote && withoutWithdrawn(remote.data, known, local.rows.teacher);
   const localDeletions = Object.fromEntries(withdrawalCollections.map(name =>
@@ -339,7 +338,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     const before = await fingerprints(local.rows);
     const after = syncTargetRows(restoreData, local.rows);
     await lockLocal();
-    await protectLocal('Antes de sustituir este dispositivo por la copia de Dropbox');
+    const protectedBaseline = await protectLocal('Antes de sustituir este dispositivo por la copia de Dropbox');
     const current = await readSyncData();
     if (!isRecoverableSync(await fingerprints(current.rows), before, before))
       throw new Error('Los datos locales cambiaron durante la preparación. Vuelve a intentar la restauración.');
@@ -352,7 +351,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
       hash: remote.hash, applyLocal: true, restore: true, revision: remote.revision, previousHash: remote.hash,
       before, after: target, preferences: await preferenceFingerprints(local.rows, after)
     });
-    await applySyncData(restoreData, current.rows);
+    await applySyncData(restoreData, current.rows, protectedBaseline);
     await saveCheckpoint(projectedRemote, remote.revision);
     await removeSyncState(pendingKey);
     report('Sincronización con Dropbox completada.');
@@ -515,9 +514,10 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     await verifySyncData(data);
     const hash = remoteChanges ? await syncFingerprint(data) : remote.hash;
     const after = localChanges ? syncTargetRows(data, local.rows) : local.rows;
+    let protectedBaseline;
     if (localChanges) {
       await lockLocal();
-      await protectLocal('Antes de sincronizar con Dropbox');
+      protectedBaseline = await protectLocal('Antes de sincronizar con Dropbox');
     } else await prepareReload();
     if (remoteChanges && remote) await archiveRemote(session, remote);
     const current = await readSyncData();
@@ -550,7 +550,7 @@ async function synchronize(session, { prepareReload, lockLocal, report, resoluti
     // locally from the committed remote snapshot on the next attempt.
     if (await syncFingerprint(committedWithdrawals) !== await syncFingerprint(withdrawn))
       throw Error('Otro dispositivo retiró registros durante la sincronización. Vuelve a comparar las copias.');
-    if (localChanges) await applySyncData(data, local.rows);
+    if (localChanges) await applySyncData(data, local.rows, protectedBaseline);
   }
   await saveCheckpoint(data, verifiedRevision);
   clearTeacherWithdrawals(withdrawn.teacher ?? []);

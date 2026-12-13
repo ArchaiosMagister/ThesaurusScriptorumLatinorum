@@ -63,6 +63,12 @@ export function validCheckpointRows(rows) {
 
 export const withdrawalCollections = ['teacher', 'usages'];
 
+export function checkpointWithdrawals(checkpoint) {
+  return Object.fromEntries(withdrawalCollections.map(name => [
+    name, (validCheckpointRows(checkpoint?.[name]) ?? []).filter(([, hash]) => hash === null).map(([id]) => id)
+  ]));
+}
+
 export function validateWithdrawals(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       Object.keys(value).some(name => !withdrawalCollections.includes(name)))
