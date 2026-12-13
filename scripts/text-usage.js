@@ -1,6 +1,7 @@
 import { localTeacherRecords, examPassages, notebookScope, sameCohort, levels, evaluations, examStatuses, examTypes, notebookStatuses } from '../../teacher-records.js';
 import { openLocalDatabase } from '../../recovery-history.js';
 import { assertExamArchiveRevision } from '../../exam-file-validation.js';
+import { archiveNextExamVersion, examVersionsForRow } from '../../exam-versions-model.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
 import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-repository.js';
 import { findPossibleDuplicates, normalizedLatinKey } from '../cuaderno-integrado/core/text-duplicates.js';
@@ -74,6 +75,7 @@ function matchingLocalArchive(row) {
 // Read and compare the current revision in the same IndexedDB readwrite
 // transaction that performs the save. Concurrent writes cannot both win.
 export async function recordExamRevision(id,title,snapshot,expectedRevision) {
+  const savedAt=new Date().toISOString();
   const result=await examArchive('readwrite',store=>new Promise((resolve,reject)=>{
     const read=store.get(id);
     read.onerror=()=>reject(read.error);
@@ -85,7 +87,7 @@ export async function recordExamRevision(id,title,snapshot,expectedRevision) {
           const error=Error('La referencia de Dropbox no coincide con esta copia local.');
           error.name='ExamArchiveConflict';throw error;
         }
-        requestResult(store.put({id,title,snapshot})).then(resolve,reject);
+        requestResult(store.put(archiveNextExamVersion(existing,id,title,snapshot,savedAt))).then(resolve,reject);
       }catch(error){reject(error);}
     };
   }));
@@ -126,6 +128,14 @@ export async function savedExam(id, expectedSignature) {
   if (expectedSignature !== undefined && (record.syncSuppressed ||
       archiveSignature(record) !== expectedSignature || !matchingLocalArchive(record))) return undefined;
   return record.snapshot;
+}
+
+export async function savedExamVersions(id) {
+  return examVersionsForRow(await examArchive('readonly',store=>store.get(id)));
+}
+export function loadExamVersionCatalogue() {
+  return projectArchive(row=>row&&!row.usageOnly?{id:row.id,title:row.snapshot.titulo||row.title,
+    count:1+(row.versions?.length??0),withdrawn:Boolean(row.syncSuppressed)}:null);
 }
 
 function archivedExamUsage(row) {

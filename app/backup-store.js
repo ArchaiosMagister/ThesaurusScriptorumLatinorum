@@ -3,6 +3,7 @@ import { examLexicalId, literatureLexicalId, validateLexicalRevisions } from './
 import { validateExamStructure } from './exam-file-validation.js';
 import { isExamFormatProfileKey } from './exam-format-model.js';
 import { isBankCollectionKey } from './bank-collections-model.js';
+import { retainExamVersions, validateExamVersionArchive } from './exam-versions-model.js';
 import { isTeacherKey, isTeacherWithdrawalKey, teacherWithdrawalPrefix, localTeacherRecords, pendingTeacherWithdrawals, validateTeacherRow } from './teacher-records.js';
 import { PAU_DATABASE_VERSION, PAU_STORE, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
@@ -170,6 +171,7 @@ function validateData(data) {
             throw Error('Estado de archivo de examen inválido.');
           desktopExam(row.snapshot);
           if (row.usage !== undefined) desktopExam(row.usage);
+          validateExamVersionArchive(row,desktopExam);
           if ([row.snapshot, row.usage].some(item => item?.atlArchiveRevision && item.atlArchiveId !== key))
             throw Error('Identidad del archivo de examen incoherente.');
         }
@@ -436,6 +438,9 @@ async function protectedRestoreData(payload, local) {
       const incoming = restoredExams.get(id);
       const retained = incoming && !incoming.usageOnly ? incoming : current && !current.usageOnly ? current : incoming ?? current;
       if (retained) restoredExams.set(id, { ...retained, syncSuppressed: true });
+    }
+    for (const [id,incoming] of restoredExams) {
+      restoredExams.set(id,retainExamVersions(currentExams.get(id),incoming));
     }
     result.databases[archiveName].exams = [...restoredExams].sort(([a], [b]) => indexedDB.cmp(a, b));
   }

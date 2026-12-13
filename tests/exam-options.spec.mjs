@@ -586,17 +586,19 @@ test('las cantidades de B se actualizan aunque el docente vuelva a A antes de la
 test('dos guardados simultáneos de la misma revisión de archivo no pueden sobrescribirse',async({page})=>{
   await page.goto('/ThesaurusScriptorumLatinorum/#historial');
   const result=await page.evaluate(async()=>{
-    const {recordExamRevision,savedExam}=await import('./modulos/shared/text-usage.js');
+    const {recordExamRevision,savedExam,savedExamVersions}=await import('./modulos/shared/text-usage.js');
     const id='revision-concurrente',first=crypto.randomUUID();
     const initial={texto:'Roma',atlArchiveId:id,atlArchiveRevision:first};
     await recordExamRevision(id,'Original',initial,null);
     const proposed=['Caesar','Cicero'].map(texto=>({...initial,texto,atlArchiveRevision:crypto.randomUUID()}));
     const results=await Promise.allSettled(proposed.map(snapshot=>recordExamRevision(id,'Original',snapshot,first)));
     const winner=await savedExam(id);
-    return {results:results.map(r=>r.status==='fulfilled'?'saved':r.reason.name),winner:winner.texto};
+    return {results:results.map(r=>r.status==='fulfilled'?'saved':r.reason.name),winner:winner.texto,
+      versions:(await savedExamVersions(id)).map(entry=>entry.snapshot.texto)};
   });
   expect(result.results.sort()).toEqual(['ExamArchiveConflict','saved']);
   expect(['Caesar','Cicero']).toContain(result.winner);
+  expect(result.versions).toEqual([result.winner,'Roma']);
 });
 
 test('la recuperación de la copia automática dañada verifica el original antes de sustituirla',async({page})=>{
@@ -840,4 +842,40 @@ test('el historial de edición espera al análisis y conserva el glosario manual
  await redo.click();await expect(undo).toBeEnabled();
  await expect(field).toHaveValue('Roma fuit.');
  expect(await root.evaluate(()=>window.undoAnalyses)).toBe(1);
+});
+
+test('las versiones archivadas se recuperan como borrador independiente sin publicar usos anteriores',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const revisions=await root.evaluate(async()=>{
+  const {recordExamRevision}=await import('../shared/text-usage.js');
+  const id='version-recovery',first={...structuredClone(M.S),titulo:'Examen con versiones',texto:'Roma est.',textAnalyzed:'Roma est.',
+   tokens:[],subr:[],textoB:{titulo:'B original',texto:'Gallia est.',textAnalyzed:'Gallia est.',tokens:[],subr:[],prev:[],qty:'modelo',vocMode:'elegir'},
+   atlArchiveId:id,atlArchiveRevision:crypto.randomUUID()};
+  await recordExamRevision(id,first.titulo,first,null);
+  const second={...first,titulo:'Examen revisado',texto:'Roma fuit.',textAnalyzed:'Roma fuit.',atlArchiveRevision:crypto.randomUUID()};
+  await recordExamRevision(id,second.titulo,second,first.atlArchiveRevision);
+  return {first,second};
+ });
+ await frame.locator('#btnExamVersions').click();
+ const modal=frame.locator('.modal:has(.atl-exam-versions)');
+ await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveValue('version-recovery');
+ const version=modal.getByRole('combobox',{name:'Versión',exact:true});
+ await expect(version.locator('option')).toHaveCount(2);
+ await version.selectOption('1');
+ await expect(modal.locator('.atl-version-preview')).toContainText('Roma est.');
+ await modal.getByRole('button',{name:'Abrir como borrador independiente',exact:true}).click();
+ await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue(revisions.first.texto);
+ const result=await root.evaluate(async()=>{
+  const {savedExamVersions,loadArchivedExamUsages}=await import('../shared/text-usage.js');
+  return {draft:structuredClone(M.S),versions:(await savedExamVersions('version-recovery')).map(e=>e.snapshot),
+   uses:(await loadArchivedExamUsages()).filter(row=>row.id==='version-recovery')};
+ });
+ expect(result.draft.atlArchiveId).not.toBe(revisions.first.atlArchiveId);
+ expect(result.draft.atlArchiveRevision).toBeUndefined();
+ expect(result.draft.textoB.texto).toBe(revisions.first.textoB.texto);
+ expect(result.versions).toEqual([revisions.second,revisions.first]);
+ expect(result.uses).toHaveLength(1);
+ expect(result.uses[0].passages[0].latin).toBe(revisions.second.texto);
 });

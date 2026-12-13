@@ -379,6 +379,12 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         finally { control.disabled = false; }
       }));
     }
+    if(row.related?.type==='examen')actions.append(button('Versiones…',async event=>{
+      const control=event.currentTarget;control.disabled=true;
+      try{await window.atlOpenRelated(row.related,undefined,{duplicate:'versions'});}
+      catch(error){setStatus(error.message);}
+      finally{control.disabled=false;}
+    }));
     if (row.related?.type === 'examen') actions.append(button('Crear variante…', async event => {
       const control=event.currentTarget;control.disabled=true;
       try{await window.atlOpenRelated(row.related,undefined,{duplicate:'variant'});}

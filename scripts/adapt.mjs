@@ -939,7 +939,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await writeFile(renderFile, optionRendering);
     const examIndex = join(directory, 'index.html');
     await writeFile(examIndex, requiredPatch(await readFile(examIndex, 'utf8'),
-      '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Historial académico…</button>\n  <span class="sep"></span>',
+      '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Historial académico…</button>\n  <button class="hbtn" id="btnExamVersions" type="button">Versiones…</button>\n  <span class="sep"></span>',
       'Registro académico de Examinator'));
     const nativeStart = await readFile(join(directory, 'js', 'start.js'), 'utf8');
     const start = requiredPatches(nativeStart, [
@@ -1088,7 +1088,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     examRevision = createHash('sha256').update(integratedShim).update(integratedEditor).update(morphology).update(bankScript).update(integratedStart).update(usage).update(lists).update(library)
       .update(filters).update(distinctProposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
-      .update(await readFile(new URL('../app/exam-variants.js', import.meta.url))).update(await readFile(new URL('../app/passage-comparison.js', import.meta.url)))
+      .update(await readFile(new URL('../app/exam-variants.js', import.meta.url))).update(await readFile(new URL('../app/exam-versions-model.js', import.meta.url))).update(await readFile(new URL('../app/passage-comparison.js', import.meta.url)))
       .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
       .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI).update(pauProjection)
       .digest('hex').slice(0, 12);
@@ -1113,7 +1113,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       ], 'HTML de Examinator');
       html = requiredPatch(html, '<header>', '<header aria-busy="true">', 'Cabecera de Examinator durante el inicio');
       for (const id of ['btnMobileMenu', 'btnMobileLibrary', 'btnNew', 'btnOpen', 'btnSave', 'btnLib',
-        'btnLists', 'btnSettings', 'btnAcademicHistory', 'btnDocx', 'btnPdf', 'previewLatinSpacing']) {
+        'btnLists', 'btnSettings', 'btnAcademicHistory', 'btnExamVersions', 'btnDocx', 'btnPdf', 'previewLatinSpacing']) {
         const marker = 'id="' + id + '"';
         html = requiredPatch(html, marker, marker + ' disabled data-atl-startup-control', 'Control inicial de Examinator: ' + id);
       }
@@ -1146,6 +1146,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 .atl-exam-variant { display: grid; gap: .6rem; min-width: 0; }
 .atl-exam-variant select { min-width: 0; max-width: 100%; width: 100%; }
 .atl-exam-variant p { margin: 0; overflow-wrap: anywhere; }
+.atl-exam-versions { display:grid; gap:.6rem; min-width:0; }
+.atl-exam-versions label { display:grid; gap:.25rem; min-width:0; }
+.atl-exam-versions select { width:100%; min-width:0; max-width:100%; }
+.atl-exam-versions p { margin:0; overflow-wrap:anywhere; }
+.atl-version-preview { display:grid; gap:.35rem; max-height:40vh; overflow:auto; border:1px solid var(--rule); border-radius:.4rem; padding:.5rem; }
 .atl-exam-undo { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; min-width:0; margin-bottom:.5rem; }
 .atl-exam-undo select { min-width:0; max-width:100%; flex:1 1 12rem; }
 .atl-exam-undo button { flex:0 0 auto; min-width:0; }

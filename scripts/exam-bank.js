@@ -16,7 +16,7 @@ import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pa
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, isPauPassage, groupPauPassages, samePauPassage } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, usageList, watchUsageChanges } from '../shared/text-usage.js';
+import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, loadExamVersionCatalogue, usageList, watchUsageChanges } from '../shared/text-usage.js';
 
 import { academicYear, examPassages, isTeacherKey, levelKey, levels, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { documentPassageSignature, historyKinds, labelOf } from '../../usage-history-model.js';
@@ -189,7 +189,82 @@ function openExamVariant(snapshot,current) {
   ]);
 }
 
+async function openExamVersions(preferred) {
+  if(!exam.atlRequireReviewed())return;
+  const current=exam.S,baseline=JSON.stringify(current);
+  const rows=(await loadExamVersionCatalogue()).sort((a,b)=>a.title.localeCompare(b.title,'es')||a.id.localeCompare(b.id));
+  if(exam.S!==current||JSON.stringify(current)!==baseline)return;
+  const node=(tag,text)=>Object.assign(document.createElement(tag),text===undefined?{}:{textContent:text});
+  const body=node('div');body.className='atl-exam-versions';
+  const documents=choiceField('Documento guardado',rows.map(row=>[row.id,row.title+' · '+row.count+
+    (row.count===1?' versión':' versiones')+(row.withdrawn?' · referencia retirada':'')]),
+    rows.some(row=>row.id===preferred)?preferred:rows.some(row=>row.id===current.atlArchiveId)?current.atlArchiveId:rows[0]?.id??'',
+    rows.length?null:'No hay documentos completos guardados');
+  const versions=choiceField('Versión',[],'','Selecciona una versión');
+  const preview=node('div');preview.className='atl-version-preview';
+  const status=node('p');status.setAttribute('role','status');
+  const notice=node('p','Se abrirá una copia independiente de la versión elegida. El documento original, sus demás versiones y sus registros de uso no cambiarán. Guarda antes el borrador activo si quieres conservarlo como documento.');
+  let entries=[],request=0,loading=false,busy=false;
+  function paint(){
+    preview.replaceChildren();
+    const entry=entries[Number(versions.input.value)];
+    if(!entry||versions.input.value==='')return;
+    const S=entry.snapshot;
+    for(const [label,p] of [['Texto A',S],['Texto B',S.textoB],['Literatura',S.literatura]]){
+      if(!p?.texto?.trim())continue;
+      const title=node('strong',label+(p.titulo?' · '+p.titulo:''));
+      const latin=node('p',p.texto);latin.lang='la';latin.className='atl-comparison-latin';
+      preview.append(title,latin);
+    }
+  }
+  async function load(){
+    const token=++request;
+    loading=true;entries=[];versions.input.replaceChildren(new Option('Consultando…',''));
+    versions.input.disabled=true;preview.replaceChildren();status.textContent='';
+    try{
+      const data=documents.input.value?await savedExamVersions(documents.input.value):[];
+      if(token!==request||!body.isConnected)return;
+      entries=data;
+      versions.input.replaceChildren(...entries.map((entry,i)=>new Option(
+        (entry.current?'Última copia local':'Versión anterior')+' · '+entry.title+' · '+
+        (entry.savedAt?new Date(entry.savedAt).toLocaleString('es-ES'):'Fecha no registrada')+
+        (entry.snapshot.atlArchiveRevision?' · '+entry.snapshot.atlArchiveRevision.slice(0,8):''),String(i))));
+      if(!entries.length)versions.input.add(new Option('No hay versiones completas',''));
+      versions.input.value=entries.length?'0':'';
+      versions.input.disabled=!entries.length;
+      paint();
+    }catch(error){if(token===request)status.textContent=error.message;}
+    finally{if(token===request)loading=false;}
+  }
+  documents.input.disabled=!rows.length;
+  documents.input.addEventListener('change',()=>void load());
+  versions.input.addEventListener('change',paint);
+  body.append(documents.label,versions.label,status,preview,notice);
+  exam.modal('Versiones de exámenes',body,[{label:'Cerrar'},{label:'Abrir como borrador independiente',primary:true,onclick:async()=>{
+    if(busy||loading||versions.input.value==='')return false;
+    const entry=entries[Number(versions.input.value)];
+    if(!entry)return false;
+    busy=true;status.textContent='';
+    try{
+      if(exam.S!==current||JSON.stringify(current)!==baseline||!exam.atlRequireReviewed())
+        throw Error('El borrador activo cambió. Vuelve a abrir las versiones.');
+      const next=createExamVariant(entry.snapshot,{},crypto.randomUUID());
+      latinContext.validateExamContext(next);
+      if(!await exam.persistNow()||!await exam.atlVerifyUndoDraft())throw Error('No se pudo verificar el borrador activo.');
+      if(!body.isConnected||exam.S!==current||JSON.stringify(current)!==baseline)return false;
+      exam.atlRestoreExam(next);
+      if(!await exam.persistNow())exam.toast('La copia está abierta, pero no se pudo guardar. Descarga el archivo para conservarla.',8000);
+      else exam.toast('Versión recuperada como borrador independiente.');
+      return true;
+    }catch(error){status.textContent=error.message;return false;}
+    finally{busy=false;}
+  }}],{width:'min(48rem,96vw)'});
+  await load();
+}
+document.getElementById('btnExamVersions')?.addEventListener('click',()=>void openExamVersions().catch(error=>exam.toast(error.message,8000)));
+
 window.atlOpenRelated = async (id, placementId, type, archiveSignature, duplicate = false) => {
+  if(duplicate==='versions')return openExamVersions(id);
   if (!exam.atlRequireReviewed()) return;
   const current = exam.S;
   const snapshot = await savedExam(id, archiveSignature);
