@@ -16,9 +16,16 @@ Base: `d76eeb17ba22d57e0651bdc41f120da208ddc48a`. No se modifica la fuente canó
 
 CI detectó dos fallos en `pau-national-seed.test.mjs`: el catálogo necesita identificar modelos y fichas antiguas sin opción explícita. Se conserva exactamente la función histórica `nationalExamTextIdentity` para la instalación/reconciliación previa. La nueva `nationalDocumentaryKey` se usa exclusivamente para acreditar duplicados documentales durante la importación y la agrupación. No se modifican las pruebas preexistentes ni sus umbrales.
 
+## Tanda 3 — Descarga de emergencia independiente
+
+- Se añade una descarga JSON explícitamente no restaurable a Copias de seguridad. No llama al guardado previo del editor ni a la validación integral; lee los valores locales ya persistidos. No cambia la copia normal ni las reglas de sincronización.
+- Conserva las preferencias autorizadas (incluidos originales brutos dañados y retiradas pendientes), las colecciones físicas de los almacenes habituales, ambas mitades PAU incluso si sus revisiones no coinciden, los originales docentes conservados y los puntos de control/diarios de sincronización y de borrador. No incluye credenciales Dropbox, otros datos del origen ni copias históricas ya descargables.
+- Abre las bases existentes sin actualizar esquema; aborta la creación de bases ausentes. Lee cada colección por separado en modo readonly. Registra las incidencias y continúa con las demás. No garantiza una instantánea atómica entre bases ni la recuperación de valores no representables como JSON; no se presenta como copia validada. No descarga ediciones que aún solo existan en memoria.
+- Se incorporan cinco pruebas focalizadas para conservación de originales, fallo parcial, exclusión de credenciales, apertura bloqueada/ausente y lectura física. Las cinco pasan en ejecución aislada con dobles de IndexedDB; pendientes de CI nativo y comprobación real en navegador.
+
 ## Pendientes
 
 - Confirmar todos los checks de la PR antes de publicar; reproducir apertura real A/B, edición pendiente, copias históricas y exportación con ligaduras.
 - Unificar la política PAU con precaución: la clasificación física de IndexedDB forma parte de una representación existente. Cambiarla sin migración puede invalidar registros anteriores; no tocarla hasta diseñar compatibilidad de lectura y pruebas.
-- Copias de emergencia y cobertura de recuperación, marcas de retirada, parches obligatorios de integración, seguridad y rendimiento.
+- Cobertura de recuperación en el formato integral ordinario (compatible con versiones anteriores), restauración segura de marcas de retirada, parches obligatorios de integración, seguridad y rendimiento.
 - Reservar las migraciones de almacenamiento y el diario transaccional general para una fase separada.

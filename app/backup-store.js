@@ -2,13 +2,13 @@ import { withExamDraftLock } from './exam-draft-lock.js';
 import { examLexicalId, literatureLexicalId, validateLexicalRevisions } from './modulos/shared/scrinium-lexico/vocabulary-projection.mjs';
 import { validateExamStructure } from './exam-file-validation.js';
 import { isTeacherKey, localTeacherRecords, pendingTeacherWithdrawals, validateTeacherRow } from './teacher-records.js';
-import { PAU_DATABASE_VERSION, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
+import { PAU_DATABASE_VERSION, PAU_STORE, upgradePauStore, pauTransaction, pauObjectStore } from './pau-storage.js';
 import { pauProgressKey, readPauProgress, writePauProgress, validatePauProgress, syncProgressProjection } from './pau-progress.js';
 import { projectPauEditor, restorePauRows, restorePauJournal, keepsInstalledTeachingJournal } from './pau-corpus-policy.js';
 import { reconcilePauCorpus } from './modulos/cuaderno-integrado/ui/pau-canonical.js';
 import { ratifiedJournalKey, r30JournalSchema, validRatifiedId, validateRatifiedJournal, assertR30RestoreCompatible } from './ratified-journal.js';
 import { maxQuarterlyTexts, validateQuarterlyReadingPreferences } from './modulos/cuaderno-integrado/ui/quarterly-readings.js';
-import { openLocalDatabase, saveRecoveryCopy, finalizeRecoveryCopy, readLocalWithdrawalLedgers } from './recovery-history.js';
+import { openLocalDatabase, saveRecoveryCopy, finalizeRecoveryCopy, readLocalWithdrawalLedgers, captureEmergencySnapshot, emergencyFormat, emergencySyncKey } from './recovery-history.js';
 import { isTemplateKey, localTemplates, validateTemplate } from './curriculum-templates.js';
 import { applyBankReviewDecision, editorForComparison, validateWithdrawals, unionWithdrawals, withoutWithdrawn, withdrawalCollections } from './dropbox-plan.js';
 import { isPristineSeed } from './modulos/cuaderno-integrado/ui/atl-pau-cv-seed.js';
@@ -243,6 +243,25 @@ async function readLocal() {
   return validateData({ databases, preferences });
 }
 
+// Manual rescue only. Capture the ordinary known stores, both raw halves
+// of the PAU corpus and auxiliary recovery journals. Credentials, caches,
+// old recovery copies and unrelated origin data are deliberately excluded.
+export async function captureEmergencyBackup() {
+  const sources = Object.fromEntries(Object.entries(schemas).map(([name, stores]) => [name,
+    Object.fromEntries(Object.keys(stores).map(store => [store,
+      store === 'fs' ? key => typeof key === 'string' && key.startsWith('/datos/textos/') : null]))]));
+  sources[corpusName][PAU_STORE] = null;
+  sources[workspaceName][PAU_STORE] = null;
+  sources['atl-v1:teacher-recovery'] = {records:null};
+  sources['atl-v1:dropbox-state'] = {state:emergencySyncKey};
+  sources['atl-v1:exam-draft-revision'] = {revision:key => key === 'atl-v1:examinator.current'};
+  const withdrawal = 'atl-v1:docente-retirado:';
+  const sync = 'atl-v1:dropbox:';
+  return captureEmergencySnapshot({sources, allowedPreference:key => safeLocal(key) ||
+    (key.startsWith(withdrawal) && isTeacherKey(key.slice(withdrawal.length))) ||
+    (key.startsWith(sync) && emergencySyncKey(key.slice(sync.length)))});
+}
+
 export async function captureBackup({ track = true, onTrackingFailure } = {}) {
   const payload = await readLocal();
   const exportedAt = new Date().toISOString();
@@ -295,6 +314,7 @@ function workspaceRows(snapshot) {
 export async function readBackupFile(contents, { verifyCurriculum = true } = {}) {
   const data = JSON.parse(contents);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('El JSON no contiene una copia de Scrinium.');
+  if (data.format === emergencyFormat) throw Error('Es una descarga de emergencia para recuperación manual, no una copia integral restaurable. No se ha modificado ningún dato.');
   if (data.format === format) {
     const { exportedAt, ancestors, contentHash, payload, teacherRecords } = data;
     const validTime = typeof exportedAt === 'string' && Number.isFinite(Date.parse(exportedAt));
