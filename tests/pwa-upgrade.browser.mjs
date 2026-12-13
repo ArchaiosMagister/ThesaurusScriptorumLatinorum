@@ -31,7 +31,7 @@ const test = base.extend({
 const path = '/ThesaurusScriptorumLatinorum/';
 const dependency = 'modulos/cuaderno-integrado/ui/boot-dependency.js';
 const shell = ['manifest.webmanifest', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
-  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'workspace-restore-journal.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js',
+  'backup-ui.js', 'maintenance.js', 'recovery-history.js', 'backup-store.js', 'workspace-restore-journal.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js',
   'dropbox-plan.js', 'dropbox-recovery-copy.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js',
   'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
 
@@ -288,5 +288,35 @@ test('la cabecera ejecuta el arranque firmado pero bloquea scripts y manejadores
   expect(await page.locator('html').getAttribute('data-injected-handler')).toBeNull();
   await page.getByRole('tab',{name:'Banco de textos'}).click();
   await expect(page.locator('html')).toHaveAttribute('data-clicked','yes');
+ });
+});
+
+test('el diagnóstico de caché distingue la descarga completa de la expulsión posterior',async({page,browserName})=>{
+ await fixture(async url=>{
+  await firstVisit(page,url,browserName);
+  const result=await page.evaluate(async dependency=>{
+   const request=message=>new Promise((resolve,reject)=>{
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>{channel.port1.close();reject(Error('Sin respuesta: '+message));},15000);
+    channel.port1.onmessage=({data})=>{
+     if(data?.progress)return;
+     clearTimeout(timer);channel.port1.close();resolve(data);
+    };
+    navigator.serviceWorker.controller.postMessage(message,[channel.port2]);
+   });
+   const initial=await request('cache-status');
+   const prepared=await request('prepare-offline');
+   const complete=await request('cache-status');
+   const cache=await caches.open('atl-app:'+new URL('./',location.href).href+':'+complete.revision);
+   await cache.delete(new URL(dependency,location.href).href);
+   const partial=await request('cache-status');
+   return {initial,prepared,complete,partial};
+  },dependency);
+  expect(result.initial.ok).toBe(true);
+  expect(result.prepared.ok).toBe(true);
+  expect(result.complete.present).toBe(result.complete.total);
+  expect(result.complete.marker).toBe(true);
+  expect(result.partial.present).toBe(result.complete.total-1);
+  expect(result.partial.marker).toBe(true);
  });
 });

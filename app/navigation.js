@@ -1,4 +1,4 @@
-import { setupDropbox } from './dropbox-sync.js';
+import { setupDropbox, describeDropboxDevice } from './dropbox-sync.js';
 import { createTransientStatus, bindShellSettings, findBlockingEditorDialog } from './shell-ui.js';
 import { withWorkspaceLock } from './dropbox-plan.js';
 // Use the shell's queue as well as Web Locks when an embedded module needs
@@ -407,5 +407,5 @@ function pauseAutosave(paused) {
   if (exam) exam.atlPauseAutosave = paused;
 }
 
-setupBackup(prepareReload, setStatus, pauseAutosave);
+setupBackup(prepareReload, setStatus, pauseAutosave, describeDropboxDevice);
 void setupDropbox(prepareReload, setStatus, pauseAutosave).catch(error => setStatus(error.message));

@@ -10,9 +10,18 @@ Historial guarda solo filtros, vista, desplegable avanzado, número de registros
 
 Pruebas: normalización de sesión ejecutada aisladamente con las funciones reales; análisis sintáctico de módulos editados. Se añaden casos Playwright para continuidad de Historial con filtros, paginación, lectura abierta, cambio de sección y recarga, y para el retorno del Banco PAU desde Historial. No se ha ejecutado una compilación completa ni navegadores locales; validar en CI antes de publicar.
 
+## C2 — Mantenimiento y diagnóstico
+
+Nuevo desplegable dentro del diálogo existente de Copias de seguridad; no añade controles a la cabecera. Consulta revisión del trabajador activo, conexión según el navegador, inventario de la caché de esa revisión, cuota/uso estimados del origen compartido, concesión de persistencia, última copia de recuperación local verificada, última copia integral preparada, estado/última sincronización confirmada de Dropbox y diario local pendiente.
+
+El trabajador devuelve solo recuentos y si la marca de finalización corresponde a las huellas de su revisión; comprueba la presencia de las entradas, no recalcula hashes de todos los archivos. No descarga, repara ni actualiza recursos al consultar. La ausencia de una entrada se presenta como caché parcial incluso si queda una marca de finalización; los trabajadores antiguos o las APIs no disponibles se indican como tales. La estimación de almacenamiento incluye todo el origen (no solo Scrinium). La consulta de copias no crea el almacén si no existía y no revalida sus contenidos completos. No se inicia sincronización ni se modifica un documento.
+
+Se guardan solo dos constancias auxiliares locales (fecha de preparación de una copia integral y fecha de confirmación de sincronización vinculada a la identidad de conexión). No incluyen credenciales, no son parte de copias ni Dropbox, no se usan para autorizar operaciones y no acreditan que una copia se haya guardado externamente o que los datos actuales estén sincronizados. Las constancias comienzan a registrarse con C2, no se inventan fechas anteriores. Los fallos de almacenamiento de las constancias no convierten una operación exitosa en un fallo.
+
+Pruebas: normalización, estado parcial con marca, ausencia de API/worker y constancias; pruebas del trabajador simulado y Chromium/WebKit, incluida la expulsión de una entrada; recorrido integrado del desplegable. Tres pruebas puras superadas en ejecución aislada y sintaxis comprobada. Pendientes de validación completa en CI.
+
 ## Siguientes bloques
 
-- C2: centro de mantenimiento/diagnóstico de PWA, espacio, copia local y estado Dropbox; reutilizar controles actuales.
 - C3: perfiles de formato de Examinator, sin copiar texto, preguntas ni léxico.
 - C4: colecciones personales sin alterar testigos PAU.
 - C5: variantes de documentos y comparación de pasajes; respetar independencia A/B.

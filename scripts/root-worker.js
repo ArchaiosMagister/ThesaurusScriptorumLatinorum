@@ -116,7 +116,32 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// Inventory only the current revision. Do not fetch, repair, hash large
+// dictionaries, or treat a surviving completion marker as proof of presence.
+async function cacheStatus() {
+  let present = 0, markerValid = false;
+  if ((await caches.keys()).includes(cacheName)) {
+    const cache = await caches.open(cacheName);
+    const entries = new Set((await cache.keys()).map(request=>request.url));
+    for (const url of urls) if (entries.has(url)) present++;
+    try {
+      const saved = await (await cache.match(marker))?.json();
+      markerValid = saved?.verified === true &&
+        Object.keys(saved.digests ?? {}).length === Object.keys(digests).length &&
+        Object.entries(digests).every(([path,hash])=>saved.digests?.[path] === hash);
+    } catch { /* Old or damaged marker: no completion claim. */ }
+  }
+  return {ok:true,revision,total:urls.size,present,marker:markerValid,preparing:Boolean(preparing)};
+}
+
 self.addEventListener('message', event => {
+  if (event.data === 'cache-status') {
+    event.waitUntil(cacheStatus().then(
+      result=>event.ports[0]?.postMessage(result),
+      ()=>event.ports[0]?.postMessage({ok:false,revision})
+    ));
+    return;
+  }
   if (event.data === 'revision') {
     event.ports[0]?.postMessage({ revision });
     return;

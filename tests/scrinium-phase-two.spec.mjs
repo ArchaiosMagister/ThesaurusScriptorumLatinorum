@@ -1,6 +1,6 @@
 import { expect, isolateBank, test } from './isolated-bank.mjs';
 import { isolateAnalysis } from './isolated-analysis.mjs';
-import { closeBankFilters, openActions, openBankFilters, openNotebookAdd, orderBank } from './scrinium-ui.mjs';
+import { closeBankFilters, openActions, openBankFilters, openNotebookAdd, orderBank, openShellSettings } from './scrinium-ui.mjs';
 
 const path = '/ThesaurusScriptorumLatinorum/';
 const id = 'fixture.phase-two.pau';
@@ -1173,4 +1173,37 @@ test('Historial conserva búsqueda, vista, páginas y posición al volver y reca
  await expect(cards).toHaveCount(48);
  await expect(card.locator('details[data-history-disclosure]')).toHaveAttribute('open','');
  await expect.poll(async()=>Math.abs(await offset()-before)).toBeLessThan(35);
+});
+
+test('Mantenimiento muestra un diagnóstico local sin solicitar copias ni sincronizaciones',{tag:'@banco-docente'},async({page})=>{
+ await page.goto(path+'#historial');
+ await expect(page.locator('#history-status')).toContainText('registros');
+ const date='2026-12-13T10:00:00.000Z';
+ await page.evaluate(async date=>{
+  const {recordFullExport}=await import('./maintenance.js');
+  recordFullExport(date);
+  localStorage.setItem('atl-v1:maintenance:fixture','conservar');
+  if(navigator.storage){
+   Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>({usage:64*1048576,quota:256*1048576})});
+   Object.defineProperty(navigator.storage,'persisted',{configurable:true,value:async()=>false});
+  }
+ },date);
+ await openShellSettings(page);
+ await page.locator('#app-backup').click();
+ const dialog=page.locator('#backup-dialog');
+ await dialog.getByText('Mantenimiento y estado',{exact:true}).click();
+ await expect(dialog.locator('#maintenance-status')).toContainText('Consultado');
+ await expect(dialog.locator('#maintenance-usage')).toContainText('64 MiB de 256 MiB');
+ await expect(dialog.locator('#maintenance-usage')).toContainText('origen compartido');
+ await expect(dialog.locator('#maintenance-persistence')).toContainText('No concedida');
+ await expect(dialog.locator('#maintenance-export')).not.toContainText('Sin constancia');
+ await expect(dialog.locator('#maintenance-dropbox')).toHaveText('Sin vincular');
+ await expect(dialog.locator('#maintenance-sync')).toHaveText('No procede');
+ await expect(dialog.locator('#maintenance-pending')).toHaveText('Ninguna detectada');
+ const marker=await page.evaluate(()=>localStorage.getItem('atl-v1:maintenance:fixture'));
+ expect(marker).toBe('conservar');
+ await dialog.getByRole('button',{name:'Actualizar diagnóstico'}).click();
+ await expect(dialog.locator('#maintenance-status')).toContainText('Consultado');
+ await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await expect(dialog).toBeHidden();
 });

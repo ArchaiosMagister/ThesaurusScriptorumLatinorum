@@ -23,9 +23,11 @@ export function openLocalDatabase(name, upgrade, message, factory = globalThis.i
   });
 }
 
-async function access(mode, work) {
-  const db = await openLocalDatabase(name, db => db.createObjectStore('copies', { keyPath: 'id' }),
-    'Otra pestaña bloquea el historial de recuperación. Ciérrala y vuelve a intentarlo.');
+async function access(mode, work, {existingOnly = false} = {}) {
+  const db = mode === 'readonly' && existingOnly ? await openEmergencyDatabase(name) :
+    await openLocalDatabase(name, db => db.createObjectStore('copies', { keyPath: 'id' }),
+      'Otra pestaña bloquea el historial de recuperación. Ciérrala y vuelve a intentarlo.');
+  if (!db) return undefined;
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction('copies', mode, mode === 'readwrite' ? { durability: 'strict' } : undefined);
@@ -117,7 +119,7 @@ export function readRecoveryCopy(id) {
   return access('readonly', store => store.get(id));
 }
 
-export async function listRecoveryCopies() {
+export async function listRecoveryCopies({existingOnly = false} = {}) {
   const entries = [];
   await access('readonly', store => {
     const request = store.openCursor();
@@ -128,7 +130,7 @@ export async function listRecoveryCopies() {
       cursor.continue();
     };
     return request;
-  });
+  }, {existingOnly});
   return entries.sort(newestFirst);
 }
 

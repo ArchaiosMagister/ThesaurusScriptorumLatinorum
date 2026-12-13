@@ -1,8 +1,10 @@
 import { withWorkspaceLock } from './dropbox-plan.js';
 import { assertNoPendingRestore } from './workspace-restore-journal.js';
+import { setupMaintenance, recordFullExport } from './maintenance.js';
 
-export function setupBackup(prepare, status, pauseAutosave) {
+export function setupBackup(prepare, status, pauseAutosave, readDropbox) {
   const dialog = document.getElementById('backup-dialog');
+  const maintenance = setupMaintenance(dialog,readDropbox);
   const select = document.getElementById('backup-file');
   const preview = document.getElementById('backup-preview');
   const apply = document.getElementById('backup-restore');
@@ -178,6 +180,7 @@ export function setupBackup(prepare, status, pauseAutosave) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
+      if (type === 'full') { recordFullExport(data.exportedAt); maintenance.refresh(); }
       summary(trackingFailed ? 'Copia integral preparada. No se pudo guardar el historial auxiliar; las próximas comparaciones pueden requerir confirmación manual.'
         : type === 'full' ? 'Copia integral preparada.' : 'Archivo preparado.');
     } catch (error) {

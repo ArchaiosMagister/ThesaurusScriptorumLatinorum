@@ -79,6 +79,26 @@
     <div class="shell-dialog-body">
     <p class="backup-intro">Guarda o recupera copias del espacio de trabajo, o sincroniza con Dropbox.</p>
     <div class="backup-group">
+      <details id="maintenance-details">
+        <summary>Mantenimiento y estado</summary>
+        <dl class="maintenance-values">
+          <dt>Versión instalada</dt><dd id="maintenance-version">—</dd>
+          <dt>Conexión</dt><dd id="maintenance-network">—</dd>
+          <dt>Sin conexión</dt><dd id="maintenance-offline">—</dd>
+          <dt>Almacenamiento</dt><dd id="maintenance-usage">—</dd>
+          <dt>Persistencia</dt><dd id="maintenance-persistence">—</dd>
+          <dt>Última copia local verificada</dt><dd id="maintenance-recovery">—</dd>
+          <dt>Última copia integral preparada</dt><dd id="maintenance-export">—</dd>
+          <dt>Dropbox</dt><dd id="maintenance-dropbox">—</dd>
+          <dt>Última sincronización confirmada</dt><dd id="maintenance-sync">—</dd>
+          <dt>Operaciones pendientes</dt><dd id="maintenance-pending">—</dd>
+        </dl>
+        <p class="hint">La fecha de preparación no acredita que el archivo se haya guardado fuera del navegador.</p>
+        <button type="button" id="maintenance-refresh" class="backup-secondary">Actualizar diagnóstico</button>
+        <p id="maintenance-status" role="status" aria-live="polite"></p>
+      </details>
+    </div>
+    <div class="backup-group">
       <h3>Sincronización</h3>
       <button type="button" id="app-dropbox" class="dropbox-primary" aria-haspopup="dialog">Sincronizar con Dropbox</button>
     </div>
