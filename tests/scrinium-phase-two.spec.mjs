@@ -1146,10 +1146,10 @@ test('Historial conserva búsqueda, vista, páginas y posición al volver y reca
  });
  await expect(panel.locator('#history-status')).toContainText('48 registros');
  await panel.getByRole('searchbox').fill('Continuidad');
- await panel.getByLabel('Vista',{exact:true}).selectOption('list');
+ await panel.getByRole('combobox',{name:'Vista',exact:true}).selectOption('list');
  await panel.getByText('Más filtros y opciones',{exact:true}).click();
- await panel.getByLabel('Curso académico',{exact:true}).selectOption('2026-2027');
- await panel.getByLabel('Orden',{exact:true}).selectOption('title');
+ await panel.getByRole('combobox',{name:'Curso académico',exact:true}).selectOption('2026-2027');
+ await panel.getByRole('combobox',{name:'Orden',exact:true}).selectOption('title');
  await expect(panel.locator('.history-card[data-record-key]')).toHaveCount(40);
  await panel.getByRole('button',{name:'Mostrar más registros'}).click();
  const cards=panel.locator('.history-card[data-record-key]');
@@ -1167,9 +1167,9 @@ test('Historial conserva búsqueda, vista, páginas y posición al volver y reca
  await page.reload();
  await expect(panel.locator('#history-status')).toContainText('48 registros');
  await expect(panel.getByRole('searchbox')).toHaveValue('Continuidad');
- await expect(panel.getByLabel('Vista',{exact:true})).toHaveValue('list');
- await expect(panel.getByLabel('Curso académico',{exact:true})).toHaveValue('2026-2027');
- await expect(panel.getByLabel('Orden',{exact:true})).toHaveValue('title');
+ await expect(panel.getByRole('combobox',{name:'Vista',exact:true})).toHaveValue('list');
+ await expect(panel.getByRole('combobox',{name:'Curso académico',exact:true})).toHaveValue('2026-2027');
+ await expect(panel.getByRole('combobox',{name:'Orden',exact:true})).toHaveValue('title');
  await expect(cards).toHaveCount(48);
  await expect(card.locator('details[data-history-disclosure]')).toHaveAttribute('open','');
  await expect.poll(async()=>Math.abs(await offset()-before)).toBeLessThan(35);

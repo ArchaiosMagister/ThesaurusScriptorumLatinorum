@@ -10,6 +10,10 @@ Historial guarda solo filtros, vista, desplegable avanzado, número de registros
 
 Pruebas: normalización de sesión ejecutada aisladamente con las funciones reales; análisis sintáctico de módulos editados. Se añaden casos Playwright para continuidad de Historial con filtros, paginación, lectura abierta, cambio de sección y recarga, y para el retorno del Banco PAU desde Historial. No se ha ejecutado una compilación completa ni navegadores locales; validar en CI antes de publicar.
 
+### Ajuste de las pruebas de navegación
+
+El primer CI supera unitarias, compilación, PWA, WebKit prioritario y las candidatas docentes. En WebKit iPhone falla la localización exacta del selector Vista con `getByLabel` (timeout); se emplea el mismo selector accesible de combobox que ya usa la prueba preexistente de Historial, también para curso y orden. Se conservan todas las aserciones y no se aumenta el tiempo de espera. Las restantes suites del commit anterior se cancelaron al actualizar la rama. Se exige repetir las matrices en la nueva cabecera.
+
 ## C2 — Mantenimiento y diagnóstico
 
 Nuevo desplegable dentro del diálogo existente de Copias de seguridad; no añade controles a la cabecera. Consulta revisión del trabajador activo, conexión según el navegador, inventario de la caché de esa revisión, cuota/uso estimados del origen compartido, concesión de persistencia, última copia de recuperación local verificada, última copia integral preparada, estado/última sincronización confirmada de Dropbox y diario local pendiente.
@@ -18,7 +22,7 @@ El trabajador devuelve solo recuentos y si la marca de finalización corresponde
 
 Se guardan solo dos constancias auxiliares locales (fecha de preparación de una copia integral y fecha de confirmación de sincronización vinculada a la identidad de conexión). No incluyen credenciales, no son parte de copias ni Dropbox, no se usan para autorizar operaciones y no acreditan que una copia se haya guardado externamente o que los datos actuales estén sincronizados. Las constancias comienzan a registrarse con C2, no se inventan fechas anteriores. Los fallos de almacenamiento de las constancias no convierten una operación exitosa en un fallo.
 
-Pruebas: normalización, estado parcial con marca, ausencia de API/worker y constancias; pruebas del trabajador simulado y Chromium/WebKit, incluida la expulsión de una entrada; recorrido integrado del desplegable. Tres pruebas puras superadas en ejecución aislada y sintaxis comprobada. Pendientes de validación completa en CI.
+Pruebas: normalización, estado parcial con marca, ausencia de API/worker y constancias; pruebas del trabajador simulado y Chromium/WebKit, incluida la expulsión de una entrada; recorrido integrado del desplegable. Tres pruebas puras superadas en ejecución aislada y sintaxis comprobada. El primer CI confirma el fallo de una aserción del escenario sintético: faltan ambas entradas de portada (la lectura alternativa no recrea la entrada ausente), no una sola. Se corrige el recuento esperado de forma exacta, manteniendo las pruebas de expulsión y de no acceso a red. Pendientes de validación completa en CI.
 
 ## Siguientes bloques
 
