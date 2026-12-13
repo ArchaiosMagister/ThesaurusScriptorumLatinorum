@@ -344,3 +344,18 @@
     }
   }
 }
+
+/* Tanda 2: uniform consultation actions, without changing anchors or handlers. */
+@media screen {
+  html:root :is(.edition-lexical-card,.ex-latin-card) :is(.scrinium-lexical-actions,.scrinium-gaffiot-settings,.scrinium-lexical-match) { min-width: 0; max-width: 100%; }
+  html:root :is(.edition-lexical-card,.ex-latin-card) .scrinium-lexical-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: .35rem; }
+  html:root :is(.edition-lexical-card,.ex-latin-card) .scrinium-lexical-actions > button { flex: 1 1 8rem; min-width: 0; margin: 0; text-align: center; overflow-wrap: anywhere; }
+  html:root :is(.edition-lexical-card,.ex-latin-card) .scrinium-gaffiot-settings > input[type="file"] { max-width: 100%; min-width: 0; margin-block: .35rem; }
+  .atl-latin-context :is(button,label,h3) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .atl-latin-context-panel > button:last-child { display: block; margin-inline-start: auto; }
+  .atl-latin-context-panel textarea { min-width: 0; max-width: 100%; }
+}
+@media screen and (any-pointer: coarse) {
+  html:root :is(.edition-lexical-card,.ex-latin-card) :is(button,summary) { min-height: 44px; box-sizing: border-box; }
+  html:root :is(.edition-lexical-card,.ex-latin-card) .scrinium-gaffiot-settings > summary { padding-block: .5rem; }
+}

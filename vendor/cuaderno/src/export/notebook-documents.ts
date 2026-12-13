@@ -191,7 +191,8 @@ function wordCover(cover:NotebookCoverV1):string{
     {sizePt:11}):'';
   // Word-native drawing containing the same JPEG embedded in the saved edition.
   const cx=5_420_000,cy=3_300_000;
-  const drawing='<w:p>'+paraProps({align:'center',after:70})+
+  // Allow the inline drawing to set the line height, overriding the exact document default.
+  const drawing='<w:p>'+paraProps({align:'center',after:70,lineMultiple:1})+
     '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'+
     ' distT="0" distB="0" distL="0" distR="0">'+
     '<wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="1" name="Portada clásica"/>'+

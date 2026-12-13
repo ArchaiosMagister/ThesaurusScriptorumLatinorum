@@ -482,3 +482,250 @@ test('Examinator conserva el análisis de cada convocatoria y bloquea la repetic
     return words.length > 0 && !words.includes('Peras imposuit Iuppiter nobis duas');
   },{timeout:20000}).toBe(true);
 });
+
+test('la auditoría de repetidos distingue PAU unificadas y cruces con el banco propio', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.locator('.cuaderno-home-bank[data-phase-one]');
+  await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  const firstId = 'pau.national.ampliacion.a92e3903942f5f39ee2e-p01-l012';
+  const secondId = 'pau.national.ampliacion.a92e3903942f5f39ee2e-p04-l011';
+  const ownTitle = 'Cruce docente de auditoría con un título deliberadamente largo para comprobar que todos los botones de navegación permanecen dentro de sus tarjetas';
+  const title = await frame.locator('html').evaluate(async (_element, ids) => {
+    const root = '/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/';
+    const { loadRatifiedRelease } = await import(root+'ui/ratified-install.js');
+    const { IndexedDbCorpusRepository } = await import(root+'storage/indexeddb-corpus-repository.js');
+    const { upsertText } = await import(root+'core/editor-operations.js');
+    const { seed } = await loadRatifiedRelease();
+    const first = seed.texts.find(text => text.id === ids.firstId);
+    const second = seed.texts.find(text => text.id === ids.secondId);
+    if (!first || !second || first.latin !== second.latin) throw Error('Pareja catalana de prueba no encontrada');
+    const repo = new IndexedDbCorpusRepository();
+    const snapshot = await repo.load();
+    const draft = { title: ids.ownTitle, latin: first.latin, author: '', work: '', reference: '', origin: {kind:'own'} };
+    const next = upsertText(snapshot.corpus, draft, 'doc.audit-own-cross', '2026-12-12T12:00:00.000Z');
+    await repo.save(next, snapshot.revision);
+    return first.title;
+  }, {firstId,secondId,ownTitle});
+  await page.reload();
+  await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  await openActions(bank, 'atl-management');
+  await bank.getByRole('button', { name: 'Auditar textos repetidos', exact: true }).click();
+  const audit = frame.locator('.modal').last();
+  const scope = audit.getByRole('combobox', { name: 'Procedencia de las coincidencias' });
+  const unified = audit.getByRole('checkbox', { name: 'Mostrar duplicados ya unificados' });
+  const search = audit.getByRole('searchbox', { name: 'Buscar en coincidencias' });
+  await expect(unified).not.toBeChecked();
+  await search.fill(title);
+  await expect(audit.locator('.atl-duplicate-resolved')).toHaveCount(0);
+  await unified.check();
+  await expect(audit.locator('.atl-duplicate-resolved')).toContainText(title);
+  await scope.selectOption('without-pau');
+  await expect(audit.locator('.atl-duplicate-resolved')).toHaveCount(0);
+  await search.fill(ownTitle);
+  await expect(audit.locator('.atl-duplicate-pending')).toContainText(ownTitle);
+  await scope.selectOption('mixed');
+  await expect(audit.locator('.atl-duplicate-pending')).toContainText(title);
+  await expect(audit.getByRole('button', { name: 'Consultar «' + title + '»', exact: true }).first()).toBeVisible();
+  await expect(audit.getByRole('button', { name: 'Editar «' + ownTitle + '»', exact: true }).first()).toBeVisible();
+  const longButtons = await audit.locator('.atl-duplicate-pending .atl-duplicate-card').evaluateAll(cards => {
+    for (const card of cards) card.querySelector(':scope > details').open = true;
+    return cards.flatMap(card => [...card.querySelectorAll('.atl-duplicate-next button')].map(button => ({
+      fits: button.getBoundingClientRect().right <= card.getBoundingClientRect().right + 1 &&
+        button.scrollWidth <= button.clientWidth + 1
+    })));
+  });
+  expect(longButtons.length).toBeGreaterThan(0);
+  expect(longButtons.every(button => button.fits)).toBe(true);
+  await scope.selectOption('own');
+  await expect(audit.locator('.atl-duplicate-card')).toHaveCount(0);
+  await scope.selectOption('mixed');
+  await audit.getByRole('button', { name: 'Consultar «' + title + '»', exact: true }).first().click();
+  const reader = frame.locator('.atl-bank-reader');
+  await expect(reader).toBeVisible();
+  await expect(reader.getByRole('button', { name: 'Editar ficha', exact: true })).toHaveCount(0);
+  await frame.locator('.modal').last().getByRole('button', { name: 'Volver al listado', exact: true }).click();
+  await expect(scope).toHaveValue('mixed');
+  await expect(unified).toBeChecked();
+  await expect(search).toHaveValue(ownTitle);
+});
+
+
+test('el editor estrecho da espacio a los enunciados y a los fenómenos fonéticos sin desbordamientos', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame = page.frameLocator('#panel-examinator iframe');
+  const root = frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true', {timeout:30000});
+  const editor = frame.locator('#editor');
+  await expect(editor).toBeVisible();
+  const metrics = await editor.evaluate(element => {
+    // Fixture temporal de los controles reales; no se guarda ni modifica el examen.
+    const host = document.createElement('div');
+    host.className = 'card';
+    host.style.width = 'min(100%, 350px)';
+    host.innerHTML = '<div class="vlist"><div class="vrow"><input type="checkbox" class="von"><input type="text" class="vh" value="proficiscor, profectus sum (3ª)"><input type="text" class="vt" value="partir, marcharse, ponerse en camino"><input type="text" class="vn" value="verbo deponente"><button class="tbtn sm vsave">✓ Guardada</button><button class="xbtn">↺</button></div></div><div class="q4"><div class="qrow"><input class="it" type="text" value="auriculam"><span class="fen small muted">Síncopa de vocal postónica y evolución del grupo consonántico</span><button class="tbtn sm">Otra</button></div></div>';
+    element.append(host);
+    try {
+      const row = host.querySelector('.vrow'), head = host.querySelector('.vh'), meaning = host.querySelector('.vt');
+      const question = host.querySelector('.qrow'), phenomenon = host.querySelector('.fen');
+      const bounds = node => node.getBoundingClientRect();
+      return { row: bounds(row).width, head: bounds(head).width, meaning: bounds(meaning).width,
+        phenomenon: bounds(phenomenon).width, question: bounds(question).width,
+        fullPhenomenon: getComputedStyle(phenomenon).whiteSpace === 'normal',
+        fits: [...host.querySelectorAll('button,input,span.fen')].every(node => bounds(node).right <= bounds(host).right + 1) };
+    } finally { host.remove(); }
+  });
+  expect(metrics.head).toBeGreaterThan(metrics.row * .75);
+  expect(metrics.meaning).toBeGreaterThan(metrics.row * .75);
+  expect(metrics.phenomenon).toBeGreaterThan(metrics.question * .9);
+  expect(metrics.fullPhenomenon).toBe(true);
+  expect(metrics.fits).toBe(true);
+});
+
+test('las etiquetas largas y las acciones del banco caben en la tarjeta en los tres temas', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.locator('.cuaderno-home-bank[data-phase-one]');
+  await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  const first = bank.locator('article.cuaderno-home-text').first();
+  await expect(first).toBeVisible();
+  const metrics = await first.evaluate(card => {
+    // Clone an actual rendered card, so the geometry uses precisely the production
+    // CSS, DOM nesting and controls. The fixture never enters the corpus.
+    const host = document.createElement('div');
+    host.style.width = 'min(100%, 260px)';
+    const fixture = card.cloneNode(true);
+    host.append(fixture);
+    card.closest('.atl-bank-list').append(host);
+    const root = document.documentElement;
+    const previous = root.getAttribute('data-cuaderno-theme');
+    try {
+      const tags = fixture.querySelector('.cuaderno-bank-row-tags');
+      const labels = ['2.º Bachillerato', 'Oración subordinada circunstancial consecutiva con correlación de intensidad',
+        'Participio concertado', '+ 38 etiquetas', '12 pendientes', 'Examen parcial · 2026-12-11 · Latín II'];
+      tags.replaceChildren(...labels.map((label, index) => {
+        const node = document.createElement(index === 1 || index === 2 ? 'button' : 'span');
+        node.className = index < 4 ? 'grammar-chip' : 'small muted';
+        node.textContent = label;
+        return node;
+      }));
+      return ['light','dark','oled'].map(theme => {
+        root.setAttribute('data-cuaderno-theme', theme);
+        const box = fixture.getBoundingClientRect();
+        const children = [...tags.children];
+        return { theme, footerFits: fixture.querySelector('.atl-bank-card-footer').scrollWidth <= fixture.querySelector('.atl-bank-card-footer').clientWidth + 2,
+          fits: children.every(node => {
+            const b = node.getBoundingClientRect();
+            return b.width > 0 && b.left >= box.left - 1 && b.right <= box.right + 1 &&
+              node.scrollWidth <= node.clientWidth + 2;
+          }), wraps: getComputedStyle(tags).flexWrap === 'wrap' };
+      });
+    } finally {
+      host.remove();
+      if (previous === null) root.removeAttribute('data-cuaderno-theme');
+      else root.setAttribute('data-cuaderno-theme', previous);
+    }
+  });
+  for (const result of metrics) {
+    expect(result.footerFits, result.theme).toBe(true);
+    expect(result.fits, result.theme).toBe(true);
+    expect(result.wraps, result.theme).toBe(true);
+  }
+});
+
+test('Cuadernos adapta el vocabulario al ancho del panel y conserva el espacio del botón táctil', async ({ page }) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.locator('.cuaderno-home-bank[data-phase-one]');
+  await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  const metrics = await frame.locator('#editor').evaluate(editor => {
+    const host = document.createElement('section');
+    host.className = 'edition-menu-content edition-menu-questions';
+    host.style.width = 'min(100%, 300px)';
+    host.innerHTML = '<section class="edition-vocab-entries card"><div class="edition-vocab-list vlist"><div class="edition-vocab-row vrow"><input type="checkbox" class="edition-vocab-include von"><input type="text" class="field-control edition-vocab-headword vh" value="proficiscor, profectus sum (3ª)"><input type="text" class="field-control edition-vocab-meaning vt" value="partir, marcharse, ponerse en camino"><input type="text" class="field-control edition-vocab-note vn" value="verbo deponente"><button class="tbtn sm vsave edition-vocab-save">Guardando…</button><button class="xbtn edition-vocab-reset">↺</button></div></div></section>';
+    editor.append(host);
+    try {
+      const row = host.querySelector('.vrow'), box = row.getBoundingClientRect();
+      const bounds = node => node.getBoundingClientRect();
+      const reset = row.querySelector('.edition-vocab-reset'), save = row.querySelector('.edition-vocab-save');
+      return { width: box.width, head: bounds(row.querySelector('.vh')).width, meaning: bounds(row.querySelector('.vt')).width,
+        note: bounds(row.querySelector('.vn')).width, reset: bounds(reset).width, touch: matchMedia('(any-pointer: coarse)').matches,
+        actionsSeparate: bounds(save).right <= bounds(reset).left + 1,
+        fits: [...row.children].every(node => bounds(node).left >= box.left - 1 && bounds(node).right <= box.right + 1) };
+    } finally { host.remove(); }
+  });
+  expect(metrics.head).toBeGreaterThan(metrics.width * .75);
+  expect(metrics.meaning).toBeGreaterThan(metrics.width * .75);
+  expect(metrics.note).toBeGreaterThan(metrics.width * .75);
+  expect(metrics.reset).toBeGreaterThanOrEqual(metrics.touch ? 44 : 28);
+  expect(metrics.actionsSeparate).toBe(true);
+  expect(metrics.fits).toBe(true);
+});
+
+test('las listas académicas y el pie de Dropbox permanecen utilizables a 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const exam = page.frameLocator('#panel-examinator iframe');
+  const root = exam.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true', {timeout:30000});
+  await root.evaluate(() => M.openLists());
+  const tabs = exam.locator('.ltabs');
+  await expect(tabs).toBeVisible();
+  await expect(tabs.locator('button')).toHaveCount(4);
+  const metrics = await tabs.evaluate(tabs => {
+    const bounds = node => node.getBoundingClientRect();
+    const box = bounds(tabs), buttons = [...tabs.querySelectorAll('button')];
+    return { rows: new Set(buttons.map(b => Math.round(bounds(b).top))).size,
+      fits: buttons.every(b => bounds(b).left >= box.left - 1 && bounds(b).right <= box.right + 1 &&
+        b.scrollWidth <= b.clientWidth + 2),
+      widths: buttons.map(b => bounds(b).width),
+      touch: matchMedia('(any-pointer: coarse)').matches,
+      heights: buttons.map(b => bounds(b).height) };
+  });
+  expect(metrics.rows).toBe(2);
+  expect(metrics.fits).toBe(true);
+  expect(Math.max(...metrics.widths) - Math.min(...metrics.widths)).toBeLessThan(2);
+  expect(metrics.heights.every(height => height >= (metrics.touch ? 44 : 36))).toBe(true);
+  await tabs.getByRole('button', { name: 'Latinismos', exact: true }).click();
+  await expect(tabs.getByRole('button', { name: 'Latinismos', exact: true })).toHaveClass(/\bon\b/);
+  await exam.locator('.modal .mf').getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await openShellSettings(page);
+  await page.locator('#app-backup').click();
+  await page.locator('#app-dropbox').click();
+  const footer = page.locator('#dropbox-dialog .dropbox-footer');
+  await expect(footer).toBeVisible();
+  const buttons = await footer.evaluate(footer => [...footer.querySelectorAll('button')].map(button => {
+    const r = button.getBoundingClientRect(), p = footer.getBoundingClientRect();
+    return {top: r.top, fits: r.left >= p.left - 1 && r.right <= p.right + 1 && button.scrollWidth <= button.clientWidth + 2};
+  }));
+  expect(buttons).toHaveLength(2);
+  expect(Math.abs(buttons[0].top - buttons[1].top)).toBeLessThan(2);
+  expect(buttons.every(button => button.fits)).toBe(true);
+});
+
+test('la biblioteca conserva altura útil del catálogo y separa las referencias del latín', async ({ page }) => {
+  await page.setViewportSize({width:320,height:760});
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const notebook = page.frameLocator('#panel-cuaderno iframe');
+  const bank = notebook.locator('.cuaderno-home-bank[data-phase-one]');
+  await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  await openActions(bank, 'atl-add-menu');
+  await bank.getByRole('button', { name: 'Biblioteca latina', exact: true }).click();
+  const lib = notebook.locator('#lib');
+  await expect(lib.locator('.atl-library-author').first()).toBeVisible({timeout:30000});
+  const height = await lib.locator('.llist').evaluate(list => list.getBoundingClientRect().height);
+  expect(height).toBeGreaterThanOrEqual(90);
+  const fits = await lib.evaluate(library => {
+    const row = document.createElement('div');
+    row.className = 'rl';
+    row.innerHTML = '<span class="rc">12.145.168</span><span class="rx">Cæsar in Galliam profectus est.</span>';
+    library.querySelector('.rtext').append(row);
+    try {
+      const citation = row.querySelector('.rc'), latin = row.querySelector('.rx');
+      return citation.getBoundingClientRect().right <= latin.getBoundingClientRect().left + 1 &&
+        citation.scrollWidth <= citation.clientWidth + 2;
+    } finally { row.remove(); }
+  });
+  expect(fits).toBe(true);
+  await lib.getByRole('button', { name: 'Volver al banco', exact: true }).click();
+});

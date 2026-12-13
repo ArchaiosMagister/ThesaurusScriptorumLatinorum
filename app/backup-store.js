@@ -513,7 +513,10 @@ async function replacePreference(key, before, after) {
     else localStorage.setItem(key, after);
   };
   if (before === after) return write();
-  if (key === 'atl-v1:examinator.current') return withExamDraftLock(write);
+  if (key === 'atl-v1:examinator.current') return withExamDraftLock(({ current, stale, write }) => {
+    if (stale || current !== before) throw Error('Una preferencia local cambió durante la importación.');
+    return write(after);
+  });
   if (['atl-v1:examinator.vocabulario', 'atl-v1:cuaderno-examinator.vocabulario.v1'].includes(key))
     return navigator.locks.request(key, write);
   return write();

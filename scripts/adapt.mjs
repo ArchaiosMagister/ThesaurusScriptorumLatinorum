@@ -78,7 +78,8 @@ async function scripts(directory) {
 // Explicit pipeline: the ordering is part of the integration contract.
 function projectPauBankView(source) {
   // Restrict only the visible bank; historical lookups, backups and the
-  // duplicate audit continue to use the complete logical corpus.
+  // duplicate audit continue to use the complete logical corpus (the audit
+  // filters its documentary pairs against the same visible groups).
   const start = source.indexOf('function renderBank() {');
   const end = source.indexOf('\nlet bankView;', start);
   if (start < 0 || end < 0) throw Error('Revisar el límite de la vista del banco PAU.');
@@ -990,7 +991,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     });
   });`, 'Disponibilidad real de Examinator');
     guardedStart = requiredPatch(guardedStart, "    const saved = M.store.get('current', null);",
-      "    M.atlStartAutosave();\n    const saved = M.store.get('current', null);", 'Captura de revisión del examen al abrir la sesión');
+      "    await M.atlStartAutosave();\n    const saved = M.store.get('current', null);", 'Captura de revisión del examen al abrir la sesión');
     guardedStart = requiredPatch(guardedStart, '  function validateExam(saved) {',
       `  const validateStructure = ${validateExamStructure.toString()};
   function validateExam(saved) {

@@ -193,3 +193,116 @@
 .atl-pau-sessions button > span { display: block; font-size: .9em; }
 .atl-pau-sessions button { width: 100%; text-align: start; white-space: normal; }
 .atl-pau-sessions button[aria-pressed="true"] { border-color: currentColor; }
+
+/* Visual polish: size controls to the editor pane, not the outer window. */
+@media screen {
+  #editor .vlist { container: atl-vocabulary / inline-size; }
+  html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow {
+    --atl-vocab-reset: 28px;
+    min-width: 0;
+  }
+  #editor .vrow > :is(.vh,.vt,.vn) { width: 100%; min-width: 0; box-sizing: border-box; }
+  #editor .vopts > .inl:has(.qty) { flex: 1 1 16rem; min-width: 0; max-width: 100%; flex-wrap: wrap; }
+  #editor .vopts .qty { flex: 1 1 10rem; min-width: 0; max-width: 100%; }
+  #editor .seg[aria-label="Texto que se está editando"] > button { flex: 1 1 0; min-width: 0; }
+  #editor .qrow:has(> .fen) { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .25rem .4rem; }
+  #editor .qrow:has(> .fen) > .it { grid-area: 1 / 1; width: 100%; }
+  #editor .qrow:has(> .fen) > button { grid-area: 1 / 2; }
+  #editor .qrow > .fen { grid-area: 2 / 1 / 3 / -1; width: auto; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  #editor .qrow > .fen:empty { display: none; }
+  #editor .qrow > :is(input,select) { min-width: 0; max-width: 100%; }
+  #editor :is(.q4t,.subr,.vopts) .tbtn, #editor [data-act="literatura"] { min-height: 30px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  #editor .subr { container: atl-morphology / inline-size; }
+  #editor .subr .srow > .sw { min-width: 0; overflow-wrap: anywhere; }
+  #editor .subr .atl-morph-actions { min-width: 0; }
+  .atl-bank-reader :is(.atl-reader-actions,.atl-reader-nav) button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .atl-bank-reader :is(.atl-source-vocabulary,.atl-pau-sessions) > summary { padding-block: .5rem; overflow-wrap: anywhere; }
+  .atl-bank-reader .atl-source-vocabulary dl { margin-block: .4rem; }
+  .atl-bank-reader .atl-source-vocabulary dd { margin-inline-start: 1rem; overflow-wrap: anywhere; }
+}
+@media screen and (any-pointer: coarse) {
+  html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow { --atl-vocab-reset: 44px; }
+  #editor :is(.subr,.q4,.vopts) :is(.tbtn,.seg button), #editor [data-act="literatura"],
+  #editor > .card > .row :is(.tbtn,.seg button) { min-height: 44px; }
+  #editor .vopts .qty { min-height: 44px; }
+  .atl-bank-reader :is(.atl-source-vocabulary,.atl-pau-sessions) > summary { min-height: 44px; box-sizing: border-box; }
+}
+@media screen {
+  @container atl-vocabulary (max-width: 650px) {
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow {
+      grid-template-columns: 24px minmax(0,1fr) 90px var(--atl-vocab-reset);
+      gap: .25rem .4rem;
+      padding-block: .35rem;
+    }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .von { grid-area: 1 / 1; align-self: center; }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .vh { grid-area: 1 / 2 / 2 / -1; }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .vt { grid-area: 2 / 2 / 3 / -1; }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .vn { grid-area: 3 / 2; }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .vsave { grid-area: 3 / 3; }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .xbtn { grid-area: 3 / 4; width: var(--atl-vocab-reset); min-width: var(--atl-vocab-reset); max-width: var(--atl-vocab-reset); }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .vsplitLabel { grid-column: 2 / -1; grid-row: auto; }
+  }
+  @container atl-vocabulary (max-width: 310px) {
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .vn { grid-area: 3 / 2 / 4 / -1; }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .vsave { grid-area: 4 / 3; }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .xbtn { grid-area: 4 / 4; }
+  }
+  @container atl-morphology (max-width: 480px) {
+    #editor .subr .atl-morph-actions { flex: 1 0 100%; justify-content: flex-end; }
+  }
+  @media (max-width: 380px) {
+    #editor .vopts > .inl:has(.qty) { flex-direction: column; align-items: stretch; }
+    #editor .vopts .qty { flex: 0 1 auto; width: 100%; }
+  }
+}
+
+/* Pane widths above the compact threshold retain a complete six-column row. */
+@media screen {
+  @container atl-vocabulary (min-width: 651px) {
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow { grid-template-columns: 24px minmax(0,1.25fr) minmax(0,1fr) minmax(0,.9fr) 90px var(--atl-vocab-reset); }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > :is(.von,.vh,.vt,.vn,.vsave,.xbtn) { grid-area: auto; }
+    html #editor :is(.vlist, .edition-menu-content.edition-menu-questions .vlist) .vrow > .xbtn { width: var(--atl-vocab-reset); min-width: var(--atl-vocab-reset); max-width: var(--atl-vocab-reset); }
+  }
+}
+
+/* Tanda 3: dialogue and library controls are sized to their available space. */
+@media screen {
+  .modal .ltabs.seg { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .3rem; width: 100%; max-width: 100%; border: 0; overflow: visible; }
+  .modal .ltabs.seg > button { min-width: 0; max-width: 100%; min-height: 36px; border: 1px solid var(--rule); border-radius: var(--atl-control-radius); padding: .35rem .45rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+  .modal .ltxt { display: block; box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 9rem; resize: vertical; }
+  .modal .lhelp { overflow-wrap: anywhere; }
+  .modal .lcount { font-variant-numeric: tabular-nums; }
+  .modal .lcount ~ button { white-space: normal; max-width: 100%; }
+  #lib .lhead > :is(b,.muted) { min-width: 0; overflow-wrap: anywhere; }
+  #lib .lhead > button { flex-shrink: 0; }
+  #lib :is(.lcat,.lread,.lfil,.lacts,.rhead,.llist,.rtext) { min-width: 0; }
+  #lib .lfil select { min-width: 0; max-width: 100%; }
+  #lib .lacts > button { flex: 1 1 8rem; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  #lib .lacts .lprog { flex: 1 0 100%; overflow-wrap: anywhere; }
+  #lib .lacts .lprog:empty { display: none; }
+  #lib .atl-library-author > summary { overflow-wrap: anywhere; }
+  #lib .lrow .li { overflow-wrap: anywhere; }
+  #lib .rhead :is(.rt,.rsel) { min-width: 0; overflow-wrap: anywhere; }
+  #lib .rtext .rl { grid-template-columns: minmax(0,clamp(4.5rem,9vw,6.5rem)) minmax(0,1fr); }
+  #lib .rtext .rl > :is(.rc,.rx) { min-width: 0; overflow-wrap: anywhere; }
+  #lib .rtext .rc { padding-inline-end: .1rem; }
+  @media (max-width: 600px) {
+    .modal .ltabs.seg { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @media (any-pointer: coarse) {
+    .modal .ltabs.seg > button, #lib .atl-library-author > summary { min-height: 44px; box-sizing: border-box; }
+  }
+  /* A short viewport has one scroll region per visible library pane. The existing
+     data-mobile-pane selectors still choose which pane is visible on mobile. */
+  @media (max-height: 420px) {
+    #lib .lcat, #lib .lread { display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    #lib :is(.llist,.rtext) { overflow: visible; max-height: none; }
+  }
+}
+
+/* Tanda 4: legible secondary screen text, without changing printed colours. */
+@media screen {
+  :root:not([data-theme="dark"]):not([data-theme="oled"]):not([data-cuaderno-theme="dark"]):not([data-cuaderno-theme="oled"]) {
+    --ink-3: #5f6668;
+  }
+}

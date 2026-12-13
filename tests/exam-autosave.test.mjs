@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { createExamAutosave, integrateExamAutosave } from '../scripts/exam-autosave.mjs';
 import { readFile } from 'node:fs/promises';
 
+function session(read,write) {
+  return createExamAutosave({read,lock:work=>work({current:read(),write})});
+}
+
 test('a clean stale session never overwrites a newer document; a dirty one reports conflict', async () => {
   let disk = JSON.stringify({texto:'Original'}), writes = 0;
-  const session = () => createExamAutosave({lock:work=>work(),read:()=>disk,write:raw=>{writes++;disk=raw;}});
-  const a=session(), b=session();
-  a.start(); b.start();
+  const open = () => session(()=>disk,raw=>{writes++;disk=raw;});
+  const a=open(), b=open();
+  await a.start(); await b.start();
   assert.equal(await a.save({texto:'Original'}),'unchanged');
   assert.equal(await b.save({texto:'Original'}),'unchanged');
   assert.equal(await a.save({texto:'Nuevo'}),'saved');
@@ -18,16 +22,30 @@ test('a clean stale session never overwrites a newer document; a dirty one repor
 });
 test('failed writes do not advance the baseline; storage changes before first save are protected', async () => {
   let disk=null, fail=true;
-  const state=createExamAutosave({lock:work=>work(),read:()=>disk,write:raw=>{if(fail)throw Error('quota');disk=raw;}});
-  state.start();
+  const state=session(()=>disk,raw=>{if(fail)throw Error('quota');disk=raw;});
+  await state.start();
   assert.equal(await state.save({texto:'Uno'}),'error');
   fail=false;
   assert.equal(await state.save({texto:'Uno'}),'saved');
   disk=JSON.stringify({texto:'Dos'});
   assert.equal(await state.save({texto:'Tres'}),'conflict');
-  const late=createExamAutosave({lock:work=>work(),read:()=>disk,write:()=>{throw Error('must not write');}});
-  late.start();disk=JSON.stringify({texto:'Cuatro'});
+  const late=session(()=>disk,()=>{throw Error('must not write');});
+  await late.start();disk=JSON.stringify({texto:'Cuatro'});
   assert.equal(await late.save({texto:'Dos'}),'conflict');
+});
+test('a late localStorage read cannot win after another window commits', async () => {
+  const original=JSON.stringify({texto:'Original'});
+  let revision='original', stale=false;
+  const state=createExamAutosave({read:()=>original,lock:work=>work({
+    current:original,revision,stale,write:()=>assert.fail('stale tab must not write'),
+  })});
+  await state.start();
+  revision='newer';
+  assert.equal(await state.save({texto:'Edición independiente'}),'conflict');
+  // A tab can open just as the revision changes, while it still sees the previous value.
+  stale=true;
+  await state.start();
+  assert.equal(await state.save({texto:'Edición independiente'}),'conflict');
 });
 test('the source patch targets the original editor exactly once', async () => {
   const source=await readFile(new URL('../vendor/examinator/js/exam.js',import.meta.url),'utf8');
@@ -39,8 +57,8 @@ test('the source patch targets the original editor exactly once', async () => {
 
 test('damaged draft protection keeps exact bytes and does not advance the baseline',async()=>{
   let raw='{bad',writes=0;
-  const state=createExamAutosave({lock:work=>work(),read:()=>raw,write:value=>{writes++;raw=value;}});
-  state.start();assert.equal(state.original(),'{bad');state.protect();
+  const state=session(()=>raw,value=>{writes++;raw=value;});
+  await state.start();assert.equal(state.original(),'{bad');state.protect();
   assert.equal(await state.save({texto:'Nuevo'}),'protected');assert.equal(raw,'{bad');assert.equal(writes,0);
   state.release();raw='external';
   assert.equal(await state.save({texto:'Nuevo'}),'conflict');assert.equal(raw,'external');

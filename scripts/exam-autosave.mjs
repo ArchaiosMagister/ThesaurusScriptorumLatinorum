@@ -1,14 +1,18 @@
-import { withExamDraftLock } from '../app/exam-draft-lock.js';
 import { requiredPatch } from './required-patch.mjs';
 
 // The baseline belongs to this editor session, never to the last value read
 // from another tab. A clean pagehide must not write an obsolete document.
-export function createExamAutosave({read,write,lock}) {
-  let baseline, lastSaved, initialized = false, protectedOriginal = false, queued = 0;
+export function createExamAutosave({read,lock}) {
+  let baseline, baselineRevision, lastSaved, initialized = false, protectedOriginal = false, queued = 0;
   return {
-    start() {
-      try { baseline = read(); initialized = true; return true; }
-      catch { return false; }
+    async start() {
+      try {
+        await lock(({current, revision}) => { baseline = current; baselineRevision = revision; });
+        initialized = true;
+      } catch {
+        // The user can still read and download the draft if coordination is unavailable.
+        try { baseline = read(); } catch { /* unavailable */ }
+      }
     },
     original: () => baseline,
     protect: () => { protectedOriginal = true; },
@@ -22,16 +26,17 @@ export function createExamAutosave({read,write,lock}) {
         if (!queued && serialized === lastSaved) return 'unchanged';
         if (protectedOriginal) return 'protected';
         queued++;
-        try { return await lock(() => {
+        try { return await lock(async ({current: disk, stale, revision, write}) => {
           if (protectedOriginal) return 'protected';
           if (serialized === lastSaved) return 'unchanged';
-          const disk = read();
+          if (stale) return 'conflict';
           if (disk === serialized) {
             baseline = lastSaved = serialized;
+            baselineRevision = revision;
             return 'unchanged';
           }
-          if (disk !== baseline) return 'conflict';
-          write(serialized);
+          if (disk !== baseline || revision !== baselineRevision) return 'conflict';
+          baselineRevision = await write(serialized);
           baseline = lastSaved = serialized;
           return 'saved';
         }); } finally { queued--; }
@@ -44,8 +49,10 @@ export function integrateExamAutosave(source) {
   source = requiredPatch(source, '  let saveTimer = null;', `  let saveTimer = null;
   const autosave = (${createExamAutosave.toString()})({
     read: () => localStorage.getItem('atl-v1:examinator.current'),
-    write: raw => localStorage.setItem('atl-v1:examinator.current', raw),
-    lock: ${withExamDraftLock.toString()}
+    lock: async work => {
+      const { withExamDraftLock } = await import('../../../exam-draft-lock.js');
+      return withExamDraftLock(work);
+    }
   });
   M.atlStartAutosave = () => autosave.start();
   M.atlMarkAutosaveClean = () => autosave.markClean(M.S);

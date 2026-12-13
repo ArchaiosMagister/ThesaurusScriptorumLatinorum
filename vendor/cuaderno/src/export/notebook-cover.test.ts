@@ -40,6 +40,24 @@ test('una portada JPEG validada viaja dentro del DOCX sin rasterizar el texto',(
   assert.match(latin,/image\/jpeg/);
   assert.ok(bytes.includes(255),'la imagen está incrustada como bytes');
 });
+test('solo el párrafo de la imagen de portada amplía la línea para el dibujo',()=>{
+  const old=edition();
+  const updated=validateEdition({...old,cover});
+  const xml=(value:typeof old)=>new TextDecoder().decode(createNotebookDocx(value));
+  const bare=xml(old),withCover=xml(updated);
+  const coverParagraphs=withCover.slice(withCover.indexOf('<w:body>'),withCover.indexOf('Texto latino'))
+    .match(/<w:p>[\s\S]*?<\/w:p>/g)??[];
+  const [imageParagraph]=coverParagraphs.filter(p=>p.includes('<wp:inline'));
+  assert.ok(imageParagraph);
+  assert.match(imageParagraph,/<w:spacing w:after="1400" w:line="240" w:lineRule="auto"\/>/);
+  assert.match(imageParagraph,/<wp:extent cx="5420000" cy="3300000"\/>/);
+  assert.equal(coverParagraphs.filter(p=>p.includes('w:lineRule="auto"')).length,1);
+  const styles=/<w:styles[\s\S]*?<\/w:styles>/;
+  assert.match(withCover,/<w:pPrDefault><w:pPr><w:spacing w:line="\d+" w:lineRule="exact"\/>/);
+  assert.equal(withCover.match(styles)?.[0],bare.match(styles)?.[0]);
+  assert.equal(withCover.slice(withCover.indexOf('Texto latino'),withCover.indexOf('</w:document>')),
+    bare.slice(bare.indexOf('Texto latino'),bare.indexOf('</w:document>')));
+});
 test('rechaza imágenes que no sean JPEG base64 y campos extraños',()=>{
   const old=edition();
   assert.throws(()=>validateEdition({...old,cover:{...cover,imageDataUrl:'https://example.org/image.jpg'}}));
