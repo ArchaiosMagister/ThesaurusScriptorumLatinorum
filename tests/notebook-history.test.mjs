@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replayNotebookHistory } from '../scripts/notebook-history-model.mjs';
+import { replayNotebookHistory, notebookVersionCatalogue, selectNotebookVersion } from '../scripts/notebook-history-model.mjs';
 const book=title=>({id:'book',title,placements:[{id:'p',text:{latin:'Roma est.'}}]});
 const evt=(n,command,before,after,targetId='p')=>({id:'evt.'+n,editionId:'book',sequence:n,revisionBefore:n-1,
  revisionAfter:n,command,targetId,before,after});
@@ -41,4 +41,21 @@ test('admite una edición migrada con revisión inicial sin evento, sin poder de
  const items=[evt(2,'ui.edit',initial,a),evt(3,'undo',a,initial,'evt.2')];
  assert.deepEqual(ids(replayNotebookHistory(items,snapshot(items,initial))),{undo:[],redo:['evt.2']});
  assert.throws(()=>replayNotebookHistory([],{revision:3,edition:initial}));
+});
+
+
+test('recuperar una versión agrega una revisión verificable y conserva todas las posteriores',()=>{
+ const catalogue=notebookVersionCatalogue(chain,snapshot(chain,b));
+ assert.deepEqual(catalogue.map(v=>v.revision),[3,2,1]);
+ const branch=replayNotebookHistory(chain,snapshot(chain,b));
+ assert.equal(selectNotebookVersion(branch,1,JSON.stringify(initial),3).edition,initial);
+ assert.throws(()=>selectNotebookVersion(branch,1,JSON.stringify(c),3));
+ assert.throws(()=>selectNotebookVersion(branch,3,JSON.stringify(b),3));
+ const items=[...chain,evt(4,'ui.restore-version',b,initial,'rev.1')];
+ const restored=replayNotebookHistory(items,snapshot(items,initial));
+ assert.deepEqual(ids(restored),{undo:['evt.2','evt.3','evt.4'],redo:[]});
+ assert.deepEqual(notebookVersionCatalogue(items,snapshot(items,initial)).map(v=>v.edition.title),['Original','B','A','Original']);
+ assert.throws(()=>replayNotebookHistory([...chain,evt(4,'ui.restore-version',b,c,'rev.1')],{revision:4,edition:c}));
+ assert.throws(()=>replayNotebookHistory([...chain,evt(4,'ui.restore-version',b,initial,'rev.4')],{revision:4,edition:initial}));
+ assert.equal(notebookVersionCatalogue([],{revision:1,edition:initial})[0].timestamp,null);
 });

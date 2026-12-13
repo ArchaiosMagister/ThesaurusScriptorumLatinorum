@@ -172,7 +172,7 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
       const repository = requiredPatches(await readFile(workspaceFile, 'utf8'), [
         ['const after = validateEdition(imported?.edition ?? update(before ? structuredClone(before) : null));',
           'const after = validateEdition(imported?.edition ?? update(before ? structuredClone(before) : null));\n                    assertQuarterlyStructure(before, after);'],
-        ['const restored = validateEdition(direction === \'undo\' ? last.before : last.after);', 'const restored = validateEdition(direction === \'undo\' ? last.before : last.after);\n                    assertQuarterlyStructure(old.edition, restored);']
+        ['const restored = validateEdition(direction === \'restore\' ? target.edition : direction === \'undo\' ? last.before : last.after);', 'const restored = validateEdition(direction === \'restore\' ? target.edition : direction === \'undo\' ? last.before : last.after);\n                    assertQuarterlyStructure(old.edition, restored);']
       ], 'Estructura del cuaderno trimestral');
       await writeFile(workspaceFile, "import { assertQuarterlyStructure } from '../core/quarterly-snapshot.js';\n" + repository);
     }

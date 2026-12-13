@@ -2545,3 +2545,9 @@
   @media (pointer:coarse) {
     #editor .atl-notebook-history .btn { min-height:44px; }
   }
+
+  .atl-notebook-versions { display:grid; gap:.55rem; min-width:0; }
+  .atl-notebook-versions select { width:100%; min-width:0; max-width:100%; }
+  .atl-notebook-version-preview { overflow-wrap:anywhere; min-width:0; }
+  .atl-notebook-version-preview ol { padding-inline-start:1.35rem; }
+  .atl-notebook-version-preview .edition-latin { white-space:pre-wrap; font-style:italic; }

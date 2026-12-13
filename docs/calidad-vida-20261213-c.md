@@ -90,7 +90,11 @@ Cada guardado explícito que supera la comprobación de revisión conserva la co
 
 Se añade Versiones a Examinator y a las fichas del Historial que enlazan un examen completo. El selector general permite también recuperar copias locales con referencias retiradas o discrepantes. Se muestran fecha si consta, identificador de revisión y textos originales, sin regeneración. La única recuperación ofrecida abre un borrador independiente (identidad nueva, sin revisión archivada), tras guardar y verificar el borrador activo. No modifica ninguna versión ni registra realización. Las versiones antiguas de Scrinium no escriben este historial; actualizar todos los dispositivos antes de editar el mismo archivo. Pruebas focalizadas del modelo, ampliación de la concurrencia de guardado y recorrido de recuperación independiente. Cuatro pruebas focalizadas superadas en ejecución aislada; sintaxis comprobada. Pendiente matriz integral.
 
+## C8b — Versiones de Cuadernos
+
+Se proyecta el diario existente sin duplicar snapshots ni crear otro almacén. Las versiones se consultan por revisión y fecha registrada; si la revisión inicial de una migración carece de evento, se identifica sin inventar fecha. El selector muestra los pasajes originales de cada revisión, sin regeneración. Recuperar una revisión anterior añade un evento `ui.restore-version` que apunta a esa revisión y conserva todos los anteriores y posteriores. La transacción reutiliza la comparación de revisión y snapshot actual y verifica también el snapshot objetivo exacto contra el diario, dentro de la misma transacción de IndexedDB. Se mantiene la protección trimestral de estructura. La recuperación puede deshacerse como cualquier otro cambio guardado. Se valida en las copias el significado del nuevo evento: no puede apuntar al futuro ni a otra edición ni sustituir sus datos. Los dispositivos deben estar actualizados para reconocer y validar esta semántica. Cinco pruebas del modelo superadas en ejecución aislada; sintaxis comprobada. Prueba unitaria específica y recorrido de navegador del catálogo, recuperación, falsificación, conservación del diario y deshacer posterior. Pendiente matriz integral.
+
 ## Siguientes bloques
 
-- C8b: consultar y recuperar versiones de Cuadernos mediante el diario existente.
+- Completar la matriz C1–C8 y corregir cualquier regresión antes de considerar la PR publicable.
 - Mantener separados los pendientes técnicos de B (actualización de bibliotecas de PDF, migración gradual del resto de localStorage y puntos de integración restantes).

@@ -372,3 +372,42 @@ test('Cuadernos deshace y rehace el último cambio guardado sin alterar los dem�
  },id);
  expect(result).toMatchObject({stale:true,forged:true,abandoned:true,otherUnchanged:true,redone:last.after});
 });
+
+test('Cuadernos recupera una versión histórica como nueva revisión y conserva las posteriores',async({page})=>{
+ const frame=await setup(page),root=frame.locator('html');
+ const field=frame.getByRole('textbox',{name:'Título del texto',exact:true});
+ const initial=await readStored(frame),id=initial.id;
+ const read=()=>root.evaluate(async(_,id)=>{
+   const {WorkspaceRepository}=await import('../storage/workspace-repository.js');
+   const ws=new WorkspaceRepository();return {current:await ws.loadEdition(id),events:await ws.history(id)};
+ },id);
+ const first=await read();
+ await field.fill('Pasaje cambiado para versión');
+ await expect.poll(async()=>(await readStored(frame)).placements[1].text.title).toBe('Pasaje cambiado para versión');
+ const second=await read();
+ const controls=frame.getByRole('group',{name:'Historial de edición del cuaderno'});
+ await controls.getByRole('button',{name:'Versiones…',exact:true}).click();
+ const modal=frame.locator('.modal:has(.atl-notebook-versions)');
+ await expect(modal).toBeVisible();
+ await modal.getByRole('combobox',{name:'Revisión del cuaderno'}).selectOption(String(first.current.revision));
+ await expect(modal.locator('.atl-notebook-version-preview')).toContainText('Segundo pasaje');
+ await modal.getByRole('button',{name:'Recuperar como nueva revisión',exact:true}).click();
+ await expect(modal).toBeHidden();
+ await expect(field).toHaveValue('Segundo pasaje');
+ const restored=await read();
+ expect(restored.current.revision).toBe(second.current.revision+1);
+ expect(restored.current.edition).toEqual(initial);
+ expect(restored.events.slice(0,second.events.length)).toEqual(second.events);
+ expect(restored.events.at(-1)).toMatchObject({command:'ui.restore-version',targetId:'rev.'+first.current.revision,
+   before:second.current.edition,after:first.current.edition});
+ const validated=await root.evaluate(async(_,id)=>{
+  const {WorkspaceRepository,validateWorkspaceSnapshot}=await import('../storage/workspace-repository.js');
+  const ws=new WorkspaceRepository(),snapshot=await ws.snapshot();
+  validateWorkspaceSnapshot(snapshot);
+  const event=snapshot.history.filter(e=>e.editionId===id).at(-1);event.targetId='rev.999999';
+  try{validateWorkspaceSnapshot(snapshot);return false;}catch{return true;}
+ },id);
+ expect(validated).toBe(true);
+ await controls.getByRole('button',{name:'Deshacer',exact:true}).click();
+ await expect(field).toHaveValue('Pasaje cambiado para versión');
+});
