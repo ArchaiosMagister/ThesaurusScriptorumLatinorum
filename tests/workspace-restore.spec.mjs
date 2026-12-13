@@ -126,6 +126,40 @@ test('la recuperación conserva un borrador ajeno y el punto anterior cuando hay
   expect(observed).toMatchObject({ preserved: true, pending: before, saved: true });
 });
 
+test('una restauración interrumpida conserva escrituras ajenas en almacenes sin cambios', async ({ page, context }) => {
+  const { witness } = await interruptRestore(page, context);
+  const observed = await witness.evaluate(async ({ draftKey, database, textKey }) => {
+    const { captureBackup, recoverPendingWorkspaceRestore } = await import('./backup-store.js');
+    const { openLocalDatabase } = await import('./recovery-history.js');
+    const { hasPendingRestore } = await import('./workspace-restore-journal.js');
+    const archive = 'atl-v1:exam-archive';
+    const unrelated = { id: 'edicion-ajena', title: 'Examen de otra pestaña', snapshot: { texto: 'Arbores crescunt.' } };
+    const themeKey = 'atl-v1:examinator.theme';
+    const db = await openLocalDatabase(archive, () => {}, 'Archivo bloqueado');
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('exams', 'readwrite');
+        tx.objectStore('exams').add(unrelated);
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+    localStorage.setItem(themeKey, '"dark"');
+    await recoverPendingWorkspaceRestore();
+    const { payload } = await captureBackup({ track: false });
+    return {
+      database: payload.databases[database].fs.find(([key]) => key === textKey)?.[1],
+      draft: JSON.parse(payload.preferences[draftKey]).texto,
+      externalExam: payload.databases[archive].exams.find(([id]) => id === unrelated.id)?.[1],
+      theme: JSON.parse(payload.preferences[themeKey]),
+      pending: await hasPendingRestore()
+    };
+  }, { draftKey, database, textKey });
+  expect(observed).toEqual({ database: 'Borrador restaurado', draft: 'Borrador restaurado',
+    externalExam: { id: 'edicion-ajena', title: 'Examen de otra pestaña', snapshot: { texto: 'Arbores crescunt.' } },
+    theme: 'dark', pending: false });
+});
+
 test('una aplicación local de Dropbox interrumpida termina sin consultar el servicio', async ({ page, context }) => {
   await openFixture(page);
   const reached = Promise.withResolvers();

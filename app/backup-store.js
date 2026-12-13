@@ -594,18 +594,19 @@ function restoreDatabases(data, name) {
     ? Object.fromEntries(Object.keys(schemas[name]).map(store => [store, []])) : undefined);
 }
 
-// Each database commits on its own. A restart can observe either complete
-// version of each database and each preference, but must preserve a third value
-// written by a different editor or tab.
+// Each database commits on its own. Recognize both journaled versions of
+// the affected data. Other databases and preferences can change independently.
 async function applyRestoreVersion(before, after, current, expectedHash) {
-  const databases = Object.keys(schemas).map(name => ({
-    name, previous: restoreDatabases(before, name), target: restoreDatabases(after, name),
-    current: restoreDatabases(current, name)
-  }));
-  const preferences = [...new Set([before, after, current].flatMap(data => Object.keys(data.preferences)))].map(key => ({
-    key, previous: before.preferences[key] ?? null, target: after.preferences[key] ?? null,
-    current: current.preferences[key] ?? null
-  }));
+  const databases = Object.keys(schemas).flatMap(name => {
+    const previous = restoreDatabases(before, name);
+    const target = restoreDatabases(after, name);
+    return equal(previous, target) ? [] : [{ name, previous, target, current: restoreDatabases(current, name) }];
+  });
+  const preferences = [...new Set([before, after].flatMap(data => Object.keys(data.preferences)))].flatMap(key => {
+    const previous = before.preferences[key] ?? null;
+    const target = after.preferences[key] ?? null;
+    return previous === target ? [] : [{ key, previous, target, current: current.preferences[key] ?? null }];
+  });
   if (databases.some(row => !equal(row.current, row.previous) && !equal(row.current, row.target)) ||
       preferences.some(row => row.current !== row.previous && row.current !== row.target))
     throw Error(restoreConflict);
@@ -614,8 +615,15 @@ async function applyRestoreVersion(before, after, current, expectedHash) {
     if (!equal(row.current, row.target)) await replaceDatabase(row.name, row.current, row.target);
   for (const row of preferences)
     await replacePreference(row.key, row.current, row.target);
-  if (await fingerprint(await readLocal()) !== expectedHash)
+  const observed = await readLocal({ validate: false });
+  const observedHash = await fingerprint(observed);
+  if (observedHash === expectedHash) return observedHash;
+  const verified = await Promise.all(databases.map(async ({ name, target }) =>
+    await fingerprint(restoreDatabases(observed, name)) === await fingerprint(target)));
+  if (verified.some(matches => !matches) ||
+      preferences.some(({ key, target }) => (observed.preferences[key] ?? null) !== target))
     throw Error('La verificación posterior detectó diferencias.');
+  return observedHash;
 }
 
 function validRestorePayload(data) {
@@ -645,9 +653,9 @@ export async function recoverPendingWorkspaceRestore() {
       throw Error('Las huellas de la restauración interrumpida no coinciden.');
     const reverting = operation.direction === 'revert';
     const observed = await readLocal({ validate: false });
-    await applyRestoreVersion(reverting ? after : before, reverting ? before : after, observed,
+    const completedHash = await applyRestoreVersion(reverting ? after : before, reverting ? before : after, observed,
       reverting ? operation.baseline : operation.targetHash);
-    if (!reverting && operation.ancestry) remember(operation.ancestry);
+    if (!reverting && operation.ancestry) remember([...operation.ancestry, completedHash]);
     await updateRestoreJournal(operation, null);
   });
 }
@@ -670,8 +678,9 @@ async function commitWorkspaceRestore(local, target, baseline, previousAncestry 
   }
   const operation = { version: 1, id: crypto.randomUUID(), direction: 'apply', baseline, targetHash, target, ancestry };
   await startRestoreJournal(operation);
+  let completedHash;
   try {
-    await applyRestoreVersion(local, target, local, targetHash);
+    completedHash = await applyRestoreVersion(local, target, local, targetHash);
   } catch (error) {
     try {
       await updateRestoreJournal(operation, 'revert');
@@ -682,7 +691,7 @@ async function commitWorkspaceRestore(local, target, baseline, previousAncestry 
     }
     throw error;
   }
-  if (ancestry) remember(ancestry);
+  if (ancestry) remember([...ancestry, completedHash]);
   await updateRestoreJournal(operation, null);
 }
 
