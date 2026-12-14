@@ -1,4 +1,4 @@
-import { academicYear, examStatuses, levels, evaluations, localDate, notebookStatuses, yearKey } from './teacher-records.js';
+import { academicYear, examStatuses, levels, evaluations, localDate, notebookStatuses, yearKey, examPassages } from './teacher-records.js';
 
 // Compare the actual ordered text of each position, not the mutable bank
 // revision, orthographic normalization or the document's current title.
@@ -41,6 +41,19 @@ export function examPassageStates(passages,records,documentId) {
   }
   return passages.map(p=>({position:p.position||'Texto A',
     status:['unregistered','prepared','used'][states.get(stateKey(p))||0]}));
+}
+// A delivery must match the selected, ordered academic passages exactly.
+// It may contain additional options that were not declared used.
+export function matchesExamDelivery(snapshot,record) {
+  if(!snapshot||!record?.deliveryRevision||snapshot.atlArchiveId!==record.documentId||
+    snapshot.atlArchiveRevision!==record.deliveryRevision||!record.passages?.length)return false;
+  const signatures=examPassages(snapshot).map(p=>documentPassageSignature([p]));
+  let last=-1;
+  for(const p of record.passages){
+    last=signatures.indexOf(documentPassageSignature([p]),last+1);
+    if(last===-1)return false;
+  }
+  return true;
 }
 export const useMode = (key, record) => key.startsWith('atl-v1:docente:exam:')
   ? record.type === 'final' ? 'final' : 'partial' : record.purpose === 'repaso' ? 'review' : 'notebook';
