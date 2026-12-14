@@ -5,6 +5,41 @@ import { academicYear, examStatuses, levels, evaluations, localDate, notebookSta
 export const passageSignature = passages => JSON.stringify(passages.map(p => [p.position ?? null, p.latin]));
 export const documentPassageSignature = passages => JSON.stringify(passages.map(p =>
   [p.position ?? null, p.latin, p.sourceId ?? null, p.sourceVersion ?? null]));
+// Select the precise passages recorded by the teacher, including literature
+// when present. A standalone primary text has no position in legacy records.
+export function examRegistrationChoices(passages) {
+  const hasA=passages.some(p=>!p.position||p.position==='Texto A');
+  const hasB=passages.some(p=>p.position==='Texto B');
+  const hasLiterature=passages.some(p=>p.position==='Literatura');
+  if(passages.length<=1)return [['both',passages[0]?.position||'Texto']];
+  return [['both',hasLiterature?'Todos los pasajes':'Textos A y B'],
+    ...(hasA?[['a','Solo texto A']]:[]),...(hasB?[['b','Solo texto B']]:[]),
+    ...(hasLiterature?[['literature','Solo literatura']]:[])];
+}
+export function examRegistrationPassages(passages,selection) {
+  if(!examRegistrationChoices(passages).some(([id])=>id===selection))
+    throw Error('Selecciona los pasajes que realmente has utilizado.');
+  return selection==='both'?passages.slice():passages.filter(p=>selection==='a'?
+    !p.position||p.position==='Texto A':selection==='b'?p.position==='Texto B':p.position==='Literatura');
+}
+// Only exact passage and provenance evidence from the same document can
+// determine a state. Neither a saved file nor a realization of B implies A.
+export function examPassageStates(passages,records,documentId) {
+  const states=new Map();
+  if(documentId)for(const [key,row] of records) {
+    if(row.documentId!==documentId)continue;
+    const exam=key.startsWith('atl-v1:docente:exam:');
+    const review=key.startsWith('atl-v1:docente:notebook:')&&row.editor==='examinator';
+    const rank=exam&&row.status==='held'||review&&['delivered','archived'].includes(row.status)?2:
+      exam&&row.status==='prepared'?1:0;
+    if(rank)for(const p of row.passages) {
+      const signature=documentPassageSignature([p]);
+      states.set(signature,Math.max(rank,states.get(signature)||0));
+    }
+  }
+  return passages.map(p=>({position:p.position||'Texto A',
+    status:['unregistered','prepared','used'][states.get(documentPassageSignature([p]))||0]}));
+}
 export const useMode = (key, record) => key.startsWith('atl-v1:docente:exam:')
   ? record.type === 'final' ? 'final' : 'partial' : record.purpose === 'repaso' ? 'review' : 'notebook';
 export const historyKinds = [['partial', 'Examen parcial'], ['final', 'Examen final'], ['review', 'Ficha de repaso'], ['notebook', 'Cuaderno']];
