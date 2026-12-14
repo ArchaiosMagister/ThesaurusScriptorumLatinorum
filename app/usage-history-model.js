@@ -128,9 +128,9 @@ export function groupHistoryDocuments(rows) {
   for (const row of rows) {
     const isExamDocument = row.mode !== 'notebook' &&
       (row.mode !== 'review' || row.archive || row.record?.editor === 'examinator');
-    const key = row.documentId
-      ? JSON.stringify([isExamDocument ? 'examinator' : 'cuadernos',row.documentId])
-      : JSON.stringify(['record',row.key]);
+    const key = isExamDocument && row.documentId
+      ? JSON.stringify(['examinator',row.documentId])
+      : JSON.stringify(['record',row.key ?? row.documentId]);
     if (!groups.has(key)) groups.set(key,{...row,documentKey:key,members:[]});
     groups.get(key).members.push(row);
   }
