@@ -437,8 +437,8 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         if(!modal.open||token!==request)return;
         entries=data;
         version.input.replaceChildren(...entries.map((entry,i)=>new Option(
-          (entry.current?'Última copia local':'Versión anterior')+' · '+entry.title+' · '+
-          (entry.savedAt?new Date(entry.savedAt).toLocaleString('es-ES'):'Fecha no registrada')+
+          (entry.current?'Actual':'Anterior '+(i+(entries[0]?.current?0:1)))+' · '+
+          (entry.savedAt?new Date(entry.savedAt).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}):'Sin fecha')+
           (entry.snapshot.atlArchiveRevision?' · '+entry.snapshot.atlArchiveRevision.slice(0,8):''),String(i))));
         if(!entries.length){
           version.input.add(new Option('No hay versiones completas',''));
