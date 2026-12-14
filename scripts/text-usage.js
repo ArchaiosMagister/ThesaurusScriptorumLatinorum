@@ -1,7 +1,7 @@
 import { inspectTeacherRecords, localTeacherRecords, examPassages, notebookScope, sameCohort, levels, evaluations, examStatuses, examTypes, notebookStatuses } from '../../teacher-records.js';
 import { openLocalDatabase } from '../../recovery-history.js';
 import { assertExamArchiveRevision } from '../../exam-file-validation.js';
-import { archiveNextExamVersion, examVersionsForRow, visibleExamVersionCount, completedExamIds, retireExamVersions } from '../../exam-versions-model.js';
+import { archiveNextExamVersion, examVersionsForRow, visibleExamVersionCount, completedExamIds, retireExamVersions, archiveExamDelivery, deliveredExamRevision } from '../../exam-versions-model.js';
 import { withWorkspaceLock } from '../../dropbox-plan.js';
 import { assertNoPendingRestore } from '../../workspace-restore-journal.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
@@ -130,6 +130,25 @@ export async function savedExam(id, expectedSignature) {
   if (expectedSignature !== undefined && (record.syncSuppressed ||
       archiveSignature(record) !== expectedSignature || !matchingLocalArchive(record))) return undefined;
   return record.snapshot;
+}
+
+// Caller holds the workspace lock during validation and registration. Capture
+// never replaces an existing complete working document or remote reference.
+export async function captureExamDelivery(id,title,snapshot,savedAt) {
+  return examArchive('readwrite',store=>new Promise((resolve,reject)=>{
+    const read=store.get(id);
+    read.onerror=()=>reject(read.error);
+    read.onsuccess=()=>{
+      try{
+        const existing=read.result;
+        const next=archiveExamDelivery(existing,id,title,snapshot,savedAt);
+        requestResult(store.put(next)).then(()=>resolve({current:!existing||existing.usageOnly}),reject);
+      }catch(error){reject(error);}
+    };
+  }));
+}
+export async function savedExamDelivery(id,revision) {
+  return deliveredExamRevision(await examArchive('readonly',store=>store.get(id)),revision);
 }
 
 export async function savedExamVersions(id) {
