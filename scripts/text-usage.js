@@ -1,7 +1,9 @@
-import { localTeacherRecords, examPassages, notebookScope, sameCohort, levels, evaluations, examStatuses, examTypes, notebookStatuses } from '../../teacher-records.js';
+import { inspectTeacherRecords, localTeacherRecords, examPassages, notebookScope, sameCohort, levels, evaluations, examStatuses, examTypes, notebookStatuses } from '../../teacher-records.js';
 import { openLocalDatabase } from '../../recovery-history.js';
 import { assertExamArchiveRevision } from '../../exam-file-validation.js';
-import { archiveNextExamVersion, examVersionsForRow } from '../../exam-versions-model.js';
+import { archiveNextExamVersion, examVersionsForRow, visibleExamVersionCount, completedExamIds, retireExamVersions } from '../../exam-versions-model.js';
+import { withWorkspaceLock } from '../../dropbox-plan.js';
+import { assertNoPendingRestore } from '../../workspace-restore-journal.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
 import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-repository.js';
 import { findPossibleDuplicates, normalizedLatinKey } from '../cuaderno-integrado/core/text-duplicates.js';
@@ -134,8 +136,34 @@ export async function savedExamVersions(id) {
   return examVersionsForRow(await examArchive('readonly',store=>store.get(id)));
 }
 export function loadExamVersionCatalogue() {
-  return projectArchive(row=>row&&!row.usageOnly?{id:row.id,title:row.snapshot.titulo||row.title,
-    count:1+(row.versions?.length??0),withdrawn:Boolean(row.syncSuppressed)}:null);
+  // Browsing is non-authoritative; damaged academic records do not prevent
+  // recovering unrelated documents or hide an unverified delivery.
+  const completed=completedExamIds(inspectTeacherRecords().records);
+  return projectArchive(row=>{
+    const count=visibleExamVersionCount(row);
+    return count?{id:row.id,title:row.snapshot.titulo||row.title,count,
+      completed:completed.has(row.id),withdrawn:Boolean(row.syncSuppressed)}:null;
+  });
+}
+
+// Only the version catalogue changes. The complete historical snapshot,
+// reduced usage projection, teacher records and withdrawal ledger are intact.
+export async function retireSavedExamVersions(id,expected,index=null) {
+  const result=await withWorkspaceLock(async()=>{
+    await assertNoPendingRestore();
+    return examArchive('readwrite',store=>new Promise((resolve,reject)=>{
+      const read=store.get(id);
+      read.onerror=()=>reject(read.error);
+      read.onsuccess=()=>{
+        try{
+          const next=retireExamVersions(read.result,expected,index);
+          requestResult(store.put(next)).then(resolve,reject);
+        }catch(error){reject(error);}
+      };
+    }));
+  });
+  notifyUsageChange();
+  return result;
 }
 
 function archivedExamUsage(row) {

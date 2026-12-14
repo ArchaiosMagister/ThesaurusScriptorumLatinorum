@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { archiveNextExamVersion, examVersionsForRow, retainExamVersions, validateExamVersionArchive } from '../app/exam-versions-model.js';
+import { archiveNextExamVersion, examVersionsForRow, retainExamVersions, validateExamVersionArchive, retireExamVersions, visibleExamVersionCount, completedExamIds } from '../app/exam-versions-model.js';
 const id='exam',a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222',c='33333333-3333-4333-8333-333333333333';
 const date='2026-12-13T21:00:00.000Z';
 const snapshot=(texto,rev)=>({texto,titulo:'Examen',atlArchiveId:id,...(rev&&{atlArchiveRevision:rev}),textoB:{texto:'B conserva su texto.'},literatura:{texto:'Liber.'}});
@@ -46,4 +46,68 @@ test('rechaza versiones forjadas o repetidas y colisiones de revisión',()=>{
    assert.throws(()=>validateExamVersionArchive({...second,versions:[entry]}));
  assert.throws(()=>validateExamVersionArchive({...second,versions:[second.versions[0],second.versions[0]]}));
  assert.throws(()=>retainExamVersions(second,{...first,snapshot:{...A,texto:'Manipulado'}}));
+});
+
+test('retirar una versión exacta no cambia el documento ni el registro de uso y rechaza selecciones obsoletas',()=>{
+ const first=archiveNextExamVersion(null,id,'Examen',A,date);
+ const second=archiveNextExamVersion(first,id,'Examen',B,date);
+ const local={...archiveNextExamVersion(second,id,'Examen',C,date),usage:B,syncSuppressed:true};
+ const visible=examVersionsForRow(local);
+ const next=retireExamVersions(local,visible,1);
+ assert.deepEqual(examVersionsForRow(next).map(e=>e.snapshot),[C,A]);
+ assert.equal(visibleExamVersionCount(next),2);
+ assert.deepEqual(next.snapshot,C);
+ assert.deepEqual(next.usage,B);
+ assert.equal(next.syncSuppressed,true);
+ assert.deepEqual(next.versions.map(e=>e.snapshot),[A,B]);
+ assert.equal(local.versions[1].retired,undefined);
+ assert.throws(()=>retireExamVersions(next,visible,1));
+ assert.throws(()=>retireExamVersions(next,examVersionsForRow(next),-1));
+ const all=retireExamVersions(next,examVersionsForRow(next));
+ assert.deepEqual(examVersionsForRow(all),[]);
+ assert.equal(visibleExamVersionCount(all),0);
+ assert.deepEqual(all.snapshot,C);
+ assert.deepEqual(all.usage,B);
+ assert.throws(()=>retireExamVersions(all,[]));
+});
+test('retiradas de versiones persisten al guardar y restaurar copias anteriores del mismo documento',()=>{
+ const first=archiveNextExamVersion(null,id,'Examen',A,date);
+ const second=archiveNextExamVersion(first,id,'Examen',B,date);
+ const third=archiveNextExamVersion(second,id,'Examen',C,date);
+ const removed=retireExamVersions(third,examVersionsForRow(third));
+ for(const restored of [retainExamVersions(removed,first),retainExamVersions(removed,second),retainExamVersions(third,removed)]){
+  assert.deepEqual(examVersionsForRow(restored),[]);
+  assert.equal(visibleExamVersionCount(restored),0);
+ }
+ const fourthSnapshot={...C,atlArchiveRevision:'44444444-4444-4444-8444-444444444444'};
+ const fourth=archiveNextExamVersion(removed,id,'Examen',fourthSnapshot,date);
+ assert.deepEqual(examVersionsForRow(fourth).map(e=>e.snapshot),[fourthSnapshot]);
+ assert.equal(visibleExamVersionCount(fourth),1);
+ const legacy={id,title:'Legado',snapshot:{texto:'Sin fecha ni revisión.'}};
+ const legacyRemoved=retireExamVersions(legacy,examVersionsForRow(legacy));
+ assert.deepEqual(examVersionsForRow(retainExamVersions(legacyRemoved,legacy)),[]);
+ const remote={id,title:'Remoto',snapshot:B,usageOnly:true};
+ const combined=retainExamVersions(removed,remote);
+ assert.deepEqual(examVersionsForRow(combined),[]);
+ assert.deepEqual(combined.usage,B);
+ assert.deepEqual(combined.snapshot,C);
+});
+test('valida las marcas de retirada y no permite marcarlas en referencias reducidas',()=>{
+ const first=archiveNextExamVersion(null,id,'Examen',A,date);
+ const second=archiveNextExamVersion(first,id,'Examen',B,date);
+ assert.throws(()=>validateExamVersionArchive({...first,versionRetired:false}));
+ assert.throws(()=>validateExamVersionArchive({...first,usageOnly:true,versionRetired:true}));
+ assert.throws(()=>validateExamVersionArchive({...second,versions:[{...second.versions[0],retired:'true'}]}));
+ assert.doesNotThrow(()=>validateExamVersionArchive(retireExamVersions(second,examVersionsForRow(second))));
+});
+test('el filtro docente distingue realizaciones, repasos entregados y preparaciones por identidad exacta',()=>{
+ const records=[
+  ['atl-v1:docente:exam:a',{documentId:'realizado',status:'held'}],
+  ['atl-v1:docente:exam:b',{documentId:'preparado',status:'prepared'}],
+  ['atl-v1:docente:notebook:c',{documentId:'repaso',editor:'examinator',status:'delivered'}],
+  ['atl-v1:docente:notebook:d',{documentId:'repaso-archivado',editor:'examinator',status:'archived'}],
+  ['atl-v1:docente:notebook:e',{documentId:'cuaderno',status:'delivered'}],
+  ['atl-v1:docente:reservation:f',{documentId:'reserva',status:'held'}]
+ ];
+ assert.deepEqual([...completedExamIds(records)],['realizado','repaso','repaso-archivado']);
 });
