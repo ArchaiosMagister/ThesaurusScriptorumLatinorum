@@ -1,4 +1,4 @@
-# Historial unificado — fases 1–3 (14/12/2026)
+# Historial unificado — fases 1–4 (14/12/2026)
 
 Base: 9a1e69f21904d8ec9a6927d323c3a410848c8433 (PR #113).
 
@@ -40,3 +40,16 @@ Seis pruebas del modelo superadas en ejecución JavaScript aislada con los model
 ## Validación acumulada
 
 19 pruebas de los modelos de Historial y Versiones superadas en ejecución JavaScript aislada, con los módulos reales y aserciones equivalentes. Comprobada la sintaxis de los ocho módulos y pruebas de la última tanda. Se añaden casos Playwright para la vista de entrega exacta después de cambiar vocabulario, la creación de variantes de esa entrega, la recuperación de archivos retirados y el tratamiento de registros antiguos. Pendiente completar CI de la revisión acumulada, corregir cualquier regresión y recorrer la interfaz real antes de publicar.
+
+## Fase 4: un único acceso a cada función
+
+- La cabecera de Examinator contiene una sola acción Registrar uso. Se retiran el nombre Historial académico y el botón general Versiones. El indicador de estado de A/B/literatura permanece junto al selector de pasaje. Las pruebas utilizan el menú móvil cuando corresponde.
+- La gestión de versiones se realiza ahora íntegramente en Historial, desde el documento elegido. La lectura y la retirada no cargan ni sustituyen el editor. Solo la recuperación explícita, previa confirmación, abre Examinator; verifica dos veces la revisión exacta y verifica que el borrador activo se haya guardado antes de adoptar una identidad independiente.
+- Las versiones de trabajo conservan las retiradas individual y total; nunca se suprimen los registros docentes ni las copias completas de las entregas. Si no quedan versiones, se informa en el mismo diálogo y no se selecciona otro documento. Las referencias retiradas del historial siguen teniendo su vía de recuperación en Archivos locales sin registro activo.
+- Los diálogos de Historial bloquean cambios de sección y actualizaciones mientras están abiertos. El refresco de fichas se difiere hasta cerrar el diálogo, incluyendo notificaciones de retirada concurrentes. Si el catálogo local no se puede consultar se indica el fallo.
+- Las fichas con varios registros muestran el último uso y sus datos académicos y permiten consultarlo directamente; los registros individuales permanecen desplegables. Registrar la realización de una copia local guardada desde Historial también captura la revisión completa, sin modificar el original. Una corrección de un registro antiguo no atribuye una revisión retrospectivamente.
+- Se incorporan estilos compactos, con ajuste de anchura, previsualización desplazable y acciones adaptadas a pantallas estrechas.
+
+### Verificación de fase 4
+
+Comprobada la sintaxis de los seis módulos/pruebas modificados. Los recorridos Playwright de recuperación, retirada individual/total, filtros, acceso único en móvil y registro desde Historial se adaptan al nuevo diseño manteniendo las comprobaciones de integridad. La revisión de fase 3 superó la compilación, integración, unitarias y PWA, pero sus matrices de navegador fueron canceladas al incorporar la siguiente tanda; no constituyen una certificación completa. Pendiente certificar la última revisión acumulada en GitHub Actions y auditar la geometría real de los diálogos en los distintos dispositivos y temas. No publicar todavía.
