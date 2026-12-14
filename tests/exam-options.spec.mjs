@@ -935,3 +935,69 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
  expect(result.uses).toHaveLength(1);
  expect(result.uses[0].passages[0].latin).toBe(revisions.second.texto);
 });
+
+test('Versiones oculta entregas y permite retirar revisiones sin eliminar el uso docente',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const before=await root.evaluate(async()=>{
+  const {recordExamRevision,savedExam,loadArchivedExamUsages}=await import('../shared/text-usage.js');
+  const {putTeacherRecord,teacherKey,readTeacherRecord}=await import('../../teacher-records.js');
+  const base={...structuredClone(M.S),titulo:'Examen entregado',texto:'Roma est.',textAnalyzed:'Roma est.',tokens:[],subr:[]};
+  const first={...base,atlArchiveId:'version-completed',atlArchiveRevision:crypto.randomUUID()};
+  await recordExamRevision(first.atlArchiveId,first.titulo,first,null);
+  const second={...first,texto:'Roma fuit.',textAnalyzed:'Roma fuit.',atlArchiveRevision:crypto.randomUUID()};
+  await recordExamRevision(second.atlArchiveId,second.titulo,second,first.atlArchiveRevision);
+  const pending={...second,titulo:'Examen pendiente',atlArchiveId:'version-pending',atlArchiveRevision:crypto.randomUUID()};
+  await recordExamRevision(pending.atlArchiveId,pending.titulo,pending,null);
+  const record=teacherKey('exam','version-delivery');
+  putTeacherRecord(record,{title:'Examen entregado',documentId:second.atlArchiveId,passages:[{latin:second.texto}],
+   year:'2026-2027',level:'latin-ii',evaluation:'1',recordedAt:'2026-12-14T09:00:00.000Z',
+   date:'2026-12-14',type:'partial',status:'held',editor:'examinator'});
+  return {record:readTeacherRecord(record),snapshot:await savedExam(second.atlArchiveId),uses:await loadArchivedExamUsages(),active:structuredClone(M.S)};
+ });
+ if(!await frame.locator('#btnExamVersions').isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
+ await frame.locator('#btnExamVersions').click();
+ const modal=frame.locator('.modal:has(.atl-exam-versions)');
+ const docs=modal.getByRole('combobox',{name:'Documento guardado'});
+ const version=modal.getByRole('combobox',{name:'Versión',exact:true});
+ const show=modal.getByRole('checkbox',{name:'Mostrar exámenes realizados y repasos entregados'});
+ await expect(show).not.toBeChecked();
+ await expect(docs).toHaveValue('version-pending');
+ await expect(docs.locator('option')).toHaveCount(1);
+ await show.check();
+ await expect(docs.locator('option')).toHaveCount(2);
+ await docs.selectOption('version-completed');
+ await expect(version.locator('option')).toHaveCount(2);
+ await version.selectOption('1');
+ const remove=modal.getByRole('button',{name:'Eliminar versión',exact:true});
+ await expect(remove).toBeEnabled();
+ page.once('dialog',dialog=>dialog.dismiss());
+ await remove.click();
+ await expect(version.locator('option')).toHaveCount(2);
+ page.once('dialog',dialog=>dialog.accept());
+ await remove.click();
+ await expect(modal.getByRole('status')).toContainText('Versión eliminada');
+ await expect(version.locator('option')).toHaveCount(1);
+ await expect(modal.locator('.atl-version-preview')).toContainText('Roma fuit.');
+ const removeAll=modal.getByRole('button',{name:'Eliminar del archivo de versiones',exact:true});
+ await expect(removeAll).toBeEnabled();
+ page.once('dialog',dialog=>dialog.accept());
+ await removeAll.click();
+ await expect(modal.getByRole('status')).toContainText('Documento retirado');
+ await expect(docs.locator('option')).toHaveCount(1);
+ await expect(docs).toHaveValue('version-pending');
+ const after=await root.evaluate(async()=>{
+  const {savedExam,savedExamVersions,loadArchivedExamUsages,loadExamVersionCatalogue}=await import('../shared/text-usage.js');
+  const {teacherKey,readTeacherRecord}=await import('../../teacher-records.js');
+  return {record:readTeacherRecord(teacherKey('exam','version-delivery')),snapshot:await savedExam('version-completed'),
+   uses:await loadArchivedExamUsages(),active:structuredClone(M.S),retired:await savedExamVersions('version-completed'),
+   catalogue:await loadExamVersionCatalogue()};
+ });
+ expect(after.record).toEqual(before.record);
+ expect(after.snapshot).toEqual(before.snapshot);
+ expect(after.uses).toEqual(before.uses);
+ expect(after.active).toEqual(before.active);
+ expect(after.retired).toEqual([]);
+ expect(after.catalogue.map(row=>row.id)).toEqual(['version-pending']);
+});
