@@ -28,6 +28,11 @@ export function lastExamOptions() {
   catch { return {}; }
 }
 
+export function rememberExamOptions(scope, type) {
+  try { localStorage.setItem(lastExamKey, JSON.stringify({ ...scope, type })); }
+  catch { /* The academic record has already been saved. */ }
+}
+
 export function editUsage({ modal, key, record, onSaved, canSave, exam = true, remove = false, warning, fixedType = false }) {
   const original = remove ? record : readTeacherRecord(key);
   const form = document.createElement('div');
@@ -70,10 +75,7 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
         if (!title.input.value.trim()) throw Error('Indica un título para el registro.');
         putTeacherRecord(key, { ...record, ...scope, title: title.input.value.trim(), status: status.input.value,
           ...(exam && { type: type.input.value }), ...((exam || review) && { date: date.input.value }) });
-        if (exam) {
-          try { localStorage.setItem(lastExamKey, JSON.stringify({ ...scope, type: type.input.value })); }
-          catch { /* The academic record has already been saved. */ }
-        }
+        if (exam) rememberExamOptions(scope, type.input.value);
       });
       await onSaved?.();
       return true;
