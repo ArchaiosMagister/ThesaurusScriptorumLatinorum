@@ -68,6 +68,37 @@ export function archiveNextExamVersion(existing,id,title,snapshot,savedAt) {
   }
   return validateExamVersionArchive(next);
 }
+// A delivery is an immutable complete local revision, not another working
+// version. It uses the same protected archive and restore rules as retired
+// revisions, but is addressed by the explicit academic record.
+export function archiveExamDelivery(existing,id,title,snapshot,savedAt) {
+  validateExamStructure(snapshot);
+  if(snapshot.atlArchiveId!==id||!snapshot.atlArchiveRevision||!validDate(savedAt)||savedAt===null)
+    throw Error('Identidad de entrega de examen inválida.');
+  if(existing&&existing.id!==id)throw Error('La entrega pertenece a otro documento.');
+  if(existing)validateExamVersionArchive(existing);
+  if(!existing||existing.usageOnly){
+    const next={...existing,id,title:existing?.title??(snapshot.titulo||title),snapshot,savedAt,versionRetired:true,
+      ...(existing&&{usageOnly:false,usage:existing.usage??existing.snapshot})};
+    return validateExamVersionArchive(next);
+  }
+  const entry={title:snapshot.titulo||title,snapshot,savedAt,retired:true};
+  if(examVersionFromRow(existing).snapshot.atlArchiveRevision===snapshot.atlArchiveRevision||
+      (existing.versions??[]).some(version=>version.snapshot.atlArchiveRevision===snapshot.atlArchiveRevision))
+    throw Error('La revisión de entrega ya existe.');
+  return validateExamVersionArchive({...existing,versions:[...(existing.versions??[]),entry]});
+}
+export function deliveredExamRevision(row,revision) {
+  if(!row||row.usageOnly||typeof revision!=='string'||!revision)return undefined;
+  validateExamVersionArchive(row);
+  const candidates=[examVersionFromRow(row),...(row.versions??[])];
+  const found=candidates.find(entry=>entry.snapshot.atlArchiveRevision===revision);
+  if(!found)return undefined;
+  validateExamStructure(found.snapshot);
+  if(found.snapshot.atlArchiveId!==row.id)throw Error('Identidad de entrega incoherente.');
+  return found.snapshot;
+}
+
 // Exact restore of a document already present in both workspaces must not
 // throw away its later full versions. A reduced reference is never promoted
 // into a full version. The original withdrawal policy remains authoritative.

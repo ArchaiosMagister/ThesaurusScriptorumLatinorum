@@ -1,5 +1,35 @@
 import { test, expect } from './isolated-bank.mjs';
 
+// Measure the actual native History dialog in each theme. The print iframe
+// may scroll horizontally to preserve the paper format, but its parent and
+// the accessible close action must fit the viewport.
+async function expectHistoryDialogGeometry(page,dialog) {
+  const root=page.locator('html');
+  const original=await root.getAttribute('data-theme');
+  try{
+    for(const theme of ['light','dark','oled']){
+      await root.evaluate((el,value)=>{el.dataset.theme=value;},theme);
+      const measured=await dialog.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        const close=[...el.querySelectorAll('button')].find(button=>button.textContent.trim()==='Cerrar').getBoundingClientRect();
+        return {overflow:el.scrollWidth-el.clientWidth,left:r.left,right:r.right,width:innerWidth,
+          top:r.top,bottom:r.bottom,height:innerHeight,closeBottom:close.bottom,closeTop:close.top,
+          buttonHeight:close.height,touch:matchMedia('(pointer:coarse)').matches};
+      });
+      expect(measured.overflow).toBeLessThanOrEqual(1);
+      expect(measured.left).toBeGreaterThanOrEqual(-1);
+      expect(measured.right).toBeLessThanOrEqual(measured.width+1);
+      expect(measured.top).toBeGreaterThanOrEqual(-1);
+      expect(measured.bottom).toBeLessThanOrEqual(measured.height+1);
+      expect(measured.closeTop).toBeGreaterThanOrEqual(measured.top-1);
+      expect(measured.closeBottom).toBeLessThanOrEqual(measured.bottom+1);
+      expect(measured.buttonHeight).toBeGreaterThanOrEqual(measured.touch?43:35);
+    }
+  }finally{
+    await root.evaluate((el,value)=>{if(value===null)delete el.dataset.theme;else el.dataset.theme=value;},original);
+  }
+}
+
 const passages = [
   { title: 'El puente', text: 'Caesar in castra pervenit. Pons tempestate interruptus erat.', syntax: 'Pons tempestate interruptus erat.', word: 'pons', meaning: 'puente' },
   { title: 'Aníbal en Roma', text: 'Hannibal Romam venit. Fabius ei se obiecit.', syntax: 'Fabius ei se obiecit.', word: 'urbs', meaning: 'ciudad' },
@@ -430,6 +460,12 @@ test('retirar archivos sin registro docente conserva los exámenes completos y e
   await expect(other).toBeVisible();
   await expect(local).toHaveCount(0);
   await expect(remote).toHaveCount(0);
+  const localFiles=page.locator('.history-local-files');
+  await expect(localFiles).toBeVisible();
+  await localFiles.locator('summary').click();
+  const recovered=localFiles.locator('li').filter({hasText:'Archivo local A/B'});
+  await expect(recovered.getByRole('button',{name:'1 versión…',exact:true})).toBeVisible();
+  await expect(localFiles).not.toContainText('Referencia de otro dispositivo');
   const state = await page.evaluate(async () => {
     const { savedExam, loadArchivedExamUsages, loadUsageIndex, recordExam, removeArchivedExamUsage } = await import('./modulos/shared/text-usage.js');
     const { readSyncData } = await import('./backup-store.js');
@@ -688,13 +724,41 @@ test('Historial duplica un examen completo con identificador independiente', asy
     return snapshot;
   });
   await page.getByRole('tab', { name: 'Historial' }).click();
-  await expect(page.getByRole('heading', { name: original.titulo })).toBeVisible({ timeout: 15000 });
+  const panel = page.locator('#panel-historial');
+  const group = panel.locator('.history-document[data-document-id="original-duplicable"]');
+  await expect(group.getByRole('heading', { name: original.titulo, exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(group.locator(':scope > details > summary')).toHaveText('Ver registros (3)');
+  await expect(group.locator('.history-card')).toHaveCount(0);
+  const state = panel.getByRole('combobox', { name: 'Estado', exact: true });
+  await state.selectOption('pending');
+  await expect(panel.locator('.history-card[data-archive-id="original-duplicable"]')).toBeVisible();
+  await expect(group).toHaveCount(0);
+  await state.selectOption('used');
+  await expect(group.locator(':scope > details > summary')).toHaveText('Ver registros (2)');
+  await state.selectOption('');
+  await expect(group.locator(':scope > details > summary')).toHaveText('Ver registros (3)');
+  await group.getByRole('button', { name: '1 versión…', exact: true }).click();
+  const versions = page.getByRole('dialog',{name:'Versiones del documento'});
+  await expect(versions).toContainText('Versiones del documento');
+  await expect(versions.getByRole('combobox', {name:'Documento guardado'})).toHaveCount(0);
+  await expect(versions.getByRole('checkbox', {name:'Mostrar exámenes realizados y repasos entregados'})).toHaveCount(0);
+  await expect(versions.locator('.atl-version-preview')).toContainText(original.textoB.texto);
+  await expect(page.getByRole('tab',{name:'Historial'})).toHaveAttribute('aria-selected','true');
+  await versions.getByRole('button',{name:'Cerrar',exact:true}).click();
+  await group.locator(':scope > details > summary').click();
+  await expect(group.locator('.history-card')).toHaveCount(3);
   page.on('dialog', async dialog => { await dialog.accept(); });
   const duplicate = 'Duplicar como borrador';
   const incomplete = page.locator('.history-card').filter({ has: page.getByRole('heading', { name: 'Registro antiguo sin pasajes' }) });
   await expect(incomplete).toBeVisible();
   await expect(incomplete.getByRole('button', { name: duplicate })).toHaveCount(0);
   const usedB = page.locator('.history-card').filter({ has: page.getByRole('heading', { name: 'Realización de B' }) });
+  await usedB.getByRole('button',{name:'Ver examen realizado',exact:true}).click();
+  const legacyView=page.getByRole('dialog',{name:'Entrega registrada'});
+  await expect(legacyView.getByRole('status')).toContainText('sin una revisión completa identificada');
+  await expect(legacyView.locator('.history-exact')).toHaveText([original.textoB.texto]);
+  await expect(legacyView.locator('iframe')).toHaveCount(0);
+  await legacyView.getByRole('button',{name:'Cerrar',exact:true}).click();
   await usedB.getByRole('button', { name: duplicate }).click();
   await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue(original.texto);
   const draft = await root.evaluate(() => structuredClone(M.S));
@@ -903,19 +967,26 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
    tokens:[],subr:[],textoB:{titulo:'B original',texto:'Gallia est.',textAnalyzed:'Gallia est.',tokens:[],subr:[],vocabItems:[{manual:true,on:true,head:'Gallia',trad:'Galia'}],prev:[],qty:'modelo',vocMode:'elegir'},
    atlArchiveId:id,atlArchiveRevision:crypto.randomUUID()};
   await recordExamRevision(id,first.titulo,first,null);
-  const second={...first,titulo:'Examen revisado',texto:'Roma fuit.',textAnalyzed:'Roma fuit.',atlArchiveRevision:crypto.randomUUID()};
+  const second={...first,titulo:'Examen revisado de la segunda evaluación: documento con modificaciones y un título especialmente extenso',texto:'Roma fuit.',textAnalyzed:'Roma fuit.',atlArchiveRevision:crypto.randomUUID()};
   await recordExamRevision(id,second.titulo,second,first.atlArchiveRevision);
   return {first,second};
  });
- if(!await frame.locator('#btnExamVersions').isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
- await frame.locator('#btnExamVersions').click();
- const modal=frame.locator('.modal:has(.atl-exam-versions)');
- await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveValue('version-recovery');
+ await expect(frame.locator('#btnExamVersions')).toHaveCount(0);
+ await page.getByRole('tab',{name:'Historial'}).click();
+ const card=page.locator('.history-card[data-archive-id="version-recovery"]');
+ await card.getByRole('button',{name:'2 versiones…',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'Versiones del documento'});
+ await expect(modal).toContainText('Examen revisado');
+ await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveCount(0);
  const version=modal.getByRole('combobox',{name:'Versión',exact:true});
  await expect(version.locator('option')).toHaveCount(2);
+ await expect(version.locator('option').first()).toHaveText(/^Actual · \d/u);
+ await expect(version.locator('option').nth(1)).toHaveText(/^Anterior 1 · \d/u);
+ await expectHistoryDialogGeometry(page,modal);
  await version.selectOption('1');
  await expect(modal.locator('.atl-version-preview')).toContainText('Roma est.');
  await expect.poll(()=>root.evaluate(()=>M.atlVerifyUndoDraft())).toBe(true);
+ page.once('dialog',dialog=>dialog.accept());
  await modal.getByRole('button',{name:'Abrir como borrador independiente',exact:true}).click();
  // Observe removal directly: the dialog can disappear between isVisible()
  // and a second locator read, which would then wait for a detached status.
@@ -936,7 +1007,7 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
  expect(result.uses[0].passages[0].latin).toBe(revisions.second.texto);
 });
 
-test('Versiones oculta entregas y permite retirar revisiones sin eliminar el uso docente',async({page})=>{
+test('Historial separa pendientes de entregas y permite retirar revisiones sin eliminar el uso docente',async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
  const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
@@ -956,18 +1027,19 @@ test('Versiones oculta entregas y permite retirar revisiones sin eliminar el uso
    date:'2026-12-14',type:'partial',status:'held',editor:'examinator'});
   return {record:readTeacherRecord(record),snapshot:await savedExam(second.atlArchiveId),uses:await loadArchivedExamUsages(),active:structuredClone(M.S)};
  });
- if(!await frame.locator('#btnExamVersions').isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
- await frame.locator('#btnExamVersions').click();
- const modal=frame.locator('.modal:has(.atl-exam-versions)');
- const docs=modal.getByRole('combobox',{name:'Documento guardado'});
+ await page.getByRole('tab',{name:'Historial'}).click();
+ const panel=page.locator('#panel-historial'),state=panel.getByRole('combobox',{name:'Estado',exact:true});
+ await state.selectOption('pending');
+ const completed=panel.locator('[data-record-key="atl-v1:docente:exam:version-delivery"]');
+ const pending=panel.locator('.history-card[data-archive-id="version-pending"]');
+ await expect(completed).toHaveCount(0);
+ await expect(pending.getByRole('button',{name:'1 versión…',exact:true})).toBeVisible();
+ await state.selectOption('used');
+ await expect(pending).toHaveCount(0);
+ await completed.getByRole('button',{name:'2 versiones…',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'Versiones del documento'});
  const version=modal.getByRole('combobox',{name:'Versión',exact:true});
- const show=modal.getByRole('checkbox',{name:'Mostrar exámenes realizados y repasos entregados'});
- await expect(show).not.toBeChecked();
- await expect(docs).toHaveValue('version-pending');
- await expect(docs.locator('option')).toHaveCount(1);
- await show.check();
- await expect(docs.locator('option')).toHaveCount(2);
- await docs.selectOption('version-completed');
+ await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveCount(0);
  await expect(version.locator('option')).toHaveCount(2);
  await version.selectOption('1');
  const remove=modal.getByRole('button',{name:'Eliminar versión',exact:true});
@@ -985,8 +1057,13 @@ test('Versiones oculta entregas y permite retirar revisiones sin eliminar el uso
  page.once('dialog',dialog=>dialog.accept());
  await removeAll.click();
  await expect(modal.getByRole('status')).toContainText('Documento retirado');
- await expect(docs.locator('option')).toHaveCount(1);
- await expect(docs).toHaveValue('version-pending');
+ await expect(version).toBeDisabled();
+ await expect(version.locator('option')).toHaveText(['No hay versiones completas']);
+ await expect(modal.getByRole('button',{name:'Abrir como borrador independiente',exact:true})).toBeDisabled();
+ await modal.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await expect(completed.getByRole('button',{name:/versiones?…/i})).toHaveCount(0);
+ await expect(completed.getByRole('button',{name:'Ver examen realizado',exact:true})).toBeVisible();
+ await expect(page.getByRole('tab',{name:'Historial'})).toHaveAttribute('aria-selected','true');
  const after=await root.evaluate(async()=>{
   const {savedExam,savedExamVersions,loadArchivedExamUsages,loadExamVersionCatalogue}=await import('../shared/text-usage.js');
   const {teacherKey,readTeacherRecord}=await import('../../teacher-records.js');
@@ -1000,4 +1077,72 @@ test('Versiones oculta entregas y permite retirar revisiones sin eliminar el uso
  expect(after.active).toEqual(before.active);
  expect(after.retired).toEqual([]);
  expect(after.catalogue.map(row=>row.id)).toEqual(['version-pending']);
+});
+
+
+test('la entrega fija preguntas y vocabulario completos y se consulta en Historial sin sustituir el borrador', async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ await root.evaluate(async()=>{
+  const text='Roma est.',other='Milites pugnant.';
+  const state={...structuredClone(M.S),titulo:'Entrega exacta de la segunda evaluación: revisión del documento utilizado con un título especialmente extenso',documento:'parcial',
+    texto:text,textAnalyzed:text,tokens:[],subr:[],vocabItems:[{head:'Roma',trad:'Glosa conservada de A',manual:true,on:true}],vocMode:'elegir',
+    textoB:{titulo:'Opción B',texto:other,textAnalyzed:other,tokens:[],subr:[],prev:[],qty:'modelo',vocMode:'elegir',
+      vocabItems:[{head:'miles',trad:'Glosa conservada de B',manual:true,on:true}]},
+    literatura:{texto:'',traduccion:''}};
+  M.loadExam(state);
+  await M.persistNow();
+ });
+ await expect(frame.locator('[data-act="atlMarkUsage"]')).toHaveCount(0);
+ if(!await frame.locator('#btnAcademicHistory').isVisible())await frame.locator('#btnMobileMenu').click();
+ await frame.locator('#btnAcademicHistory').click();
+ const form=frame.locator('.atl-teacher-usage-form');
+ await form.getByLabel('Pasajes del registro').selectOption('b');
+ await form.getByLabel('Estado',{exact:true}).selectOption('held');
+ await form.getByLabel('Nivel educativo').selectOption('latin-ii');
+ await form.getByLabel('Evaluación').selectOption('1');
+ await frame.getByRole('button',{name:'Guardar registro',exact:true}).click();
+ await expect(form).toBeHidden();
+ const captured=await root.evaluate(async()=>{
+  const {teacherRecordsOf}=await import('../../teacher-records.js');
+  const {savedExamDelivery,savedExamVersions,recordExamRevision}=await import('../shared/text-usage.js');
+  const [key,record]=teacherRecordsOf('exam')[0];
+  const snapshot=await savedExamDelivery(record.documentId,record.deliveryRevision);
+  const visible=await savedExamVersions(record.documentId);
+  const revised={...structuredClone(M.S),atlArchiveRevision:crypto.randomUUID()};
+  revised.vocabItems=[{head:'Roma',trad:'Glosa posterior de A',manual:true,on:true}];
+  revised.textoB.vocabItems=[{head:'miles',trad:'Glosa posterior de B',manual:true,on:true}];
+  await recordExamRevision(record.documentId,revised.titulo,revised,M.S.atlArchiveRevision??null);
+  M.loadExam(revised);
+  await M.persistNow();
+  return {key,record,snapshot,visible,active:structuredClone(M.S)};
+ });
+ expect(captured.record.passages).toMatchObject([{position:'Texto B',latin:'Milites pugnant.'}]);
+ expect(captured.snapshot.textoB.vocabItems[0].trad).toBe('Glosa conservada de B');
+ expect(captured.visible).toEqual([]);
+ const history=page.getByRole('tab',{name:'Historial'});
+ await history.click();
+ const panel=page.locator('#panel-historial');
+ await panel.getByRole('combobox',{name:'Estado',exact:true}).selectOption('used');
+ const card=panel.locator('[data-record-key="'+captured.key+'"]');
+ await card.getByRole('button',{name:'Ver examen realizado',exact:true}).click();
+ const viewer=page.getByRole('dialog',{name:'Entrega registrada'});
+ await expect(viewer.getByRole('status')).toContainText('Copia completa conservada');
+ await expect(viewer).toContainText('Pasajes cuyo uso consta en el registro: Texto B');
+ const printed=viewer.frameLocator('iframe').locator('body');
+ await expect(printed).toContainText('Glosa conservada de B');
+ await expect(printed).not.toContainText('Glosa posterior de B');
+ await expectHistoryDialogGeometry(page,viewer);
+ await expect(history).toHaveAttribute('aria-selected','true');
+ expect(await root.evaluate(()=>structuredClone(M.S))).toEqual(captured.active);
+ await viewer.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await card.getByRole('button',{name:'Crear variante…',exact:true}).click();
+ const variant=frame.locator('.modal:has(.atl-exam-variant)');
+ await variant.getByRole('combobox',{name:'Textos que se conservan'}).selectOption('b');
+ await variant.getByRole('button',{name:'Crear variante',exact:true}).click();
+ await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue('Milites pugnant.');
+ const draft=await root.evaluate(()=>structuredClone(M.S));
+ expect(draft.atlArchiveId).not.toBe(captured.record.documentId);
+ expect(draft.vocabItems[0].trad).toBe('Glosa conservada de B');
 });

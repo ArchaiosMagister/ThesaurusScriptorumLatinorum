@@ -26,6 +26,7 @@ const bankStatus = document.getElementById('app-bank-status');
 const themeControl = document.getElementById('app-theme');
 const themeKey = 'atl-v1:examinator.theme';
 const themes = new Set(['light', 'dark', 'oled']);
+const editorFrames = () => document.querySelectorAll('#panel-examinator > iframe, #panel-cuaderno > iframe');
 
 // The outer viewport owns keyboard geometry. Embedded editors must not
 // reserve a second band for browser chrome or navigation while typing.
@@ -56,7 +57,7 @@ function sizeForKeyboard() {
   root.toggleAttribute('data-app-keyboard', keyboard);
   if (keyboard) root.style.setProperty('--app-viewport-height', Math.floor(height) + 'px');
   else root.style.removeProperty('--app-viewport-height');
-  for (const frame of document.querySelectorAll('iframe')) {
+  for (const frame of editorFrames()) {
     const childRoot = frame.contentDocument?.documentElement;
     childRoot?.toggleAttribute('data-app-keyboard', keyboard && (focused?.ownerDocument === frame.contentDocument ||
       (!focused && childRoot.hasAttribute('data-app-keyboard'))));
@@ -96,7 +97,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]').content =
     theme === 'oled' ? '#000000' : theme === 'dark' ? '#121619' : '#1d5466';
-  for (const frame of document.querySelectorAll('iframe')) syncTheme(frame);
+  for (const frame of editorFrames()) syncTheme(frame);
 }
 
 applyTheme(initialTheme());
@@ -168,6 +169,12 @@ function openSection(section) {
     refreshBankStatus();
     return;
   }
+  const frame = ensureEditorFrame(panel, tab.textContent);
+  syncView(panel, frame);
+  refreshBankStatus();
+}
+
+function ensureEditorFrame(panel, title) {
   let frame = panel.querySelector('iframe');
   if (!frame) {
     frame = document.createElement('iframe');
@@ -191,9 +198,8 @@ function openSection(section) {
       : panel.dataset.src;
     panel.append(frame);
   }
-  frame.title = tab.textContent;
-  syncView(panel, frame);
-  refreshBankStatus();
+  frame.title = title;
+  return frame;
 }
 
 async function flushEditor(runtime) {
@@ -202,8 +208,8 @@ async function flushEditor(runtime) {
 }
 
 async function prepareReload() {
-  if (document.getElementById('history-edit').open) throw Error('Cierra el formulario abierto en Historial antes de continuar.');
-  for (const frame of document.querySelectorAll('iframe')) {
+  if (document.querySelector('#history-edit[open], .history-delivery-dialog[open]')) throw Error('Cierra la ventana abierta en Historial antes de continuar.');
+  for (const frame of editorFrames()) {
     const runtime = frame.parentElement.id === 'panel-examinator'
       ? await waitForRuntime(frame, child => ['true', 'failed'].includes(child?.document.documentElement?.dataset.atlExamReady),
         'Examinator está terminando de abrirse. Vuelve a intentarlo.')
@@ -264,8 +270,8 @@ async function navigate(tab, push = true) {
   if (previous !== tab) {
     const runtime = activePanel().querySelector('iframe')?.contentWindow;
     try {
-      if (activePanel().id === 'panel-historial' && document.getElementById('history-edit').open)
-        throw Error('Cierra el formulario de Historial antes de cambiar de sección.');
+      if (activePanel().id === 'panel-historial' && document.querySelector('#history-edit[open], .history-delivery-dialog[open]'))
+        throw Error('Cierra la ventana de Historial antes de cambiar de sección.');
       if (runtime) {
         if (findBlockingEditorDialog(runtime.document, { visibleOnly: true, navigating: true }))
           throw Error('Espera a que termine el guardado antes de cambiar de sección.');
@@ -344,6 +350,20 @@ window.atlUseBankText = async (destination, text, options) => {
     setStatus(error.message);
     throw error;
   }
+};
+
+// Reuse the native, read-only print renderer without changing tabs or
+// loading the saved snapshot into the active editor.
+window.atlRenderHistoricalExam = async snapshot => {
+  const panel=document.getElementById('panel-examinator');
+  const frame=ensureEditorFrame(panel,'Examinator');
+  const runtime=await waitForRuntime(frame, child=>
+    ['true','failed'].includes(child?.document.documentElement?.dataset.atlExamReady),
+    'No se pudo preparar la vista de lectura del examen.');
+  if(runtime.document.documentElement.dataset.atlExamReady!=='true'||!runtime.M?.Exam?.html)
+    throw Error('El visor de documentos no está disponible.');
+  const saved=structuredClone(snapshot);
+  return {html:runtime.M.Exam.html(saved),css:runtime.M.Exam.pageCss(saved)};
 };
 
 window.atlOpenRelated = async (related, placementId, { duplicate = false } = {}) => {

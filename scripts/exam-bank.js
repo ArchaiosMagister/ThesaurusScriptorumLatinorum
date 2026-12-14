@@ -16,13 +16,16 @@ import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pa
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, isPauPassage, groupPauPassages, samePauPassage } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, loadExamVersionCatalogue, retireSavedExamVersions, usageList, watchUsageChanges } from '../shared/text-usage.js';
+import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, captureExamDelivery, savedExamDelivery, usageList, watchUsageChanges } from '../shared/text-usage.js';
 
-import { academicYear, examPassages, isTeacherKey, levelKey, levels, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
-import { documentPassageSignature, historyKinds, labelOf } from '../../usage-history-model.js';
+import { academicYear, examPassages, isTeacherKey, levelKey, levels, evaluations, examStatuses, localDate,
+  searchFields, teacherKey, teacherRecordsOf, assertTeacherRecord, putTeacherRecord, validateTeacherRow, readTeacherRecord, yearKey } from '../../teacher-records.js';
+import { withWorkspaceLock } from '../../dropbox-plan.js';
+import { assertNoPendingRestore } from '../../workspace-restore-journal.js';
+import { documentPassageSignature, historyKinds, labelOf, examRegistrationChoices, examRegistrationPassages, examPassageStates, matchesExamDelivery, isHistoryUse, fulfilledPreparationKeys } from '../../usage-history-model.js';
 import { createExamVariant } from '../../exam-variants.js';
 import { comparisonPanel } from '../../passage-comparison.js';
-import { choiceField, editUsage, lastExamOptions } from '../shared/teacher-forms.js';
+import { choiceField, inputField, lastExamOptions, rememberExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
 const editPassage = () => exam.editPassage();
@@ -47,92 +50,198 @@ const examRecords = id => id ? teacherRecordsOf('exam').filter(([, row]) => row.
   .sort((a, b) => b[1].recordedAt.localeCompare(a[1].recordedAt)) : [];
 function examScope(current) {
   const records = examRecords(current.atlArchiveId);
-  return (records.find(([, row]) => row.status === 'prepared') ?? records[0])?.[1];
+  const fulfilled=fulfilledPreparationKeys(records);
+  return (records.find(([key, row]) => row.status === 'prepared'&&!fulfilled.has(key)) ?? records[0])?.[1];
 }
 
+function examAcademicRecords(id) {
+  if(!id)return [];
+  return [...examRecords(id),...teacherRecordsOf('notebook').filter(([,row])=>
+    row.documentId===id&&row.editor==='examinator')];
+}
+const usageStateLabel={unregistered:'Sin registrar',prepared:'Preparado',used:'Utilizado'};
 function registerExam() {
-  const current = exam.S;
-  if (!current || !exam.atlRequireReviewed()) return;
-  const passages = examPassages(current);
-  if (!passages.length) { exam.toast('Añade un texto antes de registrar su uso.'); return; }
-  const originalId = current.atlArchiveId;
-  const documentId = originalId ?? crypto.randomUUID();
-  const version = passageState(current);
-  const mode = current.documento;
-  const sources = { 'Texto A': current, 'Texto B': current.textoB, Literatura: current.literatura };
-  const title = current.titulo;
-  const originalScope = [current.asig, current.trimestre];
-  const options = lastExamOptions();
-  const kind = choiceField('Tipo de uso', historyKinds.filter(([id]) => id !== 'notebook'),
-    mode === 'repaso' ? 'review' : mode === 'final' ? 'final' : 'partial', '');
-  const a = passages.find(passage => passage.position === 'Texto A');
-  const b = passages.find(passage => passage.position === 'Texto B');
-  const selections = a && b ? [['both', 'Textos A y B'], ['a', 'Texto A'], ['b', 'Texto B']] :
-    [['both', a?.position ?? b?.position ?? (passages[0].position ? 'Literatura' : 'Texto')]];
-  const selection = choiceField('Pasajes del registro', selections, 'both', '');
-  const form = document.createElement('div');
-  form.className = 'atl-notebook-metadata-form';
+  const current=exam.S;
+  if(!current||!exam.atlRequireReviewed())return;
+  const passages=examPassages(current);
+  if(!passages.length){exam.toast('Añade un texto antes de registrar su uso.');return;}
+  const originalId=current.atlArchiveId,documentId=originalId??crypto.randomUUID();
+  const version=passageState(current),mode=current.documento;
+  const originalScope=[current.asig,current.trimestre,current.titulo];
+  const options=lastExamOptions();
+  let originalRecords;
+  try {originalRecords=examAcademicRecords(originalId);}
+  catch(issue){exam.toast(issue.message,6500);return;}
+  const kind=choiceField('Tipo de uso',historyKinds.filter(([id])=>id!=='notebook'),
+    mode==='repaso'?'review':mode==='final'?'final':'partial',null);
+  const selections=examRegistrationChoices(passages);
+  const selection=choiceField('Pasajes del registro',selections,'both',null);
+  const title=inputField('Título del registro',current.titulo||'');title.input.maxLength=500;
+  const year=inputField('Curso académico',academicYear());year.input.maxLength=20;
+  const level=choiceField('Nivel educativo',levels,levelKey(current.asig)||options.level||'');
+  const evaluation=choiceField('Evaluación',evaluations,String(current.trimestre||options.evaluation||''));
+  const status=choiceField('Estado',examStatuses,'held',null);
+  status.input.setAttribute('aria-label','Estado');
+  const date=inputField('Fecha del examen (opcional)',localDate(),'date');
+  const error=document.createElement('p');error.setAttribute('role','alert');
+  const note=document.createElement('p');note.className='small muted';
+  const form=document.createElement('div');form.className='atl-notebook-metadata-form atl-teacher-usage-form';
+  const controls=[kind,selection,title,year,level,evaluation,status,date];
   form.append(kind.label);
-  if (selections.length > 1) form.append(selection.label);
-  const canSave = () => {
-    if (exam.S !== current || current.atlArchiveId !== originalId || current.documento !== mode ||
-        passageState(current) !== version || !exam.atlRequireReviewed())
-      throw Error('El documento cambió. Vuelve a abrir el registro académico.');
-  };
-  function edit(status) {
-    canSave();
-    const type = kind.input.value, review = type === 'review';
-    const selected = selection.input.value;
-    const captured = (selected === 'both' ? passages : [selected === 'a' ? a : b]).map(passage => {
-      const source = sources[passage.position] ?? current;
-      const fields = { title: source.atlBankSource?.title || (source === current.textoB ? source.titulo : ''),
-        author: source.refAutor || source.autor, work: source.refObra || source.obra, reference: source.refCita || source.cita };
-      const bibliography = Object.fromEntries(Object.entries(fields).filter(([, value]) => value).map(([field, value]) => [field, value.slice(0, 500)]));
-      return { ...passage, bibliography };
-    });
-    const previous = !review && examRecords(originalId).find(([, row]) => row.status === 'prepared' &&
-      row.type === type && documentPassageSignature(row.passages) === documentPassageSignature(captured));
-    const key = status === 'prepared' && previous ? previous[0] : teacherKey(review ? 'notebook' : 'exam');
-    const defaults = previous?.[1];
-    const record = {
-      title: title || (review ? 'Ficha de repaso sin título' : 'Examen sin título'), documentId, passages: captured,
-      year: defaults?.year ?? academicYear(), level: defaults?.level ?? (levelKey(originalScope[0]) || options.level || ''),
-      evaluation: defaults?.evaluation ?? String(originalScope[1] || options.evaluation || ''),
-      recordedAt: status === 'prepared' && defaults ? defaults.recordedAt : new Date().toISOString(),
-      date: status === 'prepared' ? defaults?.date ?? '' : localDate(),
-      ...(review ? { editor: 'examinator', purpose: 'repaso', status: 'delivered' } : { type, status, editor: 'examinator' })
-    };
-    editUsage({ modal: exam.modal, key, exam: !review, fixedType: true, record, canSave, async onSaved() {
-      if (exam.S === current && current.atlArchiveId === originalId) current.atlArchiveId = documentId;
-      notifyUsageChange();
-      const persisted = await exam.persistNow();
-      exam.toast(persisted === false ? 'Uso registrado. No se pudo guardar el editor activo.' : 'Registro docente guardado.');
-    } });
-  }
-  function openForm(status) {
-    queueMicrotask(() => {
-      try { edit(status); }
-      catch (error) { exam.toast(error.message, 6500); }
+  if(selections.length>1)form.append(selection.label);
+  form.append(title.label,status.label,year.label,level.label,evaluation.label,date.label,note,error);
+  const sourceFor=p=>p.position==='Texto B'?current.textoB:p.position==='Literatura'?current.literatura:current;
+  function capturedPassages(){
+    return examRegistrationPassages(passages,selection.input.value).map(p=>{
+      const source=sourceFor(p);
+      const fields={title:source.atlBankSource?.title||(source===current.textoB?source.titulo:''),
+        author:source.refAutor||source.autor,work:source.refObra||source.obra,reference:source.refCita||source.cita};
+      const bibliography=Object.fromEntries(Object.entries(fields).filter(([,value])=>value).map(([field,value])=>[field,value.slice(0,500)]));
+      return {...p,bibliography};
     });
   }
-  const dialog = exam.modal('Historial académico', form, [
-    { label: 'Cancelar' },
-    { label: 'Guardar preparación', onclick: () => openForm('prepared') },
-    { label: 'Registrar realización', primary: true, onclick: () => openForm('held') }
-  ]);
-  const buttons = [...dialog.el.querySelectorAll('button')];
-  const prepare = buttons.find(button => button.textContent === 'Guardar preparación');
-  const register = buttons.find(button => button.textContent === 'Registrar realización');
-  function updateType() {
-    const review = kind.input.value === 'review';
-    prepare.style.display = review ? 'none' : '';
-    register.textContent = review ? 'Registrar repaso' : 'Registrar realización';
+  function preparation(records,type,captured,scope){
+    const fulfilled=fulfilledPreparationKeys(records);
+    return records.find(([key,row])=>key.startsWith('atl-v1:docente:exam:')&&row.status==='prepared'&&!fulfilled.has(key)&&
+      row.type===type&&(!scope||['year','level','evaluation'].every(field=>row[field]===scope[field]))&&
+      documentPassageSignature(row.passages)===documentPassageSignature(captured));
   }
-  kind.input.addEventListener('change', updateType);
-  updateType();
+  // Prefill from a matching preparation without overwriting fields the user
+  // has already changed while choosing a different passage or document type.
+  const dirty=new Set();
+  for(const control of [title,year,level,evaluation,date])for(const event of ['input','change'])
+    control.input.addEventListener(event,()=>dirty.add(control));
+  function update(){
+    const review=kind.input.value==='review',old=status.input.value;
+    status.input.replaceChildren(...(review?[['delivered','Entregado']]:examStatuses).map(([id,label])=>new Option(label,id)));
+    status.input.value=review?'delivered':old==='prepared'?'prepared':'held';
+    const prepared=status.input.value==='prepared';
+    const previous=review?null:preparation(originalRecords,kind.input.value,capturedPassages())?.[1];
+    if(!dirty.has(title))title.input.value=current.titulo||(review?'Ficha de repaso sin título':'Examen sin título');
+    if(!dirty.has(year))year.input.value=previous?.year??academicYear();
+    if(!dirty.has(level))level.input.value=previous?.level??(levelKey(current.asig)||options.level||'');
+    if(!dirty.has(evaluation))evaluation.input.value=previous?.evaluation??String(current.trimestre||options.evaluation||'');
+    if(!dirty.has(date))date.input.value=prepared?previous?.date??'':localDate();
+    date.label.firstChild.textContent=review?'Fecha del repaso (opcional)':'Fecha del examen (opcional)';
+    const state=examPassageStates(passages,originalRecords,originalId);
+    note.textContent='Pasajes actuales: '+state.map(p=>p.position+' · '+usageStateLabel[p.status]).join(' / ');
+  }
+  for(const control of [kind,selection,status])control.input.addEventListener('change',update);
+  update();
+  function canSave(){
+    if(exam.S!==current||current.atlArchiveId!==originalId||current.documento!==mode||
+      JSON.stringify([current.asig,current.trimestre,current.titulo])!==JSON.stringify(originalScope)||
+      passageState(current)!==version||!exam.atlRequireReviewed())
+      throw Error('El documento cambió. Vuelve a abrir Registrar uso.');
+  }
+  let busy=false;
+  exam.modal('Registrar uso',form,[{label:'Cancelar'},{label:'Guardar registro',primary:true,onclick:async()=>{
+    if(busy)return false;
+    busy=true;error.textContent='';
+    const type=kind.input.value,review=type==='review',state=status.input.value;
+    const scope={year:yearKey(year.input.value),level:level.input.value,evaluation:evaluation.input.value};
+    const name=title.input.value.trim(),useDate=date.input.value;
+    for(const control of controls)control.input.disabled=true;
+    let deliveryBase;
+    try{
+      const captured=capturedPassages();
+      await withWorkspaceLock(async()=>{
+        await assertNoPendingRestore();
+        canSave();
+        if(JSON.stringify(examAcademicRecords(originalId))!==JSON.stringify(originalRecords))
+          throw Error('Los registros de este documento cambiaron. Vuelve a abrir Registrar uso.');
+        if(!name)throw Error('Indica un título para el registro.');
+        const previous=review?null:preparation(originalRecords,type,captured,scope);
+        const key=state==='prepared'&&previous?previous[0]:teacherKey(review?'notebook':'exam');
+        const original=state==='prepared'&&previous?previous[1]:null;
+        assertTeacherRecord(key,original);
+        const record={title:name,documentId,passages:captured,...scope,
+          recordedAt:original?.recordedAt??new Date().toISOString(),date:useDate,
+          ...(review?{editor:'examinator',purpose:'repaso',status:'delivered'}:{type,status:state,editor:'examinator'})};
+        if(review||state==='held') {
+          // Capture the complete document as it stands at registration,
+          // without replacing a working archive or exposing a new draft.
+          const revision=crypto.randomUUID();
+          record.deliveryRevision=revision;
+          validateTeacherRow(key,record);
+          const snapshot=JSON.parse(JSON.stringify({...current,examinator:1,
+            atlArchiveId:documentId,atlArchiveRevision:revision}));
+          latinContext.validateExamContext(snapshot);
+          const result=await captureExamDelivery(documentId,name,snapshot,record.recordedAt);
+          if(result.current)deliveryBase=revision;
+          canSave();
+          assertTeacherRecord(key,original);
+        }
+        putTeacherRecord(key,record);
+        if(!review)rememberExamOptions(scope,type);
+      });
+    }catch(issue){
+      // A failure after the archive commit never destroys the saved copy.
+      // Keep its identity attached to the same draft for a later retry.
+      if(deliveryBase&&exam.S===current&&current.atlArchiveId===originalId){
+        current.atlArchiveId=documentId;current.atlArchiveRevision=deliveryBase;
+        notifyUsageChange();void exam.persistNow();
+        error.textContent='La copia completa quedó conservada, pero no se registró el uso: '+issue.message+' Cierra y vuelve a abrir el formulario.';
+        busy=false;return false;
+      }
+      error.textContent=issue.message;busy=false;for(const control of controls)control.input.disabled=false;return false;
+    }
+    if(exam.S===current&&current.atlArchiveId===originalId){
+      current.atlArchiveId=documentId;
+      if(deliveryBase)current.atlArchiveRevision=deliveryBase;
+    }
+    notifyUsageChange();
+    // Once the teacher record is committed, never offer a second submission
+    // of the same realization if persisting the active draft fails.
+    try{
+      const persisted=await exam.persistNow();
+      exam.toast(persisted===false?'Uso registrado. No se pudo guardar el editor activo.':'Registro docente guardado.');
+    }catch{exam.toast('Uso registrado. No se pudo guardar el editor activo.',6500);}
+    return true;
+  }}]);
 }
 document.getElementById('btnAcademicHistory')?.addEventListener('click', () => registerExam());
 exam.atlMarkUsage = registerExam;
+
+// The compact state is a read-only projection of academic records, not an
+// additional history or an inferred declaration that a saved exam was used.
+let academicStateTimer;
+function paintAcademicState() {
+  const indicator=document.querySelector('[data-atl-exam-use-state]');
+  if(!indicator?.isConnected)return;
+  indicator.style.cssText='max-width:100%;overflow-wrap:anywhere;align-self:center';
+  let label='';
+  const current=exam.S;
+  if(current){
+    const passages=examPassages(current);
+    if(passages.length){
+      try{
+        const states=examPassageStates(passages,examAcademicRecords(current.atlArchiveId),current.atlArchiveId);
+        label=states.map(p=>p.position+': '+usageStateLabel[p.status]).join(' · ');
+      }catch{label='Estado docente no disponible';}
+    }
+  }
+  if(indicator.textContent!==label)indicator.textContent=label;
+  indicator.hidden=!label;
+}
+function scheduleAcademicState(){
+  clearTimeout(academicStateTimer);
+  academicStateTimer=setTimeout(paintAcademicState,120);
+}
+const renderAcademicEditor=exam.renderEditor;
+exam.renderEditor=function(...args){
+  const result=renderAcademicEditor.apply(this,args);
+  scheduleAcademicState();
+  return result;
+};
+document.addEventListener('input',({target})=>{
+  if(target.matches('textarea[data-k="texto"], textarea[data-lit="texto"]'))scheduleAcademicState();
+});
+watchUsageChanges(scheduleAcademicState);
+window.addEventListener('storage',event=>{
+  if(!event.key||isTeacherKey(event.key))scheduleAcademicState();
+});
+scheduleAcademicState();
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExamRevision;
 exam.atlImportArchivedExam = importArchivedExam;
@@ -189,139 +298,44 @@ function openExamVariant(snapshot,current) {
   ]);
 }
 
-async function openExamVersions(preferred) {
-  if(!exam.atlRequireReviewed())return;
+async function recoverHistoryVersion(id,entry) {
+  if(!exam.atlRequireReviewed())throw Error('Revisa los cambios del borrador activo antes de recuperarlo.');
   const current=exam.S,baseline=JSON.stringify(current);
-  const catalogue=async()=>(await loadExamVersionCatalogue()).sort((a,b)=>a.title.localeCompare(b.title,'es')||a.id.localeCompare(b.id));
-  let rows=await catalogue();
-  if(exam.S!==current||JSON.stringify(current)!==baseline)return;
-  if(preferred&&!rows.some(row=>row.id===preferred)){
-    exam.toast('No quedan versiones disponibles de este documento. El Historial se conserva.',6500);return;
-  }
-  const node=(tag,text)=>Object.assign(document.createElement(tag),text===undefined?{}:{textContent:text});
-  const body=node('div');body.className='atl-exam-versions';
-  const documents=choiceField('Documento guardado',[],'',null);
-  const completed=node('input');completed.type='checkbox';
-  // A direct request from Historial is explicit; the ordinary catalogue
-  // always starts with completed documents hidden.
-  completed.checked=Boolean(preferred&&rows.some(row=>row.id===preferred&&row.completed));
-  const completedLabel=node('label');
-  completedLabel.append(completed,document.createTextNode(' Mostrar exámenes realizados y repasos entregados'));
-  const count=node('p');count.className='small muted';
-  let available=[];
-  function paintDocuments(prefer){
-    available=rows.filter(row=>completed.checked||!row.completed);
-    documents.input.replaceChildren(...available.map(row=>new Option(row.title+' · '+row.count+
-      (row.count===1?' versión':' versiones')+(row.completed?' · uso registrado':'')+(row.withdrawn?' · referencia retirada':''),row.id)));
-    if(!available.length)documents.input.add(new Option(rows.length?'No hay documentos pendientes':'No hay versiones disponibles',''));
-    documents.input.value=available.some(row=>row.id===prefer)?prefer:available[0]?.id??'';
-    const hidden=rows.filter(row=>row.completed).length;
-    count.textContent=!completed.checked&&hidden?hidden+' documento'+(hidden===1?' realizado o entregado oculto':'s realizados o entregados ocultos')+'.':'';
-  }
-  paintDocuments(preferred||current.atlArchiveId);
-  const versions=choiceField('Versión',[],'','Selecciona una versión');
-  const preview=node('div');preview.className='atl-version-preview';
-  const status=node('p');status.setAttribute('role','status');
-  const notice=node('p','Abrir una versión crea un borrador independiente. Guarda antes el borrador activo si quieres conservarlo como documento. Eliminar de Versiones retira la copia del catálogo sin borrar el Historial, el documento histórico ni sus registros de uso.');
-  const actions=node('div');actions.className='atl-exam-versions-actions';
-  actions.style.cssText='display:flex;flex-wrap:wrap;gap:.5rem';
-  const removeOne=node('button','Eliminar versión');removeOne.type='button';removeOne.className='tbtn';
-  const removeAll=node('button','Eliminar del archivo de versiones');removeAll.type='button';removeAll.className='tbtn';
-  actions.append(removeOne,removeAll);
-  let entries=[],request=0,loading=false,busy=false;
-  function refreshControls(){
-    documents.input.disabled=busy||!available.length;
-    completed.disabled=busy;
-    versions.input.disabled=busy||loading||!entries.length;
-    removeOne.disabled=removeAll.disabled=busy||loading||!entries.length||versions.input.value==='';
-  }
-  function paint(){
-    preview.replaceChildren();refreshControls();
-    const entry=entries[Number(versions.input.value)];
-    if(!entry||versions.input.value==='')return;
-    const S=entry.snapshot;
-    for(const [label,p] of [['Texto A',S],['Texto B',S.textoB],['Literatura',S.literatura]]){
-      if(!p?.texto?.trim())continue;
-      const title=node('strong',label+(p.titulo?' · '+p.titulo:''));
-      const latin=node('p',p.texto);latin.lang='la';latin.className='atl-comparison-latin';
-      preview.append(title,latin);
-    }
-  }
-  async function load(){
-    const token=++request;
-    loading=true;entries=[];versions.input.replaceChildren(new Option('Consultando…',''));
-    refreshControls();preview.replaceChildren();status.textContent='';
-    try{
-      const data=documents.input.value?await savedExamVersions(documents.input.value):[];
-      if(token!==request||!body.isConnected)return;
-      entries=data;
-      versions.input.replaceChildren(...entries.map((entry,i)=>new Option(
-        (entry.current?'Última copia local':'Versión anterior')+' · '+entry.title+' · '+
-        (entry.savedAt?new Date(entry.savedAt).toLocaleString('es-ES'):'Fecha no registrada')+
-        (entry.snapshot.atlArchiveRevision?' · '+entry.snapshot.atlArchiveRevision.slice(0,8):''),String(i))));
-      if(!entries.length)versions.input.add(new Option('No hay versiones completas',''));
-      versions.input.value=entries.length?'0':'';
-      paint();
-    }catch(error){if(token===request)status.textContent=error.message;}
-    finally{if(token===request){loading=false;refreshControls();}}
-  }
-  async function remove(all){
-    if(busy||loading||versions.input.value===''||!entries.length)return;
-    const id=documents.input.value, expected=entries,index=Number(versions.input.value);
-    const message=all?'¿Eliminar todas las versiones de este documento del catálogo?':'¿Eliminar esta versión del catálogo?';
-    if(!window.confirm(message+' El Historial y los registros de uso se conservarán.'))return;
-    busy=true;refreshControls();status.textContent='';
-    try{
-      await retireSavedExamVersions(id,expected,all?null:index);
-      if(!body.isConnected)return;
-      rows=await catalogue();
-      if(!body.isConnected)return;
-      paintDocuments(id);await load();
-      status.textContent=all?'Documento retirado del archivo de versiones.':'Versión eliminada del catálogo.';
-    }catch(error){status.textContent=error.message;}
-    finally{busy=false;refreshControls();}
-  }
-  removeOne.addEventListener('click',()=>void remove(false));
-  removeAll.addEventListener('click',()=>void remove(true));
-  completed.addEventListener('change',()=>{paintDocuments(documents.input.value);void load();});
-  documents.input.addEventListener('change',()=>void load());
-  versions.input.addEventListener('change',paint);
-  body.append(completedLabel,count,documents.label,versions.label,status,preview,actions,notice);
-  exam.modal('Versiones de exámenes',body,[{label:'Cerrar'},{label:'Abrir como borrador independiente',primary:true,onclick:async()=>{
-    if(busy||loading||versions.input.value==='')return false;
-    const entry=entries[Number(versions.input.value)],id=documents.input.value;
-    if(!entry)return false;
-    busy=true;refreshControls();status.textContent='';
-    try{
-      if(exam.S!==current||JSON.stringify(current)!==baseline||!exam.atlRequireReviewed())
-        throw Error('El borrador activo cambió. Vuelve a abrir las versiones.');
-      const next=createExamVariant(entry.snapshot,{},crypto.randomUUID());
-      latinContext.validateExamContext(next);
-      if(!await exam.persistNow()||!await exam.atlVerifyUndoDraft())throw Error('No se pudo verificar el borrador activo.');
-      if(!body.isConnected)return false;
-      if(!(await savedExamVersions(id)).some(saved=>JSON.stringify(saved)===JSON.stringify(entry)))
-        throw Error('La versión cambió o fue retirada. Vuelve a abrir el archivo de versiones.');
-      if(!body.isConnected)return false;
-      if(exam.S!==current||JSON.stringify(current)!==baseline)throw Error('El borrador activo cambió durante la comprobación. Vuelve a abrir las versiones.');
-      exam.atlRestoreExam(next);
-      if(!await exam.persistNow())exam.toast('La copia está abierta, pero no se pudo guardar. Descarga el archivo para conservarla.',8000);
-      else exam.toast('Versión recuperada como borrador independiente.');
-      return true;
-    }catch(error){status.textContent=error.message;return false;}
-    finally{busy=false;refreshControls();}
-  }}],{width:'min(48rem,96vw)'});
-  await load();
+  const check=async()=>{
+    if(!entry||!(await savedExamVersions(id)).some(saved=>JSON.stringify(saved)===JSON.stringify(entry)))
+      throw Error('La versión cambió o fue retirada. Vuelve a abrir Historial.');
+    if(exam.S!==current||JSON.stringify(current)!==baseline||!exam.atlRequireReviewed())
+      throw Error('El borrador activo cambió. Vuelve a abrir Historial.');
+  };
+  await check();
+  const next=createExamVariant(entry.snapshot,{},crypto.randomUUID());
+  latinContext.validateExamContext(next);
+  if(!await exam.persistNow()||!await exam.atlVerifyUndoDraft())
+    throw Error('No se pudo verificar el borrador activo.');
+  await check();
+  exam.atlRestoreExam(next);
+  if(!await exam.persistNow())exam.toast('La copia está abierta, pero no se pudo guardar. Descarga el archivo para conservarla.',8000);
+  else exam.toast('Versión recuperada como borrador independiente.');
 }
-document.getElementById('btnExamVersions')?.addEventListener('click',()=>void openExamVersions().catch(error=>exam.toast(error.message,8000)));
 
 window.atlOpenRelated = async (id, placementId, type, archiveSignature, duplicate = false) => {
-  if(duplicate==='versions')return openExamVersions(id);
+  if(duplicate?.mode==='recover-version')return recoverHistoryVersion(id,duplicate.entry);
   if (!exam.atlRequireReviewed()) return;
   const current = exam.S;
-  const snapshot = await savedExam(id, archiveSignature);
+  const delivery=duplicate&&typeof duplicate==='object'&&duplicate.mode==='delivery-variant';
+  let snapshot;
+  if(delivery){
+    const record=readTeacherRecord(duplicate.key);
+    if(!record||!isHistoryUse(record)||record.documentId!==id||record.deliveryRevision!==duplicate.revision)
+      throw Error('El registro de la entrega cambió. Vuelve a abrir Historial.');
+    snapshot=await savedExamDelivery(id,record.deliveryRevision);
+    if(!matchesExamDelivery(snapshot,record))
+      throw Error('La copia completa de esta entrega no está disponible en este dispositivo.');
+    assertTeacherRecord(duplicate.key,record);
+  }else snapshot=await savedExam(id, archiveSignature);
   if (!snapshot) throw new Error('La copia local no está disponible o ya no coincide con la referencia histórica.');
   if (exam.S !== current || !exam.atlRequireReviewed()) return;
-  if (duplicate === 'variant') { openExamVariant(snapshot,current); return; }
+  if (delivery||duplicate === 'variant') { openExamVariant(snapshot,current); return; }
   const message = duplicate ? '¿Duplicar el documento guardado y sustituir el borrador activo?' :
     '¿Abrir el examen guardado? Sustituirá el examen que estás editando.';
   if ((examPassages(current).length || current.titulo) && !window.confirm(message)) return;
@@ -540,6 +554,7 @@ function checkManualChange(field) {
       if (!field.isConnected) unreviewed.delete(field);
       if (unreviewed.get(field) === current) checkManualChange(field);
       else exam.persist();
+      scheduleAcademicState();
     });
 }
 document.addEventListener('change', ({ target }) => checkManualChange(target));

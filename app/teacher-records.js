@@ -60,6 +60,13 @@ export const searchCriteria = state => Object.fromEntries(Object.keys(searchFiel
 export function validateTeacherRow(key, row) {
   if (!isTeacherKey(key) || !row || typeof row !== 'object' || Array.isArray(row) || !bounded(row.title, 500)) throw Error('Registro docente inválido.');
   const kind = key.split(':')[2];
+  // Optional link to a complete local revision. The academic passages
+  // themselves remain portable even when this local copy is unavailable.
+  if(row.deliveryRevision!==undefined&&(
+      !(kind==='exam'||kind==='notebook'&&row.editor==='examinator')||
+      typeof row.deliveryRevision!=='string'||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(row.deliveryRevision)))
+    throw Error('Referencia de entrega de examen inválida.');
   const stamp = bounded(row.recordedAt, 30) && Number.isFinite(Date.parse(row.recordedAt));
   const scope = (row.year === '' || validYear(row.year)) && (row.level === '' || has(levels, row.level)) &&
     (row.evaluation === '' || has(evaluations, row.evaluation));

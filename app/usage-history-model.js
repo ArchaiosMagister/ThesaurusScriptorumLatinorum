@@ -1,15 +1,94 @@
-import { academicYear, examStatuses, levels, evaluations, localDate, notebookStatuses, yearKey } from './teacher-records.js';
+import { academicYear, examStatuses, levels, evaluations, localDate, notebookStatuses, yearKey, examPassages } from './teacher-records.js';
 
 // Compare the actual ordered text of each position, not the mutable bank
 // revision, orthographic normalization or the document's current title.
 export const passageSignature = passages => JSON.stringify(passages.map(p => [p.position ?? null, p.latin]));
 export const documentPassageSignature = passages => JSON.stringify(passages.map(p =>
   [p.position ?? null, p.latin, p.sourceId ?? null, p.sourceVersion ?? null]));
+// Select the precise passages recorded by the teacher, including literature
+// when present. A standalone primary text has no position in legacy records.
+export function examRegistrationChoices(passages) {
+  const hasA=passages.some(p=>!p.position||p.position==='Texto A');
+  const hasB=passages.some(p=>p.position==='Texto B');
+  const hasLiterature=passages.some(p=>p.position==='Literatura');
+  if(passages.length<=1)return [['both',passages[0]?.position||'Texto']];
+  return [['both',hasLiterature?'Todos los pasajes':'Textos A y B'],
+    ...(hasA?[['a','Solo texto A']]:[]),...(hasB?[['b','Solo texto B']]:[]),
+    ...(hasLiterature?[['literature','Solo literatura']]:[])];
+}
+export function examRegistrationPassages(passages,selection) {
+  if(!examRegistrationChoices(passages).some(([id])=>id===selection))
+    throw Error('Selecciona los pasajes que realmente has utilizado.');
+  return selection==='both'?passages.slice():passages.filter(p=>selection==='a'?
+    !p.position||p.position==='Texto A':selection==='b'?p.position==='Texto B':p.position==='Literatura');
+}
+// Only exact passage and provenance evidence from the same document can
+// determine a state. Neither a saved file nor a realization of B implies A.
+export function examPassageStates(passages,records,documentId) {
+  const states=new Map();
+  // The unlabelled single text in a legacy exam is its primary A, not B.
+  const stateKey=p=>documentPassageSignature([{...p,position:p.position||'Texto A'}]);
+  if(documentId)for(const [key,row] of records) {
+    if(row.documentId!==documentId)continue;
+    const exam=key.startsWith('atl-v1:docente:exam:');
+    const review=key.startsWith('atl-v1:docente:notebook:')&&row.editor==='examinator';
+    const rank=exam&&row.status==='held'||review&&['delivered','archived'].includes(row.status)?2:
+      exam&&row.status==='prepared'?1:0;
+    if(rank)for(const p of row.passages) {
+      const signature=stateKey(p);
+      states.set(signature,Math.max(rank,states.get(signature)||0));
+    }
+  }
+  return passages.map(p=>({position:p.position||'Texto A',
+    status:['unregistered','prepared','used'][states.get(stateKey(p))||0]}));
+}
+// A delivery must match the selected, ordered academic passages exactly.
+// It may contain additional options that were not declared used.
+export function matchesExamDelivery(snapshot,record) {
+  if(!snapshot||!record?.deliveryRevision||snapshot.atlArchiveId!==record.documentId||
+    snapshot.atlArchiveRevision!==record.deliveryRevision||!record.passages?.length)return false;
+  const signatures=examPassages(snapshot).map(p=>documentPassageSignature([p]));
+  let last=-1;
+  for(const p of record.passages){
+    last=signatures.indexOf(documentPassageSignature([p]),last+1);
+    if(last===-1)return false;
+  }
+  return true;
+}
 export const useMode = (key, record) => key.startsWith('atl-v1:docente:exam:')
   ? record.type === 'final' ? 'final' : 'partial' : record.purpose === 'repaso' ? 'review' : 'notebook';
 export const historyKinds = [['partial', 'Examen parcial'], ['final', 'Examen final'], ['review', 'Ficha de repaso'], ['notebook', 'Cuaderno']];
 export const historyStates = [['held', 'Realizado'], ['prepared', 'Preparado'], ['delivered', 'Entregado'],
   ['archived', 'Archivado'], ['unregistered', 'Sin registro docente']];
+export const historyStatusFilters = [['pending', 'Pendientes'], ['used', 'Utilizados'], ...historyStates];
+export const isHistoryUse = row => ['held', 'delivered', 'archived'].includes(row.status);
+export const isHistoryPending = row => row.status==='unregistered'||row.status==='prepared'&&!row.fulfilledPreparation;
+// Preparation is fulfilled only by later explicit realizations in the same
+// document, academic scope and examination type. Preserve the preparation
+// record itself; do not infer fulfillment from a title, an archive or a use
+// in another course. A/B can be fulfilled independently.
+const preparationScope = row => JSON.stringify([row.documentId,row.type,row.year,row.level,row.evaluation]);
+const preparationPassage = p => documentPassageSignature([{...p,position:p.position||'Texto A'}]);
+export function fulfilledPreparationKeys(records) {
+  const realizations=new Map(),fulfilled=new Set();
+  for(const [key,row] of records) {
+    if(!key.startsWith('atl-v1:docente:exam:')||row.status!=='held'||!row.documentId)continue;
+    const scope=preparationScope(row);
+    if(!realizations.has(scope))realizations.set(scope,[]);
+    realizations.get(scope).push(row);
+  }
+  for(const [key,row] of records) {
+    if(!key.startsWith('atl-v1:docente:exam:')||row.status!=='prepared'||!row.documentId||!row.passages.length)continue;
+    const covered=new Set();
+    for(const held of realizations.get(preparationScope(row))??[]) {
+      if(Date.parse(held.recordedAt)<Date.parse(row.recordedAt))continue;
+      if(row.date&&held.date&&held.date<row.date)continue;
+      for(const passage of held.passages)covered.add(preparationPassage(passage));
+    }
+    if(row.passages.every(passage=>covered.has(preparationPassage(passage))))fulfilled.add(key);
+  }
+  return fulfilled;
+}
 export const statesForMode = mode => ['review', 'notebook'].includes(mode) ? notebookStatuses.slice(1) : examStatuses;
 export const labelOf = (choices, id) => choices.find(([key]) => key === id)?.[1] ?? '';
 export const historyKindLabel = row => row.mode === 'unknown' ? 'Examen (tipo sin registrar)' : labelOf(historyKinds, row.mode);
@@ -28,13 +107,13 @@ export function normalizeHistorySession(input) {
     filters:{
       query:text(filters.query,1000),
       mode:choice('mode',['','exam',...historyKinds.map(([id])=>id)]),
-      status:choice('status',['',...historyStates.map(([id])=>id)]),
+      status:choice('status',['',...historyStatusFilters.map(([id])=>id)]),
       year:text(filters.year,20),
       level:choice('level',['','unknown',...levels.map(([id])=>id)]),
       evaluation:choice('evaluation',['','unknown',...evaluations.map(([id])=>id)]),
       order:choice('order',['newest','oldest','title'],'newest')
     },
-    view:value.view === 'list' ? 'list' : 'cards',
+    view:['list','records'].includes(value.view) ? value.view : 'cards',
     advanced:value.advanced === true,
     // Preserve explicitly expanded pages within a bounded initial render.
     limit:Number.isSafeInteger(value.limit) ? Math.max(40,Math.min(1000,value.limit)) : 40,
@@ -45,11 +124,13 @@ export function normalizeHistorySession(input) {
 
 export function historyRows(records, archives) {
   const archiveById = new Map(archives.map(row => [row.id, row]));
+  const fulfilled=fulfilledPreparationKeys(records);
   const rows = records.flatMap(([key, record]) => {
     if (!key.startsWith('atl-v1:docente:exam:') &&
         !(key.startsWith('atl-v1:docente:notebook:') && (record.purpose === 'repaso' || record.passages.length))) return [];
     const mode = useMode(key, record);
     return [{ key, record, mode, status: record.status,
+      ...(fulfilled.has(key)&&{fulfilledPreparation:true}),
       title: record.title, passages: record.passages, year: record.year, level: record.level,
       evaluation: record.evaluation, date: record.date, recordedAt: record.recordedAt,
       documentId: record.documentId, archive: mode === 'notebook' ? undefined : archiveById.get(record.documentId) }];
@@ -98,7 +179,8 @@ function filterRows(rows, filters, searchText) {
   const terms = fold(filters.query).trim().split(/\s+/u).filter(Boolean);
   return rows.filter(row => {
     if (filters.mode && !(filters.mode === 'exam' ? ['partial', 'final', 'unknown'].includes(row.mode) : row.mode === filters.mode)) return false;
-    if (filters.status && row.status !== filters.status) return false;
+    if (filters.status && !(filters.status === 'pending' ? isHistoryPending(row) :
+      filters.status === 'used' ? isHistoryUse(row) : row.status === filters.status)) return false;
     for (const field of ['year', 'level', 'evaluation']) if (filters[field] &&
         (filters[field] === 'unknown' ? Boolean(row[field]) : row[field] !== filters[field])) return false;
     if (!terms.length) return true;
@@ -115,6 +197,24 @@ function filterRows(rows, filters, searchText) {
 }
 
 export const historyDay = row => row.date || (row.recordedAt ? localDate(new Date(row.recordedAt)) : '');
+
+// A document is a view over the exact stored records, not a new academic
+// record. Never group by a title, Latin text, or a guessed relationship.
+// Legacy reviews with a local exam archive belong to that same document;
+// independent Cuadernos retain their own namespace and cards.
+export function groupHistoryDocuments(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const isExamDocument = row.mode !== 'notebook' &&
+      (row.mode !== 'review' || row.archive || row.record?.editor === 'examinator');
+    const key = isExamDocument && row.documentId
+      ? JSON.stringify(['examinator',row.documentId])
+      : JSON.stringify(['record',row.key ?? row.documentId]);
+    if (!groups.has(key)) groups.set(key,{...row,documentKey:key,members:[]});
+    groups.get(key).members.push(row);
+  }
+  return [...groups.values()];
+}
 
 export function groupHistoryMonths(rows, order) {
   const months = new Map();
