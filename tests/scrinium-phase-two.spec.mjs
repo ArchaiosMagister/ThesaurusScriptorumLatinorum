@@ -141,6 +141,7 @@ test('exámenes preparados y realizados permiten avisar por coincidencia exacta 
   await form.getByLabel('Nivel educativo').selectOption('latin-ii');
   await form.getByLabel('Evaluación').selectOption('1');
   await exam.getByRole('button', { name: 'Guardar registro' }).click();
+  await expect(form).toBeHidden();
   if (!await exam.locator('#btnAcademicHistory').isVisible()) await exam.locator('#btnMobileMenu').click();
   await exam.locator('#btnAcademicHistory').click();
   await form.getByLabel('Estado',{exact:true}).selectOption('held');
@@ -832,6 +833,10 @@ test('la ficha de repaso registra sus dos versiones con fecha y no se confunde c
   await form.getByLabel('Evaluación').selectOption('2');
   await form.getByLabel('Fecha del repaso (opcional)').fill('2026-12-10');
   await exam.getByRole('button', { name: 'Guardar registro' }).click();
+  // The click does not await the asynchronous IndexedDB delivery capture.
+  // Read the usage index only after the form confirms that saving completed.
+  // Keep the exact assertions on both recorded passages and Dropbox data.
+  await expect(form).toBeHidden();
   const result = await page.evaluate(async () => {
     const t = await import('./teacher-records.js');
     const { loadUsageIndex, isRecordedUse } = await import('./modulos/shared/text-usage.js');
