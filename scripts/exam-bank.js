@@ -195,6 +195,9 @@ async function openExamVersions(preferred) {
   const catalogue=async()=>(await loadExamVersionCatalogue()).sort((a,b)=>a.title.localeCompare(b.title,'es')||a.id.localeCompare(b.id));
   let rows=await catalogue();
   if(exam.S!==current||JSON.stringify(current)!==baseline)return;
+  if(preferred&&!rows.some(row=>row.id===preferred)){
+    exam.toast('No quedan versiones disponibles de este documento. El Historial se conserva.',6500);return;
+  }
   const node=(tag,text)=>Object.assign(document.createElement(tag),text===undefined?{}:{textContent:text});
   const body=node('div');body.className='atl-exam-versions';
   const documents=choiceField('Documento guardado',[],'',null);
