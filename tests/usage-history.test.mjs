@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature, normalizeHistorySession } from '../app/usage-history-model.js';
+import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature, normalizeHistorySession, groupHistoryDocuments } from '../app/usage-history-model.js';
 import { validateTeacherRow } from '../app/teacher-records.js';
 
 const passages = [{ latin: 'Cæsar in Galliam venit.', position: 'Texto A', sourceId: 'caesar' },
@@ -74,4 +74,39 @@ test('la sesión de Historial conserva únicamente filtros, vista y posición ac
  assert.deepEqual(damaged.opened,['x']);
  assert.deepEqual(damaged.position,{scroll:0,identity:'',offset:0});
  assert.deepEqual(normalizeHistorySession(null),normalizeHistorySession('broken'));
+});
+
+test('la vista por documento agrupa por identidad exacta y conserva separadas las entregas y las preparaciones',()=>{
+ const archive={id:'doc',title:'Archivo actual',mode:'final',passages};
+ const another={...archive,id:'otro-doc'};
+ const rows=historyRows([
+  [key,{...record,title:'Solo B realizado',passages:[passages[1]]}],
+  [key+'-prepared',{...record,status:'prepared',title:'A preparado',passages:[passages[0]]}]
+ ],[archive,another]);
+ const before=structuredClone(rows);
+ const groups=groupHistoryDocuments(rows);
+ assert.equal(groups.length,2);
+ assert.deepEqual(groups[0].members,rows.filter(row=>row.documentId==='doc'));
+ assert.equal(groups[0].members.length,3);
+ assert.equal(groups[1].members.length,1);
+ assert.deepEqual(rows,before);
+ const filter=createHistoryFilter(rows);
+ assert.deepEqual(filter({status:'used'}).map(row=>row.title),['Solo B realizado']);
+ assert.equal(filter({status:'pending'}).length,3);
+ assert.equal(groupHistoryDocuments(filter({status:'pending'})).length,2);
+ assert.equal(filter({status:'held'})[0].passages[0].position,'Texto B');
+});
+test('la agrupación no mezcla los cuadernos con Examinator ni fusiona títulos o textos iguales',()=>{
+ const archive={id:'doc',title:'Prueba',mode:'final',passages};
+ const rows=historyRows([
+  [key,record],
+  ['atl-v1:docente:notebook:same-id',{...record,title:'Cuaderno independiente',status:'delivered',passages}],
+  ['atl-v1:docente:notebook:same-id-2',{...record,title:'Cuaderno independiente',status:'archived',passages}],
+  [key+'-other',{...record,documentId:'other'}]
+ ],[archive]);
+ const groups=groupHistoryDocuments(rows);
+ assert.equal(groups.length,4);
+ assert.ok(groups.every(group=>group.members.length===1));
+ assert.equal(normalizeHistorySession({view:'records',filters:{status:'used'}}).view,'records');
+ assert.equal(normalizeHistorySession({filters:{status:'pending'}}).filters.status,'pending');
 });
