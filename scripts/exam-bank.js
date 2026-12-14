@@ -77,7 +77,7 @@ function registerExam() {
   const canSave = () => {
     if (exam.S !== current || current.atlArchiveId !== originalId || current.documento !== mode ||
         passageState(current) !== version || !exam.atlRequireReviewed())
-      throw Error('El documento cambió. Vuelve a abrir el registro académico.');
+      throw Error('El documento cambió. Vuelve a abrir Registrar uso.');
   };
   function edit(status) {
     canSave();
@@ -115,7 +115,7 @@ function registerExam() {
       catch (error) { exam.toast(error.message, 6500); }
     });
   }
-  const dialog = exam.modal('Historial académico', form, [
+  const dialog = exam.modal('Registrar uso', form, [
     { label: 'Cancelar' },
     { label: 'Guardar preparación', onclick: () => openForm('prepared') },
     { label: 'Registrar realización', primary: true, onclick: () => openForm('held') }
@@ -192,7 +192,8 @@ function openExamVariant(snapshot,current) {
 async function openExamVersions(preferred) {
   if(!exam.atlRequireReviewed())return;
   const current=exam.S,baseline=JSON.stringify(current);
-  const catalogue=async()=>(await loadExamVersionCatalogue()).sort((a,b)=>a.title.localeCompare(b.title,'es')||a.id.localeCompare(b.id));
+  const catalogue=async()=>(await loadExamVersionCatalogue()).filter(row=>!preferred||row.id===preferred)
+    .sort((a,b)=>a.title.localeCompare(b.title,'es')||a.id.localeCompare(b.id));
   let rows=await catalogue();
   if(exam.S!==current||JSON.stringify(current)!==baseline)return;
   if(preferred&&!rows.some(row=>row.id===preferred)){
@@ -201,10 +202,11 @@ async function openExamVersions(preferred) {
   const node=(tag,text)=>Object.assign(document.createElement(tag),text===undefined?{}:{textContent:text});
   const body=node('div');body.className='atl-exam-versions';
   const documents=choiceField('Documento guardado',[],'',null);
+  const scopedTitle=node('p');scopedTitle.className='atl-version-document-title';
   const completed=node('input');completed.type='checkbox';
-  // A direct request from Historial is explicit; the ordinary catalogue
-  // always starts with completed documents hidden.
-  completed.checked=Boolean(preferred&&rows.some(row=>row.id===preferred&&row.completed));
+  // History always opens a single document, including a completed one.
+  // The legacy general catalogue remains a rescue route for local files.
+  completed.checked=Boolean(preferred);
   const completedLabel=node('label');
   completedLabel.append(completed,document.createTextNode(' Mostrar exámenes realizados y repasos entregados'));
   const count=node('p');count.className='small muted';
@@ -215,6 +217,7 @@ async function openExamVersions(preferred) {
       (row.count===1?' versión':' versiones')+(row.completed?' · uso registrado':'')+(row.withdrawn?' · referencia retirada':''),row.id)));
     if(!available.length)documents.input.add(new Option(rows.length?'No hay documentos pendientes':'No hay versiones disponibles',''));
     documents.input.value=available.some(row=>row.id===prefer)?prefer:available[0]?.id??'';
+    scopedTitle.textContent=preferred?(available[0]?.title??'No quedan versiones de este documento'):'';
     const hidden=rows.filter(row=>row.completed).length;
     count.textContent=!completed.checked&&hidden?hidden+' documento'+(hidden===1?' realizado o entregado oculto':'s realizados o entregados ocultos')+'.':'';
   }
@@ -230,7 +233,7 @@ async function openExamVersions(preferred) {
   actions.append(removeOne,removeAll);
   let entries=[],request=0,loading=false,busy=false;
   function refreshControls(){
-    documents.input.disabled=busy||!available.length;
+    documents.input.disabled=Boolean(preferred)||busy||!available.length;
     completed.disabled=busy;
     versions.input.disabled=busy||loading||!entries.length;
     removeOne.disabled=removeAll.disabled=busy||loading||!entries.length||versions.input.value==='';
@@ -286,8 +289,10 @@ async function openExamVersions(preferred) {
   completed.addEventListener('change',()=>{paintDocuments(documents.input.value);void load();});
   documents.input.addEventListener('change',()=>void load());
   versions.input.addEventListener('change',paint);
-  body.append(completedLabel,count,documents.label,versions.label,status,preview,actions,notice);
-  exam.modal('Versiones de exámenes',body,[{label:'Cerrar'},{label:'Abrir como borrador independiente',primary:true,onclick:async()=>{
+  if(preferred)body.append(scopedTitle);
+  else body.append(completedLabel,count,documents.label);
+  body.append(versions.label,status,preview,actions,notice);
+  exam.modal(preferred?'Versiones del documento':'Versiones de exámenes',body,[{label:'Cerrar'},{label:'Abrir como borrador independiente',primary:true,onclick:async()=>{
     if(busy||loading||versions.input.value==='')return false;
     const entry=entries[Number(versions.input.value)],id=documents.input.value;
     if(!entry)return false;
