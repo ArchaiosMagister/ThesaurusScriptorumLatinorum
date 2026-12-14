@@ -73,10 +73,11 @@ test('la descarga de emergencia conserva originales dañados y no permite restau
   .toEqual([keys.good,'{registro dañado',keys.good]);
 });
 
-test('una copia integral conserva los originales reparados incluso al recuperar una versión anterior',async({page})=>{
- await page.goto('/ThesaurusScriptorumLatinorum/#historial');
- // Do not run any editor while directly exercising exact restoration.
- const blank=new URL('./acceptance-backup-originals',page.url()).href;
+test('una copia integral conserva los originales reparados incluso al recuperar una versión anterior',async({page,baseURL})=>{
+ // Navigate directly to the isolated same-origin page. Visiting the app first
+ // cancels in-flight module loads on navigation; WebKit may then reject the
+ // same module when imported here. No editor or startup writer is needed.
+ const blank=new URL('/ThesaurusScriptorumLatinorum/acceptance-backup-originals',baseURL).href;
  await page.route(blank,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Recuperación de originales</title>'}));
  await page.goto(blank);
  const result=await page.evaluate(async()=>{
