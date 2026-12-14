@@ -26,6 +26,8 @@ export function examRegistrationPassages(passages,selection) {
 // determine a state. Neither a saved file nor a realization of B implies A.
 export function examPassageStates(passages,records,documentId) {
   const states=new Map();
+  // The unlabelled single text in a legacy exam is its primary A, not B.
+  const stateKey=p=>documentPassageSignature([{...p,position:p.position||'Texto A'}]);
   if(documentId)for(const [key,row] of records) {
     if(row.documentId!==documentId)continue;
     const exam=key.startsWith('atl-v1:docente:exam:');
@@ -33,12 +35,12 @@ export function examPassageStates(passages,records,documentId) {
     const rank=exam&&row.status==='held'||review&&['delivered','archived'].includes(row.status)?2:
       exam&&row.status==='prepared'?1:0;
     if(rank)for(const p of row.passages) {
-      const signature=documentPassageSignature([p]);
+      const signature=stateKey(p);
       states.set(signature,Math.max(rank,states.get(signature)||0));
     }
   }
   return passages.map(p=>({position:p.position||'Texto A',
-    status:['unregistered','prepared','used'][states.get(documentPassageSignature([p]))||0]}));
+    status:['unregistered','prepared','used'][states.get(stateKey(p))||0]}));
 }
 export const useMode = (key, record) => key.startsWith('atl-v1:docente:exam:')
   ? record.type === 'final' ? 'final' : 'partial' : record.purpose === 'repaso' ? 'review' : 'notebook';
