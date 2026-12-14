@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature, normalizeHistorySession, groupHistoryDocuments } from '../app/usage-history-model.js';
+import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature, normalizeHistorySession, groupHistoryDocuments, examRegistrationChoices, examRegistrationPassages, examPassageStates } from '../app/usage-history-model.js';
 import { validateTeacherRow } from '../app/teacher-records.js';
 
 const passages = [{ latin: 'Cæsar in Galliam venit.', position: 'Texto A', sourceId: 'caesar' },
@@ -109,4 +109,34 @@ test('la agrupación no mezcla los cuadernos con Examinator ni fusiona títulos 
  assert.ok(groups.every(group=>group.members.length===1));
  assert.equal(normalizeHistorySession({view:'records',filters:{status:'used'}}).view,'records');
  assert.equal(normalizeHistorySession({filters:{status:'pending'}}).filters.status,'pending');
+});
+
+test('Registrar uso conserva la selección exacta, también si hay literatura o falta A o B',()=>{
+ const literature={position:'Literatura',latin:'Liber.'};
+ const all=[...passages,literature];
+ assert.deepEqual(examRegistrationChoices(all).map(([id])=>id),['both','a','b','literature']);
+ assert.deepEqual(examRegistrationPassages(all,'both'),all);
+ assert.deepEqual(examRegistrationPassages(all,'a'),[passages[0]]);
+ assert.deepEqual(examRegistrationPassages(all,'b'),[passages[1]]);
+ assert.deepEqual(examRegistrationPassages(all,'literature'),[literature]);
+ const single=[{latin:'Roma est.'}];
+ assert.deepEqual(examRegistrationChoices(single).map(([id])=>id),['both']);
+ assert.throws(()=>examRegistrationPassages(single,'b'));
+ assert.deepEqual(examRegistrationPassages([passages[1],literature],'b'),[passages[1]]);
+ assert.deepEqual(examRegistrationPassages([...single,literature],'a'),single);
+});
+test('el estado docente refleja la realización exacta de A y B y no atribuye usos de otros documentos',()=>{
+ const prepared={...record,status:'prepared',passages:[passages[0]]};
+ const usedB={...record,passages:[passages[1]]};
+ const records=[[key+'-prep',prepared],[key+'-B',usedB],
+  [key+'-other',{...record,documentId:'other'}],
+  ['atl-v1:docente:notebook:unrelated',{...record,status:'delivered'}]];
+ assert.deepEqual(examPassageStates(passages,records,'doc'),[
+  {position:'Texto A',status:'prepared'},{position:'Texto B',status:'used'}]);
+ assert.deepEqual(examPassageStates([{...passages[1],latin:'Roma ardet.'}],records,'doc'),[{position:'Texto B',status:'unregistered'}]);
+ assert.deepEqual(examPassageStates([{...passages[1],sourceVersion:'v2'}],records,'doc'),[{position:'Texto B',status:'unregistered'}]);
+ assert.deepEqual(examPassageStates(passages,records,undefined).map(p=>p.status),['unregistered','unregistered']);
+ const review={...record,status:'delivered',purpose:'repaso',editor:'examinator',passages:[{...passages[0],position:undefined}]};
+ const withReview=[...records,['atl-v1:docente:notebook:review',review]];
+ assert.deepEqual(examPassageStates(passages,withReview,'doc').map(p=>p.status),['used','used']);
 });
