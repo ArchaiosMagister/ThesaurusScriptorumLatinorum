@@ -723,8 +723,11 @@ test('Examinator previsualiza el pasaje completo y registra A y B por separado s
   await expect.poll(() => root.evaluate(() => M.atlReusePending())).toBe(false);
   expect(await root.evaluate(() => M.S.atlBankSource?.id)).toBe(sourceId);
   await exam.getByRole('button', { name: 'Añadir texto B' }).click();
-  const mark = exam.getByRole('button', { name: 'Registrar uso…' });
-  await mark.click();
+  const mark = async () => {
+    if (!await exam.locator('#btnAcademicHistory').isVisible()) await exam.locator('#btnMobileMenu').click();
+    await exam.locator('#btnAcademicHistory').click();
+  };
+  await mark();
   await expect(exam.getByLabel('Pasajes del registro')).toHaveCount(0);
   const form = exam.locator('.atl-teacher-usage-form');
   await form.getByLabel('Estado',{exact:true}).selectOption('held');
@@ -739,7 +742,7 @@ test('Examinator previsualiza el pasaje completo y registra A y B por separado s
   await exam.locator('.atl-exam-bank-result[data-source-id="fixture.other"] .atl-exam-bank-text').click();
   await expect(field).toHaveValue(other);
   await exam.locator('.documentMode').selectOption('final');
-  await mark.click();
+  await mark();
   await expect(exam.getByLabel('Tipo de uso')).toHaveValue('final');
   await exam.getByLabel('Pasajes del registro').selectOption('b');
   await form.getByLabel('Estado',{exact:true}).selectOption('held');
@@ -797,7 +800,8 @@ test('la ficha de repaso registra sus dos versiones con fecha y no se confunde c
       .map(entry => [entry.document.type, entry.document.purpose, isRecordedUse(entry)]);
   });
   expect(archived).toEqual([['cuaderno', 'repaso', false], ['cuaderno', 'repaso', false]]);
-  await exam.getByRole('button', { name: 'Registrar uso…' }).click();
+  if (!await exam.locator('#btnAcademicHistory').isVisible()) await exam.locator('#btnMobileMenu').click();
+  await exam.locator('#btnAcademicHistory').click();
   await expect(exam.getByLabel('Pasajes del registro')).toHaveValue('both');
   const form = exam.locator('.atl-teacher-usage-form');
   await expect(form.getByLabel('Tipo de uso')).toHaveValue('review');
