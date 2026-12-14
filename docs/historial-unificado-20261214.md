@@ -53,3 +53,8 @@ Seis pruebas del modelo superadas en ejecución JavaScript aislada con los model
 ### Verificación de fase 4
 
 Comprobada la sintaxis de los seis módulos/pruebas modificados. Los recorridos Playwright de recuperación, retirada individual/total, filtros, acceso único en móvil y registro desde Historial se adaptan al nuevo diseño manteniendo las comprobaciones de integridad. La revisión de fase 3 superó la compilación, integración, unitarias y PWA, pero sus matrices de navegador fueron canceladas al incorporar la siguiente tanda; no constituyen una certificación completa. Pendiente certificar la última revisión acumulada en GitHub Actions y auditar la geometría real de los diálogos en los distintos dispositivos y temas. No publicar todavía.
+
+
+## Corrección de cierre: preparaciones ya realizadas
+
+La prueba directa de la compilación 50967af91f2e66180a81 reprodujo que un examen registrado como realizado después de prepararse seguía apareciendo en Pendientes. Se mantiene la preparación original y se deriva su cumplimiento exclusivamente cuando realizaciones posteriores del mismo documento, tipo, curso, nivel y evaluación cubren todos sus pasajes exactos, con procedencia y posición. A/B pueden completarse por separado; no se confunden otros cursos, fechas incompatibles ni revisiones de procedencia. En Todos y en el filtro específico Preparado se conservan los registros originales; la ficha muestra Preparación completada y no ofrece esa preparación como pendiente. Guardar una preparación nueva no sobrescribe otra de distinto ámbito académico o ya completada.
