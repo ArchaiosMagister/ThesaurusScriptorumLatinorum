@@ -62,6 +62,33 @@ export const historyStates = [['held', 'Realizado'], ['prepared', 'Preparado'], 
   ['archived', 'Archivado'], ['unregistered', 'Sin registro docente']];
 export const historyStatusFilters = [['pending', 'Pendientes'], ['used', 'Utilizados'], ...historyStates];
 export const isHistoryUse = row => ['held', 'delivered', 'archived'].includes(row.status);
+export const isHistoryPending = row => row.status==='unregistered'||row.status==='prepared'&&!row.fulfilledPreparation;
+// Preparation is fulfilled only by later explicit realizations in the same
+// document, academic scope and examination type. Preserve the preparation
+// record itself; do not infer fulfillment from a title, an archive or a use
+// in another course. A/B can be fulfilled independently.
+const preparationScope = row => JSON.stringify([row.documentId,row.type,row.year,row.level,row.evaluation]);
+const preparationPassage = p => documentPassageSignature([{...p,position:p.position||'Texto A'}]);
+export function fulfilledPreparationKeys(records) {
+  const realizations=new Map(),fulfilled=new Set();
+  for(const [key,row] of records) {
+    if(!key.startsWith('atl-v1:docente:exam:')||row.status!=='held'||!row.documentId)continue;
+    const scope=preparationScope(row);
+    if(!realizations.has(scope))realizations.set(scope,[]);
+    realizations.get(scope).push(row);
+  }
+  for(const [key,row] of records) {
+    if(!key.startsWith('atl-v1:docente:exam:')||row.status!=='prepared'||!row.documentId||!row.passages.length)continue;
+    const covered=new Set();
+    for(const held of realizations.get(preparationScope(row))??[]) {
+      if(Date.parse(held.recordedAt)<Date.parse(row.recordedAt))continue;
+      if(row.date&&held.date&&held.date<row.date)continue;
+      for(const passage of held.passages)covered.add(preparationPassage(passage));
+    }
+    if(row.passages.every(passage=>covered.has(preparationPassage(passage))))fulfilled.add(key);
+  }
+  return fulfilled;
+}
 export const statesForMode = mode => ['review', 'notebook'].includes(mode) ? notebookStatuses.slice(1) : examStatuses;
 export const labelOf = (choices, id) => choices.find(([key]) => key === id)?.[1] ?? '';
 export const historyKindLabel = row => row.mode === 'unknown' ? 'Examen (tipo sin registrar)' : labelOf(historyKinds, row.mode);
@@ -97,11 +124,13 @@ export function normalizeHistorySession(input) {
 
 export function historyRows(records, archives) {
   const archiveById = new Map(archives.map(row => [row.id, row]));
+  const fulfilled=fulfilledPreparationKeys(records);
   const rows = records.flatMap(([key, record]) => {
     if (!key.startsWith('atl-v1:docente:exam:') &&
         !(key.startsWith('atl-v1:docente:notebook:') && (record.purpose === 'repaso' || record.passages.length))) return [];
     const mode = useMode(key, record);
     return [{ key, record, mode, status: record.status,
+      ...(fulfilled.has(key)&&{fulfilledPreparation:true}),
       title: record.title, passages: record.passages, year: record.year, level: record.level,
       evaluation: record.evaluation, date: record.date, recordedAt: record.recordedAt,
       documentId: record.documentId, archive: mode === 'notebook' ? undefined : archiveById.get(record.documentId) }];
@@ -150,7 +179,7 @@ function filterRows(rows, filters, searchText) {
   const terms = fold(filters.query).trim().split(/\s+/u).filter(Boolean);
   return rows.filter(row => {
     if (filters.mode && !(filters.mode === 'exam' ? ['partial', 'final', 'unknown'].includes(row.mode) : row.mode === filters.mode)) return false;
-    if (filters.status && !(filters.status === 'pending' ? ['prepared','unregistered'].includes(row.status) :
+    if (filters.status && !(filters.status === 'pending' ? isHistoryPending(row) :
       filters.status === 'used' ? isHistoryUse(row) : row.status === filters.status)) return false;
     for (const field of ['year', 'level', 'evaluation']) if (filters[field] &&
         (filters[field] === 'unknown' ? Boolean(row[field]) : row[field] !== filters[field])) return false;
