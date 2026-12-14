@@ -134,15 +134,16 @@ test('exámenes preparados y realizados permiten avisar por coincidencia exacta 
   await expect(exam.locator('[data-k="texto"]')).toHaveValue(latin, { timeout: 15000 });
   if (!await exam.locator('#btnAcademicHistory').isVisible()) await exam.locator('#btnMobileMenu').click();
   await exam.locator('#btnAcademicHistory').click();
-  await exam.getByRole('button', { name: 'Guardar preparación' }).click();
-  const form = exam.locator('.atl-notebook-metadata-form');
+  const form = exam.locator('.atl-teacher-usage-form');
+  await expect(form.getByLabel('Tipo de uso')).toHaveValue('partial');
+  await form.getByLabel('Estado', {exact:true}).selectOption('prepared');
   await expect(form.getByRole('textbox', { name: 'Curso académico' })).toHaveValue(/^\d{4}-\d{4}$/);
   await form.getByLabel('Nivel educativo').selectOption('latin-ii');
   await form.getByLabel('Evaluación').selectOption('1');
   await exam.getByRole('button', { name: 'Guardar registro' }).click();
   if (!await exam.locator('#btnAcademicHistory').isVisible()) await exam.locator('#btnMobileMenu').click();
   await exam.locator('#btnAcademicHistory').click();
-  await exam.getByRole('button', { name: 'Registrar realización' }).click();
+  await form.getByLabel('Estado',{exact:true}).selectOption('held');
   await expect(form.getByLabel('Nivel educativo')).toHaveValue('latin-ii');
   await form.getByLabel('Fecha del examen (opcional)').fill('2026-11-19');
   await exam.getByRole('button', { name: 'Guardar registro' }).click();
@@ -725,8 +726,8 @@ test('Examinator previsualiza el pasaje completo y registra A y B por separado s
   const mark = exam.getByRole('button', { name: 'Registrar uso…' });
   await mark.click();
   await expect(exam.getByLabel('Pasajes del registro')).toHaveCount(0);
-  await exam.getByRole('button', { name: 'Registrar realización' }).click();
   const form = exam.locator('.atl-teacher-usage-form');
+  await form.getByLabel('Estado',{exact:true}).selectOption('held');
   await form.getByLabel('Nivel educativo').selectOption('latin-ii');
   await form.getByLabel('Evaluación').selectOption('1');
   await form.getByLabel('Fecha del examen (opcional)').fill('2026-12-01');
@@ -741,13 +742,16 @@ test('Examinator previsualiza el pasaje completo y registra A y B por separado s
   await mark.click();
   await expect(exam.getByLabel('Tipo de uso')).toHaveValue('final');
   await exam.getByLabel('Pasajes del registro').selectOption('b');
-  await exam.getByRole('button', { name: 'Registrar realización' }).click();
-  await expect(form.getByLabel('Tipo de examen')).toHaveValue('final');
+  await form.getByLabel('Estado',{exact:true}).selectOption('held');
+  await expect(form.getByLabel('Tipo de uso')).toHaveValue('final');
   await form.getByLabel('Nivel educativo').selectOption('latin-ii');
   await form.getByLabel('Evaluación').selectOption('1');
   await form.getByLabel('Fecha del examen (opcional)').fill('2026-12-11');
   await exam.getByRole('button', { name: 'Guardar registro' }).click();
   await expect(form).toBeHidden();
+  const academicState=exam.locator('[data-atl-exam-use-state]');
+  await expect(academicState).toContainText('Texto A: Utilizado');
+  await expect(academicState).toContainText('Texto B: Utilizado');
   const records = await page.evaluate(async () => (await import('./teacher-records.js')).teacherRecordsOf('exam'));
   expect(records.map(([,row]) => row).sort((a,b) => a.date.localeCompare(b.date))).toMatchObject([
     { type: 'partial', status: 'held', date: '2026-12-01', passages: [{ latin: cropped, sourceId, position: 'Texto A' }] },
@@ -795,9 +799,10 @@ test('la ficha de repaso registra sus dos versiones con fecha y no se confunde c
   expect(archived).toEqual([['cuaderno', 'repaso', false], ['cuaderno', 'repaso', false]]);
   await exam.getByRole('button', { name: 'Registrar uso…' }).click();
   await expect(exam.getByLabel('Pasajes del registro')).toHaveValue('both');
-  await exam.getByRole('button', { name: 'Registrar repaso' }).click();
   const form = exam.locator('.atl-teacher-usage-form');
-  await expect(form.getByLabel('Tipo de examen')).toHaveCount(0);
+  await expect(form.getByLabel('Tipo de uso')).toHaveValue('review');
+  await expect(form.getByLabel('Estado',{exact:true})).toHaveValue('delivered');
+  await expect(form.getByLabel('Estado',{exact:true}).locator('option')).toHaveCount(1);
   await form.getByLabel('Nivel educativo').selectOption('latin-ii');
   await form.getByLabel('Evaluación').selectOption('2');
   await form.getByLabel('Fecha del repaso (opcional)').fill('2026-12-10');
