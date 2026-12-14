@@ -16,7 +16,7 @@ import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pa
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, isPauPassage, groupPauPassages, samePauPassage } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, loadExamVersionCatalogue, usageList, watchUsageChanges } from '../shared/text-usage.js';
+import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, loadExamVersionCatalogue, retireSavedExamVersions, usageList, watchUsageChanges } from '../shared/text-usage.js';
 
 import { academicYear, examPassages, isTeacherKey, levelKey, levels, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { documentPassageSignature, historyKinds, labelOf } from '../../usage-history-model.js';
@@ -192,21 +192,48 @@ function openExamVariant(snapshot,current) {
 async function openExamVersions(preferred) {
   if(!exam.atlRequireReviewed())return;
   const current=exam.S,baseline=JSON.stringify(current);
-  const rows=(await loadExamVersionCatalogue()).sort((a,b)=>a.title.localeCompare(b.title,'es')||a.id.localeCompare(b.id));
+  const catalogue=async()=>(await loadExamVersionCatalogue()).sort((a,b)=>a.title.localeCompare(b.title,'es')||a.id.localeCompare(b.id));
+  let rows=await catalogue();
   if(exam.S!==current||JSON.stringify(current)!==baseline)return;
   const node=(tag,text)=>Object.assign(document.createElement(tag),text===undefined?{}:{textContent:text});
   const body=node('div');body.className='atl-exam-versions';
-  const documents=choiceField('Documento guardado',rows.map(row=>[row.id,row.title+' · '+row.count+
-    (row.count===1?' versión':' versiones')+(row.withdrawn?' · referencia retirada':'')]),
-    rows.some(row=>row.id===preferred)?preferred:rows.some(row=>row.id===current.atlArchiveId)?current.atlArchiveId:rows[0]?.id??'',
-    rows.length?null:'No hay documentos completos guardados');
+  const documents=choiceField('Documento guardado',[],'',null);
+  const completed=node('input');completed.type='checkbox';
+  // A direct request from Historial is explicit; the ordinary catalogue
+  // always starts with completed documents hidden.
+  completed.checked=Boolean(preferred&&rows.some(row=>row.id===preferred&&row.completed));
+  const completedLabel=node('label');
+  completedLabel.append(completed,document.createTextNode(' Mostrar exámenes realizados y repasos entregados'));
+  const count=node('p');count.className='small muted';
+  let available=[];
+  function paintDocuments(prefer){
+    available=rows.filter(row=>completed.checked||!row.completed);
+    documents.input.replaceChildren(...available.map(row=>new Option(row.title+' · '+row.count+
+      (row.count===1?' versión':' versiones')+(row.completed?' · uso registrado':'')+(row.withdrawn?' · referencia retirada':''),row.id)));
+    if(!available.length)documents.input.add(new Option(rows.length?'No hay documentos pendientes':'No hay versiones disponibles',''));
+    documents.input.value=available.some(row=>row.id===prefer)?prefer:available[0]?.id??'';
+    const hidden=rows.filter(row=>row.completed).length;
+    count.textContent=!completed.checked&&hidden?hidden+' documento'+(hidden===1?' realizado o entregado oculto':'s realizados o entregados ocultos')+'.':'';
+  }
+  paintDocuments(preferred||current.atlArchiveId);
   const versions=choiceField('Versión',[],'','Selecciona una versión');
   const preview=node('div');preview.className='atl-version-preview';
   const status=node('p');status.setAttribute('role','status');
-  const notice=node('p','Se abrirá una copia independiente de la versión elegida. El documento original, sus demás versiones y sus registros de uso no cambiarán. Guarda antes el borrador activo si quieres conservarlo como documento.');
+  const notice=node('p','Abrir una versión crea un borrador independiente. Guarda antes el borrador activo si quieres conservarlo como documento. Eliminar de Versiones retira la copia del catálogo sin borrar el Historial, el documento histórico ni sus registros de uso.');
+  const actions=node('div');actions.className='atl-exam-versions-actions';
+  actions.style.cssText='display:flex;flex-wrap:wrap;gap:.5rem';
+  const removeOne=node('button','Eliminar versión');removeOne.type='button';removeOne.className='tbtn';
+  const removeAll=node('button','Eliminar del archivo de versiones');removeAll.type='button';removeAll.className='tbtn';
+  actions.append(removeOne,removeAll);
   let entries=[],request=0,loading=false,busy=false;
+  function refreshControls(){
+    documents.input.disabled=busy||!available.length;
+    completed.disabled=busy;
+    versions.input.disabled=busy||loading||!entries.length;
+    removeOne.disabled=removeAll.disabled=busy||loading||!entries.length||versions.input.value==='';
+  }
   function paint(){
-    preview.replaceChildren();
+    preview.replaceChildren();refreshControls();
     const entry=entries[Number(versions.input.value)];
     if(!entry||versions.input.value==='')return;
     const S=entry.snapshot;
@@ -220,7 +247,7 @@ async function openExamVersions(preferred) {
   async function load(){
     const token=++request;
     loading=true;entries=[];versions.input.replaceChildren(new Option('Consultando…',''));
-    versions.input.disabled=true;preview.replaceChildren();status.textContent='';
+    refreshControls();preview.replaceChildren();status.textContent='';
     try{
       const data=documents.input.value?await savedExamVersions(documents.input.value):[];
       if(token!==request||!body.isConnected)return;
@@ -231,20 +258,37 @@ async function openExamVersions(preferred) {
         (entry.snapshot.atlArchiveRevision?' · '+entry.snapshot.atlArchiveRevision.slice(0,8):''),String(i))));
       if(!entries.length)versions.input.add(new Option('No hay versiones completas',''));
       versions.input.value=entries.length?'0':'';
-      versions.input.disabled=!entries.length;
       paint();
     }catch(error){if(token===request)status.textContent=error.message;}
-    finally{if(token===request)loading=false;}
+    finally{if(token===request){loading=false;refreshControls();}}
   }
-  documents.input.disabled=!rows.length;
+  async function remove(all){
+    if(busy||loading||versions.input.value===''||!entries.length)return;
+    const id=documents.input.value, expected=entries,index=Number(versions.input.value);
+    const message=all?'¿Eliminar todas las versiones de este documento del catálogo?':'¿Eliminar esta versión del catálogo?';
+    if(!window.confirm(message+' El Historial y los registros de uso se conservarán.'))return;
+    busy=true;refreshControls();status.textContent='';
+    try{
+      await retireSavedExamVersions(id,expected,all?null:index);
+      if(!body.isConnected)return;
+      rows=await catalogue();
+      if(!body.isConnected)return;
+      paintDocuments(id);await load();
+      status.textContent=all?'Documento retirado del archivo de versiones.':'Versión eliminada del catálogo.';
+    }catch(error){status.textContent=error.message;}
+    finally{busy=false;refreshControls();}
+  }
+  removeOne.addEventListener('click',()=>void remove(false));
+  removeAll.addEventListener('click',()=>void remove(true));
+  completed.addEventListener('change',()=>{paintDocuments(documents.input.value);void load();});
   documents.input.addEventListener('change',()=>void load());
   versions.input.addEventListener('change',paint);
-  body.append(documents.label,versions.label,status,preview,notice);
+  body.append(completedLabel,count,documents.label,versions.label,status,preview,actions,notice);
   exam.modal('Versiones de exámenes',body,[{label:'Cerrar'},{label:'Abrir como borrador independiente',primary:true,onclick:async()=>{
     if(busy||loading||versions.input.value==='')return false;
-    const entry=entries[Number(versions.input.value)];
+    const entry=entries[Number(versions.input.value)],id=documents.input.value;
     if(!entry)return false;
-    busy=true;status.textContent='';
+    busy=true;refreshControls();status.textContent='';
     try{
       if(exam.S!==current||JSON.stringify(current)!==baseline||!exam.atlRequireReviewed())
         throw Error('El borrador activo cambió. Vuelve a abrir las versiones.');
@@ -252,13 +296,16 @@ async function openExamVersions(preferred) {
       latinContext.validateExamContext(next);
       if(!await exam.persistNow()||!await exam.atlVerifyUndoDraft())throw Error('No se pudo verificar el borrador activo.');
       if(!body.isConnected)return false;
+      if(!(await savedExamVersions(id)).some(saved=>JSON.stringify(saved)===JSON.stringify(entry)))
+        throw Error('La versión cambió o fue retirada. Vuelve a abrir el archivo de versiones.');
+      if(!body.isConnected)return false;
       if(exam.S!==current||JSON.stringify(current)!==baseline)throw Error('El borrador activo cambió durante la comprobación. Vuelve a abrir las versiones.');
       exam.atlRestoreExam(next);
       if(!await exam.persistNow())exam.toast('La copia está abierta, pero no se pudo guardar. Descarga el archivo para conservarla.',8000);
       else exam.toast('Versión recuperada como borrador independiente.');
       return true;
     }catch(error){status.textContent=error.message;return false;}
-    finally{busy=false;}
+    finally{busy=false;refreshControls();}
   }}],{width:'min(48rem,96vw)'});
   await load();
 }
