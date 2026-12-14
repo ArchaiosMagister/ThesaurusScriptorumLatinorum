@@ -135,11 +135,11 @@ function registerExam() {
     if(busy)return false;
     busy=true;error.textContent='';
     const type=kind.input.value,review=type==='review',state=status.input.value;
-    const captured=capturedPassages();
     const scope={year:yearKey(year.input.value),level:level.input.value,evaluation:evaluation.input.value};
     const name=title.input.value.trim(),useDate=date.input.value;
     for(const control of controls)control.input.disabled=true;
     try{
+      const captured=capturedPassages();
       await withWorkspaceLock(async()=>{
         await assertNoPendingRestore();
         canSave();
@@ -169,6 +169,54 @@ function registerExam() {
 }
 document.getElementById('btnAcademicHistory')?.addEventListener('click', () => registerExam());
 exam.atlMarkUsage = registerExam;
+
+// The compact state is a read-only projection of academic records, not an
+// additional history or an inferred declaration that a saved exam was used.
+let academicStateTimer;
+function paintAcademicState() {
+  const button=document.querySelector('[data-act="atlMarkUsage"]');
+  if(!button?.isConnected)return;
+  let indicator=button.parentElement.querySelector('[data-atl-exam-use-state]');
+  if(!indicator){
+    indicator=document.createElement('span');
+    indicator.dataset.atlExamUseState='';
+    indicator.className='small muted';
+    indicator.style.cssText='max-width:100%;overflow-wrap:anywhere;align-self:center';
+    indicator.setAttribute('role','status');
+    button.after(indicator);
+  }
+  let label='';
+  const current=exam.S;
+  if(current){
+    const passages=examPassages(current);
+    if(passages.length){
+      try{
+        const states=examPassageStates(passages,examAcademicRecords(current.atlArchiveId),current.atlArchiveId);
+        label=states.map(p=>p.position+': '+usageStateLabel[p.status]).join(' · ');
+      }catch{label='Estado docente no disponible';}
+    }
+  }
+  if(indicator.textContent!==label)indicator.textContent=label;
+  indicator.hidden=!label;
+}
+function scheduleAcademicState(){
+  clearTimeout(academicStateTimer);
+  academicStateTimer=setTimeout(paintAcademicState,120);
+}
+const renderAcademicEditor=exam.renderEditor;
+exam.renderEditor=function(...args){
+  const result=renderAcademicEditor.apply(this,args);
+  scheduleAcademicState();
+  return result;
+};
+document.addEventListener('input',({target})=>{
+  if(target.matches('textarea[data-k="texto"], textarea[data-lit="texto"]'))scheduleAcademicState();
+});
+watchUsageChanges(scheduleAcademicState);
+window.addEventListener('storage',event=>{
+  if(!event.key||isTeacherKey(event.key))scheduleAcademicState();
+});
+scheduleAcademicState();
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExamRevision;
 exam.atlImportArchivedExam = importArchivedExam;
@@ -581,6 +629,7 @@ function checkManualChange(field) {
       if (!field.isConnected) unreviewed.delete(field);
       if (unreviewed.get(field) === current) checkManualChange(field);
       else exam.persist();
+      scheduleAcademicState();
     });
 }
 document.addEventListener('change', ({ target }) => checkManualChange(target));
