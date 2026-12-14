@@ -1,5 +1,35 @@
 import { test, expect } from './isolated-bank.mjs';
 
+// Measure the actual native History dialog in each theme. The print iframe
+// may scroll horizontally to preserve the paper format, but its parent and
+// the accessible close action must fit the viewport.
+async function expectHistoryDialogGeometry(page,dialog) {
+  const root=page.locator('html');
+  const original=await root.getAttribute('data-theme');
+  try{
+    for(const theme of ['light','dark','oled']){
+      await root.evaluate((el,value)=>{el.dataset.theme=value;},theme);
+      const measured=await dialog.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        const close=[...el.querySelectorAll('button')].find(button=>button.textContent.trim()==='Cerrar').getBoundingClientRect();
+        return {overflow:el.scrollWidth-el.clientWidth,left:r.left,right:r.right,width:innerWidth,
+          top:r.top,bottom:r.bottom,height:innerHeight,closeBottom:close.bottom,closeTop:close.top,
+          buttonHeight:close.height,touch:matchMedia('(pointer:coarse)').matches};
+      });
+      expect(measured.overflow).toBeLessThanOrEqual(1);
+      expect(measured.left).toBeGreaterThanOrEqual(-1);
+      expect(measured.right).toBeLessThanOrEqual(measured.width+1);
+      expect(measured.top).toBeGreaterThanOrEqual(-1);
+      expect(measured.bottom).toBeLessThanOrEqual(measured.height+1);
+      expect(measured.closeTop).toBeGreaterThanOrEqual(measured.top-1);
+      expect(measured.closeBottom).toBeLessThanOrEqual(measured.bottom+1);
+      expect(measured.buttonHeight).toBeGreaterThanOrEqual(measured.touch?43:35);
+    }
+  }finally{
+    await root.evaluate((el,value)=>{if(value===null)delete el.dataset.theme;else el.dataset.theme=value;},original);
+  }
+}
+
 const passages = [
   { title: 'El puente', text: 'Caesar in castra pervenit. Pons tempestate interruptus erat.', syntax: 'Pons tempestate interruptus erat.', word: 'pons', meaning: 'puente' },
   { title: 'Aníbal en Roma', text: 'Hannibal Romam venit. Fabius ei se obiecit.', syntax: 'Fabius ei se obiecit.', word: 'urbs', meaning: 'ciudad' },
@@ -937,7 +967,7 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
    tokens:[],subr:[],textoB:{titulo:'B original',texto:'Gallia est.',textAnalyzed:'Gallia est.',tokens:[],subr:[],vocabItems:[{manual:true,on:true,head:'Gallia',trad:'Galia'}],prev:[],qty:'modelo',vocMode:'elegir'},
    atlArchiveId:id,atlArchiveRevision:crypto.randomUUID()};
   await recordExamRevision(id,first.titulo,first,null);
-  const second={...first,titulo:'Examen revisado',texto:'Roma fuit.',textAnalyzed:'Roma fuit.',atlArchiveRevision:crypto.randomUUID()};
+  const second={...first,titulo:'Examen revisado de la segunda evaluación: documento con modificaciones y un título especialmente extenso',texto:'Roma fuit.',textAnalyzed:'Roma fuit.',atlArchiveRevision:crypto.randomUUID()};
   await recordExamRevision(id,second.titulo,second,first.atlArchiveRevision);
   return {first,second};
  });
@@ -950,6 +980,9 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
  await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveCount(0);
  const version=modal.getByRole('combobox',{name:'Versión',exact:true});
  await expect(version.locator('option')).toHaveCount(2);
+ await expect(version.locator('option').first()).toHaveText(/^Actual · \d/u);
+ await expect(version.locator('option').nth(1)).toHaveText(/^Anterior 1 · \d/u);
+ await expectHistoryDialogGeometry(page,modal);
  await version.selectOption('1');
  await expect(modal.locator('.atl-version-preview')).toContainText('Roma est.');
  await expect.poll(()=>root.evaluate(()=>M.atlVerifyUndoDraft())).toBe(true);
@@ -1053,7 +1086,7 @@ test('la entrega fija preguntas y vocabulario completos y se consulta en Histori
  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
  await root.evaluate(async()=>{
   const text='Roma est.',other='Milites pugnant.';
-  const state={...structuredClone(M.S),titulo:'Entrega exacta',documento:'parcial',
+  const state={...structuredClone(M.S),titulo:'Entrega exacta de la segunda evaluación: revisión del documento utilizado con un título especialmente extenso',documento:'parcial',
     texto:text,textAnalyzed:text,tokens:[],subr:[],vocabItems:[{head:'Roma',trad:'Glosa conservada de A',manual:true,on:true}],vocMode:'elegir',
     textoB:{titulo:'Opción B',texto:other,textAnalyzed:other,tokens:[],subr:[],prev:[],qty:'modelo',vocMode:'elegir',
       vocabItems:[{head:'miles',trad:'Glosa conservada de B',manual:true,on:true}]},
@@ -1100,6 +1133,7 @@ test('la entrega fija preguntas y vocabulario completos y se consulta en Histori
  const printed=viewer.frameLocator('iframe').locator('body');
  await expect(printed).toContainText('Glosa conservada de B');
  await expect(printed).not.toContainText('Glosa posterior de B');
+ await expectHistoryDialogGeometry(page,viewer);
  await expect(history).toHaveAttribute('aria-selected','true');
  expect(await root.evaluate(()=>structuredClone(M.S))).toEqual(captured.active);
  await viewer.getByRole('button',{name:'Cerrar',exact:true}).click();
