@@ -147,6 +147,27 @@ test('exámenes preparados y realizados permiten avisar por coincidencia exacta 
   await expect(form.getByLabel('Nivel educativo')).toHaveValue('latin-ii');
   await form.getByLabel('Fecha del examen (opcional)').fill('2026-11-19');
   await exam.getByRole('button', { name: 'Guardar registro' }).click();
+  await expect(form).toBeHidden();
+  const keys=await page.evaluate(async()=>{
+    const {teacherRecordsOf}=await import('./teacher-records.js');
+    const records=teacherRecordsOf('exam');
+    return {prepared:records.find(([,row])=>row.status==='prepared')[0],
+      held:records.find(([,row])=>row.status==='held')[0]};
+  });
+  await page.getByRole('tab',{name:'Historial'}).click();
+  const panel=page.locator('#panel-historial'),state=panel.getByRole('combobox',{name:'Estado',exact:true});
+  const prepared=panel.locator('[data-record-key="'+keys.prepared+'"]');
+  const held=panel.locator('[data-record-key="'+keys.held+'"]');
+  await state.selectOption('used');
+  await expect(held).toBeVisible();
+  await state.selectOption('pending');
+  await expect(panel.locator('.history-card,.history-document')).toHaveCount(0);
+  await state.selectOption('');
+  const grouped=panel.locator('.history-document');
+  await grouped.locator(':scope > details > summary').click();
+  await expect(prepared).toContainText('Preparación completada');
+  await expect(held).toBeVisible();
+  await page.getByRole('tab',{name:'Examinator'}).click();
   await exam.locator('html').evaluate(() => window.M.loadExam(window.M.newExam()));
 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
