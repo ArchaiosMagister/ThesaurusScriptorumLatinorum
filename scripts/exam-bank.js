@@ -22,7 +22,7 @@ import { academicYear, examPassages, isTeacherKey, levelKey, levels, evaluations
   searchFields, teacherKey, teacherRecordsOf, assertTeacherRecord, putTeacherRecord, validateTeacherRow, readTeacherRecord, yearKey } from '../../teacher-records.js';
 import { withWorkspaceLock } from '../../dropbox-plan.js';
 import { assertNoPendingRestore } from '../../workspace-restore-journal.js';
-import { documentPassageSignature, historyKinds, labelOf, examRegistrationChoices, examRegistrationPassages, examPassageStates } from '../../usage-history-model.js';
+import { documentPassageSignature, historyKinds, labelOf, examRegistrationChoices, examRegistrationPassages, examPassageStates, matchesExamDelivery, isHistoryUse } from '../../usage-history-model.js';
 import { createExamVariant } from '../../exam-variants.js';
 import { comparisonPanel } from '../../passage-comparison.js';
 import { choiceField, inputField, lastExamOptions, rememberExamOptions } from '../shared/teacher-forms.js';
@@ -437,10 +437,20 @@ window.atlOpenRelated = async (id, placementId, type, archiveSignature, duplicat
   if(duplicate==='versions')return openExamVersions(id);
   if (!exam.atlRequireReviewed()) return;
   const current = exam.S;
-  const snapshot = await savedExam(id, archiveSignature);
+  const delivery=duplicate&&typeof duplicate==='object'&&duplicate.mode==='delivery-variant';
+  let snapshot;
+  if(delivery){
+    const record=readTeacherRecord(duplicate.key);
+    if(!record||!isHistoryUse(record)||record.documentId!==id||record.deliveryRevision!==duplicate.revision)
+      throw Error('El registro de la entrega cambió. Vuelve a abrir Historial.');
+    snapshot=await savedExamDelivery(id,record.deliveryRevision);
+    if(!matchesExamDelivery(snapshot,record))
+      throw Error('La copia completa de esta entrega no está disponible en este dispositivo.');
+    assertTeacherRecord(duplicate.key,record);
+  }else snapshot=await savedExam(id, archiveSignature);
   if (!snapshot) throw new Error('La copia local no está disponible o ya no coincide con la referencia histórica.');
   if (exam.S !== current || !exam.atlRequireReviewed()) return;
-  if (duplicate === 'variant') { openExamVariant(snapshot,current); return; }
+  if (delivery||duplicate === 'variant') { openExamVariant(snapshot,current); return; }
   const message = duplicate ? '¿Duplicar el documento guardado y sustituir el borrador activo?' :
     '¿Abrir el examen guardado? Sustituirá el examen que estás editando.';
   if ((examPassages(current).length || current.titulo) && !window.confirm(message)) return;
