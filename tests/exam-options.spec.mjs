@@ -283,7 +283,7 @@ test('la sintaxis conserva las ligaduras visibles de A y B sin cambiar sus ancla
     const source='Caesar adest. Caesar proelium poetae narravit.';
     const selected='Caesar proelium poetae narravit.';
     const S=structuredClone(M.S);
-    const tokens=[...source.matchAll(/\\p{L}+/gu)].map((m,i)=>({i,s:m.index,e:m.index+m[0].length,w:m[0],
+    const tokens=[...source.matchAll(/\p{L}+/gu)].map((m,i)=>({i,s:m.index,e:m.index+m[0].length,w:m[0],
       lig:({Caesar:'Cæsar',proelium:'prœlium',poetae:'poetæ'})[m[0]]??m[0]}));
     const start=source.lastIndexOf(selected);
     Object.assign(S,{texto:source,textAnalyzed:source,tokens,subr:[],
@@ -305,7 +305,7 @@ test('la sintaxis conserva las ligaduras visibles de A y B sin cambiar sus ancla
     return {main:[...html.querySelectorAll('.txt')].map(e=>e.textContent),
       syntax:[...html.querySelectorAll('.syntaxSentence')].map(e=>e.textContent),
       printed:[...printed.querySelectorAll('.syntaxSentence')].map(e=>e.textContent),
-      word:[...doc.getElementsByTagName('w:p')].map(p=>p.textContent).filter(t=>/^[AB]\\. (?:Cæsar|Caesar)/u.test(t)),
+      word:[...doc.getElementsByTagName('w:p')].map(p=>p.textContent).filter(t=>/^[AB]\. (?:Cæsar|Caesar)/u.test(t)),
       stale:M.Exam.syntaxText(stale),invalid:M.Exam.syntaxText(invalid),split:M.Exam.syntaxText(split),
       splitMain:M.Exam.textRuns(split).map(r=>r.t).join(''),unchanged:JSON.stringify(S)===before};
   });
