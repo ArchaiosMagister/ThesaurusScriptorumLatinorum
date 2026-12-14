@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature, normalizeHistorySession, groupHistoryDocuments, examRegistrationChoices, examRegistrationPassages, examPassageStates } from '../app/usage-history-model.js';
+import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature, normalizeHistorySession, groupHistoryDocuments, examRegistrationChoices, examRegistrationPassages, examPassageStates, matchesExamDelivery } from '../app/usage-history-model.js';
 import { validateTeacherRow } from '../app/teacher-records.js';
 
 const passages = [{ latin: 'Cæsar in Galliam venit.', position: 'Texto A', sourceId: 'caesar' },
@@ -139,4 +139,25 @@ test('el estado docente refleja la realización exacta de A y B y no atribuye us
  const review={...record,status:'delivered',purpose:'repaso',editor:'examinator',passages:[{...passages[0],position:undefined}]};
  const withReview=[...records,['atl-v1:docente:notebook:review',review]];
  assert.deepEqual(examPassageStates(passages,withReview,'doc').map(p=>p.status),['used','used']);
+});
+
+test('una revisión entregada debe acreditar documento, revisión y pasajes exactos, no solo el latín de una opción',()=>{
+ const revision='11111111-1111-4111-8111-111111111111';
+ const full={texto:passages[0].latin,atlBankSource:{id:'caesar'},textoB:{texto:passages[1].latin,atlBankSource:{id:'bridge'}},
+   atlArchiveId:'doc',atlArchiveRevision:revision};
+ const used={...record,editor:'examinator',deliveryRevision:revision,passages:[passages[1]]};
+ assert.equal(matchesExamDelivery(full,used),true);
+ assert.equal(matchesExamDelivery({...full,atlArchiveRevision:'22222222-2222-4222-8222-222222222222'},used),false);
+ assert.equal(matchesExamDelivery({...full,atlArchiveId:'other'},used),false);
+ assert.equal(matchesExamDelivery({...full,textoB:{...full.textoB,atlBankSource:{id:'other'}}},used),false);
+ assert.equal(matchesExamDelivery(full,{...used,passages:[passages[1],passages[0]]}),false);
+ assert.equal(matchesExamDelivery(full,{...used,deliveryRevision:undefined}),false);
+ assert.doesNotThrow(()=>validateTeacherRow(key,used));
+ assert.throws(()=>validateTeacherRow(key,{...used,deliveryRevision:'incorrecta'}));
+ const [row]=historyRows([[key,used]],[]);
+ const updated=historyRecord(row,{...used,mode:'review',status:'delivered'});
+ assert.equal(updated.record.deliveryRevision,revision);
+ assert.equal(updated.record.editor,'examinator');
+ assert.deepEqual(updated.record.passages,[passages[1]]);
+ assert.doesNotThrow(()=>validateTeacherRow('atl-v1:docente:notebook:converted',updated.record));
 });
