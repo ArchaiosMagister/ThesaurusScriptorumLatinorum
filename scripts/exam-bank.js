@@ -80,6 +80,7 @@ function registerExam() {
   const level=choiceField('Nivel educativo',levels,levelKey(current.asig)||options.level||'');
   const evaluation=choiceField('Evaluación',evaluations,String(current.trimestre||options.evaluation||''));
   const status=choiceField('Estado',examStatuses,'held',null);
+  status.input.setAttribute('aria-label','Estado');
   const date=inputField('Fecha del examen (opcional)',localDate(),'date');
   const error=document.createElement('p');error.setAttribute('role','alert');
   const note=document.createElement('p');note.className='small muted';
