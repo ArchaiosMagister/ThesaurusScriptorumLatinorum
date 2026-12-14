@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { archiveNextExamVersion, examVersionsForRow, retainExamVersions, validateExamVersionArchive, retireExamVersions, visibleExamVersionCount, completedExamIds } from '../app/exam-versions-model.js';
+import { archiveNextExamVersion, examVersionsForRow, retainExamVersions, validateExamVersionArchive, retireExamVersions, visibleExamVersionCount, completedExamIds, archiveExamDelivery, deliveredExamRevision } from '../app/exam-versions-model.js';
 const id='exam',a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222',c='33333333-3333-4333-8333-333333333333';
 const date='2026-12-13T21:00:00.000Z';
 const snapshot=(texto,rev)=>({texto,titulo:'Examen',atlArchiveId:id,...(rev&&{atlArchiveRevision:rev}),textoB:{texto:'B conserva su texto.'},literatura:{texto:'Liber.'}});
@@ -110,4 +110,39 @@ test('el filtro docente distingue realizaciones, repasos entregados y preparacio
   ['atl-v1:docente:reservation:f',{documentId:'reserva',status:'held'}]
  ];
  assert.deepEqual([...completedExamIds(records)],['realizado','repaso','repaso-archivado']);
+});
+
+test('una entrega fija el documento completo sin sustituir el archivo de trabajo ni crear versiones visibles',()=>{
+ const first=archiveNextExamVersion(null,id,'Examen',A,date);
+ const delivery={...B,vocabItems:[{head:'Roma',trad:'Roma',manual:true,on:true}],pref:['praesidium']};
+ const saved=archiveExamDelivery(first,id,'Examen',delivery,date);
+ assert.deepEqual(saved.snapshot,A);
+ assert.deepEqual(examVersionsForRow(saved),examVersionsForRow(first));
+ assert.deepEqual(deliveredExamRevision(saved,b),delivery);
+ const changed=archiveNextExamVersion(saved,id,'Examen',C,date);
+ assert.deepEqual(deliveredExamRevision(changed,b),delivery);
+ const removed=retireExamVersions(changed,examVersionsForRow(changed));
+ assert.deepEqual(examVersionsForRow(removed),[]);
+ assert.deepEqual(deliveredExamRevision(removed,b),delivery);
+ const restored=retainExamVersions(removed,first);
+ assert.deepEqual(deliveredExamRevision(restored,b),delivery);
+ assert.equal(visibleExamVersionCount(restored),0);
+ assert.throws(()=>archiveExamDelivery(saved,id,'Examen',delivery,date));
+});
+test('la primera entrega guarda una base local oculta y una referencia remota no se sustituye',()=>{
+ const first=archiveExamDelivery(null,id,'Examen',A,date);
+ assert.deepEqual(examVersionsForRow(first),[]);
+ assert.deepEqual(deliveredExamRevision(first,a),A);
+ const second=archiveNextExamVersion(first,id,'Examen',B,date);
+ assert.deepEqual(examVersionsForRow(second).map(e=>e.snapshot),[B]);
+ assert.deepEqual(deliveredExamRevision(second,a),A);
+ const reduced={id,title:'Remoto',snapshot:C,usageOnly:true,syncSuppressed:true};
+ const local=archiveExamDelivery(reduced,id,'Examen',A,date);
+ assert.equal(local.syncSuppressed,true);
+ assert.deepEqual(local.usage,C);
+ assert.deepEqual(local.snapshot,A);
+ assert.equal(local.usageOnly,false);
+ assert.equal(deliveredExamRevision(local,c),undefined);
+ assert.equal(deliveredExamRevision(reduced,c),undefined);
+ assert.deepEqual(deliveredExamRevision(local,a),A);
 });
