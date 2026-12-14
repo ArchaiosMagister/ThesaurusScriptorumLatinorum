@@ -1,10 +1,10 @@
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
-  notebookPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
+  notebookPassages, examPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
 import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates, historyStatusFilters, isHistoryUse, groupHistoryDocuments, matchesExamDelivery,
   statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
   groupHistoryMonths, historyDay, historyUseCounts, historySessionKey, normalizeHistorySession } from './usage-history-model.js';
-import { loadArchivedExamUsages, loadHistoryExamDocuments, loadExamVersionCatalogue, savedExamDelivery, savedExamVersions, retireSavedExamVersions, removeArchivedExamUsage,
+import { loadArchivedExamUsages, loadHistoryExamDocuments, loadExamVersionCatalogue, savedExam, savedExamDelivery, savedExamVersions, captureExamDelivery, retireSavedExamVersions, removeArchivedExamUsage,
   loadUsageSourceBibliography, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
 import { WorkspaceRepository } from './modulos/cuaderno-integrado/storage/workspace-repository.js';
 import { normalizedLatinKey } from './modulos/cuaderno-integrado/core/text-duplicates.js';
@@ -12,6 +12,7 @@ import { questionDisplayText } from './modulos/cuaderno-integrado/core/edition-o
 import { displayedAcademicSlotValue } from './modulos/cuaderno-integrado/core/academic-engine.js';
 import { formattedVocabularyMeaning } from './modulos/cuaderno-integrado/core/vocabulary-format.js';
 import { comparisonPanel } from './passage-comparison.js';
+import { assertNoPendingRestore } from './workspace-restore-journal.js';
 
 const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
 function field(name, input) {
@@ -400,7 +401,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const note=node('p','Las versiones son copias de trabajo. Retirarlas no borra el registro docente ni las entregas conservadas.');
     note.className='history-note';
     let entries=[],loading=false,working=false,request=0;
-    const recover=button('Abrir como borrador independiente',()=>void restore());
+    const recover=button('Abrir como borrador independiente',()=>void restore());recover.className='history-primary';
     const removeOne=button('Eliminar versión',()=>void retire(false));
     const removeAll=button('Eliminar del archivo de versiones',()=>void retire(true));
     const close=button('Cerrar',()=>{if(!working)modal.close();});
@@ -584,13 +585,21 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const representative = archiveRow ?? group.members[0];
     const versionDocument = versionDocuments.get(group.documentId);
     article.append(node('h4', versionDocument?.title || representative.title));
-    const used = group.members.filter(isHistoryUse).length;
+    const deliveries=group.members.filter(isHistoryUse).sort((a,b)=>historyDay(b).localeCompare(historyDay(a))||
+      (b.recordedAt??'').localeCompare(a.recordedAt??''));
+    const lastUse=deliveries[0];
+    const used = deliveries.length;
     const pending = group.members.length - used;
     const meta = node('p', [group.members.length + ' registros',
       used ? used + (used === 1 ? ' uso registrado' : ' usos registrados') : '',
       pending ? pending + (pending === 1 ? ' preparación o registro pendiente' : ' preparaciones o registros pendientes') : ''].filter(Boolean).join(' · '));
     meta.className = 'history-meta';
     article.append(meta);
+    if(lastUse){
+      const details=node('p',['Último uso: '+labelOf(historyStates,lastUse.status),historyDay(lastUse),
+        lastUse.year,labelOf(levels,lastUse.level),lastUse.evaluation&&labelOf(evaluations,lastUse.evaluation)+' evaluación'].filter(Boolean).join(' · '));
+      details.className='history-meta';article.append(details);
+    }
     const passage = representative.passages[0];
     if (passage) {
       const excerpt = node('p', excerptOf(passage.latin, 240));
@@ -605,6 +614,11 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       catch (issue) { setStatus(issue.message); }
       finally { trigger.disabled = false; }
     }));
+    if(lastUse&&lastUse.key&&isExamHistoryRow(lastUse)){
+      const view=button(used===1?(lastUse.mode==='review'?'Ver repaso entregado':'Ver examen realizado'):'Ver último uso',
+        event=>void viewDelivery(lastUse,event.currentTarget));
+      view.className='history-primary';actions.append(view);
+    }
     const versions = versionAction(representative);
     if (versions) actions.append(versions);
     if (actions.childElementCount) article.append(actions);
@@ -817,6 +831,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     }
     versionCatalogueAvailable = versions.status === 'fulfilled';
     versionDocuments = new Map((versionCatalogueAvailable ? versions.value : []).map(row => [row.id,row]));
+    if(!versionCatalogueAvailable)observedError+=(observedError?' · ':'')+'No se pudo consultar el catálogo de versiones locales.';
     damaged = observedDamage;
     loadError = observedError;
     rows = updated;
@@ -862,7 +877,9 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     }
     mode.input.addEventListener('change', updateMode);
     updateMode();
-    const note = node('p', row.passages.length + ' pasajes conservados. Los cambios se aplican al registro completo, no al latín.');
+    const note = node('p', row.passages.length + ' pasajes conservados. '+(!row.key&&row.related?.type==='examen'
+      ? 'Se registra la copia guardada, no el documento abierto en Examinator. Si marcas su realización, se conservará esa revisión completa.'
+      : 'Los cambios se aplican al registro completo, no al latín. Una corrección no acredita una revisión que no estuviera identificada.'));
     note.className = 'history-note history-wide';
     fields.replaceChildren(...Object.values(edit).map(control => control.label), note);
     editing = { row, edit };
@@ -875,6 +892,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
 
   async function save(row, values) {
     await withWorkspaceLock(async () => {
+      await assertNoPendingRestore();
       if (row.key) assertTeacherRecord(row.key, row.record);
       else {
         const archived = await loadArchivedExamUsages();
@@ -887,6 +905,17 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       const key = oldKind === kind ? row.key : teacherKey(kind);
       validateTeacherRow(key, record);
       if (key !== row.key) assertTeacherRecord(key, null);
+      if(!row.key&&isHistoryUse(record)&&row.related?.type==='examen'){
+        const snapshot=await savedExam(row.documentId,row.related.archiveSignature);
+        if(!snapshot||documentPassageSignature(examPassages(snapshot))!==documentPassageSignature(record.passages))
+          throw Error('La copia guardada cambió. Vuelve a abrir el registro.');
+        const revision=crypto.randomUUID();
+        const exact={...snapshot,atlArchiveId:row.documentId,atlArchiveRevision:revision};
+        record.deliveryRevision=revision;
+        validateTeacherRow(key,record);
+        await captureExamDelivery(row.documentId,record.title,exact,record.recordedAt);
+        assertTeacherRecord(key,null);
+      }
       putTeacherRecord(key, record);
       if (row.key && key !== row.key) {
         try { withdrawTeacherRecord(row.key, row.record); }
@@ -945,7 +974,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     finally { busy = false; control.disabled = false; await refresh(); }
   }
   refresh.reveal = async identity => {
-    if(panel.hidden||dialog.open||busy)throw Error('Cierra primero el formulario abierto en Historial.');
+    if(panel.hidden||dialog.open||panel.querySelector('.history-document-modal[open]')||busy)throw Error('Cierra primero la ventana abierta en Historial.');
     await refresh();
     if(!rows.some(row=>historyIdentity(row)===identity))throw Error('El registro ya no está disponible. Actualiza la búsqueda.');
     if(!locatedIdentity)rememberView();
