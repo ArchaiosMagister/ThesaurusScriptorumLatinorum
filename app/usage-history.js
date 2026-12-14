@@ -4,7 +4,7 @@ import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './rec
 import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates, historyStatusFilters, isHistoryUse, groupHistoryDocuments, matchesExamDelivery,
   statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
   groupHistoryMonths, historyDay, historyUseCounts, historySessionKey, normalizeHistorySession } from './usage-history-model.js';
-import { loadArchivedExamUsages, loadHistoryExamDocuments, loadExamVersionCatalogue, savedExamDelivery, removeArchivedExamUsage,
+import { loadArchivedExamUsages, loadHistoryExamDocuments, loadExamVersionCatalogue, savedExamDelivery, savedExamVersions, retireSavedExamVersions, removeArchivedExamUsage,
   loadUsageSourceBibliography, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
 import { WorkspaceRepository } from './modulos/cuaderno-integrado/storage/workspace-repository.js';
 import { normalizedLatinKey } from './modulos/cuaderno-integrado/core/text-duplicates.js';
@@ -335,7 +335,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   async function viewDelivery(row, trigger) {
     try { assertTeacherRecord(row.key,row.record); }
     catch (issue) {setStatus(issue.message);return;}
-    const modal=node('dialog');modal.className='history-delivery-dialog';
+    const modal=node('dialog');modal.className='history-delivery-dialog history-document-modal';
     modal.setAttribute('aria-label','Entrega registrada');
     const heading=node('h2',row.title);
     const description=node('p','Pasajes cuyo uso consta en el registro: '+
@@ -345,7 +345,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const content=node('div');content.className='history-delivery-content';
     const close=button('Cerrar',()=>modal.close());
     modal.append(heading,description,note,content,close);
-    modal.addEventListener('close',()=>{modal.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+    modal.addEventListener('close',()=>{modal.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});if(pending&&!panel.hidden)void refresh();},{once:true});
     panel.append(modal);modal.showModal();close.focus({preventScroll:true});
     function passagesOnly(message) {
       if(!modal.open)return;
@@ -386,19 +386,110 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       passagesOnly('No se pudo mostrar la revisión completa: '+issue.message+' Se conservan los pasajes registrados.');
     }
   }
+  function openDocumentVersions(row, trigger) {
+    const id=row.documentId;
+    if(!id||busy||dialog.open||panel.querySelector('.history-document-modal[open]'))return;
+    const modal=node('dialog');modal.className='history-document-modal history-delivery-dialog history-version-dialog';
+    modal.setAttribute('aria-label','Versiones del documento');
+    const heading=node('h2','Versiones del documento');
+    const title=node('p',versionDocuments.get(id)?.title||row.title||'Documento guardado');
+    title.className='history-meta';
+    const version=selectField('Versión',[],'',null);
+    const preview=node('div');preview.className='history-version-preview atl-version-preview';
+    const feedback=node('p');feedback.setAttribute('role','status');
+    const note=node('p','Las versiones son copias de trabajo. Retirarlas no borra el registro docente ni las entregas conservadas.');
+    note.className='history-note';
+    let entries=[],loading=false,working=false,request=0;
+    const recover=button('Abrir como borrador independiente',()=>void restore());
+    const removeOne=button('Eliminar versión',()=>void retire(false));
+    const removeAll=button('Eliminar del archivo de versiones',()=>void retire(true));
+    const close=button('Cerrar',()=>{if(!working)modal.close();});
+    const actions=node('div');actions.className='history-actions';
+    actions.append(recover,removeOne,removeAll,close);
+    modal.append(heading,title,version.label,preview,feedback,note,actions);
+    const controls=()=>{
+      const selectable=entries.length>0&&version.input.value!=='';
+      version.input.disabled=working||loading||!entries.length;
+      recover.disabled=removeOne.disabled=removeAll.disabled=working||loading||!selectable;
+      close.disabled=working;
+    };
+    function paint(){
+      preview.replaceChildren();
+      const entry=entries[Number(version.input.value)];
+      if(entry&&version.input.value!==''){
+        for(const [label,p] of [['Texto A',entry.snapshot],['Texto B',entry.snapshot.textoB],['Literatura',entry.snapshot.literatura]]){
+          if(!p?.texto?.trim())continue;
+          preview.append(node('h3',label+(p.titulo?' · '+p.titulo:'')));
+          const latin=node('p',p.texto);latin.lang='la';latin.className='history-exact';
+          preview.append(latin);
+        }
+      }
+      controls();
+    }
+    async function load(){
+      const token=++request;
+      entries=[];loading=true;
+      version.input.replaceChildren(new Option('Consultando…',''));preview.replaceChildren();controls();
+      feedback.textContent='';
+      try{
+        const data=await savedExamVersions(id);
+        if(!modal.open||token!==request)return;
+        entries=data;
+        version.input.replaceChildren(...entries.map((entry,i)=>new Option(
+          (entry.current?'Última copia local':'Versión anterior')+' · '+entry.title+' · '+
+          (entry.savedAt?new Date(entry.savedAt).toLocaleString('es-ES'):'Fecha no registrada')+
+          (entry.snapshot.atlArchiveRevision?' · '+entry.snapshot.atlArchiveRevision.slice(0,8):''),String(i))));
+        if(!entries.length){
+          version.input.add(new Option('No hay versiones completas',''));
+          feedback.textContent='No quedan versiones de trabajo. El Historial se conserva.';
+        }
+        version.input.value=entries.length?'0':'';
+        paint();
+      }catch(issue){if(modal.open&&token===request)feedback.textContent=issue.message;}
+      finally{if(token===request){loading=false;controls();}}
+    }
+    async function retire(all){
+      if(working||loading||!entries.length||version.input.value==='')return;
+      const expected=entries,index=Number(version.input.value);
+      if(!window.confirm((all?'¿Eliminar todas las versiones de este documento del catálogo?':'¿Eliminar esta versión del catálogo?')+
+        ' El Historial y los registros de uso se conservarán.'))return;
+      working=true;controls();feedback.textContent='';
+      try{
+        await retireSavedExamVersions(id,expected,all?null:index);
+        if(!modal.open)return;
+        await load();
+        feedback.textContent=all?'Documento retirado del archivo de versiones.':'Versión eliminada del catálogo.';
+      }catch(issue){feedback.textContent=issue.message;}
+      finally{working=false;controls();}
+    }
+    async function restore(){
+      if(working||loading||version.input.value==='')return;
+      const entry=entries[Number(version.input.value)];
+      if(!entry)return;
+      if(!window.confirm('¿Recuperar esta versión como borrador independiente? Sustituirá el editor activo, no el documento archivado. Guarda antes cualquier borrador que quieras conservar por separado.'))return;
+      modal.close();
+      try{
+        await window.atlOpenRelated({id,type:'examen'},undefined,
+          {duplicate:{mode:'recover-version',entry}});
+      }catch(issue){setStatus(issue.message);}
+    }
+    version.input.addEventListener('change',paint);
+    modal.addEventListener('cancel',event=>{if(working)event.preventDefault();});
+    modal.addEventListener('close',()=>{
+      modal.remove();
+      if(trigger.isConnected)trigger.focus({preventScroll:true});
+      if(pending&&!panel.hidden)void refresh();
+    },{once:true});
+    panel.append(modal);modal.showModal();close.focus({preventScroll:true});
+    void load();
+  }
   function versionAction(row) {
     const related = row.related?.type === 'examen' ? row.related : null;
     if (!isExamHistoryRow(row)) return null;
     const item = versionDocuments.get(row.documentId);
     if (!item && (versionCatalogueAvailable || !related)) return null;
     const label = item ? item.count + (item.count === 1 ? ' versión…' : ' versiones…') : 'Versiones…';
-    const control = button(label, async event => {
-      const trigger = event.currentTarget;
-      trigger.disabled = true;
-      try { await window.atlOpenRelated({id:row.documentId,type:'examen'}, undefined, {duplicate:'versions'}); }
-      catch (issue) { setStatus(issue.message); }
-      finally { trigger.disabled = false; }
-    });
+    const control = button(label, event => openDocumentVersions(row,event.currentTarget));
     control.title = 'Consultar las versiones de este documento';
     return control;
   }
@@ -540,7 +631,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     for(const item of orphans){
       const li=node('li');
       const title=node('span',item.title);
-      const control=versionAction({documentId:item.id,mode:'unknown'});
+      const control=versionAction({documentId:item.id,title:item.title,mode:'unknown'});
       li.append(title);
       if(control)li.append(control);
       entries.append(li);
@@ -656,7 +747,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     controls.year.input.value = years.includes(current) || current === 'unknown' ? current : '';
   }
   async function refresh() {
-    if (panel.hidden || dialog.open || busy) { pending = true; return; }
+    if (panel.hidden || dialog.open || panel.querySelector('.history-document-modal[open]') || busy) { pending = true; return; }
     // Reuse the already rendered list immediately on returning. The later
     // asynchronous refresh preserves the user's latest position, not a stale one.
     if (returning && rendered) {
@@ -686,7 +777,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         'Archivo no disponible: ' + issue.message;
     }
     if (revision !== request || panel.hidden) return;
-    if (dialog.open || busy) { pending = true; return; }
+    if (dialog.open || panel.querySelector('.history-document-modal[open]') || busy) { pending = true; return; }
     const updated = historyRows(records, documents.map(entry => entry.archive));
     const [bibliography, notebooks, versions] = await Promise.allSettled([
       loadUsageSourceBibliography(updated.flatMap(row => row.passages.map(p => p.sourceId).filter(Boolean))),
@@ -694,7 +785,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       loadExamVersionCatalogue()
     ]);
     if (revision !== request || panel.hidden) return;
-    if (dialog.open || busy) { pending = true; return; }
+    if (dialog.open || panel.querySelector('.history-document-modal[open]') || busy) { pending = true; return; }
     sources = bibliography.status === 'fulfilled' ? bibliography.value : new Map();
     const titles = new Map([...sources].map(([id, source]) => [id, source.title]));
     editions = new Map((notebooks.status === 'fulfilled' ? notebooks.value : []).map(({ edition }) => [edition.id, edition]));
@@ -738,7 +829,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   let timer;
   function changed() {
     pending = true;
-    if (panel.hidden || dialog.open || busy) return;
+    if (panel.hidden || dialog.open || panel.querySelector('.history-document-modal[open]') || busy) return;
     clearTimeout(timer);
     timer = setTimeout(() => void refresh(), 60);
   }
