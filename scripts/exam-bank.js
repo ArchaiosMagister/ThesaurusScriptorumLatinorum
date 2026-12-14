@@ -204,17 +204,9 @@ exam.atlMarkUsage = registerExam;
 // additional history or an inferred declaration that a saved exam was used.
 let academicStateTimer;
 function paintAcademicState() {
-  const button=document.querySelector('[data-act="atlMarkUsage"]');
-  if(!button?.isConnected)return;
-  let indicator=button.parentElement.querySelector('[data-atl-exam-use-state]');
-  if(!indicator){
-    indicator=document.createElement('span');
-    indicator.dataset.atlExamUseState='';
-    indicator.className='small muted';
-    indicator.style.cssText='max-width:100%;overflow-wrap:anywhere;align-self:center';
-    indicator.setAttribute('role','status');
-    button.after(indicator);
-  }
+  const indicator=document.querySelector('[data-atl-exam-use-state]');
+  if(!indicator?.isConnected)return;
+  indicator.style.cssText='max-width:100%;overflow-wrap:anywhere;align-self:center';
   let label='';
   const current=exam.S;
   if(current){
