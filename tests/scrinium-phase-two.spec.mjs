@@ -976,6 +976,16 @@ test('Historial reúne usos A/B, permite corregir su estado y conserva el latín
   await registration.getByRole('button', { name: 'Guardar registro' }).click();
   await expect(legacy).toContainText('Examen parcial · Realizado');
   await expect(legacy.getByRole('button', { name: 'Editar registro' })).toBeVisible();
+  const captured=await page.evaluate(async()=>{
+    const {teacherRecordsOf}=await import('./teacher-records.js');
+    const {savedExam,savedExamDelivery}=await import('./modulos/shared/text-usage.js');
+    const record=teacherRecordsOf('exam').find(([,row])=>row.documentId==='history-old')?.[1];
+    return {revision:record?.deliveryRevision,delivery:await savedExamDelivery('history-old',record?.deliveryRevision),
+      original:await savedExam('history-old')};
+  });
+  expect(captured.revision).toBeTruthy();
+  expect(captured.delivery).toMatchObject({texto:'Gallia est omnis divisa.',atlArchiveId:'history-old',atlArchiveRevision:captured.revision});
+  expect(captured.original).toEqual({texto:'Gallia est omnis divisa.',documento:'parcial'});
   await preserved.getByRole('button', { name: 'Abrir documento guardado' }).click();
   const restored = frames(page).exam.locator('html');
   await expect.poll(() => restored.evaluate(el => el.ownerDocument.defaultView.M?.S?.vocabItems?.[0]?.head)).toBe('Gallia');
