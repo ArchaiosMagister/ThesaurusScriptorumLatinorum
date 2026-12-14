@@ -18,11 +18,14 @@ import { isPauModel, isPauPassage, groupPauPassages, samePauPassage } from '../c
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
 import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, loadExamVersionCatalogue, retireSavedExamVersions, usageList, watchUsageChanges } from '../shared/text-usage.js';
 
-import { academicYear, examPassages, isTeacherKey, levelKey, levels, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
-import { documentPassageSignature, historyKinds, labelOf } from '../../usage-history-model.js';
+import { academicYear, examPassages, isTeacherKey, levelKey, levels, evaluations, examStatuses, localDate,
+  searchFields, teacherKey, teacherRecordsOf, assertTeacherRecord, putTeacherRecord, yearKey } from '../../teacher-records.js';
+import { withWorkspaceLock } from '../../dropbox-plan.js';
+import { assertNoPendingRestore } from '../../workspace-restore-journal.js';
+import { documentPassageSignature, historyKinds, labelOf, examRegistrationChoices, examRegistrationPassages, examPassageStates } from '../../usage-history-model.js';
 import { createExamVariant } from '../../exam-variants.js';
 import { comparisonPanel } from '../../passage-comparison.js';
-import { choiceField, editUsage, lastExamOptions } from '../shared/teacher-forms.js';
+import { choiceField, inputField, lastExamOptions, rememberExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
 const editPassage = () => exam.editPassage();
@@ -50,86 +53,119 @@ function examScope(current) {
   return (records.find(([, row]) => row.status === 'prepared') ?? records[0])?.[1];
 }
 
+function examAcademicRecords(id) {
+  if(!id)return [];
+  return [...examRecords(id),...teacherRecordsOf('notebook').filter(([,row])=>
+    row.documentId===id&&row.editor==='examinator')];
+}
+const usageStateLabel={unregistered:'Sin registrar',prepared:'Preparado',used:'Utilizado'};
 function registerExam() {
-  const current = exam.S;
-  if (!current || !exam.atlRequireReviewed()) return;
-  const passages = examPassages(current);
-  if (!passages.length) { exam.toast('Añade un texto antes de registrar su uso.'); return; }
-  const originalId = current.atlArchiveId;
-  const documentId = originalId ?? crypto.randomUUID();
-  const version = passageState(current);
-  const mode = current.documento;
-  const sources = { 'Texto A': current, 'Texto B': current.textoB, Literatura: current.literatura };
-  const title = current.titulo;
-  const originalScope = [current.asig, current.trimestre];
-  const options = lastExamOptions();
-  const kind = choiceField('Tipo de uso', historyKinds.filter(([id]) => id !== 'notebook'),
-    mode === 'repaso' ? 'review' : mode === 'final' ? 'final' : 'partial', '');
-  const a = passages.find(passage => passage.position === 'Texto A');
-  const b = passages.find(passage => passage.position === 'Texto B');
-  const selections = a && b ? [['both', 'Textos A y B'], ['a', 'Texto A'], ['b', 'Texto B']] :
-    [['both', a?.position ?? b?.position ?? (passages[0].position ? 'Literatura' : 'Texto')]];
-  const selection = choiceField('Pasajes del registro', selections, 'both', '');
-  const form = document.createElement('div');
-  form.className = 'atl-notebook-metadata-form';
+  const current=exam.S;
+  if(!current||!exam.atlRequireReviewed())return;
+  const passages=examPassages(current);
+  if(!passages.length){exam.toast('Añade un texto antes de registrar su uso.');return;}
+  const originalId=current.atlArchiveId,documentId=originalId??crypto.randomUUID();
+  const version=passageState(current),mode=current.documento;
+  const originalScope=[current.asig,current.trimestre,current.titulo];
+  const options=lastExamOptions();
+  let originalRecords;
+  try {originalRecords=examAcademicRecords(originalId);}
+  catch(issue){exam.toast(issue.message,6500);return;}
+  const kind=choiceField('Tipo de uso',historyKinds.filter(([id])=>id!=='notebook'),
+    mode==='repaso'?'review':mode==='final'?'final':'partial',null);
+  const selections=examRegistrationChoices(passages);
+  const selection=choiceField('Pasajes del registro',selections,'both',null);
+  const title=inputField('Título del registro',current.titulo||'');title.input.maxLength=500;
+  const year=inputField('Curso académico',academicYear());year.input.maxLength=20;
+  const level=choiceField('Nivel educativo',levels,levelKey(current.asig)||options.level||'');
+  const evaluation=choiceField('Evaluación',evaluations,String(current.trimestre||options.evaluation||''));
+  const status=choiceField('Estado',examStatuses,'held',null);
+  const date=inputField('Fecha del examen (opcional)',localDate(),'date');
+  const error=document.createElement('p');error.setAttribute('role','alert');
+  const note=document.createElement('p');note.className='small muted';
+  const form=document.createElement('div');form.className='atl-notebook-metadata-form atl-teacher-usage-form';
+  const controls=[kind,selection,title,year,level,evaluation,status,date];
   form.append(kind.label);
-  if (selections.length > 1) form.append(selection.label);
-  const canSave = () => {
-    if (exam.S !== current || current.atlArchiveId !== originalId || current.documento !== mode ||
-        passageState(current) !== version || !exam.atlRequireReviewed())
+  if(selections.length>1)form.append(selection.label);
+  form.append(title.label,status.label,year.label,level.label,evaluation.label,date.label,note,error);
+  const sourceFor=p=>p.position==='Texto B'?current.textoB:p.position==='Literatura'?current.literatura:current;
+  function capturedPassages(){
+    return examRegistrationPassages(passages,selection.input.value).map(p=>{
+      const source=sourceFor(p);
+      const fields={title:source.atlBankSource?.title||(source===current.textoB?source.titulo:''),
+        author:source.refAutor||source.autor,work:source.refObra||source.obra,reference:source.refCita||source.cita};
+      const bibliography=Object.fromEntries(Object.entries(fields).filter(([,value])=>value).map(([field,value])=>[field,value.slice(0,500)]));
+      return {...p,bibliography};
+    });
+  }
+  function preparation(records,type,captured){
+    return records.find(([key,row])=>key.startsWith('atl-v1:docente:exam:')&&row.status==='prepared'&&
+      row.type===type&&documentPassageSignature(row.passages)===documentPassageSignature(captured));
+  }
+  // Prefill from a matching preparation without overwriting fields the user
+  // has already changed while choosing a different passage or document type.
+  const dirty=new Set();
+  for(const control of [title,year,level,evaluation,date])for(const event of ['input','change'])
+    control.input.addEventListener(event,()=>dirty.add(control));
+  function update(){
+    const review=kind.input.value==='review',old=status.input.value;
+    status.input.replaceChildren(...(review?[['delivered','Entregado']]:examStatuses).map(([id,label])=>new Option(label,id)));
+    status.input.value=review?'delivered':old==='prepared'?'prepared':'held';
+    const prepared=status.input.value==='prepared';
+    const previous=review?null:preparation(originalRecords,kind.input.value,capturedPassages())?.[1];
+    if(!dirty.has(title))title.input.value=current.titulo||(review?'Ficha de repaso sin título':'Examen sin título');
+    if(!dirty.has(year))year.input.value=previous?.year??academicYear();
+    if(!dirty.has(level))level.input.value=previous?.level??(levelKey(current.asig)||options.level||'');
+    if(!dirty.has(evaluation))evaluation.input.value=previous?.evaluation??String(current.trimestre||options.evaluation||'');
+    if(!dirty.has(date))date.input.value=prepared?previous?.date??'':localDate();
+    date.label.firstChild.textContent=review?'Fecha del repaso (opcional)':'Fecha del examen (opcional)';
+    const state=examPassageStates(passages,originalRecords,originalId);
+    note.textContent='Pasajes actuales: '+state.map(p=>p.position+' · '+usageStateLabel[p.status]).join(' / ');
+  }
+  for(const control of [kind,selection,status])control.input.addEventListener('change',update);
+  update();
+  function canSave(){
+    if(exam.S!==current||current.atlArchiveId!==originalId||current.documento!==mode||
+      JSON.stringify([current.asig,current.trimestre,current.titulo])!==JSON.stringify(originalScope)||
+      passageState(current)!==version||!exam.atlRequireReviewed())
       throw Error('El documento cambió. Vuelve a abrir Registrar uso.');
-  };
-  function edit(status) {
-    canSave();
-    const type = kind.input.value, review = type === 'review';
-    const selected = selection.input.value;
-    const captured = (selected === 'both' ? passages : [selected === 'a' ? a : b]).map(passage => {
-      const source = sources[passage.position] ?? current;
-      const fields = { title: source.atlBankSource?.title || (source === current.textoB ? source.titulo : ''),
-        author: source.refAutor || source.autor, work: source.refObra || source.obra, reference: source.refCita || source.cita };
-      const bibliography = Object.fromEntries(Object.entries(fields).filter(([, value]) => value).map(([field, value]) => [field, value.slice(0, 500)]));
-      return { ...passage, bibliography };
-    });
-    const previous = !review && examRecords(originalId).find(([, row]) => row.status === 'prepared' &&
-      row.type === type && documentPassageSignature(row.passages) === documentPassageSignature(captured));
-    const key = status === 'prepared' && previous ? previous[0] : teacherKey(review ? 'notebook' : 'exam');
-    const defaults = previous?.[1];
-    const record = {
-      title: title || (review ? 'Ficha de repaso sin título' : 'Examen sin título'), documentId, passages: captured,
-      year: defaults?.year ?? academicYear(), level: defaults?.level ?? (levelKey(originalScope[0]) || options.level || ''),
-      evaluation: defaults?.evaluation ?? String(originalScope[1] || options.evaluation || ''),
-      recordedAt: status === 'prepared' && defaults ? defaults.recordedAt : new Date().toISOString(),
-      date: status === 'prepared' ? defaults?.date ?? '' : localDate(),
-      ...(review ? { editor: 'examinator', purpose: 'repaso', status: 'delivered' } : { type, status, editor: 'examinator' })
-    };
-    editUsage({ modal: exam.modal, key, exam: !review, fixedType: true, record, canSave, async onSaved() {
-      if (exam.S === current && current.atlArchiveId === originalId) current.atlArchiveId = documentId;
-      notifyUsageChange();
-      const persisted = await exam.persistNow();
-      exam.toast(persisted === false ? 'Uso registrado. No se pudo guardar el editor activo.' : 'Registro docente guardado.');
-    } });
   }
-  function openForm(status) {
-    queueMicrotask(() => {
-      try { edit(status); }
-      catch (error) { exam.toast(error.message, 6500); }
-    });
-  }
-  const dialog = exam.modal('Registrar uso', form, [
-    { label: 'Cancelar' },
-    { label: 'Guardar preparación', onclick: () => openForm('prepared') },
-    { label: 'Registrar realización', primary: true, onclick: () => openForm('held') }
-  ]);
-  const buttons = [...dialog.el.querySelectorAll('button')];
-  const prepare = buttons.find(button => button.textContent === 'Guardar preparación');
-  const register = buttons.find(button => button.textContent === 'Registrar realización');
-  function updateType() {
-    const review = kind.input.value === 'review';
-    prepare.style.display = review ? 'none' : '';
-    register.textContent = review ? 'Registrar repaso' : 'Registrar realización';
-  }
-  kind.input.addEventListener('change', updateType);
-  updateType();
+  let busy=false;
+  exam.modal('Registrar uso',form,[{label:'Cancelar'},{label:'Guardar registro',primary:true,onclick:async()=>{
+    if(busy)return false;
+    busy=true;error.textContent='';
+    const type=kind.input.value,review=type==='review',state=status.input.value;
+    const captured=capturedPassages();
+    const scope={year:yearKey(year.input.value),level:level.input.value,evaluation:evaluation.input.value};
+    const name=title.input.value.trim(),useDate=date.input.value;
+    for(const control of controls)control.input.disabled=true;
+    try{
+      await withWorkspaceLock(async()=>{
+        await assertNoPendingRestore();
+        canSave();
+        if(JSON.stringify(examAcademicRecords(originalId))!==JSON.stringify(originalRecords))
+          throw Error('Los registros de este documento cambiaron. Vuelve a abrir Registrar uso.');
+        if(!name)throw Error('Indica un título para el registro.');
+        const previous=review?null:preparation(originalRecords,type,captured);
+        const key=state==='prepared'&&previous?previous[0]:teacherKey(review?'notebook':'exam');
+        const original=state==='prepared'&&previous?previous[1]:null;
+        assertTeacherRecord(key,original);
+        putTeacherRecord(key,{title:name,documentId,passages:captured,...scope,
+          recordedAt:original?.recordedAt??new Date().toISOString(),date:useDate,
+          ...(review?{editor:'examinator',purpose:'repaso',status:'delivered'}:{type,status:state,editor:'examinator'})});
+        if(!review)rememberExamOptions(scope,type);
+      });
+    }catch(issue){error.textContent=issue.message;busy=false;for(const control of controls)control.input.disabled=false;return false;}
+    if(exam.S===current&&current.atlArchiveId===originalId)current.atlArchiveId=documentId;
+    notifyUsageChange();
+    // Once the teacher record is committed, never offer a second submission
+    // of the same realization if persisting the active draft fails.
+    try{
+      const persisted=await exam.persistNow();
+      exam.toast(persisted===false?'Uso registrado. No se pudo guardar el editor activo.':'Registro docente guardado.');
+    }catch{exam.toast('Uso registrado. No se pudo guardar el editor activo.',6500);}
+    return true;
+  }}]);
 }
 document.getElementById('btnAcademicHistory')?.addEventListener('click', () => registerExam());
 exam.atlMarkUsage = registerExam;
