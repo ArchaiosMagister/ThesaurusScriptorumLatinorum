@@ -78,7 +78,7 @@ export function archiveExamDelivery(existing,id,title,snapshot,savedAt) {
   if(existing&&existing.id!==id)throw Error('La entrega pertenece a otro documento.');
   if(existing)validateExamVersionArchive(existing);
   if(!existing||existing.usageOnly){
-    const next={...existing,id,title:existing?.title??title,snapshot,savedAt,versionRetired:true,
+    const next={...existing,id,title:existing?.title??(snapshot.titulo||title),snapshot,savedAt,versionRetired:true,
       ...(existing&&{usageOnly:false,usage:existing.usage??existing.snapshot})};
     return validateExamVersionArchive(next);
   }
