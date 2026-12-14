@@ -275,6 +275,53 @@ test('la pregunta sintáctica usa redonda para opción y elipsis sin cambiar el 
 });
 
 
+test('la sintaxis conserva las ligaduras visibles de A y B sin cambiar sus anclajes', async ({page}) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+  const data=await root.evaluate(async()=>{
+    const source='Caesar adest. Caesar proelium poetae narravit.';
+    const selected='Caesar proelium poetae narravit.';
+    const S=structuredClone(M.S);
+    const tokens=[...source.matchAll(/\\p{L}+/gu)].map((m,i)=>({i,s:m.index,e:m.index+m[0].length,w:m[0],
+      lig:({Caesar:'Cæsar',proelium:'prœlium',poetae:'poetæ'})[m[0]]??m[0]}));
+    const start=source.lastIndexOf(selected);
+    Object.assign(S,{texto:source,textAnalyzed:source,tokens,subr:[],
+      atlSyntax:{startUtf16:start,endUtf16:source.length,exact:selected}});
+    S.textoB=structuredClone(S);
+    // In B the teacher has chosen to retain the literal ae of the selected Caesar.
+    S.textoB.atlSpelling=[{startUtf16:start,endUtf16:start+6,exact:'Caesar'}];
+    const before=JSON.stringify(S);
+    const html=new DOMParser().parseFromString(M.Exam.html(S),'text/html');
+    const printed=new DOMParser().parseFromString(M.Exam.printDoc(S),'text/html');
+    const encoded=await M.Exam.docx(S);
+    const zip=await window.JSZip.loadAsync(encoded,{base64:true});
+    const doc=new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'),'application/xml');
+    const stale={...S,textAnalyzed:'Texto anterior'};
+    const invalid={...S,atlSyntax:{...S.atlSyntax,exact:'anclaje incorrecto'}};
+    // An editorial underline inside a token splits the same word in the
+    // main projection; the syntax projection must use the same boundaries.
+    const split={...S,subr:[{cat:'editorial',toks:[],anchor:{startUtf16:start+1,endUtf16:start+2,exact:'a'}}]};
+    return {main:[...html.querySelectorAll('.txt')].map(e=>e.textContent),
+      syntax:[...html.querySelectorAll('.syntaxSentence')].map(e=>e.textContent),
+      printed:[...printed.querySelectorAll('.syntaxSentence')].map(e=>e.textContent),
+      word:[...doc.getElementsByTagName('w:p')].map(p=>p.textContent).filter(t=>/^[AB]\\. (?:Cæsar|Caesar)/u.test(t)),
+      stale:M.Exam.syntaxText(stale),invalid:M.Exam.syntaxText(invalid),split:M.Exam.syntaxText(split),
+      splitMain:M.Exam.textRuns(split).map(r=>r.t).join(''),unchanged:JSON.stringify(S)===before};
+  });
+  const expected=['A. Cæsar prœlium poetæ narravit.','B. Caesar prœlium poetæ narravit.'];
+  expect(data.main).toEqual(['Cæsar adest. Cæsar prœlium poetæ narravit.','Cæsar adest. Caesar prœlium poetæ narravit.']);
+  expect(data.syntax).toEqual(expected);
+  expect(data.printed).toEqual(expected);
+  expect(data.word).toEqual(expected);
+  expect(data.stale).toBe('Caesar proelium poetae narravit.');
+  expect(data.invalid).toBe('');
+  expect(data.split).toBe('Caesar prœlium poetæ narravit.');
+  expect(data.splitMain.endsWith(data.split)).toBe(true);
+  expect(data.unchanged).toBe(true);
+});
+
+
 test('la separación entre el filete inferior y el latín no depende del interlineado de A y B', async ({ page }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
   const frame = page.frameLocator('#panel-examinator iframe');

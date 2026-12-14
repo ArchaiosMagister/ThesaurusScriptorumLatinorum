@@ -30,9 +30,13 @@ export function setupGlobalSearch(dialog,{readBank,openResult,report}) {
   const query=dialog.querySelector('#global-query'),scope=dialog.querySelector('#global-scope'),
     status=dialog.querySelector('#global-status'),results=dialog.querySelector('#global-results'),
     refresh=dialog.querySelector('#global-refresh'),close=dialog.querySelector('#global-close');
-  let generation=0,loaded=null,search=null,loading=false,timer,opening=false;
+  let generation=0,loaded=null,search=null,loading=false,timer,opening=null;
+  let renderedSearch,renderedKey;
   const limits=new Map();
   function render(){
+    const key=JSON.stringify([query.value,scope.value,loading,[...limits]]);
+    if(renderedSearch===search&&renderedKey===key)return;
+    renderedSearch=search;renderedKey=key;
     results.replaceChildren();
     if(query.value.trim().length<2){
       status.textContent='Escribe al menos dos caracteres.';return;
@@ -65,13 +69,13 @@ export function setupGlobalSearch(dialog,{readBank,openResult,report}) {
         const action=node('button',kind==='bank'?'Abrir ficha':kind==='notebook'?'Abrir cuaderno':'Ver registro');
         action.type='button';
         action.setAttribute('aria-label',action.textContent+' «'+row.title+'»');
-        action.addEventListener('click',async()=>{
+        action.addEventListener('click',()=>{
           if(opening)return;
-          opening=true;action.disabled=true;
+          action.disabled=true;
           dialog.close();
-          try{await openResult(row);}
-          catch(error){report(error.message);}
-          finally{opening=false;action.disabled=false;}
+          opening=Promise.resolve().then(()=>openResult(row))
+            .catch(error=>report(error.message))
+            .finally(()=>{opening=null;});
         });
         article.append(heading,meta,excerpt,action);section.append(article);
       }
@@ -85,6 +89,7 @@ export function setupGlobalSearch(dialog,{readBank,openResult,report}) {
   }
   async function load(){
     if(!dialog.open||loading||query.value.trim().length<2)return;
+    clearTimeout(timer);
     const token=++generation;
     loading=true;refresh.disabled=true;loaded=search=null;render();
     try{
@@ -101,17 +106,22 @@ export function setupGlobalSearch(dialog,{readBank,openResult,report}) {
   }
   function changed(){
     clearTimeout(timer);limits.clear();
-    if(query.value.trim().length<2){render();return;}
-    timer=setTimeout(()=>search?render():void load(),120);
+    if(query.value.trim().length<2||search){render();return;}
+    if(!loading)timer=setTimeout(()=>void load(),120);
   }
   query.addEventListener('input',changed);
   scope.addEventListener('change',()=>{limits.clear();search?render():void load();});
   refresh.addEventListener('click',()=>{limits.clear();void load();});
   close.addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('close',()=>{
+  function reset(){
     clearTimeout(timer);++generation;loading=false;refresh.disabled=false;loaded=search=null;results.replaceChildren();limits.clear();
-  });
-  return ()=>{
+    renderedSearch=renderedKey=undefined;
+  }
+  dialog.addEventListener('close',()=>{if(!dialog.open)reset();});
+  return async()=>{
+    if(opening)await opening;
+    if(dialog.open)return;
+    reset();
     dialog.showModal();
     query.focus({preventScroll:true});
     render();if(query.value.trim().length>=2)void load();

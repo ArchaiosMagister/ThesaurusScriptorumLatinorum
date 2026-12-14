@@ -1393,7 +1393,19 @@ test('la búsqueda global reúne fichas, cuadernos y usos sin alterar filtros ni
  await expect(panel.locator('.history-located')).toBeHidden();
  await expect(panel.locator('#history-status')).toContainText('0 registros');
  dialog=await global();
- await dialog.getByRole('button',{name:'Abrir cuaderno «Cuaderno buscable»',exact:true}).click();
+ const openBook=dialog.getByRole('button',{name:'Abrir cuaderno «Cuaderno buscable»',exact:true});
+ await expect(openBook).toBeVisible();
+ const stable=await dialog.evaluate(async el=>{
+  const query=el.querySelector('#global-query');
+  const result=el.querySelector('[data-search-id="search-book"] button');
+  query.dispatchEvent(new Event('input',{bubbles:true}));
+  // Wait past the former debounce window, specifically to detect a stale
+  // redraw that could detach the button between pointerdown and click.
+  await new Promise(resolve=>setTimeout(resolve,200));
+  return result.isConnected&&result===el.querySelector('[data-search-id="search-book"] button');
+ });
+ expect(stable).toBe(true);
+ await openBook.click();
  await expect(page.getByRole('tab',{name:'Cuadernos',exact:true})).toHaveAttribute('aria-selected','true');
  await expect(notebook.getByText('Cuaderno buscable',{exact:true}).first()).toBeVisible();
 });
