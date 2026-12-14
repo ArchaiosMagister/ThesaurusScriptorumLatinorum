@@ -1,7 +1,7 @@
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   notebookPassages, examPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
-import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates, historyStatusFilters, isHistoryUse, groupHistoryDocuments, matchesExamDelivery,
+import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates, historyStatusFilters, isHistoryUse, isHistoryPending, groupHistoryDocuments, matchesExamDelivery,
   statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
   groupHistoryMonths, historyDay, historyUseCounts, historySessionKey, normalizeHistorySession } from './usage-history-model.js';
 import { loadArchivedExamUsages, loadHistoryExamDocuments, loadExamVersionCatalogue, savedExam, savedExamDelivery, savedExamVersions, captureExamDelivery, retireSavedExamVersions, removeArchivedExamUsage,
@@ -504,7 +504,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     if (row.font) article.style.setProperty('--history-latin-font', JSON.stringify(row.font) + ', var(--atl-display-font)');
     article.append(node('h4', row.title));
     const date = historyDay(row);
-    const meta = node('p', [historyKindLabel(row), labelOf(historyStates, row.status), row.date || (date ? 'Registro del ' + date : 'Sin fecha'),
+    const meta = node('p', [historyKindLabel(row), row.fulfilledPreparation?'Preparación completada':labelOf(historyStates, row.status), row.date || (date ? 'Registro del ' + date : 'Sin fecha'),
       row.year, labelOf(levels, row.level), row.evaluation && labelOf(evaluations, row.evaluation) + ' evaluación'].filter(Boolean).join(' · '));
     meta.className = 'history-meta';
     article.append(meta);
@@ -589,7 +589,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       (b.recordedAt??'').localeCompare(a.recordedAt??''));
     const lastUse=deliveries[0];
     const used = deliveries.length;
-    const pending = group.members.length - used;
+    const pending = group.members.filter(isHistoryPending).length;
     const meta = node('p', [group.members.length + ' registros',
       used ? used + (used === 1 ? ' uso registrado' : ' usos registrados') : '',
       pending ? pending + (pending === 1 ? ' preparación o registro pendiente' : ' preparaciones o registros pendientes') : ''].filter(Boolean).join(' · '));
@@ -607,7 +607,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       article.append(excerpt);
     }
     const actions = node('div');actions.className = 'history-actions';
-    const working = group.members.find(row => !isHistoryUse(row) && row.related?.type === 'examen');
+    const working = group.members.find(row => isHistoryPending(row) && row.related?.type === 'examen');
     if (working) actions.append(button('Continuar edición', async event => {
       const trigger = event.currentTarget;trigger.disabled = true;
       try { await window.atlOpenRelated(working.related); }
