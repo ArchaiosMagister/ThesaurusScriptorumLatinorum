@@ -939,7 +939,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await writeFile(renderFile, optionRendering);
     const examIndex = join(directory, 'index.html');
     await writeFile(examIndex, requiredPatch(await readFile(examIndex, 'utf8'),
-      '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Registrar uso…</button>\n  <button class="hbtn" id="btnExamVersions" type="button">Versiones…</button>\n  <span class="sep"></span>',
+      '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Historial académico…</button>\n  <button class="hbtn" id="btnExamVersions" type="button">Versiones…</button>\n  <span class="sep"></span>',
       'Registro académico de Examinator'));
     const nativeStart = await readFile(join(directory, 'js', 'start.js'), 'utf8');
     const start = requiredPatches(nativeStart, [
