@@ -1,6 +1,6 @@
 import { expect, isolateBank, test } from './isolated-bank.mjs';
 import { isolateAnalysis } from './isolated-analysis.mjs';
-import { closeBankFilters, openActions, openBankFilters, openNotebookAdd, orderBank } from './scrinium-ui.mjs';
+import { closeBankFilters, openActions, openBankFilters, openNotebookAdd, orderBank, openShellSettings } from './scrinium-ui.mjs';
 
 const path = '/ThesaurusScriptorumLatinorum/';
 const id = 'fixture.phase-two.pau';
@@ -1125,4 +1125,287 @@ test('la recuperación limita las nuevas copias rutinarias sin borrar puntos cr�
   });
   expect(result).toEqual({routine:Array.from({length:12},(_,i)=>'snapshot-'+(14-i)),critical:'protected',
     legacy:true,latestProtected:true,staleProtected:true,removed:true,newest:true});
+});
+
+test('Historial conserva búsqueda, vista, páginas y posición al volver y recargar', {tag:'@banco-docente'}, async({page})=>{
+ await page.goto(path+'#historial');
+ const panel=page.locator('#panel-historial');
+ await expect(panel.locator('#history-status')).toContainText('registros');
+ await page.evaluate(async()=>{
+  const t=await import('./teacher-records.js');
+  const {notifyUsageChange}=await import('./modulos/shared/text-usage.js');
+  for(let i=1;i<=48;i++){
+   const id=String(i).padStart(2,'0');
+   t.putTeacherRecord(t.teacherKey('exam','view-'+id),{
+    title:'Continuidad '+id,year:'2026-2027',level:'latin-ii',evaluation:'2',type:'final',status:'held',
+    date:'2026-12-01',recordedAt:'2026-12-01T10:00:00.000Z',documentId:'view-'+id,
+    passages:[{latin:'Gallia est omnis divisa in partes tres.',position:'Texto A'}]
+   });
+  }
+  notifyUsageChange();
+ });
+ await expect(panel.locator('#history-status')).toContainText('48 registros');
+ await panel.getByRole('searchbox').fill('Continuidad');
+ await panel.getByRole('combobox',{name:'Vista',exact:true}).selectOption('list');
+ await panel.getByText('Más filtros y opciones',{exact:true}).click();
+ await panel.getByRole('combobox',{name:'Curso académico',exact:true}).selectOption('2026-2027');
+ await panel.getByRole('combobox',{name:'Orden',exact:true}).selectOption('title');
+ await expect(panel.locator('.history-card[data-record-key]')).toHaveCount(40);
+ await panel.getByRole('button',{name:'Mostrar más registros'}).click();
+ const cards=panel.locator('.history-card[data-record-key]');
+ await expect(cards).toHaveCount(48);
+ const card=panel.locator('[data-record-key="atl-v1:docente:exam:view-42"]');
+ await card.locator('details[data-history-disclosure] summary').click();
+ await expect(card.locator('details[data-history-disclosure]')).toHaveAttribute('open','');
+ await card.evaluate(el=>{const panel=el.closest('#panel-historial');panel.scrollTop+=el.getBoundingClientRect().top-panel.getBoundingClientRect().top-20;});
+ const offset=()=>card.evaluate(el=>el.getBoundingClientRect().top-el.closest('#panel-historial').getBoundingClientRect().top);
+ const before=await offset();
+ await page.getByRole('tab',{name:'Banco de textos',exact:true}).click();
+ await page.getByRole('tab',{name:'Historial',exact:true}).click();
+ await expect(panel.locator('#history-status')).toContainText('48 registros');
+ await expect.poll(async()=>Math.abs(await offset()-before)).toBeLessThan(35);
+ await page.reload();
+ await expect(panel.locator('#history-status')).toContainText('48 registros');
+ await expect(panel.getByRole('searchbox')).toHaveValue('Continuidad');
+ await expect(panel.getByRole('combobox',{name:'Vista',exact:true})).toHaveValue('list');
+ await expect(panel.getByRole('combobox',{name:'Curso académico',exact:true})).toHaveValue('2026-2027');
+ await expect(panel.getByRole('combobox',{name:'Orden',exact:true})).toHaveValue('title');
+ await expect(cards).toHaveCount(48);
+ await expect(card.locator('details[data-history-disclosure]')).toHaveAttribute('open','');
+ await expect.poll(async()=>Math.abs(await offset()-before)).toBeLessThan(35);
+});
+
+test('Mantenimiento muestra un diagnóstico local sin solicitar copias ni sincronizaciones',{tag:'@banco-docente'},async({page})=>{
+ await page.goto(path+'#historial');
+ await expect(page.locator('#history-status')).toContainText('registros');
+ const date='2026-12-13T10:00:00.000Z';
+ await page.evaluate(async date=>{
+  const {recordFullExport}=await import('./maintenance.js');
+  recordFullExport(date);
+  localStorage.setItem('atl-v1:maintenance:fixture','conservar');
+  Object.defineProperty(navigator,'storage',{configurable:true,value:{
+   estimate:async()=>({usage:64*1048576,quota:256*1048576}),persisted:async()=>false
+  }});
+ },date);
+ await openShellSettings(page);
+ await page.locator('#app-backup').click();
+ const dialog=page.locator('#backup-dialog');
+ await dialog.getByText('Mantenimiento y estado',{exact:true}).click();
+ await expect(dialog.locator('#maintenance-status')).toContainText('Consultado');
+ await expect(dialog.locator('#maintenance-usage')).toContainText('64 MiB de 256 MiB');
+ await expect(dialog.locator('#maintenance-usage')).toContainText('origen compartido');
+ await expect(dialog.locator('#maintenance-persistence')).toContainText('No concedida');
+ await expect(dialog.locator('#maintenance-export')).not.toContainText('Sin constancia');
+ await expect(dialog.locator('#maintenance-dropbox')).toHaveText('Sin vincular');
+ await expect(dialog.locator('#maintenance-sync')).toHaveText('No procede');
+ await expect(dialog.locator('#maintenance-pending')).toHaveText('Ninguna detectada');
+ const marker=await page.evaluate(()=>localStorage.getItem('atl-v1:maintenance:fixture'));
+ expect(marker).toBe('conservar');
+ await page.evaluate(()=>Object.defineProperty(navigator,'storage',{configurable:true,value:undefined}));
+ await dialog.getByRole('button',{name:'Actualizar diagnóstico'}).click();
+ await expect(dialog.locator('#maintenance-usage')).toHaveText('No disponible');
+ await expect(dialog.locator('#maintenance-persistence')).toHaveText('No disponible');
+ await expect(dialog.locator('#maintenance-status')).toContainText('Consultado');
+ await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await expect(dialog).toBeHidden();
+});
+
+test('una copia histórica conserva perfiles de formato nuevos y las bajas impiden recuperarlos accidentalmente',{tag:'@banco-docente'},async({page})=>{
+ await page.goto(path+'#historial');
+ // The direct restore API is exercised without editors or competing autosave.
+ const blank=new URL('./acceptance-format-profiles',page.url()).href;
+ await page.route(blank,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Perfiles de formato</title>'}));
+ await page.goto(blank);
+ const result=await page.evaluate(async()=>{
+  const backup=await import('./backup-store.js');
+  const t=await import('./teacher-records.js');
+  const old=await backup.captureBackup({track:false});
+  const id=t.teacherKey('format','profile-test');
+  const row={title:'Examen compacto',recordedAt:'2026-12-13T10:00:00.000Z',
+    format:{fuente:'Palatino Linotype',tamano:10.5,interlineado:3,interlineadoPuntos:30,espacioVocabularioPuntos:null,espacioPreguntas:0.3,hueco:2.6}};
+  t.putTeacherRecord(id,row);
+  const collectionId=t.teacherKey('collection','collection-test');
+  const collection={title:'Lecturas de prueba',members:['pau.test.missing'],recordedAt:row.recordedAt};
+  t.putTeacherRecord(collectionId,collection);
+  const copy=await backup.captureBackup({track:false});
+  const checked=await backup.readBackupFile(JSON.stringify(copy));
+  const syncRows=backup.validateSyncData((await backup.readSyncData()).data).teacher;
+  const synced=syncRows.find(([key])=>key===id);
+  const syncedCollection=syncRows.find(([key])=>key===collectionId);
+  const earlier=await backup.readBackupFile(JSON.stringify(old));
+  await backup.restoreExact(earlier,await backup.previewExactRestore(earlier));
+  const kept=t.readTeacherRecord(id);
+  const keptCollection=t.readTeacherRecord(collectionId);
+  t.withdrawTeacherRecord(collectionId,keptCollection);
+  t.withdrawTeacherRecord(id,kept);
+  const withdrawal=(await backup.readSyncData()).withdrawals.teacher.find(([key])=>key===id);
+  await backup.restoreExact(checked,await backup.previewExactRestore(checked));
+  return {id,row,exported:JSON.parse(checked.preferences[id]),synced,kept,withdrawal,
+    afterRestore:t.readTeacherRecord(id),marker:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+id)),
+    collectionId,collection,exportedCollection:JSON.parse(checked.preferences[collectionId]),syncedCollection,keptCollection,
+    collectionAfterRestore:t.readTeacherRecord(collectionId),collectionMarker:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+collectionId))};
+ });
+ expect(result.exported).toEqual(result.row);
+ expect(result.synced).toEqual([result.id,result.row]);
+ expect(result.kept).toEqual(result.row);
+ expect(result.withdrawal).toEqual([result.id,result.row]);
+ expect(result.afterRestore).toBeNull();
+ expect(result.marker).toEqual(result.row);
+ expect(result.exportedCollection).toEqual(result.collection);
+ expect(result.syncedCollection).toEqual([result.collectionId,result.collection]);
+ expect(result.keptCollection).toEqual(result.collection);
+ expect(result.collectionAfterRestore).toBeNull();
+ expect(result.collectionMarker).toEqual(result.collection);
+});
+
+test('las colecciones personales filtran el banco y no alteran las fichas PAU ni los favoritos',{tag:'@banco-docente'},async({page})=>{
+ const {notebook,bank}=await seed(page);
+ const original=await notebook.locator('html').evaluate(async(_,id)=>{
+  const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+  return (await new IndexedDbCorpusRepository().load()).corpus.texts.find(row=>row.id===id);
+ },id);
+ const manager=notebook.locator('.atl-collections-manager');
+ await cardAction(bank,'Pasaje PAU','atl-card-more','Colecciones…');
+ await manager.getByRole('textbox',{name:'Nombre de colección'}).fill('Para el examen de diciembre');
+ await manager.getByRole('button',{name:'Crear y añadir texto',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Colección creada y texto añadido.');
+ const key=await manager.getByRole('combobox',{name:'Colección guardada'}).inputValue();
+ expect(key).toMatch(/^atl-v1:docente:collection:/u);
+ await notebook.locator('.modal:has(.atl-collections-manager) .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await openBankFilters(bank,'characteristics');
+ const choice=bank.getByRole('combobox',{name:'Colección',exact:true});
+ await choice.selectOption(key);
+ await closeBankFilters(bank);
+ await expect(card(bank,'Pasaje PAU')).toBeVisible();
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ await expect(bank.getByRole('button',{name:'Quitar filtro «Colección: Para el examen de diciembre»'})).toBeVisible();
+ await page.reload();
+ await expect(card(bank,'Pasaje PAU')).toBeVisible();
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ await bank.getByRole('button',{name:'Quitar filtro «Colección: Para el examen de diciembre»'}).click();
+ await expect(card(bank,'Lectura breve')).toBeVisible();
+ await cardAction(bank,'Lectura breve','atl-card-more','Colecciones…');
+ await manager.getByRole('combobox',{name:'Colección guardada'}).selectOption(key);
+ await manager.getByRole('button',{name:'Añadir a colección',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Texto añadido a la colección.');
+ await notebook.locator('.modal:has(.atl-collections-manager) .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await openBankFilters(bank,'characteristics');
+ await choice.selectOption(key);
+ await closeBankFilters(bank);
+ await expect(card(bank,'Pasaje PAU')).toBeVisible();
+ await expect(card(bank,'Lectura breve')).toBeVisible();
+ await expect(card(bank,'Pasaje paralelo')).toHaveCount(0);
+ await cardAction(bank,'Pasaje PAU','atl-card-more','Colecciones…');
+ await expect(manager.getByRole('button',{name:'Quitar de colección',exact:true})).toBeEnabled();
+ await manager.getByRole('button',{name:'Quitar de colección',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Texto retirado de la colección.');
+ await notebook.locator('.modal:has(.atl-collections-manager) .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await expect(card(bank,'Pasaje PAU')).toHaveCount(0);
+ await expect(card(bank,'Lectura breve')).toBeVisible();
+ await openBankFilters(bank,'characteristics');
+ await bank.getByRole('button',{name:'Gestionar colecciones…',exact:true}).click();
+ await manager.getByRole('textbox',{name:'Nombre de colección'}).fill('Lecturas de diciembre');
+ await manager.getByRole('button',{name:'Renombrar colección',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Colección renombrada.');
+ page.once('dialog',dialog=>dialog.accept());
+ await manager.getByRole('button',{name:'Eliminar colección',exact:true}).click();
+ await expect(manager.getByRole('status')).toHaveText('Colección eliminada.');
+ await notebook.locator('.modal:has(.atl-collections-manager) .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ await bank.getByRole('button',{name:'Quitar filtro «Colección: Colección no disponible»'}).click();
+ await expect(card(bank,'Pasaje PAU')).toBeVisible();
+ const result=await notebook.locator('html').evaluate(async(_,{id,key})=>{
+  const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+  const {teacherKey}=await import('../../../teacher-records.js');
+  return {source:(await new IndexedDbCorpusRepository().load()).corpus.texts.find(row=>row.id===id),
+   favorite:localStorage.getItem(teacherKey('profile',id)),active:localStorage.getItem(key),
+   withdrawal:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+key))};
+ },{id,key});
+ expect(result.source).toEqual(original);
+ expect(result.favorite).toBeNull();
+ expect(result.active).toBeNull();
+ expect(result.withdrawal).toMatchObject({title:'Lecturas de diciembre',members:['fixture.other']});
+});
+
+test('el banco compara dos pasajes literalmente sin cambiar el corpus',{tag:'@banco-docente'},async({page})=>{
+ const {notebook,bank}=await seed(page);
+ const root=notebook.locator('html');
+ const source=()=>root.evaluate(async()=>{
+  const {IndexedDbCorpusRepository}=await import('../storage/indexeddb-corpus-repository.js');
+  return (await new IndexedDbCorpusRepository().load()).corpus.texts.filter(row=>row.id.startsWith('fixture.'));
+ });
+ const before=await source();
+ await cardAction(bank,'Pasaje PAU','atl-card-more','Comparar con otro texto…');
+ const modal=notebook.locator('.modal:has(.atl-passage-comparison)');
+ await modal.getByRole('searchbox',{name:'Buscar segundo pasaje'}).fill('Lectura breve');
+ await modal.getByRole('combobox',{name:'Segundo pasaje'}).selectOption('fixture.other');
+ await expect(modal.locator('.atl-comparison-latin')).toHaveText([latin,other]);
+ await expect(modal.locator('mark').first()).toBeVisible();
+ await modal.getByRole('button',{name:'Cerrar',exact:true}).click();
+ expect(await source()).toEqual(before);
+});
+
+test('la búsqueda global reúne fichas, cuadernos y usos sin alterar filtros ni datos',{tag:'@banco-docente'},async({page})=>{
+ const {notebook,bank}=await seed(page);
+ await page.evaluate(async()=>{
+  const {WorkspaceRepository}=await import('./modulos/cuaderno-integrado/storage/workspace-repository.js');
+  const {createEdition,createPlacement}=await import('./modulos/cuaderno-integrado/core/edition-factory.js');
+  const {putTeacherRecord,teacherKey}=await import('./teacher-records.js');
+  const {notifyUsageChange}=await import('./modulos/shared/text-usage.js');
+  const date='2026-12-13T10:00:00.000Z';
+  const workspace=new WorkspaceRepository();
+  const placement=createPlacement({id:'search-placement',title:'Lectura de búsqueda',author:'Auctor',work:null,reference:null,
+    source:{kind:'manual',sourceId:null,urn:null,importedAt:date},latin:'Puella librum legit.'},()=>crypto.randomUUID());
+  const edition=createEdition({id:'search-book',title:'Cuaderno buscable',legacyNotebookId:null,timestamp:date,placements:[placement]});
+  await workspace.commitEdition(edition.id,0,{command:'ui.edit-notebook-metadata',targetId:edition.id,timestamp:date},()=>edition);
+  putTeacherRecord(teacherKey('exam','search-history'),{title:'Examen buscable',year:'2026-2027',level:'latin-ii',evaluation:'1',
+    type:'final',status:'held',date:'2026-12-13',recordedAt:date,documentId:'search-document',passages:[{latin:'Puella librum legit.',position:'Texto A'}]});
+  notifyUsageChange();
+ });
+ await bank.getByRole('searchbox').fill('Pasaje PAU');
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ async function global(){
+  await openShellSettings(page);
+  await page.locator('#app-search').click();
+  const dialog=page.locator('#global-search-dialog');
+  await dialog.getByRole('searchbox').fill('puella librum');
+  await expect(dialog.locator('#global-status')).toContainText('resultados');
+  return dialog;
+ }
+ let dialog=await global();
+ await expect(dialog.locator('[data-search-kind="bank"][data-search-id="fixture.other"]')).toBeVisible();
+ await expect(dialog.locator('[data-search-kind="notebook"][data-search-id="search-book"]')).toBeVisible();
+ await expect(dialog.locator('[data-search-kind="history"][data-search-id="atl-v1:docente:exam:search-history"]')).toBeVisible();
+ await dialog.getByRole('button',{name:'Abrir ficha «Lectura breve»',exact:true}).click();
+ await expect(notebook.locator('.atl-bank-reader .atl-reader-latin')).toHaveText(other);
+ await notebook.locator('.atl-bank-reader').locator('xpath=ancestor::div[contains(@class,"modal")][1]').getByRole('button',{name:'Volver al listado',exact:true}).click();
+ await expect(bank.getByRole('searchbox')).toHaveValue('Pasaje PAU');
+ await expect(card(bank,'Lectura breve')).toHaveCount(0);
+ await page.getByRole('tab',{name:'Historial',exact:true}).click();
+ const panel=page.locator('#panel-historial');
+ await panel.getByRole('searchbox').fill('Filtro que no coincide');
+ await expect(panel.locator('#history-status')).toContainText('0 registros');
+ dialog=await global();
+ await dialog.getByRole('button',{name:'Ver registro «Examen buscable»',exact:true}).click();
+ await expect(panel.locator('.history-located')).toContainText('Examen buscable');
+ await expect(panel.getByRole('searchbox')).toHaveValue('Filtro que no coincide');
+ await panel.getByRole('button',{name:'Volver a mis filtros',exact:true}).click();
+ await expect(panel.locator('.history-located')).toBeHidden();
+ await expect(panel.locator('#history-status')).toContainText('0 registros');
+ dialog=await global();
+ const openBook=dialog.getByRole('button',{name:'Abrir cuaderno «Cuaderno buscable»',exact:true});
+ await expect(openBook).toBeVisible();
+ const stable=await dialog.evaluate(async el=>{
+  const query=el.querySelector('#global-query');
+  const result=el.querySelector('[data-search-id="search-book"] button');
+  query.dispatchEvent(new Event('input',{bubbles:true}));
+  // Wait past the former debounce window, specifically to detect a stale
+  // redraw that could detach the button between pointerdown and click.
+  await new Promise(resolve=>setTimeout(resolve,200));
+  return result.isConnected&&result===el.querySelector('[data-search-id="search-book"] button');
+ });
+ expect(stable).toBe(true);
+ await openBook.click();
+ await expect(page.getByRole('tab',{name:'Cuadernos',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(notebook.getByText('Cuaderno buscable',{exact:true}).first()).toBeVisible();
 });

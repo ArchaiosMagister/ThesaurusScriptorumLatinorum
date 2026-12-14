@@ -19,6 +19,7 @@ export function editorialEditor(source) {
   fix('      </div>\n      <div class="card">\n        <h3>Palabras del texto','        <div class="row"><span class="small" id="atlSyntaxSelection"></span><button type="button" class="tbtn" id="atlSyntaxClear" data-act="atlSyntaxClear" hidden>Analizar todo el texto</button></div>\n      </div>\n      <div class="card">\n        <h3>Palabras del texto');
   fix('    const act = b.dataset.act;',"    const act = b.dataset.act;\n    if (act === 'atlSyntaxClear') { delete S.atlSyntax; changed(); return; }");
   fix('    renderWords(); renderVocab(); renderSubr(); renderQ4();\n  };','    renderWords(); renderVocab(); renderSubr(); renderQ4(); renderTextTools();\n  };');
+  fix('        renderWords(); M.preview();','        renderWords(); renderTextTools(); M.preview();');
   fix("    if (S.texto !== S.textAnalyzed) {\n      box.innerHTML = '<div class=\"muted small\">Análisis del nuevo texto pendiente. No se mostrarán las entradas del texto anterior.</div>';\n      $('.vhint', ed).textContent = 'Comprueba el texto antes de exportar; puedes reintentarlo desde Word o PDF.';\n      return;\n    }","    const stale = S.texto !== S.textAnalyzed;\n    const visible = S.vocabItems.map((v,k) => [v,k]).filter(([v]) => !stale || v.manual);\n    const pending = stale ? 'Análisis pendiente. Las entradas manuales siguen disponibles. ' : '';");
   fix('const on = S.vocabItems.filter((v) => v.on).length;','const on = visible.filter(([v]) => v.on).length;');
   fix("$('.vhint', ed).textContent = description + (incomplete","$('.vhint', ed).textContent = pending + description + (incomplete");
@@ -100,7 +101,8 @@ export function editorialRender(source) {
     const a = S.atlSyntax, text = String(S.texto || '');
     return a && Number.isSafeInteger(a.startUtf16) && Number.isSafeInteger(a.endUtf16) &&
       a.startUtf16 >= 0 && a.endUtf16 <= text.length && a.startUtf16 < a.endUtf16 &&
-      text.slice(a.startUtf16,a.endUtf16) === a.exact ? a.exact : '';
+      text.slice(a.startUtf16,a.endUtf16) === a.exact
+      ? E.textRuns(S,{start:a.startUtf16,end:a.endUtf16}).map(run=>run.t).join('') : '';
   };
   E.syntaxRuns = ${syntaxSentenceRuns.toString()};
   E.vocabHeadRuns = (head, lexicalKind) => {

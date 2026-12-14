@@ -19,6 +19,13 @@ export function createExamAutosave({read,lock}) {
     release: () => { protectedOriginal = false; },
     markClean(exam) { lastSaved = JSON.stringify(exam); },
     isDirty(exam) { return JSON.stringify(exam) !== lastSaved; },
+    async verify(exam) {
+      const serialized=JSON.stringify(exam);
+      if(!initialized||protectedOriginal||queued||serialized!==lastSaved)return false;
+      try{return await lock(({current,revision,stale})=>!protectedOriginal&&!queued&&!stale&&
+        current===baseline&&revision===baselineRevision&&serialized===lastSaved);}
+      catch{return false;}
+    },
     async save(exam) {
       try {
         const serialized = JSON.stringify(exam);
@@ -56,6 +63,7 @@ export function integrateExamAutosave(source) {
   });
   M.atlStartAutosave = () => autosave.start();
   M.atlMarkAutosaveClean = () => autosave.markClean(M.S);
+  M.atlVerifyUndoDraft = () => autosave.verify(M.S);
   function confirmPendingDraft(event) {
     if (M.atlPauseAutosave || !M.S || !autosave.isDirty(M.S)) return;
     event.preventDefault();

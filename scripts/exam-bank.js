@@ -16,10 +16,12 @@ import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pa
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, isPauPassage, groupPauPassages, samePauPassage } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, usageList, watchUsageChanges } from '../shared/text-usage.js';
+import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, loadExamVersionCatalogue, usageList, watchUsageChanges } from '../shared/text-usage.js';
 
 import { academicYear, examPassages, isTeacherKey, levelKey, levels, localDate, searchFields, teacherKey, teacherRecordsOf } from '../../teacher-records.js';
 import { documentPassageSignature, historyKinds, labelOf } from '../../usage-history-model.js';
+import { createExamVariant } from '../../exam-variants.js';
+import { comparisonPanel } from '../../passage-comparison.js';
 import { choiceField, editUsage, lastExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
@@ -134,12 +136,142 @@ exam.atlMarkUsage = registerExam;
 exam.atlLatinContext = latinContext;
 exam.atlRecordExam = recordExamRevision;
 exam.atlImportArchivedExam = importArchivedExam;
+exam.atlComparePassages = () => {
+  const A=exam.S,B=A?.textoB;
+  if(!A?.texto?.trim()||!B?.texto?.trim()){exam.toast('Completa los textos A y B para compararlos.');return;}
+  const passage=(row,id)=>({id,title:row.titulo||'Texto '+id,latin:row.texto,attribution:[row.refAutor,row.refObra,row.refCita].filter(Boolean).join(' · ')});
+  exam.modal('Comparar pasajes',comparisonPanel(passage(A,'A'),[passage(B,'B')],{choose:false}),[{label:'Cerrar'}],{width:'min(60rem, 96vw)',noFocus:true});
+};
+function openExamVariant(snapshot,current) {
+  const baseline=JSON.stringify(current);
+  const body=document.createElement('div');body.className='atl-exam-variant';
+  const choice=choiceField('Textos que se conservan',[
+    ['both',snapshot.textoB?'Textos A y B':'Texto original'],
+    ...(snapshot.textoB&&snapshot.texto.trim()?[['a','Solo texto A']]:[]),
+    ...(snapshot.textoB?.texto.trim()?[['b','Solo texto B']]:[])
+  ],'both',null);
+  const literature=document.createElement('input');literature.type='checkbox';literature.checked=true;
+  const literatureLabel=document.createElement('label');
+  literatureLabel.append(literature,document.createTextNode(' Conservar literatura'));
+  const info=document.createElement('p');info.className='small muted';
+  function paint(){
+    info.textContent=choice.input.value==='b'&&!snapshot.textoB?.atlPauLexical
+      ? 'B conserva sus análisis y vocabulario. Del léxico común se mantienen los ejercicios independientes; los vinculados a A se vacían para que los revises.'
+      : 'Se conservan los análisis, vocabulario y preguntas de los textos seleccionados.';
+  }
+  choice.input.addEventListener('change',paint);paint();
+  const status=document.createElement('p');status.setAttribute('role','status');
+  const warning=document.createElement('p');
+  warning.textContent='Se creará un borrador independiente. No cambiará el documento guardado ni sus registros de uso. Guarda antes el borrador activo si quieres conservarlo como documento.';
+  body.append(choice.label,literatureLabel,info,warning,status);
+  let busy=false;
+  exam.modal('Crear variante de examen',body,[
+    {label:'Cancelar'},
+    {label:'Crear variante',primary:true,onclick:async()=>{
+      if(busy)return false;
+      busy=true;status.textContent='';
+      try{
+        if(exam.S!==current||JSON.stringify(current)!==baseline||!exam.atlRequireReviewed())
+          throw Error('El borrador activo ha cambiado. Cierra y vuelve a abrir la variante.');
+        const next=createExamVariant(snapshot,{passages:choice.input.value,literature:literature.checked},crypto.randomUUID());
+        latinContext.validateExamContext(next);
+        if(!await exam.persistNow())throw Error('No se pudo guardar el borrador activo.');
+        if(!body.isConnected)return false;
+        if(exam.S!==current||JSON.stringify(current)!==baseline)throw Error('El borrador activo ha cambiado.');
+        exam.atlRestoreExam(next);
+        if(!await exam.persistNow()){
+          exam.toast('La variante está abierta, pero no se pudo guardar. Descarga el archivo para conservarla.',8000);
+        }else exam.toast('Variante creada. El original se conserva.');
+        return true;
+      }catch(error){status.textContent=error.message;return false;}
+      finally{busy=false;}
+    }}
+  ]);
+}
+
+async function openExamVersions(preferred) {
+  if(!exam.atlRequireReviewed())return;
+  const current=exam.S,baseline=JSON.stringify(current);
+  const rows=(await loadExamVersionCatalogue()).sort((a,b)=>a.title.localeCompare(b.title,'es')||a.id.localeCompare(b.id));
+  if(exam.S!==current||JSON.stringify(current)!==baseline)return;
+  const node=(tag,text)=>Object.assign(document.createElement(tag),text===undefined?{}:{textContent:text});
+  const body=node('div');body.className='atl-exam-versions';
+  const documents=choiceField('Documento guardado',rows.map(row=>[row.id,row.title+' · '+row.count+
+    (row.count===1?' versión':' versiones')+(row.withdrawn?' · referencia retirada':'')]),
+    rows.some(row=>row.id===preferred)?preferred:rows.some(row=>row.id===current.atlArchiveId)?current.atlArchiveId:rows[0]?.id??'',
+    rows.length?null:'No hay documentos completos guardados');
+  const versions=choiceField('Versión',[],'','Selecciona una versión');
+  const preview=node('div');preview.className='atl-version-preview';
+  const status=node('p');status.setAttribute('role','status');
+  const notice=node('p','Se abrirá una copia independiente de la versión elegida. El documento original, sus demás versiones y sus registros de uso no cambiarán. Guarda antes el borrador activo si quieres conservarlo como documento.');
+  let entries=[],request=0,loading=false,busy=false;
+  function paint(){
+    preview.replaceChildren();
+    const entry=entries[Number(versions.input.value)];
+    if(!entry||versions.input.value==='')return;
+    const S=entry.snapshot;
+    for(const [label,p] of [['Texto A',S],['Texto B',S.textoB],['Literatura',S.literatura]]){
+      if(!p?.texto?.trim())continue;
+      const title=node('strong',label+(p.titulo?' · '+p.titulo:''));
+      const latin=node('p',p.texto);latin.lang='la';latin.className='atl-comparison-latin';
+      preview.append(title,latin);
+    }
+  }
+  async function load(){
+    const token=++request;
+    loading=true;entries=[];versions.input.replaceChildren(new Option('Consultando…',''));
+    versions.input.disabled=true;preview.replaceChildren();status.textContent='';
+    try{
+      const data=documents.input.value?await savedExamVersions(documents.input.value):[];
+      if(token!==request||!body.isConnected)return;
+      entries=data;
+      versions.input.replaceChildren(...entries.map((entry,i)=>new Option(
+        (entry.current?'Última copia local':'Versión anterior')+' · '+entry.title+' · '+
+        (entry.savedAt?new Date(entry.savedAt).toLocaleString('es-ES'):'Fecha no registrada')+
+        (entry.snapshot.atlArchiveRevision?' · '+entry.snapshot.atlArchiveRevision.slice(0,8):''),String(i))));
+      if(!entries.length)versions.input.add(new Option('No hay versiones completas',''));
+      versions.input.value=entries.length?'0':'';
+      versions.input.disabled=!entries.length;
+      paint();
+    }catch(error){if(token===request)status.textContent=error.message;}
+    finally{if(token===request)loading=false;}
+  }
+  documents.input.disabled=!rows.length;
+  documents.input.addEventListener('change',()=>void load());
+  versions.input.addEventListener('change',paint);
+  body.append(documents.label,versions.label,status,preview,notice);
+  exam.modal('Versiones de exámenes',body,[{label:'Cerrar'},{label:'Abrir como borrador independiente',primary:true,onclick:async()=>{
+    if(busy||loading||versions.input.value==='')return false;
+    const entry=entries[Number(versions.input.value)];
+    if(!entry)return false;
+    busy=true;status.textContent='';
+    try{
+      if(exam.S!==current||JSON.stringify(current)!==baseline||!exam.atlRequireReviewed())
+        throw Error('El borrador activo cambió. Vuelve a abrir las versiones.');
+      const next=createExamVariant(entry.snapshot,{},crypto.randomUUID());
+      latinContext.validateExamContext(next);
+      if(!await exam.persistNow()||!await exam.atlVerifyUndoDraft())throw Error('No se pudo verificar el borrador activo.');
+      if(!body.isConnected)return false;
+      if(exam.S!==current||JSON.stringify(current)!==baseline)throw Error('El borrador activo cambió durante la comprobación. Vuelve a abrir las versiones.');
+      exam.atlRestoreExam(next);
+      if(!await exam.persistNow())exam.toast('La copia está abierta, pero no se pudo guardar. Descarga el archivo para conservarla.',8000);
+      else exam.toast('Versión recuperada como borrador independiente.');
+      return true;
+    }catch(error){status.textContent=error.message;return false;}
+    finally{busy=false;}
+  }}],{width:'min(48rem,96vw)'});
+  await load();
+}
+document.getElementById('btnExamVersions')?.addEventListener('click',()=>void openExamVersions().catch(error=>exam.toast(error.message,8000)));
+
 window.atlOpenRelated = async (id, placementId, type, archiveSignature, duplicate = false) => {
+  if(duplicate==='versions')return openExamVersions(id);
   if (!exam.atlRequireReviewed()) return;
   const current = exam.S;
   const snapshot = await savedExam(id, archiveSignature);
   if (!snapshot) throw new Error('La copia local no está disponible o ya no coincide con la referencia histórica.');
   if (exam.S !== current || !exam.atlRequireReviewed()) return;
+  if (duplicate === 'variant') { openExamVariant(snapshot,current); return; }
   const message = duplicate ? '¿Duplicar el documento guardado y sustituir el borrador activo?' :
     '¿Abrir el examen guardado? Sustituirá el examen que estás editando.';
   if ((examPassages(current).length || current.titulo) && !window.confirm(message)) return;

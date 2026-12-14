@@ -137,11 +137,12 @@ header :is(button, select):disabled { opacity: .6; cursor: wait; }
   header nav button { padding-inline: 0; font-size: clamp(.7rem, 3.55vw, .75rem); overflow-wrap: normal; }
 }
 @media (min-width: 760px) {
-  .app-actions { grid-template-columns: repeat(7, minmax(0, 8.25rem)); }
+  .app-actions { grid-template-columns: repeat(8, minmax(0, 8.25rem)); }
 }
 /* Acciones de cabecera: tonos coordinados con las tres secciones.
    Colores sólidos con contraste estable también en oscuro y OLED. */
 #app-academic { --action-color: #405579; }
+#app-search { --action-color: #315c49; }
 #app-update { --action-color: #1d5466; }
 #app-backup { --action-color: #45604e; }
 #app-offline { --action-color: #79532e; }
@@ -323,10 +324,10 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 .app-actions > button.dropbox-primary { padding-block: .2rem; }
 .app-actions .dropbox-primary span { min-inline-size: 0; overflow-wrap: normal; }
 /* Preserve the Dropbox icon and the complete action label even at the
-   narrowest three- and seven-column layouts. Reduce only icon and spacing. */
+   narrowest three- and eight-column layouts. Reduce only icon and spacing. */
 @media (max-width: 430px), (min-width: 760px) and (max-width: 960px) {
   .app-actions > button { font-size: .75rem; }
-  .app-actions .dropbox-primary { gap: .2rem; padding-inline: .2rem; }
+  .app-actions .dropbox-primary { gap: .1rem; padding-inline: .1rem; }
   .app-actions .dropbox-primary svg { inline-size: .75rem; block-size: .75rem; }
 }
 @media (min-width: 340px) and (max-width: 759px) {
@@ -678,3 +679,55 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
     #history-edit :is(input,select,textarea) { font-size: max(16px,1em); }
   }
 }
+
+/* Compact, read-only device diagnostics within the existing backup dialog. */
+@media screen {
+  #maintenance-details summary { font-weight: 650; color: var(--accent); cursor: pointer; }
+  .maintenance-values { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .45rem .7rem; margin: .7rem 0; font-size: .82rem; }
+  .maintenance-values dt, .maintenance-values dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+  .maintenance-values dt { font-weight: 600; }
+  .maintenance-values dd { font-variant-numeric: tabular-nums; }
+  #maintenance-refresh { margin-block: .65rem .35rem; max-width: 100%; }
+  #maintenance-status { color: var(--muted); }
+}
+
+
+.atl-passage-comparison { display: grid; gap: .55rem; min-width: 0; }
+.atl-passage-comparison > label { display: grid; gap: .25rem; min-width: 0; }
+.atl-passage-comparison :is(select,input) { min-width: 0; width: 100%; max-width: 100%; }
+.atl-comparison-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .85rem; }
+.atl-comparison-columns > article { min-width: 0; border: 1px solid var(--rule,#888); border-radius: .5rem; padding: .65rem; }
+.atl-comparison-columns h3 { font-size: 1rem; overflow-wrap: anywhere; margin: 0 0 .4rem; }
+.atl-comparison-latin { font-family: var(--text-font,var(--atl-display-font,serif)); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.atl-comparison-latin mark { color: inherit; text-decoration: underline solid #b7791f 2px; text-underline-offset: .15em; background-color: rgb(230 160 30 / 16%); }
+.atl-passage-comparison p { margin: 0; overflow-wrap: anywhere; }
+.atl-comparison-meta { font-size: .82rem; opacity: .8; }
+@media (max-width: 620px) { .atl-comparison-columns { grid-template-columns: minmax(0,1fr); } }
+
+.atl-history-comparison { width: min(60rem, calc(100% - 1rem)); max-height: calc(var(--app-viewport-height, 100dvh) - 1rem); color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--atl-dialog-radius); box-shadow: var(--atl-dialog-shadow); overflow: auto; padding: 1rem; }
+.atl-history-comparison::backdrop { background: rgb(0 0 0 / 45%); }
+.atl-history-comparison > button { margin-top: .8rem; }
+
+#global-search-dialog { width:min(48rem,calc(100% - 1rem)); max-height:calc(var(--app-viewport-height,100dvh) - 1rem); color:var(--ink); background:var(--panel); border:1px solid var(--rule); border-radius:var(--atl-dialog-radius); box-shadow:var(--atl-dialog-shadow); overflow:auto; padding:1rem; }
+#global-search-dialog::backdrop { background:rgb(0 0 0 / 45%); }
+#global-search-dialog h2 { margin:0 0 .75rem; }
+.global-search-controls { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:.3rem .6rem; }
+.global-search-controls label:first-child { grid-column:1; grid-row:1; }
+.global-search-controls label[for="global-scope"] { grid-column:2; grid-row:1; }
+.global-search-controls :is(input,select) { min-width:0; width:100%; color:var(--ink); background:var(--paper); border:1px solid var(--rule); border-radius:var(--atl-control-radius); font:inherit; padding:.45rem; }
+#global-status { font-size:.85rem; margin:.6rem 0; overflow-wrap:anywhere; }
+.global-search-group { display:grid; gap:.4rem; margin:.75rem 0; }
+.global-search-group h3 { font-size:.9rem; margin:0; }
+.global-search-result { display:grid; gap:.25rem; min-width:0; border:1px solid var(--rule); border-radius:.45rem; padding:.6rem; }
+.global-search-result h4,.global-search-result p,.global-search-issues p { margin:0; overflow-wrap:anywhere; }
+.global-search-meta { font-size:.8rem; color:var(--muted); }
+.global-search-latin { font-family:var(--atl-display-font,serif); font-style:italic; white-space:pre-wrap; }
+#global-search-dialog button,.history-located > button { border:1px solid var(--rule); border-radius:var(--atl-control-radius); background:var(--paper); color:var(--accent); font:inherit; font-size:.85rem; padding:.45rem .6rem; cursor:pointer; }
+.global-search-result button { justify-self:start; }
+.global-search-footer { display:flex; flex-wrap:wrap; gap:.45rem; justify-content:flex-end; padding-top:.7rem; }
+.history-located { display:grid; gap:.5rem; border:1px solid var(--rule); border-radius:.5rem; padding:.6rem; margin:.65rem 0; }
+.history-located[hidden] { display:none; }
+.history-located > p { margin:0; font-size:.85rem; }
+.history-located > button { justify-self:start; }
+@media (max-width:480px) { .global-search-controls { grid-template-columns:minmax(0,1fr); } .global-search-controls label:first-child,.global-search-controls label[for="global-scope"] { grid-column:auto; grid-row:auto; } }
+@media (pointer:coarse) { #global-search-dialog :is(button,input,select),.history-located > button { min-height:44px; } #global-search-dialog :is(input,select) { font-size:16px; } }

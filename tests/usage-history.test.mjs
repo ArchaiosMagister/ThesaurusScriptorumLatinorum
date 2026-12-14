@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature } from '../app/usage-history-model.js';
+import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature, normalizeHistorySession } from '../app/usage-history-model.js';
 import { validateTeacherRow } from '../app/teacher-records.js';
 
 const passages = [{ latin: 'Cæsar in Galliam venit.', position: 'Texto A', sourceId: 'caesar' },
@@ -59,4 +59,19 @@ test('el índice del historial conserva orden y filtros y solo usa la bibliograf
   assert.equal(refreshed({ query: 'puente' }).length, 0);
   assert.equal(refreshed({ query: 'arco' }).length, 3);
   assert.equal(search({ query: 'puente' }).length, 3);
+});
+
+test('la sesión de Historial conserva únicamente filtros, vista y posición acotados',()=>{
+ const state=normalizeHistorySession({filters:{query:'Cæsar',mode:'final',status:'held',year:'2026-2027',level:'latin-ii',evaluation:'2',order:'oldest',extra:'x'},
+  view:'list',advanced:true,limit:80,opened:['id:text:0','id:text:0'],position:{scroll:490,identity:'id',offset:-40},record:{title:'No debe persistir'}});
+ assert.deepEqual(state,{filters:{query:'Cæsar',mode:'final',status:'held',year:'2026-2027',level:'latin-ii',evaluation:'2',order:'oldest'},
+  view:'list',advanced:true,limit:80,opened:['id:text:0'],position:{scroll:490,identity:'id',offset:-40}});
+ const damaged=normalizeHistorySession({filters:{mode:{},status:'fake',order:'unknown',query:'x'.repeat(1200)},limit:1e9,opened:['x',null,'y'.repeat(1025)],position:{scroll:-1,offset:Infinity}});
+ assert.equal(damaged.filters.query.length,1000);
+ assert.equal(damaged.filters.mode,'');
+ assert.equal(damaged.filters.order,'newest');
+ assert.equal(damaged.limit,1000);
+ assert.deepEqual(damaged.opened,['x']);
+ assert.deepEqual(damaged.position,{scroll:0,identity:'',offset:0});
+ assert.deepEqual(normalizeHistorySession(null),normalizeHistorySession('broken'));
 });

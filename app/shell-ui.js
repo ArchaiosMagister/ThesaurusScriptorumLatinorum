@@ -37,7 +37,7 @@ export function bindShellSettings() {
   actions.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || button === toggle || !actions.hasAttribute('data-settings-open')) return;
-    restoreDialogFocus = button.id === 'app-backup';
+    restoreDialogFocus = ['app-backup','app-search'].includes(button.id);
     setOpen(false, button.hasAttribute('data-shell-setting') && !document.querySelector('dialog[open]'));
   });
   document.addEventListener('click', event => {
@@ -50,7 +50,7 @@ export function bindShellSettings() {
     }
   });
   document.addEventListener('close', event => {
-    if (!restoreDialogFocus || !event.target.matches('#backup-dialog,#dropbox-dialog')) return;
+    if (!restoreDialogFocus || !event.target.matches('#backup-dialog,#dropbox-dialog,#global-search-dialog')) return;
     // Backup and Dropbox can open one another. Restore focus only after
     // both dialogs have closed and only if the previous opener is hidden.
     queueMicrotask(() => {

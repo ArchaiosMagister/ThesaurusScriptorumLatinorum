@@ -195,7 +195,7 @@ export function optionEditor(source) {
           \${S.textoB ? \`<span class="seg" role="group" aria-label="Texto que se está editando">
             <button type="button" class="\${editingB ? '' : 'on'}" aria-pressed="\${!editingB}" data-act="editA">Texto A</button>
             <button type="button" class="\${editingB ? 'on' : ''}" aria-pressed="\${editingB}" data-act="editB">Texto B</button>
-          </span><button type="button" class="tbtn" data-act="removeB">Quitar texto B</button>\`
+          </span><button type="button" class="tbtn" data-act="removeB">Quitar texto B</button><button type="button" class="tbtn" data-act="atlCompareAB">Comparar A y B</button>\`
             : '<button type="button" class="tbtn" data-act="addB">Añadir texto B</button>'}
           <button type="button" class="tbtn" data-act="atlMarkUsage">Registrar uso…</button>
         </div>`);
@@ -276,6 +276,7 @@ export function optionEditor(source) {
       S.titulo = d.bank.title;`);
   fix('    const act = b.dataset.act;', `    const act = b.dataset.act;
     if (act === 'atlMarkUsage') { M.atlMarkUsage?.(); return; }
+    if (act === 'atlCompareAB') { M.atlComparePassages?.(); return; }
     if (['addB', 'editA', 'editB', 'removeB'].includes(act)) {
       if (M.atlRequireReviewed?.() === false) return;
       if (act === 'addB') M.S.textoB = newOptionB();

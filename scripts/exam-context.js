@@ -219,7 +219,7 @@ export function bindExamContext(field, exam, literature, callbacks, preview = fa
 
 // Called by the existing HTML and OOXML renderer, using the same subr array
 // as the words panel. Auto-ligation remains in effect outside manual ranges.
-export function examTextRuns(state, legacy) {
+export function examTextRuns(state, legacy, selection) {
   const source = state.texto || '';
   const marked = storedMarks(state);
   const spelling = state.atlSpelling ?? [];
@@ -233,11 +233,13 @@ export function examTextRuns(state, legacy) {
     if (range) ranges.push(range);
   }
   const boundaries = [...new Set([0, source.length, ...ranges.flatMap(mark => [mark.start, mark.end]),
-    ...tokens.flatMap(token => [token.s, token.e])])].sort((a, b) => a - b);
+    ...tokens.flatMap(token => [token.s, token.e]),
+    ...(selection ? [selection.start, selection.end] : [])])].sort((a, b) => a - b);
   const index = new Map(tokens.map(token => [token.s, token]));
   const runs = [];
   boundaries.slice(1).forEach((end, i) => {
     const start = boundaries[i], range = { start, end };
+    if (selection && (start < selection.start || end > selection.end)) return;
     const token = index.get(start);
     const exact = source.slice(start, end);
     const t = token?.e === end && token.w === exact && !literal.some(mark => overlaps(mark, range)) ?

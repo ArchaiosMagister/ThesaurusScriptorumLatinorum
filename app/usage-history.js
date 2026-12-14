@@ -3,7 +3,7 @@ import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, 
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
 import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates,
   statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
-  groupHistoryMonths, historyDay, historyUseCounts } from './usage-history-model.js';
+  groupHistoryMonths, historyDay, historyUseCounts, historySessionKey, normalizeHistorySession } from './usage-history-model.js';
 import { loadArchivedExamUsages, loadHistoryExamDocuments, removeArchivedExamUsage,
   loadUsageSourceBibliography, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
 import { WorkspaceRepository } from './modulos/cuaderno-integrado/storage/workspace-repository.js';
@@ -11,6 +11,7 @@ import { normalizedLatinKey } from './modulos/cuaderno-integrado/core/text-dupli
 import { questionDisplayText } from './modulos/cuaderno-integrado/core/edition-operations.js';
 import { displayedAcademicSlotValue } from './modulos/cuaderno-integrado/core/academic-engine.js';
 import { formattedVocabularyMeaning } from './modulos/cuaderno-integrado/core/vocabulary-format.js';
+import { comparisonPanel } from './passage-comparison.js';
 
 const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
 function field(name, input) {
@@ -105,6 +106,17 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     evaluation: selectField('Evaluación', [...evaluations, ['unknown', 'Sin especificar']]),
     order: selectField('Orden', [['newest', 'Más recientes'], ['oldest', 'Más antiguos'], ['title', 'Título dentro del mes']], 'newest', null)
   };
+  let remembered;
+  try { remembered = normalizeHistorySession(JSON.parse(sessionStorage.getItem(historySessionKey))); }
+  catch { remembered = normalizeHistorySession(null); }
+  for (const [key,control] of Object.entries(controls)) {
+    const value = remembered.filters[key];
+    // The available academic years are populated after loading records.
+    if (key === 'year' && value && ![...control.input.options].some(option=>option.value===value))
+      control.input.add(new Option(value,value));
+    control.input.value = value;
+  }
+  view.input.value = remembered.view;
   function downloadRecovery(records, filename) {
     const payload = { format: 'scrinium-teacher-recovery', version: 1,
       exportedAt: new Date().toISOString(), records };
@@ -119,7 +131,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   toolbar.append(search.label, view.label);
   const moreFilters = node('details');
   moreFilters.className = 'history-more-filters';
-  moreFilters.open = false;
+  moreFilters.open = remembered.advanced;
   const secondary = node('div');
   secondary.className = 'history-secondary-filters';
   secondary.append(controls.status.label, controls.year.label, controls.level.label, controls.evaluation.label);
@@ -139,7 +151,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   originalsButton.className = 'history-recovery-download';
   moreFilters.append(originalsButton);
   const workspace = new WorkspaceRepository();
-  let rows = [], filterLoadedHistory = createHistoryFilter(rows), sources = new Map(), counts = new Map(), editions = new Map(), limit = 40;
+  let rows = [], filterLoadedHistory = createHistoryFilter(rows), sources = new Map(), counts = new Map(), editions = new Map(), limit = remembered.limit;
   let request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
   let latinKeys = new Map();
   const keyOf = ({ latin }) => {
@@ -148,6 +160,64 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   };
 
   const filterValues = () => Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.input.value]));
+  let returning = true, rendered = false, renderingOpened = new Set(), viewTimer;
+  let locatedIdentity='';
+  const located=node('section');
+  located.className='history-located';located.hidden=true;
+  located.setAttribute('aria-label','Registro localizado');
+  list.before(located);
+  const historyIdentity=row=>row.key||'archive:'+row.documentId;
+  function clearLocated(restore=true){
+    if(!locatedIdentity)return;
+    locatedIdentity='';located.hidden=true;located.replaceChildren();
+    if(restore)restorePosition(remembered.position);
+  }
+  function renderLocated(){
+    if(!locatedIdentity)return;
+    const row=rows.find(item=>historyIdentity(item)===locatedIdentity);
+    if(!row){clearLocated();setStatus('El registro ya no está disponible.');return;}
+    const close=button('Volver a mis filtros',()=>{clearLocated();rememberView();});
+    located.replaceChildren(node('p','Registro localizado por la búsqueda global. Tus filtros no han cambiado.'),close,card(row,true));
+    located.hidden=false;
+  }
+  const openDisclosures = () => [...list.querySelectorAll('details[data-history-disclosure][open]')]
+    .map(detail => detail.dataset.historyDisclosure);
+  function capturePosition() {
+    const top = panel.getBoundingClientRect().top;
+    const card = [...list.querySelectorAll('[data-history-identity]')]
+      .find(item => item.getBoundingClientRect().bottom > top);
+    return {scroll:panel.scrollTop, identity:card?.dataset.historyIdentity ?? '',
+      offset:card ? card.getBoundingClientRect().top - top : 0};
+  }
+  function restorePosition(position) {
+    if (!position || panel.hidden) return;
+    const card = position.identity && [...list.querySelectorAll('[data-history-identity]')]
+      .find(item => item.dataset.historyIdentity === position.identity);
+    if (card && position.scroll > 0) panel.scrollTop +=
+      card.getBoundingClientRect().top - panel.getBoundingClientRect().top - position.offset;
+    else panel.scrollTop = position.scroll;
+  }
+  function rememberView() {
+    if (panel.hidden || returning || !rendered || locatedIdentity) return;
+    remembered = normalizeHistorySession({filters:filterValues(),view:view.input.value,
+      advanced:moreFilters.open,limit,opened:openDisclosures(),position:capturePosition()});
+    try { sessionStorage.setItem(historySessionKey,JSON.stringify(remembered)); }
+    catch { /* Optional, per-tab view state must not block editing. */ }
+  }
+  function scheduleRememberView() {
+    clearTimeout(viewTimer);
+    viewTimer = setTimeout(rememberView,150);
+  }
+  panel.addEventListener('atl-history-leave',()=>{
+    clearTimeout(viewTimer);
+    rememberView();
+    clearLocated(false);
+    returning = true;
+  });
+  panel.addEventListener('scroll',scheduleRememberView,{passive:true});
+  moreFilters.addEventListener('toggle',scheduleRememberView);
+  list.addEventListener('toggle',scheduleRememberView,true);
+  window.addEventListener('pagehide',rememberView);
   function sourceFor(row, passage, index) {
     const stored = passage.bibliography ?? row.bibliography?.[index];
     const bank = sources.get(passage.sourceId);
@@ -160,6 +230,10 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const details = node('details');
     details.dataset.historyDisclosure = identity;
     details.append(summary);
+    if (renderingOpened.has(identity)) {
+      details.open = true;
+      fill(details);
+    }
     details.addEventListener('toggle', () => {
       if (details.open && details.childElementCount === 1) fill(details);
     });
@@ -238,9 +312,23 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     });
   }
 
+  function compareHistoryPair(row, trigger) {
+    const first=row.passages.find(p=>p.position==='Texto A');
+    const second=row.passages.find(p=>p.position==='Texto B');
+    if(!first||!second)return;
+    const passage=(p,id)=>({id,latin:p.latin,title:p.bibliography?.title||'Texto '+id,
+      attribution:[p.bibliography?.author,p.bibliography?.work,p.bibliography?.reference].filter(Boolean).join(' · ')});
+    const modal=node('dialog');modal.className='atl-history-comparison';
+    modal.setAttribute('aria-label','Comparar pasajes');
+    const close=button('Cerrar',()=>modal.close());
+    modal.append(node('h2','Comparar pasajes'),comparisonPanel(passage(first,'A'),[passage(second,'B')],{choose:false}),close);
+    modal.addEventListener('close',()=>{modal.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+    document.body.append(modal);modal.showModal();close.focus({preventScroll:true});
+  }
   function card(row, compact) {
     const article = node('article');
     const identity = row.key || 'archive:' + row.documentId;
+    article.dataset.historyIdentity = identity;
     article.className = 'history-card ' + (compact ? 'history-compact' : 'history-reading') + (row.key ? '' : ' history-archive');
     if (row.key) article.dataset.recordKey = row.key;
     else article.dataset.archiveId = row.documentId;
@@ -291,20 +379,33 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         finally { control.disabled = false; }
       }));
     }
+    if(row.related?.type==='examen')actions.append(button('Versiones…',async event=>{
+      const control=event.currentTarget;control.disabled=true;
+      try{await window.atlOpenRelated(row.related,undefined,{duplicate:'versions'});}
+      catch(error){setStatus(error.message);}
+      finally{control.disabled=false;}
+    }));
+    if (row.related?.type === 'examen') actions.append(button('Crear variante…', async event => {
+      const control=event.currentTarget;control.disabled=true;
+      try{await window.atlOpenRelated(row.related,undefined,{duplicate:'variant'});}
+      catch(issue){setStatus(issue.message);}
+      finally{control.disabled=false;}
+    }));
+    if(pair)actions.append(button('Comparar A y B',event=>compareHistoryPair(row,event.currentTarget)));
     actions.append(button(row.key ? 'Editar registro' : 'Registrar uso', () => openEdit(row)));
     actions.append(button(row.key ? 'Quitar registro' : 'Quitar del historial', event => void remove(row, event.currentTarget)));
     article.append(actions);
     return article;
   }
-  function render() {
+  function render({keepPosition = false} = {}) {
+    const position = returning ? remembered.position : keepPosition ? capturePosition() : null;
+    renderingOpened = new Set(returning ? remembered.opened : openDisclosures());
     const values = filterValues();
     const visible = filterLoadedHistory(values);
     const count = visible.reduce((n, row) => n + row.passages.length, 0);
     const archived = visible.filter(row => !row.key).length;
     status.textContent = visible.length + ' registros · ' + count + ' pasajes' +
       (archived ? ' · ' + archived + ' sin registro docente' : '') + (loadError ? ' · ' + loadError : '');
-    const opened = new Set([...list.querySelectorAll('details[data-history-disclosure][open]')]
-      .map(detail => detail.dataset.historyDisclosure));
     const sections = [];
     let remaining = limit;
     for (const [month, entries] of groupHistoryMonths(visible, values.order)) {
@@ -318,9 +419,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       remaining -= entries.length;
     }
     list.replaceChildren(...sections);
-    for (const detail of list.querySelectorAll('details[data-history-disclosure]')) {
-      if (opened.has(detail.dataset.historyDisclosure)) detail.open = true;
-    }
+    renderingOpened = new Set();
     if (damaged.length) {
       const warning = node('section');
       warning.className = 'history-card';
@@ -375,12 +474,24 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     }
     if (!visible.length && !loadError) list.append(node('p', 'No hay registros que coincidan.'));
     more.hidden = visible.length <= limit;
+    returning = false;
+    rendered = true;
+    restorePosition(locatedIdentity?remembered.position:position);
+    renderLocated();
+    rememberView();
   }
   for (const control of Object.values(controls)) {
-    control.input.addEventListener(control === search ? 'input' : 'change', () => { limit = 40; render(); });
+    control.input.addEventListener(control === search ? 'input' : 'change', () => {
+      // An explicit change of search is a new result list, not a return.
+      clearLocated(false);
+      returning = false;
+      limit = 40;
+      panel.scrollTop = 0;
+      render();
+    });
   }
-  view.input.addEventListener('change', render);
-  more.addEventListener('click', () => { limit += 40; render(); });
+  view.input.addEventListener('change', () => render({keepPosition:true}));
+  more.addEventListener('click', () => { limit += 40; render({keepPosition:true}); });
 
   function updateYears() {
     const current = controls.year.input.value;
@@ -391,6 +502,12 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   }
   async function refresh() {
     if (panel.hidden || dialog.open || busy) { pending = true; return; }
+    // Reuse the already rendered list immediately on returning. The later
+    // asynchronous refresh preserves the user's latest position, not a stale one.
+    if (returning && rendered) {
+      restorePosition(remembered.position);
+      returning = false;
+    }
     const revision = ++request;
     pending = false;
     status.textContent = 'Consultando el historial…';
@@ -457,7 +574,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     latinKeys = new Map();
     counts = historyUseCounts(rows, keyOf);
     updateYears();
-    render();
+    render({keepPosition:true});
   }
   let timer;
   function changed() {
@@ -577,5 +694,14 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     } catch (issue) { setStatus(issue.message); }
     finally { busy = false; control.disabled = false; await refresh(); }
   }
+  refresh.reveal = async identity => {
+    if(panel.hidden||dialog.open||busy)throw Error('Cierra primero el formulario abierto en Historial.');
+    await refresh();
+    if(!rows.some(row=>historyIdentity(row)===identity))throw Error('El registro ya no está disponible. Actualiza la búsqueda.');
+    if(!locatedIdentity)rememberView();
+    locatedIdentity=identity;renderLocated();
+    located.scrollIntoView({block:'start'});
+    located.querySelector('button')?.focus({preventScroll:true});
+  };
   return refresh;
 }

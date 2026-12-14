@@ -1,4 +1,4 @@
-import { setupDropbox } from './dropbox-sync.js';
+import { setupDropbox, describeDropboxDevice } from './dropbox-sync.js';
 import { createTransientStatus, bindShellSettings, findBlockingEditorDialog } from './shell-ui.js';
 import { withWorkspaceLock } from './dropbox-plan.js';
 // Use the shell's queue as well as Web Locks when an embedded module needs
@@ -147,6 +147,14 @@ function openSection(section) {
   const active = match === -1 ? 0 : match;
   const tab = tabs[active];
   const panel = panels[active];
+  // Capture viewport state while the old panel still has its real geometry.
+  const previous = tabs.find(item => item.getAttribute('aria-selected') === 'true');
+  if (previous?.dataset.section !== tab.dataset.section) {
+    if (previous?.dataset.section === 'historial')
+      document.getElementById('panel-historial').dispatchEvent(new Event('atl-history-leave'));
+    if (previous?.dataset.section === 'banco')
+      document.querySelector('#panel-cuaderno iframe')?.contentWindow?.dispatchEvent(new Event('atl-bank-suspend'));
+  }
   for (const candidate of new Set(panels)) candidate.hidden = candidate !== panel;
   tabs.forEach((tab, index) => {
     const selected = index === active;
@@ -350,6 +358,40 @@ window.atlOpenRelated = async (related, placementId, { duplicate = false } = {})
   }
 };
 
+let globalSearchModule;
+document.getElementById('app-search').addEventListener('click', async () => {
+  const control=document.getElementById('app-search');
+  control.disabled=true;
+  try {
+    globalSearchModule??=import('./global-search.js').then(({setupGlobalSearch})=>setupGlobalSearch(
+      document.getElementById('global-search-dialog'),{
+        readBank:async()=>{
+          const frame=document.querySelector('#panel-cuaderno iframe')?.contentWindow;
+          const bankState=frame?.document.body?.dataset.scriniumBank;
+          if(frame?.atlReadSearchBank && frame.document.getElementById('editor')?.dataset.atlReady && (!bankState || bankState==='ready'))
+            return frame.atlReadSearchBank();
+          return (await import('./modulos/cuaderno-integrado/ui/atl-global-search-bank.js')).loadBankSearchSnapshot();
+        },
+        openResult:async row=>{
+          if(row.kind==='notebook')return window.atlOpenRelated(row.reference);
+          if(row.kind==='bank'){
+            const runtime=await openRuntime('banco',child=>child.atlOpenSearchBankText&&child.document.getElementById('editor')?.dataset.atlReady);
+            return runtime.atlOpenSearchBankText(row.reference);
+          }
+          if(row.kind==='history'){
+            const tab=tabs.find(item=>item.dataset.section==='historial');
+            if(!await navigate(tab))throw Error(status.textContent||'Historial no disponible.');
+            const refresh=await historyModule;
+            return refresh.reveal(row.reference.identity);
+          }
+        },
+        report:message=>setStatus(message)
+      })).catch(error=>{globalSearchModule=undefined;throw error;});
+    (await globalSearchModule)();
+  } catch(error){setStatus(error.message);}
+  finally{control.disabled=false;}
+});
+
 document.getElementById('app-academic').addEventListener('click', async () => {
   try {
     const runtime = await openRuntime('examinator', child => child.M?.S && child.M?.lists && child.M?.openLists);
@@ -399,5 +441,5 @@ function pauseAutosave(paused) {
   if (exam) exam.atlPauseAutosave = paused;
 }
 
-setupBackup(prepareReload, setStatus, pauseAutosave);
+setupBackup(prepareReload, setStatus, pauseAutosave, describeDropboxDevice);
 void setupDropbox(prepareReload, setStatus, pauseAutosave).catch(error => setStatus(error.message));

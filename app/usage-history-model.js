@@ -14,6 +14,35 @@ export const statesForMode = mode => ['review', 'notebook'].includes(mode) ? not
 export const labelOf = (choices, id) => choices.find(([key]) => key === id)?.[1] ?? '';
 export const historyKindLabel = row => row.mode === 'unknown' ? 'Examen (tipo sin registrar)' : labelOf(historyKinds, row.mode);
 
+// Ephemeral view state only. It never grants authority to modify a record.
+export const historySessionKey = 'atl-v1:history-session';
+export function normalizeHistorySession(input) {
+  const value = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  const filters = value.filters && typeof value.filters === 'object' ? value.filters : {};
+  const choice = (key, values, fallback = '') => values.includes(filters[key]) ? filters[key] : fallback;
+  const text = (value, max) => typeof value === 'string' ? value.slice(0,max) : '';
+  const position = value.position && typeof value.position === 'object' ? value.position : {};
+  const finite = (value,min,max) => Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : 0;
+  const identity = text(position.identity,1024);
+  return {
+    filters:{
+      query:text(filters.query,1000),
+      mode:choice('mode',['','exam',...historyKinds.map(([id])=>id)]),
+      status:choice('status',['',...historyStates.map(([id])=>id)]),
+      year:text(filters.year,20),
+      level:choice('level',['','unknown',...levels.map(([id])=>id)]),
+      evaluation:choice('evaluation',['','unknown',...evaluations.map(([id])=>id)]),
+      order:choice('order',['newest','oldest','title'],'newest')
+    },
+    view:value.view === 'list' ? 'list' : 'cards',
+    advanced:value.advanced === true,
+    // Preserve explicitly expanded pages within a bounded initial render.
+    limit:Number.isSafeInteger(value.limit) ? Math.max(40,Math.min(1000,value.limit)) : 40,
+    opened:Array.isArray(value.opened) ? [...new Set(value.opened.filter(id=>typeof id==='string' && id.length<=1024))].slice(0,256) : [],
+    position:{scroll:finite(position.scroll,0,100000000), identity, offset:finite(position.offset,-10000000,10000000)}
+  };
+}
+
 export function historyRows(records, archives) {
   const archiveById = new Map(archives.map(row => [row.id, row]));
   const rows = records.flatMap(([key, record]) => {

@@ -94,11 +94,22 @@ export function integrateExamContextValidation(source) {
 
 export function integrateExamContextRender(source) {
   return patches(source, [
-    ['  E.textRuns = function (S) {', '  function baseTextRuns(S) {'],
+    ['  E.textRuns = function (S) {', '  function baseTextRuns(S, selection) {'],
+    ['    const runs = []; let pos = 0;', `    const runs = []; let pos = 0;
+    // Clip by source coordinates before rendering: a ligature may shorten
+    // the visible word. A partial imported token retains its literal slice.
+    const append = (a,b,run) => {
+      if (!selection) { runs.push(run); return; }
+      const start = Math.max(a,selection.start), end = Math.min(b,selection.end);
+      if (start < end) runs.push(start === a && end === b ? run : { ...run,t:text.slice(start,end) });
+    };`],
+    ['        runs.push({ t: gap, u: Boolean(together) });', '        append(pos,t.s,{ t: gap, u: Boolean(together) });'],
+    ['      runs.push({ t: t.lig || t.w, u: under.has(t.i) });', '      append(t.s,t.e,{ t: t.lig || t.w, u: under.has(t.i) });'],
+    ['    if (pos < text.length) runs.push({ t: text.slice(pos) });', '    if (pos < text.length) append(pos,text.length,{ t: text.slice(pos) });'],
     ['  };\n  // La literatura mantiene intacto el texto', `  }
-  E.textRuns = S => {
-    const base = () => baseTextRuns(S);
-    const runs = M.atlLatinContext?.examTextRuns(S, () => null);
+  E.textRuns = (S, selection) => {
+    const base = () => baseTextRuns(S, selection);
+    const runs = M.atlLatinContext?.examTextRuns(S, () => null, selection);
     if (!runs) return base();
     for (const run of runs) run.t = run.t.replace(/\\s*\\n\\s*/g, ' ');
     return editorialRuns(runs);

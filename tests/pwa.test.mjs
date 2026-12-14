@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { buildRootWorker } from '../scripts/root-pwa.mjs';
 
 const shell = ['index.html', 'manifest.webmanifest', 'navigation.js', 'shell-ui.js', 'styles.css', 'ui-tokens.css', 'pwa.js',
-  'backup-ui.js', 'recovery-history.js', 'backup-store.js', 'workspace-restore-journal.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'dropbox-recovery-copy.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'usage-history.js', 'usage-history-model.js'];
+  'backup-ui.js', 'maintenance.js', 'recovery-history.js', 'backup-store.js', 'workspace-restore-journal.js', 'exam-file-validation.js', 'exam-draft-lock.js', 'ratified-journal.js', 'dropbox-sync.js', 'dropbox-plan.js', 'dropbox-recovery-copy.js', 'curriculum-templates.js', 'partial-backup.js', 'pau-progress.js', 'pau-corpus-policy.js', 'pau-storage.js', 'teacher-records.js', 'exam-format-model.js', 'bank-collections-model.js', 'exam-variants.js', 'exam-versions-model.js', 'passage-comparison.js', 'global-search.js', 'global-search-model.js', 'usage-history.js', 'usage-history-model.js'];
 
 function memoryCaches(network) {
   const databases = new Map();
@@ -29,6 +29,7 @@ function memoryCaches(network) {
               options: { status: response.status, headers: response.headers } });
           },
           async delete(key) { return entries.delete(asUrl(key)); },
+          async keys() { return [...entries.keys()].map(url=>({url})); },
           async addAll(requests) {
             // Cache.addAll is atomic for each batch.
             const results = await Promise.all(requests.map(async request => {
@@ -104,6 +105,10 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     const first = simulatedWorker(oldSource, caches, scope, network);
     await first('install');
     assert.equal((await caches.keys()).length, 1);
+    const initialStatus = await first('message','cache-status');
+    assert.equal(initialStatus.ok,true);
+    assert.ok(initialStatus.present < initialStatus.total);
+    assert.equal(initialStatus.marker,false);
     const interrupted = await first('message', 'prepare-offline');
     assert.equal(interrupted.ok, false);
     const oldCache = await caches.open((await caches.keys())[0]);
@@ -138,7 +143,16 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     deny = null;
     await oldCache.delete(rootUrl);
     // Simulate eviction after the ready marker was written.
+    const requestCount = requests.length;
+    const beforeEviction = await first('message','cache-status');
+    assert.equal(beforeEviction.marker,true);
+    // The root fallback reads the alternate response without recreating either alias.
+    assert.equal(beforeEviction.present,beforeEviction.total-2);
     await oldCache.delete(new URL('styles.css', scope).href);
+    const afterEviction = await first('message','cache-status');
+    assert.equal(afterEviction.marker,true,'a surviving marker does not imply all assets exist');
+    assert.equal(afterEviction.present,beforeEviction.present-1);
+    assert.equal(requests.length,requestCount,'diagnostic never fetches or repairs');
     await oldCache.delete(new URL(assets[9], scope).href);
     deny = assets[9];
     assert.equal((await first('message', 'prepare-offline')).ok, false);
@@ -147,6 +161,9 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     deny = null;
     assert.equal((await first('message', 'prepare-offline')).downloaded, 1);
     assert.ok(await oldCache.match(new URL('offline-disponible', scope).href));
+    const completeStatus = await first('message','cache-status');
+    assert.equal(completeStatus.present,completeStatus.total);
+    assert.equal(completeStatus.marker,true);
     const unchanged = assets[8];
     const originalRequests = requests.filter(path => path === unchanged).length;
 

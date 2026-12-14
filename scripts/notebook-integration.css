@@ -2536,3 +2536,18 @@
     #editor .edition-preview .edition-preview-bar .edition-zoom-controls .edition-zoom-step { flex-basis: 44px; min-width: 44px; min-height: 44px; }
   }
 }
+
+  #editor .atl-notebook-history {
+    display:flex; flex-wrap:wrap; gap:.3rem; justify-content:flex-end; min-width:0;
+  }
+  #editor .atl-notebook-history .btn { flex:0 1 auto; min-width:0; max-width:100%; padding-inline:.65rem; }
+  #editor .edition-workbar[data-view="preview"] .atl-notebook-history { display:none; }
+  @media (pointer:coarse) {
+    #editor .atl-notebook-history .btn { min-height:44px; }
+  }
+
+  .atl-notebook-versions { display:grid; gap:.55rem; min-width:0; }
+  .atl-notebook-versions select { width:100%; min-width:0; max-width:100%; }
+  .atl-notebook-version-preview { overflow-wrap:anywhere; min-width:0; }
+  .atl-notebook-version-preview ol { padding-inline-start:1.35rem; }
+  .atl-notebook-version-preview .edition-latin { white-space:pre-wrap; font-style:italic; }

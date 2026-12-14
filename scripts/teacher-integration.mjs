@@ -111,9 +111,12 @@ import { notifyUsageChange, reservationMatcher } from '../../shared/text-usage.j
 export function integrateTeacherBank(source, ratifiedRelease) {
   const patch = (before, after) => { source = requiredPatch(source, before, after, 'Funciones docentes del banco'); };
   source = `import { isTeacherKey, searchCriteria } from '../../../teacher-records.js';
+import { hasCollectionText, isBankCollectionKey } from '../../../bank-collections-model.js';
+import { comparisonPanel } from '../../../passage-comparison.js';
+import { bankSearchSnapshot } from './atl-global-search-bank.js';
 import { compareLastUse, excludeForExam, profileFor, registerBankExam, restoreBankSession, saveBankSession,
     savedSearches, showTeacherHistory, teacherFilters, teacherUsageIndex, toggleFavorite, wordCount,
-    activeReservationIndex, changeReservation, usageIndicators } from './atl-teacher-bank.js';
+    activeReservationIndex, changeReservation, usageIndicators, showBankCollections } from './atl-teacher-bank.js';
 ` + source;
   patch('import { findTextUses, loadUsageIndex, recordedSourceIds, usageList }', 'import { findTextUses, isRecordedUse, loadUsageIndex, watchUsageChanges }');
   patch('let bankSection = \'general\';\nconst bankScroll = new Map();', `const bankSession = restoreBankSession();
@@ -123,12 +126,39 @@ for (const [id, state] of Object.entries(bankStates)) {
 }
 let bankSection = Object.hasOwn(bankSections, bankSession.section) ? bankSession.section : 'general';
 const bankScroll = new Map(bankSession.positions ?? []);
+let bankSuspended = false;
+let refreshBankCollections = () => {};
+
+window.atlReadSearchBank = async () => {
+    const [latest,historical]=await Promise.all([loadCombinedCorpus(),repo.load()]);
+    const groups=typeof groupRatifiedPau==='function'?groupRatifiedPau(latest.texts):groupPauPassages(latest.texts,pauCvIdentity);
+    return bankSearchSnapshot(latest,groups,[],historical.corpus);
+};
+window.atlOpenSearchBankText = async reference => {
+    if(document.querySelector('.modal-bg, dialog[open]'))throw Error('Cierra primero el diálogo abierto en el banco.');
+    const latest=await loadCombinedCorpus();
+    const groups=typeof groupRatifiedPau==='function'?groupRatifiedPau(latest.texts):groupPauPassages(latest.texts,pauCvIdentity);
+    const text=groups.active.find(item=>item.id===reference.id);
+    if(!text||text.latin!==reference.latin)throw Error('La ficha cambió o ya no está disponible. Actualiza la búsqueda.');
+    const position=captureBankScroll();
+    const readOnly=()=>{throw Error('Abre la ficha desde su listado para modificarla.');};
+    openBankReader({texts:[text],selected:text,catalogue:allGrammarTags(latest),modal:(...args)=>M.modal(...args),
+        readOnly:true,edit:readOnly,tag:readOnly,remove:readOnly,usage:showTextUses,
+        difficultyFor:item=>assessBankDifficulty(item),isProtected:()=>true,
+        membersFor:item=>groups.membersById.get(item.id)??[item],
+        onClose:()=>restoreBankScroll(position),onError:error=>M.toast(error.message,7000)});
+};
+
 function rememberBank() { saveBankSession(bankStates, bankScroll, bankSection); }
 function rememberBankScroll() {
-    if (document.body.dataset.atlBank !== 'true' || !bankView?.isConnected || bankView.hidden) return;
+    if (bankSuspended || window.frameElement?.parentElement.hidden || document.body.dataset.atlBank !== 'true' || !bankView?.isConnected || bankView.hidden) return;
     bankScroll.set(bankSection, captureBankScroll());
     rememberBank();
 }
+window.addEventListener('atl-bank-suspend', () => {
+    rememberBankScroll();
+    bankSuspended = true;
+});
 window.addEventListener('pagehide', rememberBankScroll);
 let scrollFrame;
 document.addEventListener('scroll', () => {
@@ -137,13 +167,17 @@ document.addEventListener('scroll', () => {
 }, true);`);
   patch("            bankSection = id;\n            bankView.replaceChildren(renderBank());", "            bankSection = id;\n            rememberBank();\n            bankView.replaceChildren(renderBank());");
   patch("    const showBank = view === 'banco';", `    const showBank = view === 'banco';
-    const returning = showBank && (document.body.dataset.atlBank !== 'true' || !bankView);
+    const returning = showBank && (bankSuspended || document.body.dataset.atlBank !== 'true' || !bankView);
     if (!showBank) rememberBankScroll();`);
   patch("    if (showBank) {\n        const request = ++usageRequest;", `    if (showBank) {
         const section = bankSection;
-        const position = returning && bankScroll.get(section);
+        const position = returning && !window.frameElement?.parentElement.hidden && bankScroll.get(section);
+        if (!window.frameElement?.parentElement.hidden) bankSuspended = false;
         if (position) restoreBankScroll(position);
+        if (returning) refreshBankCollections();
         const request = ++usageRequest;`);
+  patch("if (bankView?.isConnected && !bankView.hidden) bankScroll.set(bankSection, captureBankScroll());",
+    "if (!bankSuspended && !window.frameElement?.parentElement.hidden && bankView?.isConnected && !bankView.hidden) bankScroll.set(bankSection, captureBankScroll());");
   const historyStart = source.indexOf('async function showTextUses(text) {');
   const historyEnd = source.indexOf('let usesReady', historyStart);
   if (historyStart === -1 || historyEnd === -1) throw Error('Historial del banco no localizado.');
@@ -174,7 +208,10 @@ function refreshTeacherUses() {
     activeReservations = activeReservationIndex();
     if (document.getElementById('editor').dataset.atlReady && document.body.dataset.atlBank === 'true') syncBankView();
 }
-window.addEventListener('storage', event => { if (isTeacherKey(event.key)) refreshTeacherUses(); });
+window.addEventListener('storage', event => {
+    if (isBankCollectionKey(event.key)) refreshBankCollections();
+    else if (isTeacherKey(event.key)) refreshTeacherUses();
+});
 watchUsageChanges(refreshTeacherUses);
 ` + source.slice(historyEnd);
   patch(`            usedSourceIds = recordedSourceIds(corpus.texts, entries);
@@ -193,7 +230,7 @@ watchUsageChanges(refreshTeacherUses);
             updateUseBadges(bankView);
             refreshBankUses();`);
   patch("            usesUnavailable = false;\n            updateUseBadges(bankView);\n            refreshBankUses();",
-    "            usesUnavailable = false;\n            updateUseBadges(bankView);\n            refreshBankUses(section === bankSection ? position : null);");
+    "            usesUnavailable = false;\n            updateUseBadges(bankView);\n            refreshBankUses(section === bankSection && !bankSuspended && !window.frameElement?.parentElement.hidden ? position : null);");
   patch("    refreshBankUses = () => { if (bank.isConnected && bankState.usage) refreshResults(); };", `    let scrollAfterUsage;
     refreshBankUses = position => {
         if (!bank.isConnected || administration || !(bankState.usage || bankState.prepare || bankState.sort === 'last-use' || bankState.reservedOnly)) return;
@@ -206,9 +243,40 @@ watchUsageChanges(refreshTeacherUses);
         }
     }
     function appendBankSection(title, texts) {`);
-  patch("    const bankState = bankStates[section];", "    const bankState = bankStates[section];\n    const teacher = teacherFilters({ ...searchCriteria(bankState) }, () => populate());");
+  patch("    const bankState = bankStates[section];", `    const bankState = bankStates[section];
+    const teacher = teacherFilters({ ...searchCriteria(bankState) }, () => populate(), () => {
+        moreFilters.close();
+        openCollections();
+    });
+    function openComparison(text) {
+        const item = row => ({id:row.id,title:row.title,latin:row.latin,
+            attribution:[row.source?.author,row.source?.work,row.source?.reference].filter(Boolean).join(' · ')});
+        M.modal('Comparar pasajes',comparisonPanel(item(text),pauGroups.active.map(item)),[{label:'Cerrar'}],
+            {width:'min(60rem, 96vw)'});
+    }
+    function openCollections(text) {
+        try {
+            showBankCollections({text, aliases: text ? pauGroups.membersById.get(text.id) ?? [] : [],
+                availableIds: new Set(corpus.texts.map(item=>item.id)),
+                initial: teacher.controls.collection.input.value,
+                modal: (...args) => M.modal(...args),
+                updated: () => refreshBankCollections(),
+                report: message => M.toast(message,6500)});
+        } catch (error) { M.toast(error.message,6500); }
+    }
+    refreshBankCollections = () => {
+        if (!bank.isConnected || administration) return;
+        const changed = teacher.refreshCollections();
+        if (changed && teacher.controls.collection.input.value) {
+            // The refresh may be deferred until the manager or action menu
+            // closes. Restore after populate(), never before that rebuild.
+            if (!bankSuspended && !window.frameElement?.parentElement.hidden)
+                scrollAfterUsage = captureBankScroll();
+            refreshResults();
+        }
+    };`);
   patch("    const advancedTop = el('div', 'atl-advanced-top');",
-    "    characteristics.append(...teacher.main);\n    filters.panel.append(teacher.highlight);\n    provenance.append(teacher.exam);\n    const advancedTop = el('div', 'atl-advanced-top');");
+    "    characteristics.append(...teacher.main);\n    if (!administration) characteristics.append(teacher.collectionPanel);\n    filters.panel.append(teacher.highlight);\n    provenance.append(teacher.exam);\n    const advancedTop = el('div', 'atl-advanced-top');");
   patch("    moreFilters.append(filterHeader, advancedTop);", `    if (!administration) advancedTop.append(savedSearches({
         section, state: () => ({ ...bankState, ...teacher.read(), ...filters.read(), query: search.value, sort: sortSelect.value }),
         load: criteria => {
@@ -229,12 +297,14 @@ watchUsageChanges(refreshTeacherUses);
   patch("        filters.reset();\n        populate();", "        filters.reset();\n        teacher.reset();\n        populate();");
   patch('        const referenceNeedle = foldLatin(reference);', `        const referenceNeedle = foldLatin(reference);
         const criteria = teacher.read();
+        const selectedCollection = teacher.collectionMembers();
         const scope = { year: yearKey(criteria.prepareYear), level: criteria.prepareLevel };`);
   patch("            if (usage && usedSourceIds.has(t.id) !== (usage === 'used')) return false;", `            if (criteria.minWords || criteria.maxWords) {
                 const count = wordCount(t.latin);
                 if (criteria.minWords && count < Number(criteria.minWords) || criteria.maxWords && count > Number(criteria.maxWords)) return false;
             }
             if (criteria.favorites && !profileFor(t).favorite) return false;
+            if (selectedCollection && !hasCollectionText(selectedCollection,t,pauGroups.membersById.get(t.id) ?? [])) return false;
             if (criteria.reservedOnly && !bankReservations(t).length) return false;
             if (usage && bankUses(t).some(isRecordedUse) !== (usage === 'used')) return false;
             if (criteria.prepare && (!validYear(scope.year) || !scope.level || !usesReady || usesUnavailable ||
@@ -254,6 +324,7 @@ watchUsageChanges(refreshTeacherUses);
         if (criteria.maxWords) clearFacet('Máximo: ' + criteria.maxWords + ' palabras', teacher.controls.maxWords.input, '');
         if (criteria.reservedOnly) clearFacet('Reservas activas', teacher.controls.reservedOnly.input, '');
         if (criteria.favorites) clearFacet('Favoritos', teacher.controls.favorites.input, '');
+        activeSelect(teacher.controls.collection.input, 'Colección');
         if (criteria.highlight) clearFacet('Resaltar construcciones', teacher.controls.highlight.input, '');
         if (criteria.prepare) {
             const chip = button('Preparar examen ×', () => {
@@ -297,7 +368,8 @@ watchUsageChanges(refreshTeacherUses);
                 try { changeReservation(text, reservations); refreshTeacherUses(); refreshResults(); }
                 catch (error) { M.toast(error.message, 6500); }
             }, 'tbtn sm');
-            more.panel.append(favorite, reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
+            more.panel.append(favorite, button('Colecciones…', () => openCollections(text), 'tbtn sm'),
+                button('Comparar con otro texto…', () => { more.menu.open = false; openComparison(text); }, 'tbtn sm'), reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
                 button('Registrar uso en examen', () => registerTextExam(text), 'tbtn sm'));`);
   patch('                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,', `                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
                 constructions: bankState.highlight ? { tags: bankState.tags, time: bankState.infTime, voice: bankState.infVoice } : null,

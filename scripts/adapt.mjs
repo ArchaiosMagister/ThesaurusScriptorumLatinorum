@@ -1,5 +1,8 @@
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
+import { integrateExamUndo } from './exam-undo-integration.mjs';
+import { integrateNotebookHistoryRepository, integrateNotebookHistoryControls } from './notebook-history-integration.mjs';
+import { integrateExamFormatProfiles } from './exam-format-profile-integration.mjs';
 import { integrateExamFileAndPdf, integrateExamWord } from './exam-exports.mjs';
 import { validateExamStructure } from '../app/exam-file-validation.js';
 import { integrateTeacherBank, integrateTeacherNotebooks } from './teacher-integration.mjs';
@@ -161,13 +164,15 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
       'for (const id of [...text.tagIds, ...(text.grammaticalSpans ?? []).flatMap(span => span.tagIds)])\n            include(id);',
       'Dependencias de etiquetas de fragmentos en copias de cuadernos'));
     await cp(new URL('./quarterly-snapshot.js', import.meta.url), join(directory, 'core', 'quarterly-snapshot.js'));
+    const workspaceHistoryFile = join(directory, 'storage', 'workspace-repository.js');
+    await writeFile(workspaceHistoryFile, integrateNotebookHistoryRepository(await readFile(workspaceHistoryFile,'utf8')));
     if (ratifiedRelease) {
       const workspaceFile = join(directory, 'storage', 'workspace-repository.js');
       await writeFile(workspaceFile, integrateRatifiedJournal(await readFile(workspaceFile, 'utf8')));
       const repository = requiredPatches(await readFile(workspaceFile, 'utf8'), [
         ['const after = validateEdition(imported?.edition ?? update(before ? structuredClone(before) : null));',
           'const after = validateEdition(imported?.edition ?? update(before ? structuredClone(before) : null));\n                    assertQuarterlyStructure(before, after);'],
-        ['const restored = validateEdition(last.before);', 'const restored = validateEdition(last.before);\n                    assertQuarterlyStructure(old.edition, restored);']
+        ['const restored = validateEdition(direction === \'restore\' ? target.edition : direction === \'undo\' ? last.before : last.after);', 'const restored = validateEdition(direction === \'restore\' ? target.edition : direction === \'undo\' ? last.before : last.after);\n                    assertQuarterlyStructure(old.edition, restored);']
       ], 'Estructura del cuaderno trimestral');
       await writeFile(workspaceFile, "import { assertQuarterlyStructure } from '../core/quarterly-snapshot.js';\n" + repository);
     }
@@ -329,6 +334,30 @@ export function lexicalValuesForDocument(option) {
     const pauSeedScript = await readFile(new URL('./pau-cv-seed.js', import.meta.url), 'utf8');
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.json'), pauSeedData);
     await writeFile(join(directory, 'ui', 'atl-pau-cv-seed.js'), pauSeedScript);
+    const searchBankSource=await readFile(new URL('./global-search-bank.js',import.meta.url),'utf8');
+    const searchBank=ratifiedRelease ?
+      "import { loadRatifiedReleaseForSha, immutablePublicBank } from './ratified-install.js';\n"+
+      "import { projectActiveBankTexts } from './ratified-bank.js';\n"+
+      "import { prepareCommonOptions } from './r30-common-options.js';\n"+
+      requiredPatch(searchBankSource,
+        "async function projectInstalledBank(combined, workspace) {\n  return {texts:combined.texts, warnings:[]};\n}",
+        `async function projectInstalledBank(combined, workspace) {
+  const journal=await workspace.readRatifiedSeed();
+  if(!journal?.active)return {texts:combined.texts,warnings:immutablePublicBank?
+    ['El banco PAU de esta versión aún no está preparado en el dispositivo. Abre Banco de textos y vuelve a buscar.']:[]};
+  try {
+    const release=await loadRatifiedReleaseForSha(journal.releaseSha256);
+    return {texts:await projectActiveBankTexts(combined.texts,release),
+      commonOptions:release.commonOptions?await prepareCommonOptions(release.seed.texts,release.commonOptions):undefined,
+      warnings:[]};
+  } catch(error) {
+    // Do not display a partial bank as though the current signed projection
+    // had been verified. Other sections can still be searched.
+    throw Error('No se pudo verificar la proyección del banco activo: '+error.message);
+  }
+}`, 'Búsqueda del banco ratificado') : searchBankSource;
+    await writeFile(join(directory,'ui','atl-global-search-bank.js'),searchBank);
+
     // Keep documentary models in the source audit, not the distributed catalogue.
     const nationalSeed = JSON.stringify(JSON.parse(await readFile(new URL('./pau-national-seed-data.json', import.meta.url), 'utf8'))
       .filter(exam => exam.model === 'Examen oficial' &&
@@ -382,7 +411,7 @@ export function lexicalValuesForDocument(option) {
       ["button('Gestionar cuadernos', openNotebooks", "button('Todos los cuadernos', openNotebooks"]
     ], 'Entradas de Cuadernos');
     if (ratifiedRelease) {
-      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness, isExactAuditedWitness, auditedReadingSpans } from './ratified-bank.js';\n" +
+      integrated = "import { bankProvenance, bindLocalRatifiedTexts, assertQuarterlySourceCurrent, projectAuditedTags, projectR29OfficialWitness, projectActiveBankTexts, isExactAuditedWitness, auditedReadingSpans } from './ratified-bank.js';\n" +
         "import { loadRatifiedRelease, installRatifiedSeed, deactivateRatifiedSeed, stagePrivateAudit, supportsPrivateAudit, stageHistoricalAudit, supportsHistoricalAudit, immutablePublicBank } from './ratified-install.js';\n" +
         "import { prepareCommonOptions } from './r30-common-options.js';\n" +
         "import { assertPortableQuarterlyEditions, preserveQuarterlyAuditReferences } from './quarterly-portability.js';\n" + integrated;
@@ -432,16 +461,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       integrated = integrated.replaceAll(oldWorkspaceExport, "window.parent.document.getElementById('app-backup').click();");
       integrated = requiredPatch(integrated, '    return combineNotebookCorpora(editorial.corpus, historical.corpus);', `    const combined = combineNotebookCorpora(editorial.corpus, historical.corpus);
     if (!ratifiedJournal?.active) return combined;
-    return { ...combined, texts: await Promise.all(combined.texts.map(async stored => {
-        const canonical = ratifiedRelease.data.texts.get(stored.id);
-        if (!canonical) return stored;
-        const text = (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? await projectR29OfficialWitness(stored,canonical) : stored;
-        const audited = (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? projectAuditedTags(text, canonical) : text;
-        if (canonical.latin !== text.latin) return { ...audited, bankProvenance: canonical.bankProvenance };
-        return { ...audited, bankProvenance: canonical.bankProvenance,
-            literaryForm: (ratifiedRelease.data.r30Scope || ratifiedRelease.data.r29Scope) ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
-            ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
-    })) };`, 'Metadatos aditivos de la V1');
+    return { ...combined, texts: await projectActiveBankTexts(combined.texts,ratifiedRelease) };`, 'Metadatos aditivos de la V1');
       integrated = requiredPatch(integrated, 'groupPauPassages(corpus.texts, pauCvIdentity)',
         'groupRatifiedPau(corpus.texts)', 'Proyección del banco activo');
       integrated = requiredReplaceAll(integrated, 'groupPauPassages(latest.texts, pauCvIdentity)',
@@ -660,7 +680,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       ['option.slots.forEach((slot, index) => {', 'lexicalValuesForDocument(option).forEach((value, index) => {'],
       ['displayedAcademicSlotValue(option.kind, slot)', 'value']
     ], 'Presentación léxica de Cuadernos');
-    await writeFile(join(directory, 'ui', 'atl-edition.js'), ratifiedRelease ? protectQuarterlyComposer(finalComposer) : finalComposer);
+    const historyComposer = integrateNotebookHistoryControls(ratifiedRelease ? protectQuarterlyComposer(finalComposer) : finalComposer);
+    await writeFile(join(directory, 'ui', 'atl-edition.js'), historyComposer);
     const teacher = join(directory, 'core', 'academic-teacher-bank.js');
     const teacherSource = "import { withPersonalLists } from '../../shared/personal-academic.js';\n" +
       (await readFile(teacher, 'utf8')).replace('return importTeacherAcademicSources(academicTeacherSnapshotV1);',
@@ -717,11 +738,12 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       'Biblioteca de Cuadernos bajo el registro PWA único'));
     notebookRevision = createHash('sha256').update(integrated).update(notebookStyles).update(commonUI)
       .update(await readFile(new URL('./authority-catalogue.js', import.meta.url))).update(await readFile(new URL('./bibliographic-authority.js', import.meta.url))).update(await readFile(new URL('./pau-bibliography.js', import.meta.url))).update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
-      .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(finalComposer)
+      .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(historyComposer).update(await readFile(workspaceHistoryFile))
       .update(await readFile(new URL('./notebook-words.js', import.meta.url)))
       .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
       .update(academicRevision).update(usage).update(personalAcademic).update(academicControls).update(teacherSource)
-      .update(readingCard).update(pauSeedData).update(pauSeedScript).update(pauProjection)
+      .update(await readFile(new URL('./teacher-bank.js', import.meta.url))).update(await readFile(new URL('../app/bank-collections-model.js', import.meta.url))).update(await readFile(new URL('../app/passage-comparison.js', import.meta.url)))
+      .update(readingCard).update(pauSeedData).update(pauSeedScript).update(pauProjection).update(searchBank)
       .digest('hex').slice(0, 12);
   } else {
     // Conservar el generador PDF en caché, pero no ejecutarlo hasta su uso en iOS.
@@ -883,10 +905,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("const S = M.S, box = $('#editor .q4'); if (!box) return;",
         "const S = M.S, box = $('#editor .q4'); if (!box) return;\n    const editor = $('#editor'), scrollTop = editor.scrollTop;")
       .replace("    $$('select[data-q=prevn]', box).forEach", match => "    editor.scrollTop = scrollTop;\n" + match);
-    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), integrateExamAutosave(optionEditor(editorialEditor(integrateContextExam(
+    const integratedEditor = integrateExamUndo(integrateExamAutosave(optionEditor(editorialEditor(integrateContextExam(
       requiredPatch(editor, "    const saved = M.store.set('current', M.S);",
         "    if (M.atlReusePending?.()) return false;\n    const saved = M.store.set('current', M.S);",
         'Guardado automático pendiente de revisar'))))));
+    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), integratedEditor);
     const renderFile = join(directory, 'js', 'render.js');
     const rendering = integrateExamContextRender((await readFile(renderFile, 'utf8')).replace(
       ' }))\n      .sort((a, b) => coll.compare(a.txt, b.txt));', ' }));'));
@@ -916,7 +939,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await writeFile(renderFile, optionRendering);
     const examIndex = join(directory, 'index.html');
     await writeFile(examIndex, requiredPatch(await readFile(examIndex, 'utf8'),
-      '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Historial académico…</button>\n  <span class="sep"></span>',
+      '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Historial académico…</button>\n  <button class="hbtn" id="btnExamVersions" type="button">Versiones…</button>\n  <span class="sep"></span>',
       'Registro académico de Examinator'));
     const nativeStart = await readFile(join(directory, 'js', 'start.js'), 'utf8');
     const start = requiredPatches(nativeStart, [
@@ -976,7 +999,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       `  const validateStructure = ${validateExamStructure.toString()};
   function validateExam(saved) {
     validateStructure(saved);`, 'Validación estructural compartida de documentos');
-    const integratedStart = integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart)));
+    const integratedStart = integrateExamFormatProfiles(integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart))));
     await writeFile(join(directory, 'js', 'atl-exam-start.js'), integratedStart);
     const lists = requiredReplaceAll(await readFile(join(directory, 'js', 'lists.js'), 'utf8'),
       "if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '', 'Evitar regeneración al editar repertorios');
@@ -1062,9 +1085,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     const vocabularyPath = join(directory, 'js', 'vocabulario.js');
     await writeFile(motorPath, editorialMotor(await readFile(motorPath, 'utf8')));
     await writeFile(vocabularyPath, editorialVocabulary(await readFile(vocabularyPath, 'utf8')));
-    examRevision = createHash('sha256').update(integratedShim).update(editor).update(morphology).update(bankScript).update(integratedStart).update(usage).update(lists).update(library)
+    examRevision = createHash('sha256').update(integratedShim).update(integratedEditor).update(morphology).update(bankScript).update(integratedStart).update(usage).update(lists).update(library)
       .update(filters).update(distinctProposals).update(optionRendering).update(utilities)
       .update(await readFile(new URL('./exam-options.mjs', import.meta.url), 'utf8'))
+      .update(await readFile(new URL('../app/exam-variants.js', import.meta.url))).update(await readFile(new URL('../app/exam-versions-model.js', import.meta.url))).update(await readFile(new URL('../app/passage-comparison.js', import.meta.url)))
       .update(await readFile(new URL('./exam-editorial-improvements.mjs', import.meta.url), 'utf8'))
       .update(JSON.stringify(examAssets)).update(academicRevision).update(commonUI).update(pauProjection)
       .digest('hex').slice(0, 12);
@@ -1089,7 +1113,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       ], 'HTML de Examinator');
       html = requiredPatch(html, '<header>', '<header aria-busy="true">', 'Cabecera de Examinator durante el inicio');
       for (const id of ['btnMobileMenu', 'btnMobileLibrary', 'btnNew', 'btnOpen', 'btnSave', 'btnLib',
-        'btnLists', 'btnSettings', 'btnAcademicHistory', 'btnDocx', 'btnPdf', 'previewLatinSpacing']) {
+        'btnLists', 'btnSettings', 'btnAcademicHistory', 'btnExamVersions', 'btnDocx', 'btnPdf', 'previewLatinSpacing']) {
         const marker = 'id="' + id + '"';
         html = requiredPatch(html, marker, marker + ' disabled data-atl-startup-control', 'Control inicial de Examinator: ' + id);
       }
@@ -1112,6 +1136,26 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     }
     const examStyles = module === 'examinator' ? `
 [data-atl-startup-control]:disabled { opacity: .6; cursor: wait; }
+.atl-format-profiles summary { cursor: pointer; font-weight: 650; }
+.atl-format-profiles[open] { display: grid; gap: .45rem; }
+.atl-format-profiles > label { display: grid; gap: .2rem; min-width: 0; }
+.atl-format-profiles :is(select,input) { width: 100%; min-width: 0; }
+.atl-format-profile-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.atl-format-profile-actions button { min-width: 0; white-space: normal; }
+.atl-format-profiles p { margin: 0; overflow-wrap: anywhere; }
+.atl-exam-variant { display: grid; gap: .6rem; min-width: 0; }
+.atl-exam-variant select { min-width: 0; max-width: 100%; width: 100%; }
+.atl-exam-variant p { margin: 0; overflow-wrap: anywhere; }
+.atl-exam-versions { display:grid; gap:.6rem; min-width:0; }
+.atl-exam-versions label { display:grid; gap:.25rem; min-width:0; }
+.atl-exam-versions select { width:100%; min-width:0; max-width:100%; }
+.atl-exam-versions p { margin:0; overflow-wrap:anywhere; }
+.atl-version-preview { display:grid; gap:.35rem; max-height:40vh; overflow:auto; border:1px solid var(--rule); border-radius:.4rem; padding:.5rem; }
+.atl-exam-undo { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; min-width:0; margin-bottom:.5rem; }
+.atl-exam-undo select { min-width:0; max-width:100%; flex:1 1 12rem; }
+.atl-exam-undo button { flex:0 0 auto; min-width:0; }
+.atl-undo-state { flex:1 0 100%; }
+@media (pointer:coarse) { .atl-exam-undo :is(select,button) { min-height:44px; } }
 .atl-exam-bank-list { display: grid; gap: .5rem; }
 .atl-exam-bank-text { display: grid; gap: .25rem; text-align: start; white-space: normal; }
 .atl-exam-bank-text i { font-family: var(--text-font); }
@@ -1152,8 +1196,30 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
   min-height: 1.5rem;
 }
 ` : '';
+    const comparisonStyles = (page === notebookPage || module === 'examinator') ? `
+.atl-passage-comparison { display: grid; gap: .55rem; min-width: 0; }
+.atl-passage-comparison > label { display: grid; gap: .25rem; min-width: 0; }
+.atl-passage-comparison :is(select,input) { min-width: 0; width: 100%; max-width: 100%; }
+.atl-comparison-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .85rem; }
+.atl-comparison-columns > article { min-width: 0; border: 1px solid var(--rule,#888); border-radius: .5rem; padding: .65rem; }
+.atl-comparison-columns h3 { font-size: 1rem; overflow-wrap: anywhere; margin: 0 0 .4rem; }
+.atl-comparison-latin { font-family: var(--text-font,var(--atl-display-font,serif)); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.atl-comparison-latin mark { color: inherit; text-decoration: underline solid #b7791f 2px; text-underline-offset: .15em; background-color: rgb(230 160 30 / 16%); }
+.atl-passage-comparison p { margin: 0; overflow-wrap: anywhere; }
+.atl-comparison-meta { font-size: .82rem; opacity: .8; }
+@media (max-width: 620px) { .atl-comparison-columns { grid-template-columns: minmax(0,1fr); } }
+` : '';
+    const collectionStyles = page === notebookPage ? `
+.atl-bank-collection-filter, .atl-collections-manager { display: grid; gap: .5rem; min-width: 0; }
+.atl-bank-collection-filter label, .atl-collections-manager label { display: grid; gap: .2rem; min-width: 0; }
+.atl-bank-collection-filter select, .atl-collections-manager :is(select,input) { width: 100%; min-width: 0; max-width: 100%; }
+.atl-collections-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.atl-collections-actions button { min-width: 0; max-width: 100%; white-space: normal; }
+.atl-collections-manager p, .atl-bank-collection-filter p { margin: 0; overflow-wrap: anywhere; }
+.atl-collections-manager p:last-child { font-size: .82rem; opacity: .8; }
+` : '';
     await writeFile(join(directory, page, stylesheet),
-      installControls + diagnostics + examStyles + morphologyStyles + libraryStyles + (page === notebookPage || module === 'examinator' ? commonUI : '') + (page === notebookPage ? notebookStyles : '') + badgeAlignment);
+      installControls + diagnostics + comparisonStyles + collectionStyles + examStyles + morphologyStyles + libraryStyles + (page === notebookPage || module === 'examinator' ? commonUI : '') + (page === notebookPage ? notebookStyles : '') + badgeAlignment);
     const workerPath = join(directory, page, module === 'examinator' ? 'sw.js' : 'service-worker.js');
     const updates = await readFile(workerPath, 'utf8');
     const worker = page === notebookPage

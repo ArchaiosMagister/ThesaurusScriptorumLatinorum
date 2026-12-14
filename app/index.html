@@ -24,7 +24,7 @@
         </svg>
         <span>Sincronizar ahora</span>
       </button>
-      <button type="button" id="app-settings-toggle" data-startup-control disabled aria-expanded="false" aria-controls="app-theme-label app-academic app-backup app-offline app-install">Ajustes</button>
+      <button type="button" id="app-settings-toggle" data-startup-control disabled aria-expanded="false" aria-controls="app-theme-label app-search app-academic app-backup app-offline app-install">Ajustes</button>
       <label data-shell-setting id="app-theme-label" class="app-theme" for="app-theme">Tema
         <select id="app-theme" data-startup-control disabled>
           <option value="light">Claro</option>
@@ -32,6 +32,7 @@
           <option value="oled">OLED</option>
         </select>
       </label>
+      <button data-shell-setting type="button" id="app-search" data-startup-control disabled aria-haspopup="dialog">Buscar en Scrinium</button>
       <button data-shell-setting type="button" id="app-academic" data-startup-control disabled>Listas académicas</button>
       <button data-shell-setting type="button" id="app-backup" data-startup-control disabled>Copias de seguridad</button>
       <button data-shell-setting type="button" id="app-offline" data-startup-control disabled>Preparar sin conexión</button>
@@ -74,10 +75,45 @@
       </dialog>
     </section>
   </main>
+  <dialog id="global-search-dialog" aria-labelledby="global-search-title">
+    <h2 id="global-search-title">Buscar en Scrinium</h2>
+    <div class="global-search-controls">
+      <label for="global-query">Título, autor, texto o referencia</label>
+      <input id="global-query" type="search" maxlength="1000" autocomplete="off">
+      <label for="global-scope">Buscar en</label>
+      <select id="global-scope"><option value="all">Todo Scrinium</option><option value="bank">Banco de textos</option><option value="notebook">Cuadernos</option><option value="history">Historial</option></select>
+    </div>
+    <p id="global-status" role="status" aria-live="polite"></p>
+    <div id="global-results"></div>
+    <div class="global-search-footer">
+      <button type="button" id="global-refresh">Actualizar resultados</button>
+      <button type="button" id="global-close">Cerrar</button>
+    </div>
+  </dialog>
   <dialog id="backup-dialog" aria-labelledby="backup-title">
     <h2 id="backup-title">Copias de seguridad</h2>
     <div class="shell-dialog-body">
     <p class="backup-intro">Guarda o recupera copias del espacio de trabajo, o sincroniza con Dropbox.</p>
+    <div class="backup-group">
+      <details id="maintenance-details">
+        <summary>Mantenimiento y estado</summary>
+        <dl class="maintenance-values">
+          <dt>Versión instalada</dt><dd id="maintenance-version">—</dd>
+          <dt>Conexión</dt><dd id="maintenance-network">—</dd>
+          <dt>Sin conexión</dt><dd id="maintenance-offline">—</dd>
+          <dt>Almacenamiento</dt><dd id="maintenance-usage">—</dd>
+          <dt>Persistencia</dt><dd id="maintenance-persistence">—</dd>
+          <dt>Última copia local verificada</dt><dd id="maintenance-recovery">—</dd>
+          <dt>Última copia integral preparada</dt><dd id="maintenance-export">—</dd>
+          <dt>Dropbox</dt><dd id="maintenance-dropbox">—</dd>
+          <dt>Última sincronización confirmada</dt><dd id="maintenance-sync">—</dd>
+          <dt>Operaciones pendientes</dt><dd id="maintenance-pending">—</dd>
+        </dl>
+        <p class="hint">La fecha de preparación no acredita que el archivo se haya guardado fuera del navegador.</p>
+        <button type="button" id="maintenance-refresh" class="backup-secondary">Actualizar diagnóstico</button>
+        <p id="maintenance-status" role="status" aria-live="polite"></p>
+      </details>
+    </div>
     <div class="backup-group">
       <h3>Sincronización</h3>
       <button type="button" id="app-dropbox" class="dropbox-primary" aria-haspopup="dialog">Sincronizar con Dropbox</button>

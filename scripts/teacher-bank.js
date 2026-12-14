@@ -1,5 +1,9 @@
-import { academicYear, levels, localDate, putTeacherRecord, readTeacherRecord,
+import { academicYear, levels, localDate, assertTeacherRecord, putTeacherRecord, readTeacherRecord,
   sameCohort, searchCriteria, searchFields, teacherKey, teacherRecordsOf, withdrawTeacherRecord } from '../../../teacher-records.js';
+import { collectionAvailability, collectionTitleKey, changeCollectionMembership, hasCollectionText,
+  normalizeCollectionTitle, readBankCollections, validateBankCollection } from '../../../bank-collections-model.js';
+import { withWorkspaceLock } from '../../../dropbox-plan.js';
+import { assertNoPendingRestore } from '../../../workspace-restore-journal.js';
 import { choiceField, editUsage, inputField, lastExamOptions } from '../../shared/teacher-forms.js';
 import { findTextUses, indexTextUses, isNotebookUse, loadUsageIndex, usageList } from '../../shared/text-usage.js';
 
@@ -38,11 +42,31 @@ function checkField(text, checked) {
   return { label, input };
 }
 
-export function teacherFilters(state, update) {
+export function teacherFilters(state, update, manageCollections = () => {}) {
   const minWords = inputField('Mínimo de palabras', state.minWords, 'number');
   const maxWords = inputField('Máximo de palabras', state.maxWords, 'number');
   for (const { input } of [minWords, maxWords]) { input.min = '0'; input.step = '1'; }
   const favorites = checkField('Solo favoritos', state.favorites);
+  const collection=choiceField('Colección',[], '', 'Todas las colecciones');
+  const collectionPanel=node('div'); collectionPanel.className='atl-bank-collection-filter';
+  const collectionWarning=node('p'); collectionWarning.className='small muted';
+  collectionPanel.append(collection.label,button('Gestionar colecciones…',manageCollections),collectionWarning);
+  let collectionRows=new Map();
+  function refreshCollections(current=collection.input.value) {
+    const before=JSON.stringify(collectionRows.get(current)??null);
+    const {rows,invalid}=readBankCollections();
+    collectionRows=new Map(rows);
+    collection.input.replaceChildren(new Option('Todas las colecciones',''),
+      ...rows.map(([key,row])=>new Option(row.title,key)));
+    // A withdrawn or not yet synchronized collection must not silently broaden
+    // a saved search. Keep an explicit unavailable option until the user clears it.
+    if(current && !collectionRows.has(current))collection.input.add(new Option('Colección no disponible',current));
+    collection.input.value=current;
+    collectionWarning.textContent=invalid.length ? 'Colecciones con incidencias: '+invalid.length+'. Revisa Historial.' : '';
+    collectionWarning.hidden=!invalid.length;
+    return before!==JSON.stringify(collectionRows.get(current)??null);
+  }
+  refreshCollections(state.collection||'');
   const reservedOnly = checkField('Solo reservas activas', state.reservedOnly);
   const highlight = checkField('Resaltar construcciones verificadas en la lectura', state.highlight);
   const prepare = checkField('Preparar examen', state.prepare);
@@ -52,7 +76,7 @@ export function teacherFilters(state, update) {
   const excludeNotebooks = checkField('Excluir textos de cuadernos', state.excludeNotebooks);
   const excludeExams = checkField('Excluir textos de exámenes', state.excludeExams);
   const excludeUnknown = checkField('Excluir también usos con datos académicos desconocidos', state.excludeUnknown);
-  const controls = { minWords, maxWords, favorites, reservedOnly, highlight, prepare, prepareYear, prepareLevel,
+  const controls = { minWords, maxWords, favorites, collection, reservedOnly, highlight, prepare, prepareYear, prepareLevel,
     excludeNotebooks, excludeExams, excludeUnknown };
   const scope = node('div');
   scope.className = 'atl-bank-more-fields';
@@ -66,6 +90,8 @@ export function teacherFilters(state, update) {
   return {
     main: [minWords.label, maxWords.label, favorites.label, reservedOnly.label],
     highlight: highlight.label,
+    collectionPanel, refreshCollections,
+    collectionMembers: () => collection.input.value ? new Set(collectionRows.get(collection.input.value)?.members??[]) : null,
     exam: preparation,
     controls,
     read: () => Object.fromEntries(Object.entries(controls).map(([key, { input }]) =>
@@ -120,7 +146,10 @@ export function savedSearches({ section, state, load, report }) {
       const match = teacherRecordsOf('search').find(([, row]) => row.section === section && row.title === name);
       if (match && !window.confirm('¿Actualizar la búsqueda «' + name + '»?')) return;
       const key = match?.[0] ?? teacherKey('search');
-      putTeacherRecord(key, { title: name, section, criteria: searchCriteria(state()) });
+      const criteria=searchCriteria(state());
+      // Do not write an unfamiliar optional criterion in ordinary searches.
+      if (!criteria.collection) delete criteria.collection;
+      putTeacherRecord(key, { title: name, section, criteria });
       refresh(key);
       title.input.value = '';
       report('Búsqueda guardada.');
@@ -130,6 +159,105 @@ export function savedSearches({ section, state, load, report }) {
   panel.append(content);
   refresh();
   return panel;
+}
+
+// One explicit operation changes one collection record under the same lock as
+// backup/Dropbox. Never use a batch of independent writes to edit membership.
+export function showBankCollections({text, aliases=[], availableIds, initial='', modal, updated, report}) {
+  const panel=node('div'); panel.className='atl-collections-manager';
+  const select=choiceField('Colección guardada',[], '', 'Elegir colección');
+  const title=inputField('Nombre de colección',''); title.input.maxLength=100;
+  const count=node('p'); count.className='small muted';
+  const status=node('p'); status.className='small muted'; status.setAttribute('role','status');
+  const actions=node('div'); actions.className='row atl-collections-actions';
+  const createLabel=text?'Crear y añadir texto':'Crear colección';
+  let rows=new Map(),busy=false;
+  const selected=()=>rows.get(select.input.value);
+  const lock=work=>typeof window.parent?.atlWithWorkspaceLock==='function' ?
+    window.parent.atlWithWorkspaceLock(work) : withWorkspaceLock(work);
+  function paint() {
+    const row=selected();
+    select.input.disabled=title.input.disabled=create.disabled=busy;
+    rename.disabled=remove.disabled=busy||!row;
+    if(membership){
+      membership.disabled=busy||!row;
+      membership.textContent=row&&hasCollectionText(row.members,text,aliases)?'Quitar de colección':'Añadir a colección';
+    }
+    const missing=row?collectionAvailability(row,availableIds):0;
+    count.textContent=row?row.members.length+' referencias'+(missing?' · '+missing+' no disponibles en este banco':''):'';
+  }
+  function refresh(id=select.input.value) {
+    const result=readBankCollections();
+    rows=new Map(result.rows);
+    select.input.replaceChildren(new Option(rows.size?'Elegir colección':'No hay colecciones guardadas',''),
+      ...result.rows.map(([key,row])=>new Option(row.title,key)));
+    select.input.value=rows.has(id)?id:'';
+    title.input.value=selected()?.title??'';
+    paint();
+    if(result.invalid.length)status.textContent='Hay colecciones con incidencias. Sus originales no se han modificado.';
+  }
+  function checkTitle(value,except='') {
+    const normalized=collectionTitleKey(value);
+    if(teacherRecordsOf('collection').some(([key,row])=>key!==except&&collectionTitleKey(row.title)===normalized))
+      throw Error('Ya existe una colección con ese nombre.');
+  }
+  function now(){return new Date().toISOString();}
+  async function run(work) {
+    if(busy)return;
+    busy=true;paint();status.textContent='';
+    try {await work();}
+    catch(error){status.textContent=error.message;report(error.message);}
+    finally{busy=false;paint();}
+  }
+  const create=button(createLabel,()=>void run(async()=>{
+    const name=normalizeCollectionTitle(title.input.value),id=teacherKey('collection');
+    const row=validateBankCollection({title:name,members:text?[text.id]:[],recordedAt:now()});
+    await lock(async()=>{
+      await assertNoPendingRestore();
+      checkTitle(name);
+      putTeacherRecord(id,row);
+    });
+    refresh(id);updated();status.textContent=text?'Colección creada y texto añadido.':'Colección creada.';
+  }));
+  const rename=button('Renombrar colección',()=>void run(async()=>{
+    const id=select.input.value,expected=selected();
+    if(!expected)return;
+    const name=normalizeCollectionTitle(title.input.value);
+    await lock(async()=>{
+      await assertNoPendingRestore();
+      assertTeacherRecord(id,expected);checkTitle(name,id);
+      putTeacherRecord(id,{...expected,title:name,recordedAt:now()});
+    });
+    refresh(id);updated();status.textContent='Colección renombrada.';
+  }));
+  const remove=button('Eliminar colección',()=>void run(async()=>{
+    const id=select.input.value,expected=selected();
+    if(!expected||!window.confirm('¿Eliminar la colección «'+expected.title+'»? No se eliminarán sus textos.'))return;
+    await lock(async()=>{
+      await assertNoPendingRestore();
+      withdrawTeacherRecord(id,expected);
+    });
+    refresh('');updated();status.textContent='Colección eliminada.';
+  }));
+  const membership=text?button('Añadir a colección',()=>void run(async()=>{
+    const id=select.input.value,expected=selected();
+    if(!expected)return;
+    const include=!hasCollectionText(expected.members,text,aliases);
+    await lock(async()=>{
+      await assertNoPendingRestore();
+      assertTeacherRecord(id,expected);
+      const next=changeCollectionMembership(expected,text,aliases,include,now());
+      if(next!==expected)putTeacherRecord(id,next);
+    });
+    refresh(id);updated();status.textContent=include?'Texto añadido a la colección.':'Texto retirado de la colección.';
+  })):null;
+  select.input.addEventListener('change',()=>{title.input.value=selected()?.title??'';status.textContent='';paint();});
+  actions.append(...[membership,create,rename,remove].filter(Boolean));
+  if(text)panel.append(node('p',text.title));
+  panel.append(select.label,count,title.label,actions,status,
+    node('p','Las colecciones solo guardan referencias al banco; no modifican fichas, favoritos ni usos anteriores.'));
+  refresh(initial);
+  return modal('Colecciones personales',panel,[{label:'Cerrar',primary:true}]);
 }
 
 export const profileFor = text => readTeacherRecord(teacherKey('profile', text.id)) ??

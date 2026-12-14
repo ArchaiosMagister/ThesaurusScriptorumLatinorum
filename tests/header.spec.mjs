@@ -29,8 +29,8 @@ test('las acciones están encima de las secciones y conservan sus colores en los
       expect(layout.domOrder).toBe(true);
       expect(layout.actionBottom).toBeLessThanOrEqual(layout.navTop);
       expect(layout.overflow).toBe(false);
-      expect(new Set(layout.colors).size).toBe(6);
-      expect(layout.foregrounds).toEqual(Array(6).fill('rgb(255, 255, 255)'));
+      expect(new Set(layout.colors).size).toBe(7);
+      expect(layout.foregrounds).toEqual(Array(7).fill('rgb(255, 255, 255)'));
     }
   }
 });

@@ -32,6 +32,31 @@ function remove(store, name) {
   store.removeItem(key + ':' + name);
 }
 
+// Non-authoritative, device-local diagnostics. The receipt is deliberately
+// outside the backup/sync preference lists and never contains a credential.
+let diagnosticRuntime = {};
+export function describeDropboxDevice() {
+  try {
+    const connection = read(localStorage,'connection');
+    if (!connection) return {state:'Sin vincular',lastSync:null};
+    const receipt = read(localStorage,'maintenance-success');
+    const lastSync = typeof connection.id === 'string' && receipt?.id === connection.id &&
+      typeof receipt.date === 'string' && Number.isFinite(Date.parse(receipt.date)) ? receipt.date : null;
+    const runtime = diagnosticRuntime.id === connection.id ? diagnosticRuntime : {};
+    const automatic = read(localStorage,'auto') !== false;
+    const state = runtime.busy ? 'Sincronización en curso' : runtime.review ? 'Requiere revisión manual' :
+      runtime.failed ? 'Último intento con incidencia' :
+      'Vinculado · '+(automatic ? 'automática' : 'manual');
+    return {state,lastSync};
+  } catch { return {state:'Estado no disponible',lastSync:null}; }
+}
+function recordDropboxSuccess(connection) {
+  try {
+    if (typeof connection?.id === 'string' && read(localStorage,'connection')?.id === connection.id)
+      save(localStorage,'maintenance-success',{id:connection.id,date:new Date().toISOString()});
+  } catch { /* Diagnostic metadata must never fail a completed sync. */ }
+}
+
 async function connect(appKey) {
   const verifier = randomCode();
   const state = randomCode();
@@ -621,6 +646,7 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
   let autoPaused = false;
   let lastAutoError = '';
   let lastSuccess = '';
+  let diagnosticFailure = false;
   let releaseLocal = null;
   let comparison;
   let busy = false;
@@ -715,7 +741,9 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     }
   }
   function paint() {
-    const connected = Boolean(read(localStorage, 'connection'));
+    const currentConnection = read(localStorage, 'connection');
+    const connected = Boolean(currentConnection);
+    diagnosticRuntime = {id:currentConnection?.id,busy,review:autoPaused || Boolean(comparison),failed:diagnosticFailure};
     autoSettings.hidden = !connected;
     autoToggle.checked = autoEnabled();
     autoToggle.disabled = busy || !connected;
@@ -745,6 +773,7 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
       if (error instanceof AutoDeferred || (automatic && error instanceof RevisionConflict)) { scheduleAuto(); return; }
       if (!automatic || lastAutoError !== error.message) report(error.message, { retain: true });
       if (automatic) lastAutoError = error.message;
+      diagnosticFailure = true;
       if (error instanceof SyncConflict && error.comparison) {
         autoPaused = true;
         comparison = error.comparison;
@@ -800,6 +829,8 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     comparison = undefined;
     autoPaused = false;
     lastAutoError = lastSuccess = '';
+    diagnosticFailure = false;
+    try { remove(localStorage,'maintenance-success'); } catch { /* optional receipt */ }
     scheduleAuto();
     paint();
     report('Sesión de Dropbox cerrada en este navegador.');
@@ -823,6 +854,8 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
         if (!automatic || changed) report(text, { pending: text.endsWith('…') });
         if (text === 'Sincronización con Dropbox completada.') {
           lastAutoError = '';
+          diagnosticFailure = false;
+          recordDropboxSuccess(current);
           lastSuccess = 'Última sincronización: ' + new Date().toLocaleString('es-ES');
         }
       };
@@ -860,6 +893,7 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     if (event.key === key + ':connection' || event.key === key + ':auto' || event.key === null) {
       autoPaused = false;
       lastAutoError = '';
+      diagnosticFailure = false;
       paint();
       scheduleAuto();
     }

@@ -275,6 +275,53 @@ test('la pregunta sintáctica usa redonda para opción y elipsis sin cambiar el 
 });
 
 
+test('la sintaxis conserva las ligaduras visibles de A y B sin cambiar sus anclajes', async ({page}) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+  const data=await root.evaluate(async()=>{
+    const source='Caesar adest. Caesar proelium poetae narravit.';
+    const selected='Caesar proelium poetae narravit.';
+    const S=structuredClone(M.S);
+    const tokens=[...source.matchAll(/\p{L}+/gu)].map((m,i)=>({i,s:m.index,e:m.index+m[0].length,w:m[0],
+      lig:({Caesar:'Cæsar',proelium:'prœlium',poetae:'poetæ'})[m[0]]??m[0]}));
+    const start=source.lastIndexOf(selected);
+    Object.assign(S,{texto:source,textAnalyzed:source,tokens,subr:[],
+      atlSyntax:{startUtf16:start,endUtf16:source.length,exact:selected}});
+    S.textoB=structuredClone(S);
+    // In B the teacher has chosen to retain the literal ae of the selected Caesar.
+    S.textoB.atlSpelling=[{startUtf16:start,endUtf16:start+6,exact:'Caesar'}];
+    const before=JSON.stringify(S);
+    const html=new DOMParser().parseFromString(M.Exam.html(S),'text/html');
+    const printed=new DOMParser().parseFromString(M.Exam.printDoc(S),'text/html');
+    const encoded=await M.Exam.docx(S);
+    const zip=await window.JSZip.loadAsync(encoded,{base64:true});
+    const doc=new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'),'application/xml');
+    const stale={...S,textAnalyzed:'Texto anterior'};
+    const invalid={...S,atlSyntax:{...S.atlSyntax,exact:'anclaje incorrecto'}};
+    // An editorial underline inside a token splits the same word in the
+    // main projection; the syntax projection must use the same boundaries.
+    const split={...S,subr:[{cat:'editorial',toks:[],anchor:{startUtf16:start+1,endUtf16:start+2,exact:'a'}}]};
+    return {main:[...html.querySelectorAll('.txt')].map(e=>e.textContent),
+      syntax:[...html.querySelectorAll('.syntaxSentence')].map(e=>e.textContent),
+      printed:[...printed.querySelectorAll('.syntaxSentence')].map(e=>e.textContent),
+      word:[...doc.getElementsByTagName('w:p')].map(p=>p.textContent).filter(t=>/^[AB]\. (?:Cæsar|Caesar)/u.test(t)),
+      stale:M.Exam.syntaxText(stale),invalid:M.Exam.syntaxText(invalid),split:M.Exam.syntaxText(split),
+      splitMain:M.Exam.textRuns(split).map(r=>r.t).join(''),unchanged:JSON.stringify(S)===before};
+  });
+  const expected=['A. Cæsar prœlium poetæ narravit.','B. Caesar prœlium poetæ narravit.'];
+  expect(data.main).toEqual(['Cæsar adest. Cæsar prœlium poetæ narravit.','Cæsar adest. Caesar prœlium poetæ narravit.']);
+  expect(data.syntax).toEqual(expected);
+  expect(data.printed).toEqual(expected);
+  expect(data.word).toEqual(expected);
+  expect(data.stale).toBe('Caesar proelium poetae narravit.');
+  expect(data.invalid).toBe('');
+  expect(data.split).toBe('Caesar prœlium poetæ narravit.');
+  expect(data.splitMain.endsWith(data.split)).toBe(true);
+  expect(data.unchanged).toBe(true);
+});
+
+
 test('la separación entre el filete inferior y el latín no depende del interlineado de A y B', async ({ page }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
   const frame = page.frameLocator('#panel-examinator iframe');
@@ -586,17 +633,19 @@ test('las cantidades de B se actualizan aunque el docente vuelva a A antes de la
 test('dos guardados simultáneos de la misma revisión de archivo no pueden sobrescribirse',async({page})=>{
   await page.goto('/ThesaurusScriptorumLatinorum/#historial');
   const result=await page.evaluate(async()=>{
-    const {recordExamRevision,savedExam}=await import('./modulos/shared/text-usage.js');
+    const {recordExamRevision,savedExam,savedExamVersions}=await import('./modulos/shared/text-usage.js');
     const id='revision-concurrente',first=crypto.randomUUID();
     const initial={texto:'Roma',atlArchiveId:id,atlArchiveRevision:first};
     await recordExamRevision(id,'Original',initial,null);
     const proposed=['Caesar','Cicero'].map(texto=>({...initial,texto,atlArchiveRevision:crypto.randomUUID()}));
     const results=await Promise.allSettled(proposed.map(snapshot=>recordExamRevision(id,'Original',snapshot,first)));
     const winner=await savedExam(id);
-    return {results:results.map(r=>r.status==='fulfilled'?'saved':r.reason.name),winner:winner.texto};
+    return {results:results.map(r=>r.status==='fulfilled'?'saved':r.reason.name),winner:winner.texto,
+      versions:(await savedExamVersions(id)).map(entry=>entry.snapshot.texto)};
   });
   expect(result.results.sort()).toEqual(['ExamArchiveConflict','saved']);
   expect(['Caesar','Cicero']).toContain(result.winner);
+  expect(result.versions).toEqual([result.winner,'Roma']);
 });
 
 test('la recuperación de la copia automática dañada verifica el original antes de sustituirla',async({page})=>{
@@ -656,6 +705,10 @@ test('Historial duplica un examen completo con identificador independiente', asy
   expect(draft.atlArchiveRevision).toBeUndefined();
   expect(draft.subr).toEqual(original.subr);
   expect(draft.textoB).toEqual(original.textoB);
+  await frame.getByRole('button',{name:'Comparar A y B',exact:true}).click();
+  const comparison=frame.locator('.modal:has(.atl-passage-comparison)');
+  await expect(comparison.locator('.atl-comparison-latin')).toHaveText([original.texto,original.textoB.texto]);
+  await comparison.getByRole('button',{name:'Cerrar',exact:true}).click();
   await frame.locator('[data-k="titulo"]').fill('Borrador derivado');
   await root.evaluate(async () => { await M.persistNow(); });
   await page.reload();
@@ -663,4 +716,222 @@ test('Historial duplica un examen completo con identificador independiente', asy
   await expect(frame.locator('[data-k="titulo"]')).toHaveValue('Borrador derivado');
   expect(await root.evaluate(async (_, id) => (await import('../shared/text-usage.js')).savedExam(id), original.atlArchiveId))
     .toEqual(original);
+});
+
+test('los perfiles de formato conservan A y B, el léxico y las preguntas, y sobreviven a la recarga',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'), root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const fields=['fuente','tamano','interlineado','interlineadoPuntos','espacioVocabularioPuntos','espacioPreguntas','hueco'];
+ const original=await root.evaluate((_,fields)=>{
+  const A=M.S;
+  Object.assign(A,{titulo:'Perfil A',texto:'Gallia est.',textAnalyzed:'Gallia est.',tokens:[],subr:[],
+   vocabItems:[{manual:true,on:true,head:'Gallia, -ae',trad:'Galia'}],pref:['anteponer'],
+   textoB:{titulo:'Perfil B',texto:'Roma ardet.',textAnalyzed:'Roma ardet.',tokens:[],subr:[],
+    vocabItems:[{manual:true,on:true,head:'Roma, -ae',trad:'Roma'}],prev:[],evol:[],pref:[],latin:[],qty:'modelo',vocMode:'elegir'},
+   fuente:'Palatino Linotype',tamano:10.5,interlineado:3,interlineadoPuntos:31.5,
+   espacioVocabularioPuntos:0,espacioPreguntas:0.6,hueco:2.2});
+  const content=Object.fromEntries(Object.entries(A).filter(([k])=>!fields.includes(k)));
+  return {format:Object.fromEntries(fields.map(k=>[k,A[k]])),content:JSON.parse(JSON.stringify(content)),
+   defaults:fields.map(k=>M.store.get(k,null))};
+ },fields);
+ async function settings(){
+  const control=frame.locator('#btnSettings');
+  if(!await control.isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
+  await control.click();
+  const profiles=frame.locator('.atl-format-profiles');
+  await profiles.locator('summary').click();
+  await expect(profiles.getByRole('button',{name:'Guardar formato actual',exact:true})).toBeEnabled();
+  return profiles;
+ }
+ let profiles=await settings();
+ await profiles.getByRole('textbox',{name:'Nombre del perfil'}).fill('Examen espacioso');
+ await profiles.getByRole('button',{name:'Guardar formato actual',exact:true}).click();
+ await expect(profiles.getByRole('status')).toHaveText('Perfil guardado.');
+ const id=await profiles.getByRole('combobox',{name:'Perfil guardado'}).inputValue();
+ expect(id).toMatch(/^atl-v1:docente:format:/u);
+ await frame.locator('.modal .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ await root.evaluate(()=>Object.assign(M.S,{fuente:'Georgia',tamano:12,interlineado:2,interlineadoPuntos:null,
+   espacioVocabularioPuntos:null,espacioPreguntas:1,hueco:3}));
+ profiles=await settings();
+ await profiles.getByRole('combobox',{name:'Perfil guardado'}).selectOption(id);
+ await profiles.getByRole('button',{name:'Aplicar',exact:true}).click();
+ await expect(profiles.getByRole('status')).toHaveText('Perfil aplicado a este examen.');
+ const applied=await root.evaluate((_,fields)=>({
+   format:Object.fromEntries(fields.map(k=>[k,M.S[k]])),
+   content:Object.fromEntries(Object.entries(M.S).filter(([k])=>!fields.includes(k))),
+   defaults:fields.map(k=>M.store.get(k,null))
+ }),fields);
+ expect(applied).toEqual(original);
+ await frame.locator('.modal .mf').getByRole('button',{name:'Cerrar',exact:true}).click();
+ expect(await root.evaluate(()=>M.persistNow())).toBe(true);
+ await page.reload();
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ profiles=await settings();
+ await profiles.getByRole('combobox',{name:'Perfil guardado'}).selectOption(id);
+ await expect(profiles.getByRole('textbox',{name:'Nombre del perfil'})).toHaveValue('Examen espacioso');
+ expect(await root.evaluate((_,fields)=>Object.fromEntries(fields.map(k=>[k,M.S[k]])),fields)).toEqual(original.format);
+ // Profiles are ordinary independently identified teacher records. Deleting
+ // one uses the existing withdrawal mechanism, not a document operation.
+ page.once('dialog',dialog=>dialog.accept());
+ await profiles.getByRole('button',{name:'Eliminar perfil',exact:true}).click();
+ await expect(profiles.getByRole('status')).toHaveText('Perfil eliminado.');
+ expect(await root.evaluate((_,id)=>({active:localStorage.getItem(id),withdrawal:JSON.parse(localStorage.getItem('atl-v1:docente-retirado:'+id))}),id))
+  .toEqual({active:null,withdrawal:expect.objectContaining({title:'Examen espacioso',format:original.format})});
+ expect(await root.evaluate((_,fields)=>Object.fromEntries(fields.map(k=>[k,M.S[k]])),fields)).toEqual(original.format);
+});
+
+test('una variante selectiva de B conserva el original histórico y no traslada las referencias de A',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const original=await root.evaluate(async()=>{
+  const {recordExamRevision}=await import('../shared/text-usage.js');
+  const A='Caesar venit.',B='Roma ardet.';
+  const snapshot={...structuredClone(M.S),titulo:'Original de variantes',texto:A,textAnalyzed:A,tokens:[],subr:[],
+    prev:[{txt:'venit',n:3,i:1,lplain:'venio',rows:[2]},{txt:'manual',n:2}],
+    atlSyntax:{startUtf16:0,endUtf16:6,exact:'Caesar'},
+    textoB:{titulo:'B independiente',texto:B,textAnalyzed:B,tokens:[],subr:[],prev:[],qty:'modelo',vocMode:'elegir',
+     vocabItems:[{manual:true,on:true,head:'Roma',trad:'Roma'}],atlSyntax:{startUtf16:0,endUtf16:4,exact:'Roma'}},
+    literatura:{texto:'Liber.',traduccion:'Libro',autor:'',obra:'',cita:'',urn:''},
+    atlArchiveId:'selective-variant',atlArchiveRevision:crypto.randomUUID()};
+  await recordExamRevision(snapshot.atlArchiveId,snapshot.titulo,snapshot,null);
+  return snapshot;
+ });
+ await page.getByRole('tab',{name:'Historial'}).click();
+ const card=page.locator('.history-card').filter({has:page.getByRole('heading',{name:original.titulo,exact:true})});
+ await expect(card).toBeVisible();
+ await card.getByRole('button',{name:'Comparar A y B',exact:true}).click();
+ const comparison=page.getByRole('dialog',{name:'Comparar pasajes'});
+ await expect(comparison.locator('.atl-comparison-latin')).toHaveText([original.texto,original.textoB.texto]);
+ await comparison.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await card.getByRole('button',{name:'Crear variante…',exact:true}).click();
+ const modal=frame.locator('.modal:has(.atl-exam-variant)');
+ await expect(modal).toBeVisible();
+ await modal.getByRole('combobox',{name:'Textos que se conservan'}).selectOption('b');
+ await modal.getByRole('checkbox',{name:'Conservar literatura'}).uncheck();
+ await modal.getByRole('button',{name:'Crear variante',exact:true}).click();
+ await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue(original.textoB.texto);
+ const draft=await root.evaluate(()=>structuredClone(M.S));
+ expect(draft.atlArchiveId).not.toBe(original.atlArchiveId);
+ expect(draft.atlArchiveRevision).toBeUndefined();
+ expect(draft.textoB).toBeUndefined();
+ expect(draft.atlSyntax).toEqual(original.textoB.atlSyntax);
+ expect(draft.vocabItems).toEqual(original.textoB.vocabItems);
+ expect(draft.prev).toEqual([{txt:'',n:3,rows:[],lplain:''},{txt:'manual',n:2}]);
+ expect(draft.literatura.texto).toBe('');
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('atl-v1:examinator.current'))?.atlArchiveId)).toBe(draft.atlArchiveId);
+ expect(await root.evaluate(async(_,id)=>(await import('../shared/text-usage.js')).savedExam(id),original.atlArchiveId)).toEqual(original);
+});
+
+test('deshacer y rehacer del borrador separa A y B y protege la revisión',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const title=frame.locator('[data-k="titulo"]'),history=frame.locator('.atl-exam-undo');
+ const scope=history.getByRole('combobox',{name:'Ámbito de deshacer y rehacer'});
+ const undo=history.getByRole('button',{name:'Deshacer',exact:true}),redo=history.getByRole('button',{name:'Rehacer',exact:true});
+ await title.fill('Título A original');
+ await frame.getByRole('button',{name:'Añadir texto B',exact:true}).click();
+ await title.fill('Título B independiente');
+ await scope.selectOption('a');
+ await expect(undo).toBeEnabled();await undo.click();
+ await expect(redo).toBeEnabled();
+ expect(await root.evaluate(()=>[M.S.titulo,M.S.textoB.titulo])).toEqual(['','Título B independiente']);
+ await redo.click();await expect(undo).toBeEnabled();
+ expect(await root.evaluate(()=>[M.S.titulo,M.S.textoB.titulo])).toEqual(['Título A original','Título B independiente']);
+ await scope.selectOption('b');
+ page.once('dialog',dialog=>dialog.accept());
+ await frame.getByRole('button',{name:'Quitar texto B',exact:true}).click();
+ await scope.selectOption('b');
+ await undo.click();await expect(redo).toBeEnabled();
+ expect(await root.evaluate(()=>M.S.textoB.titulo)).toBe('Título B independiente');
+ await redo.click();await expect(undo).toBeEnabled();
+ expect(await root.evaluate(()=>M.S.textoB)).toBeUndefined();
+ await scope.selectOption('a');
+ await root.evaluate(()=>{window.realUndoVerify=M.atlVerifyUndoDraft;M.atlVerifyUndoDraft=async()=>false;});
+ await undo.click();await expect(undo).toBeEnabled();
+ await expect(frame.getByText('El borrador guardado cambió o no pudo verificarse. No se ha aplicado el paso.',{exact:true})).toBeVisible();
+ expect(await root.evaluate(()=>M.S.titulo)).toBe('Título A original');
+ await root.evaluate(()=>{M.atlVerifyUndoDraft=window.realUndoVerify;M.loadExam(M.newExam());});
+ await expect(undo).toBeDisabled();await expect(redo).toBeDisabled();
+});
+test('el historial de edición espera al análisis y conserva el glosario manual sin regenerarlo al deshacer',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const field=frame.locator('textarea[data-k="texto"]'),history=frame.locator('.atl-exam-undo');
+ await field.fill('Roma est.');
+ await expect.poll(()=>root.evaluate(()=>M.S.textAnalyzed)).toBe('Roma est.');
+ await frame.getByRole('button',{name:'Añadir una entrada a mano',exact:true}).click();
+ await frame.locator('.new-manual .vh').fill('Roma');
+ const manualIndex=await root.evaluate(()=>M.S.vocabItems.findIndex(v=>v.manual));
+ await frame.locator('.vrow[data-k="'+manualIndex+'"] .vt').fill('Roma manual');
+ const before=await root.evaluate(()=>structuredClone(M.S));
+ await root.evaluate(()=>{
+  const call=M.call;
+  window.undoAnalyses=0;
+  M.call=async(method,args)=>{
+   if(method==='analyze'){window.undoAnalyses++;await new Promise(resolve=>window.releaseUndoAnalysis=resolve);}
+   return call(method,args);
+  };
+ });
+ await field.fill('Roma fuit.');
+ await expect(history.getByRole('button',{name:'Deshacer',exact:true})).toBeDisabled();
+ await expect.poll(()=>root.evaluate(()=>typeof window.releaseUndoAnalysis)).toBe('function');
+ await field.blur();
+ await root.evaluate(()=>window.releaseUndoAnalysis());
+ await expect.poll(()=>root.evaluate(()=>M.S.textAnalyzed)).toBe('Roma fuit.');
+ await expect.poll(()=>root.evaluate(()=>M.atlReusePending())).toBe(false);
+ const undo=history.getByRole('button',{name:'Deshacer',exact:true}),redo=history.getByRole('button',{name:'Rehacer',exact:true});
+ await expect(undo).toBeEnabled();await undo.click();await expect(redo).toBeEnabled();
+ expect(await root.evaluate(()=>({texto:M.S.texto,tokens:M.S.tokens,vocabItems:M.S.vocabItems,subr:M.S.subr})))
+   .toEqual({texto:before.texto,tokens:before.tokens,vocabItems:before.vocabItems,subr:before.subr});
+ expect(await root.evaluate(()=>window.undoAnalyses)).toBe(1);
+ await redo.click();await expect(undo).toBeEnabled();
+ await expect(field).toHaveValue('Roma fuit.');
+ expect(await root.evaluate(()=>window.undoAnalyses)).toBe(1);
+});
+
+test('las versiones archivadas se recuperan como borrador independiente sin publicar usos anteriores',async({page})=>{
+ await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+ const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
+ await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+ const revisions=await root.evaluate(async()=>{
+  const {recordExamRevision}=await import('../shared/text-usage.js');
+  const id='version-recovery',first={...structuredClone(M.S),titulo:'Examen con versiones',texto:'Roma est.',textAnalyzed:'Roma est.',
+   tokens:[],subr:[],textoB:{titulo:'B original',texto:'Gallia est.',textAnalyzed:'Gallia est.',tokens:[],subr:[],vocabItems:[{manual:true,on:true,head:'Gallia',trad:'Galia'}],prev:[],qty:'modelo',vocMode:'elegir'},
+   atlArchiveId:id,atlArchiveRevision:crypto.randomUUID()};
+  await recordExamRevision(id,first.titulo,first,null);
+  const second={...first,titulo:'Examen revisado',texto:'Roma fuit.',textAnalyzed:'Roma fuit.',atlArchiveRevision:crypto.randomUUID()};
+  await recordExamRevision(id,second.titulo,second,first.atlArchiveRevision);
+  return {first,second};
+ });
+ if(!await frame.locator('#btnExamVersions').isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
+ await frame.locator('#btnExamVersions').click();
+ const modal=frame.locator('.modal:has(.atl-exam-versions)');
+ await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveValue('version-recovery');
+ const version=modal.getByRole('combobox',{name:'Versión',exact:true});
+ await expect(version.locator('option')).toHaveCount(2);
+ await version.selectOption('1');
+ await expect(modal.locator('.atl-version-preview')).toContainText('Roma est.');
+ await expect.poll(()=>root.evaluate(()=>M.atlVerifyUndoDraft())).toBe(true);
+ await modal.getByRole('button',{name:'Abrir como borrador independiente',exact:true}).click();
+ // Observe removal directly: the dialog can disappear between isVisible()
+ // and a second locator read, which would then wait for a detached status.
+ await expect(modal).toHaveCount(0);
+ await expect.poll(()=>root.evaluate(()=>M.atlVerifyUndoDraft())).toBe(true);
+ await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue(revisions.first.texto);
+ const result=await root.evaluate(async()=>{
+  const {savedExamVersions,loadArchivedExamUsages}=await import('../shared/text-usage.js');
+  return {draft:structuredClone(M.S),versions:(await savedExamVersions('version-recovery')).map(e=>e.snapshot),
+   uses:(await loadArchivedExamUsages()).filter(row=>row.id==='version-recovery')};
+ });
+ expect(result.draft.atlArchiveId).not.toBe(revisions.first.atlArchiveId);
+ expect(result.draft.atlArchiveRevision).toBeUndefined();
+ expect(result.draft.textoB.texto).toBe(revisions.first.textoB.texto);
+ expect(result.draft.textoB.vocabItems).toEqual(revisions.first.textoB.vocabItems);
+ expect(result.versions).toEqual([revisions.second,revisions.first]);
+ expect(result.uses).toHaveLength(1);
+ expect(result.uses[0].passages[0].latin).toBe(revisions.second.texto);
 });

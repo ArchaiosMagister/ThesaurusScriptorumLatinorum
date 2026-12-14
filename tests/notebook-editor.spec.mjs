@@ -315,3 +315,99 @@ test('Cuadernos mantiene estable el guardado y accesibles los controles de organ
     expect(photo.touchSize, photo.label).toBe(true);
   }
 });
+
+test('Cuadernos deshace y rehace el último cambio guardado sin alterar los demás pasajes',async({page})=>{
+ const frame=await setup(page);
+ const root=frame.locator('html');
+ const field=frame.getByRole('textbox',{name:'Título del texto',exact:true});
+ const stored=()=>readStored(frame);
+ const original=await stored();
+ const id=original.id;
+ const readHistory=()=>root.evaluate(async(_,id)=>{
+   const {WorkspaceRepository}=await import('../storage/workspace-repository.js');
+   const workspace=new WorkspaceRepository();
+   return {snapshot:await workspace.loadEdition(id),events:await workspace.history(id)};
+ },id);
+ const controls=frame.getByRole('group',{name:'Historial de edición del cuaderno'});
+ await field.fill('Segundo pasaje revisado');
+ await expect.poll(async()=>(await stored()).placements[1].text.title).toBe('Segundo pasaje revisado');
+ const changed=await readHistory();
+ const last=changed.events.at(-1);
+ expect(last.before.placements[1].text.title).toBe('Segundo pasaje');
+ expect(last.after.placements[1].text.title).toBe('Segundo pasaje revisado');
+ await controls.getByRole('button',{name:'Deshacer',exact:true}).click();
+ await expect(field).toHaveValue('Segundo pasaje');
+ await expect.poll(async()=>(await readHistory()).snapshot.revision).toBe(changed.snapshot.revision+1);
+ expect(await stored()).toEqual(last.before);
+ await controls.getByRole('button',{name:'Rehacer',exact:true}).click();
+ await expect(field).toHaveValue('Segundo pasaje revisado');
+ await expect.poll(async()=>(await readHistory()).snapshot.revision).toBe(changed.snapshot.revision+2);
+ expect(await stored()).toEqual(last.after);
+ const final=await readHistory();
+ expect(final.events.slice(0,changed.events.length)).toEqual(changed.events);
+ expect(final.events.slice(-2).map(event=>[event.command,event.targetId])).toEqual([['undo',last.id],['redo',last.id]]);
+ // Real repository CAS and backup validation; no UI-only mock.
+ const result=await root.evaluate(async(_,id)=>{
+   const {WorkspaceRepository,validateWorkspaceSnapshot}=await import('../storage/workspace-repository.js');
+   const workspace=new WorkspaceRepository(),before=await workspace.loadEdition(id);
+   const other=(await workspace.listEditions()).filter(row=>row.edition.id!==id);
+   let stale=false,forged=false;
+   try{await workspace.undoLast(id,before.revision-1,new Date().toISOString());}catch(error){stale=error.name==='WorkspaceConflictError';}
+   const restored=await workspace.undoLast(id,before.revision,new Date().toISOString(),JSON.stringify(before.edition));
+   const snapshot=await workspace.snapshot();
+   validateWorkspaceSnapshot(snapshot);
+   try{
+     const altered=structuredClone(snapshot),event=altered.history.find(e=>e.editionId===id&&e.sequence===restored.revision);
+     event.targetId='evt.forged';
+     validateWorkspaceSnapshot(altered);
+   }catch{forged=true;}
+   const redone=await workspace.redoLast(id,restored.revision,new Date().toISOString(),JSON.stringify(restored.edition));
+   const branch=await workspace.undoLast(id,redone.revision,new Date().toISOString());
+   await workspace.commitEdition(id,branch.revision,{command:'ui.edit',targetId:id,timestamp:new Date().toISOString()},
+     old=>({...old,title:'Nueva rama'}));
+   let abandoned=false;
+   try{await workspace.redoLast(id,branch.revision+1,new Date().toISOString());}catch{abandoned=true;}
+   return {stale,forged,abandoned,redone:redone.edition,otherUnchanged:JSON.stringify(other)===
+     JSON.stringify((await workspace.listEditions()).filter(row=>row.edition.id!==id))};
+ },id);
+ expect(result).toMatchObject({stale:true,forged:true,abandoned:true,otherUnchanged:true,redone:last.after});
+});
+
+test('Cuadernos recupera una versión histórica como nueva revisión y conserva las posteriores',async({page})=>{
+ const frame=await setup(page),root=frame.locator('html');
+ const field=frame.getByRole('textbox',{name:'Título del texto',exact:true});
+ const initial=await readStored(frame),id=initial.id;
+ const read=()=>root.evaluate(async(_,id)=>{
+   const {WorkspaceRepository}=await import('../storage/workspace-repository.js');
+   const ws=new WorkspaceRepository();return {current:await ws.loadEdition(id),events:await ws.history(id)};
+ },id);
+ const first=await read();
+ await field.fill('Pasaje cambiado para versión');
+ await expect.poll(async()=>(await readStored(frame)).placements[1].text.title).toBe('Pasaje cambiado para versión');
+ const second=await read();
+ const controls=frame.getByRole('group',{name:'Historial de edición del cuaderno'});
+ await controls.getByRole('button',{name:'Versiones…',exact:true}).click();
+ const modal=frame.locator('.modal:has(.atl-notebook-versions)');
+ await expect(modal).toBeVisible();
+ await modal.getByRole('combobox',{name:'Revisión del cuaderno'}).selectOption(String(first.current.revision));
+ await expect(modal.locator('.atl-notebook-version-preview')).toContainText('Segundo pasaje');
+ await modal.getByRole('button',{name:'Recuperar como nueva revisión',exact:true}).click();
+ await expect(modal).toBeHidden();
+ await expect(field).toHaveValue('Segundo pasaje');
+ const restored=await read();
+ expect(restored.current.revision).toBe(second.current.revision+1);
+ expect(restored.current.edition).toEqual(initial);
+ expect(restored.events.slice(0,second.events.length)).toEqual(second.events);
+ expect(restored.events.at(-1)).toMatchObject({command:'ui.restore-version',targetId:'rev.'+first.current.revision,
+   before:second.current.edition,after:first.current.edition});
+ const validated=await root.evaluate(async(_,id)=>{
+  const {WorkspaceRepository,validateWorkspaceSnapshot}=await import('../storage/workspace-repository.js');
+  const ws=new WorkspaceRepository(),snapshot=await ws.snapshot();
+  validateWorkspaceSnapshot(snapshot);
+  const event=snapshot.history.filter(e=>e.editionId===id).at(-1);event.targetId='rev.999999';
+  try{validateWorkspaceSnapshot(snapshot);return false;}catch{return true;}
+ },id);
+ expect(validated).toBe(true);
+ await controls.getByRole('button',{name:'Deshacer',exact:true}).click();
+ await expect(field).toHaveValue('Pasaje cambiado para versión');
+});
