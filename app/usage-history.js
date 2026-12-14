@@ -1,10 +1,10 @@
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   notebookPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
-import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates,
+import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates, historyStatusFilters, isHistoryUse, groupHistoryDocuments,
   statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
   groupHistoryMonths, historyDay, historyUseCounts, historySessionKey, normalizeHistorySession } from './usage-history-model.js';
-import { loadArchivedExamUsages, loadHistoryExamDocuments, removeArchivedExamUsage,
+import { loadArchivedExamUsages, loadHistoryExamDocuments, loadExamVersionCatalogue, removeArchivedExamUsage,
   loadUsageSourceBibliography, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
 import { WorkspaceRepository } from './modulos/cuaderno-integrado/storage/workspace-repository.js';
 import { normalizedLatinKey } from './modulos/cuaderno-integrado/core/text-duplicates.js';
@@ -97,10 +97,10 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   const error = dialog.querySelector('#history-edit-error'), cancel = dialog.querySelector('#history-cancel');
   const submit = form.querySelector('button[type=submit]');
   const search = inputField('Buscar título o texto latino', 'search');
-  const view = selectField('Vista', [['cards', 'Tarjetas'], ['list', 'Lista compacta']], 'cards', null);
+  const view = selectField('Vista', [['cards', 'Por documento'], ['records', 'Por registro'], ['list', 'Lista compacta']], 'cards', null);
   const controls = {
     query: search, mode: selectField('Tipo de uso', [['exam', 'Todos los exámenes'], ...historyKinds]),
-    status: selectField('Estado', historyStates),
+    status: selectField('Estado', historyStatusFilters),
     year: selectField('Curso académico', [['unknown', 'Sin especificar']]),
     level: selectField('Nivel educativo', [...levels, ['unknown', 'Sin especificar']]),
     evaluation: selectField('Evaluación', [...evaluations, ['unknown', 'Sin especificar']]),
@@ -134,9 +134,9 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   moreFilters.open = remembered.advanced;
   const secondary = node('div');
   secondary.className = 'history-secondary-filters';
-  secondary.append(controls.status.label, controls.year.label, controls.level.label, controls.evaluation.label);
+  secondary.append(controls.year.label, controls.level.label, controls.evaluation.label, controls.order.label);
   moreFilters.append(node('summary', 'Más filtros y opciones'), secondary);
-  filters.append(toolbar, controls.mode.label, controls.order.label, moreFilters);
+  filters.append(toolbar, controls.status.label, controls.mode.label, moreFilters);
   const originalsButton = button('Originales recuperados', async event => {
     const control = event.currentTarget;
     control.disabled = true;
@@ -152,6 +152,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   moreFilters.append(originalsButton);
   const workspace = new WorkspaceRepository();
   let rows = [], filterLoadedHistory = createHistoryFilter(rows), sources = new Map(), counts = new Map(), editions = new Map(), limit = remembered.limit;
+  let versionDocuments = new Map(), versionCatalogueAvailable = false;
   let request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
   let latinKeys = new Map();
   const keyOf = ({ latin }) => {
@@ -325,7 +326,25 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     modal.addEventListener('close',()=>{modal.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
     document.body.append(modal);modal.showModal();close.focus({preventScroll:true});
   }
-  function card(row, compact) {
+  function versionAction(row) {
+    const related = row.related?.type === 'examen' ? row.related : null;
+    const belongsToExaminator = row.mode !== 'notebook' &&
+      (row.mode !== 'review' || row.archive || row.record?.editor === 'examinator');
+    if (!belongsToExaminator) return null;
+    const item = versionDocuments.get(row.documentId);
+    if (!item && (versionCatalogueAvailable || !related)) return null;
+    const label = item ? item.count + (item.count === 1 ? ' versión…' : ' versiones…') : 'Versiones…';
+    const control = button(label, async event => {
+      const trigger = event.currentTarget;
+      trigger.disabled = true;
+      try { await window.atlOpenRelated({id:row.documentId,type:'examen'}, undefined, {duplicate:'versions'}); }
+      catch (issue) { setStatus(issue.message); }
+      finally { trigger.disabled = false; }
+    });
+    control.title = 'Consultar las versiones de este documento';
+    return control;
+  }
+  function card(row, compact, {includeVersions = true} = {}) {
     const article = node('article');
     const identity = row.key || 'archive:' + row.documentId;
     article.dataset.historyIdentity = identity;
@@ -379,12 +398,10 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         finally { control.disabled = false; }
       }));
     }
-    if(row.related?.type==='examen')actions.append(button('Versiones…',async event=>{
-      const control=event.currentTarget;control.disabled=true;
-      try{await window.atlOpenRelated(row.related,undefined,{duplicate:'versions'});}
-      catch(error){setStatus(error.message);}
-      finally{control.disabled=false;}
-    }));
+    if (includeVersions) {
+      const versions = versionAction(row);
+      if (versions) actions.append(versions);
+    }
     if (row.related?.type === 'examen') actions.append(button('Crear variante…', async event => {
       const control=event.currentTarget;control.disabled=true;
       try{await window.atlOpenRelated(row.related,undefined,{duplicate:'variant'});}
@@ -397,24 +414,69 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     article.append(actions);
     return article;
   }
+  function documentCard(group) {
+    if (group.members.length === 1) return card(group.members[0], false);
+    const identity = 'document:' + group.documentKey;
+    const article = node('article');
+    article.className = 'history-document';
+    article.dataset.historyIdentity = identity;
+    article.dataset.documentId = group.documentId;
+    const archiveRow = group.members.find(row => !row.key);
+    const representative = archiveRow ?? group.members[0];
+    const versionDocument = versionDocuments.get(group.documentId);
+    article.append(node('h4', versionDocument?.title || representative.title));
+    const used = group.members.filter(isHistoryUse).length;
+    const pending = group.members.length - used;
+    const meta = node('p', [group.members.length + ' registros',
+      used ? used + (used === 1 ? ' uso registrado' : ' usos registrados') : '',
+      pending ? pending + (pending === 1 ? ' preparación o registro pendiente' : ' preparaciones o registros pendientes') : ''].filter(Boolean).join(' · '));
+    meta.className = 'history-meta';
+    article.append(meta);
+    const passage = representative.passages[0];
+    if (passage) {
+      const excerpt = node('p', excerptOf(passage.latin, 240));
+      excerpt.className = 'history-excerpt';excerpt.lang = 'la';
+      article.append(excerpt);
+    }
+    const actions = node('div');actions.className = 'history-actions';
+    const working = group.members.find(row => !isHistoryUse(row) && row.related?.type === 'examen');
+    if (working) actions.append(button('Continuar edición', async event => {
+      const trigger = event.currentTarget;trigger.disabled = true;
+      try { await window.atlOpenRelated(working.related); }
+      catch (issue) { setStatus(issue.message); }
+      finally { trigger.disabled = false; }
+    }));
+    const versions = versionAction(representative);
+    if (versions) actions.append(versions);
+    if (actions.childElementCount) article.append(actions);
+    article.append(disclosure(node('summary','Ver registros (' + group.members.length + ')'), identity + ':records', details => {
+      const records = node('div');records.className = 'history-document-records';
+      for (const row of group.members) records.append(card(row, false, {includeVersions:false}));
+      details.append(records);
+    }));
+    return article;
+  }
   function render({keepPosition = false} = {}) {
     const position = returning ? remembered.position : keepPosition ? capturePosition() : null;
     renderingOpened = new Set(returning ? remembered.opened : openDisclosures());
     const values = filterValues();
     const visible = filterLoadedHistory(values);
+    const grouped = view.input.value === 'cards';
+    const entriesToRender = grouped ? groupHistoryDocuments(visible) : visible;
     const count = visible.reduce((n, row) => n + row.passages.length, 0);
     const archived = visible.filter(row => !row.key).length;
     status.textContent = visible.length + ' registros · ' + count + ' pasajes' +
-      (archived ? ' · ' + archived + ' sin registro docente' : '') + (loadError ? ' · ' + loadError : '');
+      (archived ? ' · ' + archived + ' sin registro docente' : '') +
+      (grouped && entriesToRender.length !== visible.length ? ' · ' + entriesToRender.length + ' documentos' : '') + (loadError ? ' · ' + loadError : '');
     const sections = [];
     let remaining = limit;
-    for (const [month, entries] of groupHistoryMonths(visible, values.order)) {
+    for (const [month, entries] of groupHistoryMonths(entriesToRender, values.order)) {
       if (remaining <= 0) break;
       const section = node('section');
       section.className = 'history-month';
       const heading = node('h3', displayMonth(month));
       heading.className = 'history-month-title';
-      section.append(heading, ...entries.slice(0, remaining).map(row => card(row, view.input.value === 'list')));
+      section.append(heading, ...entries.slice(0, remaining).map(row => grouped ? documentCard(row) : card(row, view.input.value === 'list')));
       sections.push(section);
       remaining -= entries.length;
     }
@@ -473,7 +535,8 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       list.prepend(warning);
     }
     if (!visible.length && !loadError) list.append(node('p', 'No hay registros que coincidan.'));
-    more.hidden = visible.length <= limit;
+    more.hidden = entriesToRender.length <= limit;
+    more.textContent = grouped ? 'Mostrar más documentos' : 'Mostrar más registros';
     returning = false;
     rendered = true;
     restorePosition(locatedIdentity?remembered.position:position);
@@ -521,7 +584,8 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     } catch (issue) {
       if (revision !== request || panel.hidden) return;
       if (!records) {
-        rows = []; filterLoadedHistory = createHistoryFilter(rows); damaged = []; loadError = 'No se pudieron leer los registros: ' + issue.message;
+        rows = []; versionDocuments = new Map(); versionCatalogueAvailable = false;
+        filterLoadedHistory = createHistoryFilter(rows); damaged = []; loadError = 'No se pudieron leer los registros: ' + issue.message;
         render(); return;
       }
       // A failure in the archive does not invalidate the explicit teacher records.
@@ -532,9 +596,10 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     if (revision !== request || panel.hidden) return;
     if (dialog.open || busy) { pending = true; return; }
     const updated = historyRows(records, documents.map(entry => entry.archive));
-    const [bibliography, notebooks] = await Promise.allSettled([
+    const [bibliography, notebooks, versions] = await Promise.allSettled([
       loadUsageSourceBibliography(updated.flatMap(row => row.passages.map(p => p.sourceId).filter(Boolean))),
-      updated.some(row => row.mode === 'notebook') ? workspace.listEditions() : []
+      updated.some(row => row.mode === 'notebook') ? workspace.listEditions() : [],
+      loadExamVersionCatalogue()
     ]);
     if (revision !== request || panel.hidden) return;
     if (dialog.open || busy) { pending = true; return; }
@@ -567,6 +632,8 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         Object.assign(row, { bibliography: matchedSources, font: entry.font, related: entry.related });
       }
     }
+    versionCatalogueAvailable = versions.status === 'fulfilled';
+    versionDocuments = new Map((versionCatalogueAvailable ? versions.value : []).map(row => [row.id,row]));
     damaged = observedDamage;
     loadError = observedError;
     rows = updated;
