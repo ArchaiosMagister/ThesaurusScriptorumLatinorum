@@ -16,10 +16,10 @@ import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pa
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, isPauPassage, groupPauPassages, samePauPassage } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, loadExamVersionCatalogue, retireSavedExamVersions, usageList, watchUsageChanges } from '../shared/text-usage.js';
+import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, captureExamDelivery, savedExamDelivery, loadExamVersionCatalogue, retireSavedExamVersions, usageList, watchUsageChanges } from '../shared/text-usage.js';
 
 import { academicYear, examPassages, isTeacherKey, levelKey, levels, evaluations, examStatuses, localDate,
-  searchFields, teacherKey, teacherRecordsOf, assertTeacherRecord, putTeacherRecord, yearKey } from '../../teacher-records.js';
+  searchFields, teacherKey, teacherRecordsOf, assertTeacherRecord, putTeacherRecord, validateTeacherRow, readTeacherRecord, yearKey } from '../../teacher-records.js';
 import { withWorkspaceLock } from '../../dropbox-plan.js';
 import { assertNoPendingRestore } from '../../workspace-restore-journal.js';
 import { documentPassageSignature, historyKinds, labelOf, examRegistrationChoices, examRegistrationPassages, examPassageStates } from '../../usage-history-model.js';
@@ -139,6 +139,7 @@ function registerExam() {
     const scope={year:yearKey(year.input.value),level:level.input.value,evaluation:evaluation.input.value};
     const name=title.input.value.trim(),useDate=date.input.value;
     for(const control of controls)control.input.disabled=true;
+    let deliveryBase;
     try{
       const captured=capturedPassages();
       await withWorkspaceLock(async()=>{
@@ -151,13 +152,41 @@ function registerExam() {
         const key=state==='prepared'&&previous?previous[0]:teacherKey(review?'notebook':'exam');
         const original=state==='prepared'&&previous?previous[1]:null;
         assertTeacherRecord(key,original);
-        putTeacherRecord(key,{title:name,documentId,passages:captured,...scope,
+        const record={title:name,documentId,passages:captured,...scope,
           recordedAt:original?.recordedAt??new Date().toISOString(),date:useDate,
-          ...(review?{editor:'examinator',purpose:'repaso',status:'delivered'}:{type,status:state,editor:'examinator'})});
+          ...(review?{editor:'examinator',purpose:'repaso',status:'delivered'}:{type,status:state,editor:'examinator'})};
+        if(review||state==='held') {
+          // Capture the complete document as it stands at registration,
+          // without replacing a working archive or exposing a new draft.
+          const revision=crypto.randomUUID();
+          record.deliveryRevision=revision;
+          validateTeacherRow(key,record);
+          const snapshot=JSON.parse(JSON.stringify({...current,examinator:1,
+            atlArchiveId:documentId,atlArchiveRevision:revision}));
+          latinContext.validateExamContext(snapshot);
+          const result=await captureExamDelivery(documentId,name,snapshot,record.recordedAt);
+          if(result.current)deliveryBase=revision;
+          canSave();
+          assertTeacherRecord(key,original);
+        }
+        putTeacherRecord(key,record);
         if(!review)rememberExamOptions(scope,type);
       });
-    }catch(issue){error.textContent=issue.message;busy=false;for(const control of controls)control.input.disabled=false;return false;}
-    if(exam.S===current&&current.atlArchiveId===originalId)current.atlArchiveId=documentId;
+    }catch(issue){
+      // A failure after the archive commit never destroys the saved copy.
+      // Keep its identity attached to the same draft for a later retry.
+      if(deliveryBase&&exam.S===current&&current.atlArchiveId===originalId){
+        current.atlArchiveId=documentId;current.atlArchiveRevision=deliveryBase;
+        notifyUsageChange();void exam.persistNow();
+        error.textContent='La copia completa quedó conservada, pero no se registró el uso: '+issue.message+' Cierra y vuelve a abrir el formulario.';
+        busy=false;return false;
+      }
+      error.textContent=issue.message;busy=false;for(const control of controls)control.input.disabled=false;return false;
+    }
+    if(exam.S===current&&current.atlArchiveId===originalId){
+      current.atlArchiveId=documentId;
+      if(deliveryBase)current.atlArchiveRevision=deliveryBase;
+    }
     notifyUsageChange();
     // Once the teacher record is committed, never offer a second submission
     // of the same realization if persisting the active draft fails.
