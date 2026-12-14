@@ -708,13 +708,13 @@ test('Historial duplica un examen completo con identificador independiente', asy
   await state.selectOption('');
   await expect(group.locator(':scope > details > summary')).toHaveText('Ver registros (3)');
   await group.getByRole('button', { name: '1 versión…', exact: true }).click();
-  const versions = frame.locator('.modal:has(.atl-exam-versions)');
+  const versions = page.getByRole('dialog',{name:'Versiones del documento'});
   await expect(versions).toContainText('Versiones del documento');
   await expect(versions.getByRole('combobox', {name:'Documento guardado'})).toHaveCount(0);
   await expect(versions.getByRole('checkbox', {name:'Mostrar exámenes realizados y repasos entregados'})).toHaveCount(0);
   await expect(versions.locator('.atl-version-preview')).toContainText(original.textoB.texto);
+  await expect(page.getByRole('tab',{name:'Historial'})).toHaveAttribute('aria-selected','true');
   await versions.getByRole('button',{name:'Cerrar',exact:true}).click();
-  await page.getByRole('tab', { name: 'Historial' }).click();
   await group.locator(':scope > details > summary').click();
   await expect(group.locator('.history-card')).toHaveCount(3);
   page.on('dialog', async dialog => { await dialog.accept(); });
@@ -941,15 +941,19 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
   await recordExamRevision(id,second.titulo,second,first.atlArchiveRevision);
   return {first,second};
  });
- if(!await frame.locator('#btnExamVersions').isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
- await frame.locator('#btnExamVersions').click();
- const modal=frame.locator('.modal:has(.atl-exam-versions)');
- await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveValue('version-recovery');
+ await expect(frame.locator('#btnExamVersions')).toHaveCount(0);
+ await page.getByRole('tab',{name:'Historial'}).click();
+ const card=page.locator('.history-card[data-archive-id="version-recovery"]');
+ await card.getByRole('button',{name:'2 versiones…',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'Versiones del documento'});
+ await expect(modal).toContainText('Examen revisado');
+ await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveCount(0);
  const version=modal.getByRole('combobox',{name:'Versión',exact:true});
  await expect(version.locator('option')).toHaveCount(2);
  await version.selectOption('1');
  await expect(modal.locator('.atl-version-preview')).toContainText('Roma est.');
  await expect.poll(()=>root.evaluate(()=>M.atlVerifyUndoDraft())).toBe(true);
+ page.once('dialog',dialog=>dialog.accept());
  await modal.getByRole('button',{name:'Abrir como borrador independiente',exact:true}).click();
  // Observe removal directly: the dialog can disappear between isVisible()
  // and a second locator read, which would then wait for a detached status.
@@ -970,7 +974,7 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
  expect(result.uses[0].passages[0].latin).toBe(revisions.second.texto);
 });
 
-test('Versiones oculta entregas y permite retirar revisiones sin eliminar el uso docente',async({page})=>{
+test('Historial separa pendientes de entregas y permite retirar revisiones sin eliminar el uso docente',async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
  const frame=page.frameLocator('#panel-examinator iframe'),root=frame.locator('html');
  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
@@ -990,18 +994,19 @@ test('Versiones oculta entregas y permite retirar revisiones sin eliminar el uso
    date:'2026-12-14',type:'partial',status:'held',editor:'examinator'});
   return {record:readTeacherRecord(record),snapshot:await savedExam(second.atlArchiveId),uses:await loadArchivedExamUsages(),active:structuredClone(M.S)};
  });
- if(!await frame.locator('#btnExamVersions').isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
- await frame.locator('#btnExamVersions').click();
- const modal=frame.locator('.modal:has(.atl-exam-versions)');
- const docs=modal.getByRole('combobox',{name:'Documento guardado'});
+ await page.getByRole('tab',{name:'Historial'}).click();
+ const panel=page.locator('#panel-historial'),state=panel.getByRole('combobox',{name:'Estado',exact:true});
+ await state.selectOption('pending');
+ const completed=panel.locator('[data-record-key="atl-v1:docente:exam:version-delivery"]');
+ const pending=panel.locator('.history-card[data-archive-id="version-pending"]');
+ await expect(completed).toHaveCount(0);
+ await expect(pending.getByRole('button',{name:'1 versión…',exact:true})).toBeVisible();
+ await state.selectOption('used');
+ await expect(pending).toHaveCount(0);
+ await completed.getByRole('button',{name:'2 versiones…',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'Versiones del documento'});
  const version=modal.getByRole('combobox',{name:'Versión',exact:true});
- const show=modal.getByRole('checkbox',{name:'Mostrar exámenes realizados y repasos entregados'});
- await expect(show).not.toBeChecked();
- await expect(docs).toHaveValue('version-pending');
- await expect(docs.locator('option')).toHaveCount(1);
- await show.check();
- await expect(docs.locator('option')).toHaveCount(2);
- await docs.selectOption('version-completed');
+ await expect(modal.getByRole('combobox',{name:'Documento guardado'})).toHaveCount(0);
  await expect(version.locator('option')).toHaveCount(2);
  await version.selectOption('1');
  const remove=modal.getByRole('button',{name:'Eliminar versión',exact:true});
@@ -1019,8 +1024,13 @@ test('Versiones oculta entregas y permite retirar revisiones sin eliminar el uso
  page.once('dialog',dialog=>dialog.accept());
  await removeAll.click();
  await expect(modal.getByRole('status')).toContainText('Documento retirado');
- await expect(docs.locator('option')).toHaveCount(1);
- await expect(docs).toHaveValue('version-pending');
+ await expect(version).toBeDisabled();
+ await expect(version.locator('option')).toHaveText(['No hay versiones completas']);
+ await expect(modal.getByRole('button',{name:'Abrir como borrador independiente',exact:true})).toBeDisabled();
+ await modal.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await expect(completed.getByRole('button',{name:/versiones?…/i})).toHaveCount(0);
+ await expect(completed.getByRole('button',{name:'Ver examen realizado',exact:true})).toBeVisible();
+ await expect(page.getByRole('tab',{name:'Historial'})).toHaveAttribute('aria-selected','true');
  const after=await root.evaluate(async()=>{
   const {savedExam,savedExamVersions,loadArchivedExamUsages,loadExamVersionCatalogue}=await import('../shared/text-usage.js');
   const {teacherKey,readTeacherRecord}=await import('../../teacher-records.js');
@@ -1051,8 +1061,9 @@ test('la entrega fija preguntas y vocabulario completos y se consulta en Histori
   M.loadExam(state);
   await M.persistNow();
  });
- const mark=frame.locator('[data-act="atlMarkUsage"]');
- await mark.click();
+ await expect(frame.locator('[data-act="atlMarkUsage"]')).toHaveCount(0);
+ if(!await frame.locator('#btnAcademicHistory').isVisible())await frame.locator('#btnMobileMenu').click();
+ await frame.locator('#btnAcademicHistory').click();
  const form=frame.locator('.atl-teacher-usage-form');
  await form.getByLabel('Pasajes del registro').selectOption('b');
  await form.getByLabel('Estado',{exact:true}).selectOption('held');
