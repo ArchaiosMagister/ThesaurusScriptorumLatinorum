@@ -22,7 +22,7 @@ import { academicYear, examPassages, isTeacherKey, levelKey, levels, evaluations
   searchFields, teacherKey, teacherRecordsOf, assertTeacherRecord, putTeacherRecord, validateTeacherRow, readTeacherRecord, yearKey } from '../../teacher-records.js';
 import { withWorkspaceLock } from '../../dropbox-plan.js';
 import { assertNoPendingRestore } from '../../workspace-restore-journal.js';
-import { documentPassageSignature, historyKinds, labelOf, examRegistrationChoices, examRegistrationPassages, examPassageStates, matchesExamDelivery, isHistoryUse } from '../../usage-history-model.js';
+import { documentPassageSignature, historyKinds, labelOf, examRegistrationChoices, examRegistrationPassages, examPassageStates, matchesExamDelivery, isHistoryUse, fulfilledPreparationKeys } from '../../usage-history-model.js';
 import { createExamVariant } from '../../exam-variants.js';
 import { comparisonPanel } from '../../passage-comparison.js';
 import { choiceField, inputField, lastExamOptions, rememberExamOptions } from '../shared/teacher-forms.js';
@@ -50,7 +50,8 @@ const examRecords = id => id ? teacherRecordsOf('exam').filter(([, row]) => row.
   .sort((a, b) => b[1].recordedAt.localeCompare(a[1].recordedAt)) : [];
 function examScope(current) {
   const records = examRecords(current.atlArchiveId);
-  return (records.find(([, row]) => row.status === 'prepared') ?? records[0])?.[1];
+  const fulfilled=fulfilledPreparationKeys(records);
+  return (records.find(([key, row]) => row.status === 'prepared'&&!fulfilled.has(key)) ?? records[0])?.[1];
 }
 
 function examAcademicRecords(id) {
@@ -99,9 +100,11 @@ function registerExam() {
       return {...p,bibliography};
     });
   }
-  function preparation(records,type,captured){
-    return records.find(([key,row])=>key.startsWith('atl-v1:docente:exam:')&&row.status==='prepared'&&
-      row.type===type&&documentPassageSignature(row.passages)===documentPassageSignature(captured));
+  function preparation(records,type,captured,scope){
+    const fulfilled=fulfilledPreparationKeys(records);
+    return records.find(([key,row])=>key.startsWith('atl-v1:docente:exam:')&&row.status==='prepared'&&!fulfilled.has(key)&&
+      row.type===type&&(!scope||['year','level','evaluation'].every(field=>row[field]===scope[field]))&&
+      documentPassageSignature(row.passages)===documentPassageSignature(captured));
   }
   // Prefill from a matching preparation without overwriting fields the user
   // has already changed while choosing a different passage or document type.
@@ -148,7 +151,7 @@ function registerExam() {
         if(JSON.stringify(examAcademicRecords(originalId))!==JSON.stringify(originalRecords))
           throw Error('Los registros de este documento cambiaron. Vuelve a abrir Registrar uso.');
         if(!name)throw Error('Indica un título para el registro.');
-        const previous=review?null:preparation(originalRecords,type,captured);
+        const previous=review?null:preparation(originalRecords,type,captured,scope);
         const key=state==='prepared'&&previous?previous[0]:teacherKey(review?'notebook':'exam');
         const original=state==='prepared'&&previous?previous[1]:null;
         assertTeacherRecord(key,original);
