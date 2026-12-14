@@ -1,10 +1,10 @@
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   notebookPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
-import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates, historyStatusFilters, isHistoryUse, groupHistoryDocuments,
+import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates, historyStatusFilters, isHistoryUse, groupHistoryDocuments, matchesExamDelivery,
   statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
   groupHistoryMonths, historyDay, historyUseCounts, historySessionKey, normalizeHistorySession } from './usage-history-model.js';
-import { loadArchivedExamUsages, loadHistoryExamDocuments, loadExamVersionCatalogue, removeArchivedExamUsage,
+import { loadArchivedExamUsages, loadHistoryExamDocuments, loadExamVersionCatalogue, savedExamDelivery, removeArchivedExamUsage,
   loadUsageSourceBibliography, notifyUsageChange, watchUsageChanges } from './modulos/shared/text-usage.js';
 import { WorkspaceRepository } from './modulos/cuaderno-integrado/storage/workspace-repository.js';
 import { normalizedLatinKey } from './modulos/cuaderno-integrado/core/text-duplicates.js';
@@ -153,6 +153,8 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   const workspace = new WorkspaceRepository();
   let rows = [], filterLoadedHistory = createHistoryFilter(rows), sources = new Map(), counts = new Map(), editions = new Map(), limit = remembered.limit;
   let versionDocuments = new Map(), versionCatalogueAvailable = false;
+  const localFiles = node('details');localFiles.className='history-local-files';localFiles.hidden=true;
+  list.after(localFiles);
   let request = 0, pending = false, editing = null, busy = false, loadError = '', damaged = [];
   let latinKeys = new Map();
   const keyOf = ({ latin }) => {
@@ -326,11 +328,67 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     modal.addEventListener('close',()=>{modal.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
     document.body.append(modal);modal.showModal();close.focus({preventScroll:true});
   }
+  function isExamHistoryRow(row) {
+    return row.mode !== 'notebook' &&
+      (row.mode !== 'review' || row.archive || row.record?.editor === 'examinator');
+  }
+  async function viewDelivery(row, trigger) {
+    try { assertTeacherRecord(row.key,row.record); }
+    catch (issue) {setStatus(issue.message);return;}
+    const modal=node('dialog');modal.className='history-delivery-dialog';
+    modal.setAttribute('aria-label','Entrega registrada');
+    const heading=node('h2',row.title);
+    const description=node('p','Pasajes cuyo uso consta en el registro: '+
+      (row.passages.map((p,index)=>positionLabel(p.position,index)).join(' · ')||'Sin pasajes conservados'));
+    description.className='history-meta';
+    const note=node('p','Consultando la copia completa…');note.setAttribute('role','status');
+    const content=node('div');content.className='history-delivery-content';
+    const close=button('Cerrar',()=>modal.close());
+    modal.append(heading,description,note,content,close);
+    modal.addEventListener('close',()=>{modal.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+    panel.append(modal);modal.showModal();close.focus({preventScroll:true});
+    function passagesOnly(message) {
+      if(!modal.open)return;
+      note.textContent=message;
+      content.replaceChildren();
+      for(const [index,p] of row.passages.entries()){
+        const title=node('h3',positionLabel(p.position,index));
+        const latin=node('p',p.latin);latin.lang='la';latin.className='history-exact';
+        content.append(title,latin);
+      }
+    }
+    if(!row.record.deliveryRevision){
+      passagesOnly('Registro anterior sin una revisión completa identificada. Se muestran los pasajes exactos conservados, no una edición posterior.');
+      return;
+    }
+    try{
+      const snapshot=await savedExamDelivery(row.documentId,row.record.deliveryRevision);
+      if(!modal.open)return;
+      if(!matchesExamDelivery(snapshot,row.record)){
+        passagesOnly('La revisión completa registrada no está disponible en este dispositivo. Se conservan los pasajes exactos.');
+        return;
+      }
+      const rendered=await window.atlRenderHistoricalExam(snapshot);
+      if(!modal.open)return;
+      assertTeacherRecord(row.key,row.record);
+      const frame=node('iframe');frame.title='Documento de la entrega en modo lectura';
+      frame.setAttribute('sandbox','');frame.referrerPolicy='no-referrer';
+      // The native renderer is reused, but the historical HTML is inert and
+      // cannot invoke the editor, access storage or load external resources.
+      frame.srcdoc='<!doctype html><html lang="es"><head><meta charset="utf-8">'+
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">'+
+        '<style>html,body{margin:0;background:#fff;color:#111;overflow:auto}'+
+        String(rendered.css).replace(/<\/style/gi,'<\\/style')+'</style></head><body>'+
+        rendered.html+'</body></html>';
+      content.replaceChildren(frame);
+      note.textContent='Copia completa conservada al registrar el uso. Solo lectura; los pasajes registrados se indican arriba.';
+    }catch(issue){
+      passagesOnly('No se pudo mostrar la revisión completa: '+issue.message+' Se conservan los pasajes registrados.');
+    }
+  }
   function versionAction(row) {
     const related = row.related?.type === 'examen' ? row.related : null;
-    const belongsToExaminator = row.mode !== 'notebook' &&
-      (row.mode !== 'review' || row.archive || row.record?.editor === 'examinator');
-    if (!belongsToExaminator) return null;
+    if (!isExamHistoryRow(row)) return null;
     const item = versionDocuments.get(row.documentId);
     if (!item && (versionCatalogueAvailable || !related)) return null;
     const label = item ? item.count + (item.count === 1 ? ' versión…' : ' versiones…') : 'Versiones…';
@@ -380,7 +438,11 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     }
     const actions = node('div');
     actions.className = 'history-actions';
-    if (row.related) {
+    const delivery=isExamHistoryRow(row)&&Boolean(row.key)&&isHistoryUse(row);
+    const exactDelivery=delivery&&row.record.deliveryRevision;
+    if(delivery)actions.append(button(row.mode==='review'?'Ver repaso entregado':'Ver examen realizado',
+      event=>void viewDelivery(row,event.currentTarget)));
+    if (row.related && !exactDelivery) {
       const open = button(row.mode === 'notebook' ? 'Abrir cuaderno actual' : 'Abrir documento guardado', async event => {
         const control = event.currentTarget;
         control.disabled = true;
@@ -388,7 +450,9 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         catch (issue) { setStatus(issue.message); }
         finally { control.disabled = false; }
       });
-      if (row.mode !== 'notebook') open.title = 'Consultar el vocabulario y las preguntas del documento guardado';
+      if (row.mode !== 'notebook') open.title = delivery
+        ? 'Abrir la copia de trabajo local; no acredita la revisión realizada'
+        : 'Consultar el vocabulario y las preguntas del documento guardado';
       actions.append(open);
       if (row.related.type === 'examen') actions.append(button('Duplicar como borrador', async event => {
         const control = event.currentTarget;
@@ -402,9 +466,13 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       const versions = versionAction(row);
       if (versions) actions.append(versions);
     }
-    if (row.related?.type === 'examen') actions.append(button('Crear variante…', async event => {
+    if (exactDelivery || row.related?.type === 'examen') actions.append(button('Crear variante…', async event => {
       const control=event.currentTarget;control.disabled=true;
-      try{await window.atlOpenRelated(row.related,undefined,{duplicate:'variant'});}
+      try{
+        const related=exactDelivery?{id:row.documentId,type:'examen'}:row.related;
+        const duplicate=exactDelivery?{mode:'delivery-variant',key:row.key,revision:row.record.deliveryRevision}:'variant';
+        await window.atlOpenRelated(related,undefined,{duplicate});
+      }
       catch(issue){setStatus(issue.message);}
       finally{control.disabled=false;}
     }));
@@ -456,6 +524,29 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     }));
     return article;
   }
+  function renderLocalFiles() {
+    // Removing a use reference is not deleting a local file. These copies
+    // have a recovery path here without reactivating the academic record.
+    const active=new Set(rows.filter(isExamHistoryRow).map(row=>row.documentId));
+    const orphans=[...versionDocuments.values()].filter(item=>!active.has(item.id))
+      .sort((a,b)=>a.title.localeCompare(b.title,'es')||a.id.localeCompare(b.id));
+    localFiles.hidden=!orphans.length;
+    localFiles.replaceChildren();
+    if(!orphans.length)return;
+    const summary=node('summary','Archivos locales sin registro activo ('+orphans.length+')');
+    const note=node('p','Copias recuperables de este dispositivo. No se añaden al registro de usos.');
+    note.className='history-note';
+    const entries=node('ul');
+    for(const item of orphans){
+      const li=node('li');
+      const title=node('span',item.title);
+      const control=versionAction({documentId:item.id,mode:'unknown'});
+      li.append(title);
+      if(control)li.append(control);
+      entries.append(li);
+    }
+    localFiles.append(summary,note,entries);
+  }
   function render({keepPosition = false} = {}) {
     const position = returning ? remembered.position : keepPosition ? capturePosition() : null;
     renderingOpened = new Set(returning ? remembered.opened : openDisclosures());
@@ -481,6 +572,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       remaining -= entries.length;
     }
     list.replaceChildren(...sections);
+    renderLocalFiles();
     renderingOpened = new Set();
     if (damaged.length) {
       const warning = node('section');
