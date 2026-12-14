@@ -578,7 +578,13 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 .history-delivery-content { min-width:0; overflow-wrap:anywhere; }
 .history-delivery-content h3 { font-size:.95rem; margin:.6rem 0 .3rem; }
 .history-delivery-content > iframe { height:min(62dvh,52rem); min-height:10rem; background:#fff; border:1px solid var(--rule); border-radius:var(--atl-control-radius); box-sizing:border-box; }
-.history-delivery-dialog > button { margin-top:.65rem; }
+/* Keep the reading action outside the scrolling paper, including on phones. */
+.history-delivery-dialog:not(.history-version-dialog)[open] { display:flex; flex-direction:column; }
+.history-delivery-dialog:not(.history-version-dialog) > :not(.history-delivery-content) { flex-shrink:0; }
+.history-delivery-content { flex:0 1 auto; min-height:min(8rem,20dvh); overflow:auto; }
+.history-delivery-content:has(> iframe) { flex:0 1 min(62dvh,52rem); overflow:hidden; min-height:min(10rem,25dvh); }
+.history-delivery-content > iframe { height:100%; min-height:0; }
+.history-delivery-dialog > button { margin-top:.65rem; align-self:flex-end; }
 .history-version-dialog { width:min(48rem,calc(100% - 1rem)); }
 .history-version-dialog > label { display:grid; gap:.3rem; min-width:0; font-size:.875rem; }
 .history-version-dialog select { width:100%; min-width:0; max-width:100%; }
