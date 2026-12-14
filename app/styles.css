@@ -324,10 +324,10 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 .app-actions > button.dropbox-primary { padding-block: .2rem; }
 .app-actions .dropbox-primary span { min-inline-size: 0; overflow-wrap: normal; }
 /* Preserve the Dropbox icon and the complete action label even at the
-   narrowest three- and seven-column layouts. Reduce only icon and spacing. */
+   narrowest three- and eight-column layouts. Reduce only icon and spacing. */
 @media (max-width: 430px), (min-width: 760px) and (max-width: 960px) {
   .app-actions > button { font-size: .75rem; }
-  .app-actions .dropbox-primary { gap: .2rem; padding-inline: .2rem; }
+  .app-actions .dropbox-primary { gap: .1rem; padding-inline: .1rem; }
   .app-actions .dropbox-primary svg { inline-size: .75rem; block-size: .75rem; }
 }
 @media (min-width: 340px) and (max-width: 759px) {

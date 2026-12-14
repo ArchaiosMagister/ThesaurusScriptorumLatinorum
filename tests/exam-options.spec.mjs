@@ -870,7 +870,10 @@ test('las versiones archivadas se recuperan como borrador independiente sin publ
  await expect(modal.locator('.atl-version-preview')).toContainText('Roma est.');
  await expect.poll(()=>root.evaluate(()=>M.atlVerifyUndoDraft())).toBe(true);
  await modal.getByRole('button',{name:'Abrir como borrador independiente',exact:true}).click();
- await expect.poll(async()=>await modal.isVisible()?(await modal.getByRole('status').textContent())||'Abriendo…':'Cerrado').toBe('Cerrado');
+ // Observe removal directly: the dialog can disappear between isVisible()
+ // and a second locator read, which would then wait for a detached status.
+ await expect(modal).toHaveCount(0);
+ await expect.poll(()=>root.evaluate(()=>M.atlVerifyUndoDraft())).toBe(true);
  await expect(frame.locator('textarea[data-k="texto"]')).toHaveValue(revisions.first.texto);
  const result=await root.evaluate(async()=>{
   const {savedExamVersions,loadArchivedExamUsages}=await import('../shared/text-usage.js');

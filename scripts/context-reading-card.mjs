@@ -113,8 +113,8 @@ export function integrateExamContextCard(source) {
     "(hit.literature ? 'literatura' : hit.paragraph.dataset.textOption || 'texto') + ':' +");
   return patches(prepared, [
     ["  let popup = null, opened = '', request = 0, hoverTimer, downAt = null;",
-      "  let popup = null, opened = '', request = 0, hoverTimer, downAt = null, active = null;"],
-    ["  function dismiss() {\n    request++;","  function dismiss() {\n    active = null;\n    request++;"],
+      "  let popup = null, opened = '', request = 0, hoverTimer, downAt = null, active = null, cardResize;"],
+    ["  function dismiss() {\n    request++;","  function dismiss() {\n    cardResize?.disconnect();\n    cardResize = undefined;\n    active = null;\n    request++;"],
     ["  function reset() { cancelHover(); dismiss(); }", `  function activeCurrent() {
     if (!active || !popup?.isConnected || M.S !== active.exam) return false;
     const {hit,passage,source} = active;
@@ -131,7 +131,21 @@ export function integrateExamContextCard(source) {
     }
     dismiss();
   }`],
-    ["    popup = card;\n    locate(card, hit.rect);","    popup = card;\n    active = {exam,passage,source,hit};\n    locate(card, hit.rect);"],
+    ["    popup = card;\n    locate(card, hit.rect);",`    popup = card;
+    active = {exam,passage,source,hit};
+    locate(card, hit.rect);
+    // Opening dictionary settings, selecting a local file and asynchronous
+    // results can grow the card after its initial positioning.
+    if (typeof ResizeObserver === 'function') {
+      cardResize = new ResizeObserver(() => {
+        if (popup === card && activeCurrent()) locate(card, hit.rect);
+      });
+      cardResize.observe(card);
+    }`],
+    ["    const top = below + card.offsetHeight <= window.innerHeight - 12\n      ? below : Math.max(10, rect.top - card.offsetHeight - 10);",
+      `    const proposed = below + card.offsetHeight <= window.innerHeight - 12
+      ? below : rect.top - card.offsetHeight - 10;
+    const top = Math.max(0, Math.min(Math.max(0, window.innerHeight - card.offsetHeight - 8), Math.max(8, proposed)));`],
     ["    if (window.innerWidth <= 600) return; // Hoja inferior: CSS móvil.",
       "    if (window.innerWidth <= 600) { for (const key of ['width','top','left']) card.style.removeProperty(key); return; } // Hoja inferior: CSS móvil."],
     ["    if (popup) dismiss(); // Evitar fichas descolocadas después del zoom/giro.",

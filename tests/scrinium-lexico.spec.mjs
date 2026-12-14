@@ -103,6 +103,14 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   await card.getByLabel('JSON original de Gaffiot').setInputFiles({
     name: 'dict.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(source)),
   });
+  // The card grows when settings, error feedback and the selected filename
+  // are shown. Its scrollable container must stay inside the iframe viewport.
+  await expect.poll(() => card.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const view = element.ownerDocument.defaultView;
+    return rect.top >= -1 && rect.left >= -1 &&
+      rect.bottom <= view.innerHeight + 1 && rect.right <= view.innerWidth + 1;
+  })).toBe(true);
   await card.getByRole('button', { name: 'Importar JSON' }).click();
   await expect(card.locator('.scrinium-lexical-status')).toHaveText('Gaffiot importado en este dispositivo.');
   await expect(card.getByText('Instalado en este dispositivo. Disponible sin conexión.')).toBeVisible();

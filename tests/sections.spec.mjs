@@ -51,7 +51,7 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
       const sync = layout.actions.find(control => control.id === 'app-dropbox-sync');
       expect(layout.syncIcon.left).toBeGreaterThanOrEqual(sync.left);
       expect(layout.syncIcon.right).toBeLessThanOrEqual(sync.right);
-      expect(layout.syncLabelOverflow).toBeLessThanOrEqual(1);
+      expect(layout.syncLabelOverflow, 'Etiqueta Dropbox · ' + width + ' px · revisión ' + state).toBeLessThanOrEqual(1);
       for (const group of [layout.tabs, layout.actions]) {
         for (const control of group) {
           expect(control.height).toBeGreaterThanOrEqual(layout.touch ? 44 : 34);
