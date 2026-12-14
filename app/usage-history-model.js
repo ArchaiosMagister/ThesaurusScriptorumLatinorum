@@ -10,6 +10,8 @@ export const useMode = (key, record) => key.startsWith('atl-v1:docente:exam:')
 export const historyKinds = [['partial', 'Examen parcial'], ['final', 'Examen final'], ['review', 'Ficha de repaso'], ['notebook', 'Cuaderno']];
 export const historyStates = [['held', 'Realizado'], ['prepared', 'Preparado'], ['delivered', 'Entregado'],
   ['archived', 'Archivado'], ['unregistered', 'Sin registro docente']];
+export const historyStatusFilters = [['pending', 'Pendientes'], ['used', 'Utilizados'], ...historyStates];
+export const isHistoryUse = row => ['held', 'delivered', 'archived'].includes(row.status);
 export const statesForMode = mode => ['review', 'notebook'].includes(mode) ? notebookStatuses.slice(1) : examStatuses;
 export const labelOf = (choices, id) => choices.find(([key]) => key === id)?.[1] ?? '';
 export const historyKindLabel = row => row.mode === 'unknown' ? 'Examen (tipo sin registrar)' : labelOf(historyKinds, row.mode);
@@ -28,13 +30,13 @@ export function normalizeHistorySession(input) {
     filters:{
       query:text(filters.query,1000),
       mode:choice('mode',['','exam',...historyKinds.map(([id])=>id)]),
-      status:choice('status',['',...historyStates.map(([id])=>id)]),
+      status:choice('status',['',...historyStatusFilters.map(([id])=>id)]),
       year:text(filters.year,20),
       level:choice('level',['','unknown',...levels.map(([id])=>id)]),
       evaluation:choice('evaluation',['','unknown',...evaluations.map(([id])=>id)]),
       order:choice('order',['newest','oldest','title'],'newest')
     },
-    view:value.view === 'list' ? 'list' : 'cards',
+    view:['list','records'].includes(value.view) ? value.view : 'cards',
     advanced:value.advanced === true,
     // Preserve explicitly expanded pages within a bounded initial render.
     limit:Number.isSafeInteger(value.limit) ? Math.max(40,Math.min(1000,value.limit)) : 40,
@@ -98,7 +100,8 @@ function filterRows(rows, filters, searchText) {
   const terms = fold(filters.query).trim().split(/\s+/u).filter(Boolean);
   return rows.filter(row => {
     if (filters.mode && !(filters.mode === 'exam' ? ['partial', 'final', 'unknown'].includes(row.mode) : row.mode === filters.mode)) return false;
-    if (filters.status && row.status !== filters.status) return false;
+    if (filters.status && !(filters.status === 'pending' ? ['prepared','unregistered'].includes(row.status) :
+      filters.status === 'used' ? isHistoryUse(row) : row.status === filters.status)) return false;
     for (const field of ['year', 'level', 'evaluation']) if (filters[field] &&
         (filters[field] === 'unknown' ? Boolean(row[field]) : row[field] !== filters[field])) return false;
     if (!terms.length) return true;
@@ -115,6 +118,24 @@ function filterRows(rows, filters, searchText) {
 }
 
 export const historyDay = row => row.date || (row.recordedAt ? localDate(new Date(row.recordedAt)) : '');
+
+// A document is a view over the exact stored records, not a new academic
+// record. Never group by a title, Latin text, or a guessed relationship.
+// Legacy reviews with a local exam archive belong to that same document;
+// independent Cuadernos retain their own namespace and cards.
+export function groupHistoryDocuments(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const isExamDocument = row.mode !== 'notebook' &&
+      (row.mode !== 'review' || row.archive || row.record?.editor === 'examinator');
+    const key = row.documentId
+      ? JSON.stringify([isExamDocument ? 'examinator' : 'cuadernos',row.documentId])
+      : JSON.stringify(['record',row.key]);
+    if (!groups.has(key)) groups.set(key,{...row,documentKey:key,members:[]});
+    groups.get(key).members.push(row);
+  }
+  return [...groups.values()];
+}
 
 export function groupHistoryMonths(rows, order) {
   const months = new Map();
