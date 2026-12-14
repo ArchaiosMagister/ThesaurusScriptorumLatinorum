@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature, normalizeHistorySession, groupHistoryDocuments, examRegistrationChoices, examRegistrationPassages, examPassageStates, matchesExamDelivery } from '../app/usage-history-model.js';
+import { historyRows, filterHistoryRows, createHistoryFilter, historyRecord, passageSignature, normalizeHistorySession, groupHistoryDocuments, examRegistrationChoices, examRegistrationPassages, examPassageStates, matchesExamDelivery, fulfilledPreparationKeys, isHistoryPending } from '../app/usage-history-model.js';
 import { validateTeacherRow } from '../app/teacher-records.js';
 
 const passages = [{ latin: 'Cæsar in Galliam venit.', position: 'Texto A', sourceId: 'caesar' },
@@ -160,4 +160,35 @@ test('una revisión entregada debe acreditar documento, revisión y pasajes exac
  assert.equal(updated.record.editor,'examinator');
  assert.deepEqual(updated.record.passages,[passages[1]]);
  assert.doesNotThrow(()=>validateTeacherRow('atl-v1:docente:notebook:converted',updated.record));
+});
+
+
+test('una preparación realizada sale de Pendientes sin borrar su registro histórico',()=>{
+ const prepared={...record,status:'prepared',date:'2026-12-01',recordedAt:'2026-11-30T12:00:00.000Z'};
+ const held={...record,status:'held',recordedAt:'2026-12-01T12:00:00.000Z'};
+ const records=[[key+'-prep',prepared],[key+'-held',held]];
+ const rows=historyRows(records,[{id:'doc',title:'Archivo',mode:'final',passages}]);
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].fulfilledPreparation,true);
+ assert.equal(isHistoryPending(rows[0]),false);
+ assert.deepEqual(filterHistoryRows(rows,{status:'pending'}),[]);
+ assert.deepEqual(createHistoryFilter(rows)({status:'pending'}),[]);
+ assert.deepEqual(filterHistoryRows(rows,{status:'prepared'}),[rows[0]]);
+ assert.deepEqual(filterHistoryRows(rows,{status:'used'}),[rows[1]]);
+ assert.equal(prepared.status,'prepared');
+ assert.equal(Object.hasOwn(prepared,'fulfilledPreparation'),false);
+});
+test('la preparación solo se completa por usos posteriores de todos sus pasajes y del mismo curso, evaluación y tipo',()=>{
+ const prepared={...record,status:'prepared',date:'2026-12-01',recordedAt:'2026-11-30T12:00:00.000Z'};
+ const held={...record,status:'held',recordedAt:'2026-12-01T12:00:00.000Z'};
+ const prep=[key+'-prep',prepared],a=[key+'-a',{...held,passages:[passages[0]]}],b=[key+'-b',{...held,passages:[passages[1]]}];
+ assert.deepEqual([...fulfilledPreparationKeys([prep,a])],[]);
+ assert.deepEqual([...fulfilledPreparationKeys([prep,a,b])],[prep[0]]);
+ for(const change of [{year:'2027-2028'},{evaluation:'2'},{level:'latin-i'},{type:'partial'},
+   {documentId:'other'},{recordedAt:'2026-11-29T12:00:00.000Z'},{date:'2026-11-29'},
+   {passages:[passages[0],{...passages[1],sourceVersion:'v2'}]}]){
+  assert.deepEqual([...fulfilledPreparationKeys([prep,[key+'-held',{...held,...change}]])],[]);
+ }
+ const newer={...prepared,recordedAt:'2026-12-02T12:00:00.000Z'};
+ assert.deepEqual([...fulfilledPreparationKeys([[key+'-new',newer],a,b])],[]);
 });
