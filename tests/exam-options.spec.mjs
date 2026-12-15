@@ -1,4 +1,5 @@
 import { test, expect } from './isolated-bank.mjs';
+import { expectSavedExamRevision } from './exam-save-assertions.mjs';
 
 // Measure the actual native History dialog in each theme. The print iframe
 // may scroll horizontally to preserve the paper format, but its parent and
@@ -1196,16 +1197,7 @@ test('Guardar en iPad ofrece .examen y .json idénticos, con compartición y ver
   await dialog.getByRole('button',{name:'Compartir .json'}).click();
   await expect.poll(()=>root.evaluate(()=>window.sharedExam)).toEqual(files[1]);
   await expect(dialog).toBeVisible();
-  await expect.poll(()=>root.evaluate(async id=>{
-    const {savedExam}=await import('../shared/text-usage.js');
-    return {
-      archived:await savedExam(id),
-      activeRevision:M.S.atlArchiveRevision,
-      persistedRevision:JSON.parse(localStorage.getItem('atl-v1:examinator.current')||'null')?.atlArchiveRevision
-    };
-  },snapshot.atlArchiveId)).toEqual({
-    archived:snapshot,activeRevision:snapshot.atlArchiveRevision,persistedRevision:snapshot.atlArchiveRevision
-  });
+  await expectSavedExamRevision(root,snapshot);
   await expect(frame.getByText('Examen descargado (archivo .examen).',{exact:true})).toHaveCount(0);
   await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
   await expect(dialog).toHaveCount(0);
@@ -1225,5 +1217,6 @@ test('Guardar en escritorio solicita una descarga .examen real sin confirmar el 
   const {readFile}=await import('node:fs/promises');
   const snapshot=JSON.parse(await readFile(await download.path(),'utf8'));
   expect(snapshot.titulo).toBe('Guardado escritorio');
+  await expectSavedExamRevision(frame.locator('html'),snapshot);
   await expect(frame.getByText('Examen descargado (archivo .examen).',{exact:true})).toHaveCount(0);
 });

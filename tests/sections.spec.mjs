@@ -2,6 +2,7 @@ import { openShellSettings } from './scrinium-ui.mjs';
 import { orderBank, closeBankFilters, editBankCard, openActions, openBankAdd, openBankFilters, openBankManagement, openNotebookAdd, selectBankFilter, tagBankCard } from './scrinium-ui.mjs';
 import {isolateAnalysis} from './isolated-analysis.mjs';
 import { expect, test, isolateBank } from './isolated-bank.mjs';
+import { expectSavedExamRevision } from './exam-save-assertions.mjs';
 
 const path = '/ThesaurusScriptorumLatinorum/';
 
@@ -931,23 +932,6 @@ async function clickExamToolbar(frame, selector) {
   await action.click();
 }
 
-// A browser download event confirms a real file; the archive and draft
-// commit are separate asynchronous operations. Verify both before navigating.
-async function expectSavedExamRevision(frame,snapshot){
-  expect(typeof snapshot.atlArchiveId).toBe('string');
-  expect(typeof snapshot.atlArchiveRevision).toBe('string');
-  await expect.poll(()=>frame.locator('html').evaluate(async id=>{
-    const {savedExam}=await import('../shared/text-usage.js');
-    return {
-      archived:await savedExam(id),
-      activeRevision:M.S.atlArchiveRevision,
-      persistedRevision:JSON.parse(localStorage.getItem('atl-v1:examinator.current')||'null')?.atlArchiveRevision
-    };
-  },snapshot.atlArchiveId)).toEqual({
-    archived:snapshot,activeRevision:snapshot.atlArchiveRevision,persistedRevision:snapshot.atlArchiveRevision
-  });
-}
-
 test('Examinator actualiza el pasaje solo al confirmar y el archivo conserva el vínculo', async ({ page }) => {
   const { readFile } = await import('node:fs/promises');
   await page.goto(path);
@@ -1065,7 +1049,7 @@ test('el historial local distingue coincidencias anteriores y permite volver a a
   const {readFile}=await import('node:fs/promises');
   const saved=JSON.parse(await readFile(await download.path(),'utf8'));
   expect(saved.titulo).toBe('Examen registrado');
-  await expectSavedExamRevision(exam,saved);
+  await expectSavedExamRevision(exam.locator('html'),saved);
   await exam.locator('html').evaluate(() => window.M.loadExam(window.M.newExam()));
   await exam.getByRole('button', { name: 'Banco de textos…' }).click();
   await exam.getByRole('button', { name: /^Dos / }).click();
@@ -1311,7 +1295,7 @@ test('la copia integral recupera banco, examen y listas y detecta diferencias an
   expect(await examFile.failure()).toBeNull();
   const saved=JSON.parse(await readFile(await examFile.path(),'utf8'));
   expect(saved.titulo).toBe('Examen de la copia');
-  await expectSavedExamRevision(exam,saved);
+  await expectSavedExamRevision(exam.locator('html'),saved);
   await openShellSettings(page);
   await page.getByRole('button', { name: 'Copias de seguridad' }).click();
   const pending = page.waitForEvent('download');
