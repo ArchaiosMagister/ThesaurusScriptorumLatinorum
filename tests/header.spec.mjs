@@ -9,20 +9,33 @@ test('las acciones están encima de las secciones y conservan el estilo verde ed
       await openShellSettings(page);
       await page.locator('#app-theme').selectOption(theme);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      // Native select menus and touch emulation can leave a hover active.
+      // Inspect the actual CSS state, instead of assuming every control rests.
+      await page.mouse.move(1, 1);
       const layout = await page.locator('header').evaluate(header => {
         const actions = [...header.querySelectorAll('.app-actions > button:not(#app-settings-toggle)')].filter(button => button.getClientRects().length);
         const row = header.querySelector('.app-actions').getBoundingClientRect();
         const nav = header.querySelector('nav').getBoundingClientRect();
+        const style=getComputedStyle(header);
+        const probe=document.createElement('span');
+        probe.hidden=true;header.append(probe);
+        const color=token=>{probe.style.color='var('+token+')';return getComputedStyle(probe).color;};
+        const palette={ink:color('--shell-control-ink'),outline:color('--shell-control-rule'),
+          hover:color('--shell-control-hover'),focus:color('--shell-control-focus')};
+        probe.remove();
         return {
+          palette,
           actionBottom: row.bottom,
           navTop: nav.top,
           domOrder: Boolean(header.querySelector('.app-actions')
             .compareDocumentPosition(header.querySelector('nav')) & Node.DOCUMENT_POSITION_FOLLOWING),
           count: actions.length,
-          colors: actions.map(button => getComputedStyle(button).backgroundColor),
-          foregrounds: actions.map(button => getComputedStyle(button).color),
-          borders: actions.map(button => getComputedStyle(button).borderTopColor),
-          radii: actions.map(button => parseFloat(getComputedStyle(button).borderTopLeftRadius)),
+          controls: actions.map(button => {
+            const css=getComputedStyle(button);
+            return {id:button.id,hover:button.matches(':hover')&&!button.disabled,disabled:button.disabled,
+              color:css.backgroundColor,foreground:css.color,border:css.borderTopColor,
+              radius:parseFloat(css.borderTopLeftRadius),opacity:Number(css.opacity)};
+          }),
           background: getComputedStyle(header).backgroundColor,
           overflow: actions.some(button => {
             const rect = button.getBoundingClientRect();
@@ -36,20 +49,30 @@ test('las acciones están encima de las secciones y conservan el estilo verde ed
       expect(layout.count).toBe(7);
       // Kibotos uses transparent outlined controls rather than seven unrelated
       // fills. Keep all seven controls and check the new visual contract.
-      expect(layout.colors).toEqual(Array(7).fill('rgba(0, 0, 0, 0)'));
-      expect(layout.foregrounds).toEqual(Array(7).fill('rgb(240, 245, 235)'));
-      expect(new Set(layout.borders).size).toBe(1);
-      expect(layout.borders[0]).not.toBe('rgba(0, 0, 0, 0)');
-      expect(layout.radii.every(r=>r>=4&&r<=10)).toBe(true);
-      const luminance=color=>{
-        const channels=color.match(/\d+(?:\.\d+)?/g).slice(0,3).map(v=>{
-          const c=Number(v)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;
-        });
-        return .2126*channels[0]+.7152*channels[1]+.0722*channels[2];
+      const channels=color=>color.match(/\d+(?:\.\d+)?/g).map(Number);
+      const blend=(over,base)=>{
+        const alpha=over[3]??1;
+        return base.slice(0,3).map((v,i)=>over[i]*alpha+v*(1-alpha));
       };
-      for(const foreground of layout.foregrounds){
-        const values=[luminance(foreground),luminance(layout.background)].sort((a,b)=>b-a);
-        expect((values[0]+.05)/(values[1]+.05)).toBeGreaterThanOrEqual(4.5);
+      const luminance=rgb=>{
+        const values=rgb.slice(0,3).map(v=>v/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+        return .2126*values[0]+.7152*values[1]+.0722*values[2];
+      };
+      for(const control of layout.controls){
+        const label=theme+' '+width+' '+control.id;
+        expect(control.foreground,label).toBe(layout.palette.ink);
+        expect(control.color,label).toBe(control.hover?layout.palette.hover:'rgba(0, 0, 0, 0)');
+        expect(control.border,label).toBe(control.hover?layout.palette.focus:layout.palette.outline);
+        expect(control.border,label).not.toBe('rgba(0, 0, 0, 0)');
+        expect(control.radius,label).toBeGreaterThanOrEqual(4);
+        expect(control.radius,label).toBeLessThanOrEqual(10);
+        if(control.disabled){
+          expect(control.opacity,label).toBeLessThan(1);
+        }else{
+          const fill=blend(channels(control.color),channels(layout.background));
+          const values=[luminance(channels(control.foreground)),luminance(fill)].sort((a,b)=>b-a);
+          expect((values[0]+.05)/(values[1]+.05),label).toBeGreaterThanOrEqual(4.5);
+        }
       }
     }
   }

@@ -98,6 +98,7 @@ test('la botonera general conserva contraste y estado activo en los tres temas',
   const initial=await root.getAttribute('data-theme');
   try {
     for(const theme of ['light','dark','oled']){
+      await page.mouse.move(1,1);
       await root.evaluate((el,value)=>{el.dataset.theme=value;},theme);
       const measured=await page.locator('header').evaluate(header=>{
         const nav=header.querySelector('nav');
@@ -114,7 +115,7 @@ test('la botonera general conserva contraste y estado activo en los tres temas',
         const background=style(header).backgroundColor;
         return {active:contrast(style(active).color,style(active).backgroundColor),
           resting:contrast(style(resting).color,background),action:contrast(style(update).color,background),
-          sync:contrast(style(sync).color,background),sameOutline:style(update).borderTopColor===style(sync).borderTopColor,
+          sync:contrast(style(sync).color,background),sameOutline:(update.matches(':hover')&&!update.disabled)===(sync.matches(':hover')&&!sync.disabled)?style(update).borderTopColor===style(sync).borderTopColor:style(update).borderTopColor!==style(sync).borderTopColor,
           activeMarker:style(active).boxShadow!=='none',different:style(active).backgroundColor!==style(resting).backgroundColor};
       });
       for(const field of ['active','resting','action','sync'])expect(measured[field],theme+' '+field).toBeGreaterThanOrEqual(4.5);
