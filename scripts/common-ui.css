@@ -327,3 +327,6 @@
 .atl-lexical-history-item summary span{font-size:.82rem;margin-inline-start:.6rem;opacity:.85}
 @media(pointer:coarse){.atl-lexical-warning,.atl-lexical-preference select{min-height:44px}}
 @media print{.atl-lexical-warning,.atl-lexical-preference,.atl-lexical-dialog{display:none!important}}
+
+:root:is([data-theme="dark"],[data-theme="oled"]) .atl-lexical-warning[data-lexical-risk="2"]{color:#ffb3a5}
+:root:is([data-theme="dark"],[data-theme="oled"]) .atl-lexical-warning[data-lexical-risk="1"]{color:#f3cf86}

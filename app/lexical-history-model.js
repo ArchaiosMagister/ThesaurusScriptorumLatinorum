@@ -4,6 +4,8 @@ export const normalizeLexical = value => String(value??'').normalize('NFD').repl
 const values = a => Array.isArray(a) ? a : [];
 const nonempty = s => typeof s === 'string' && s.trim().length > 0;
 const used = s => ['held','delivered','archived'].includes(s);
+// In vernacular prefix exercises, the accent and ñ can distinguish words.
+const orthography=(value,kind)=>kind==='prefix'?String(value??'').normalize('NFC').toLocaleLowerCase('es').trim().replace(/\s+/g,' '):normalizeLexical(value);
 const allowedPosition = p => ['Común','Texto A','Texto B','Léxico'].includes(p) || Number.isInteger(p)&&p>=1&&p<=100000;
 export function lexicalEntry(kind,value,position='Léxico',lemma='') {
   if(!Object.hasOwn(lexicalKinds,kind)||!nonempty(value)||!allowedPosition(position))return null;
@@ -17,12 +19,12 @@ export function validateLexicalUses(entries) {
     (e.lemma===undefined||e.kind==='preverb'&&nonempty(e.lemma)&&e.lemma.length<=500)&&
     Object.keys(e).every(k=>['kind','value','position','lemma'].includes(k)));
 }
-export const lexicalKey = e => JSON.stringify([e.kind,normalizeLexical(e.lemma||e.value)]);
+export const lexicalKey = e => JSON.stringify([e.kind,orthography(e.lemma||e.value,e.kind)]);
 function unique(entries) {
   const seen=new Set();
   return entries.filter(e=>{
     if(!e)return false;
-    const k=JSON.stringify([lexicalKey(e),normalizeLexical(e.value),e.position]);
+    const k=JSON.stringify([lexicalKey(e),orthography(e.value,e.kind),e.position]);
     if(seen.has(k))return false;
     seen.add(k);return true;
   });
@@ -30,13 +32,13 @@ function unique(entries) {
 export function sameLexicalEntry(a,b) {
   if(a.kind!==b.kind)return false;
   if(a.kind==='preverb'&&a.lemma&&b.lemma)return normalizeLexical(a.lemma)===normalizeLexical(b.lemma);
-  return normalizeLexical(a.value)===normalizeLexical(b.value);
+  return orthography(a.value,a.kind)===orthography(b.value,b.kind);
 }
 export function examLexicalEntry(passage,kind,index,position='Léxico') {
   const item=values(passage?.[kind])[index];
   if(kind==='prev') {
     // A lemmatization from an older text is not part of the current printed question.
-    if(!item||item.lplain&&passage.textAnalyzed!==passage.texto)return null;
+    if(!item||item.lplain&&typeof passage.textAnalyzed==='string'&&passage.textAnalyzed!==passage.texto)return null;
     return lexicalEntry('preverb',item.txt,position,item.lplain);
   }
   if(kind==='evol')return lexicalEntry('phonetics',item?.w,position);
@@ -49,15 +51,18 @@ export function examLexicalEntry(passage,kind,index,position='Léxico') {
   return null;
 }
 function examEntries(passage,position) {
-  return ['prev','evol','pref','latin'].flatMap(kind=>values(passage?.[kind]).map((_,i)=>examLexicalEntry(passage,kind,i,position))).filter(Boolean);
+  return ['prev','evol','pref','latin'].flatMap(kind=>{
+    const entries=values(passage?.[kind]).map((_,i)=>examLexicalEntry(passage,kind,i,position)).filter(Boolean);
+    return kind==='prev'&&!passage.atlNationalPau?entries.slice(0,2):entries;
+  });
 }
 export function extractExamLexicalUses(exam,passages) {
   if(!exam)return [];
   const selected=Array.isArray(passages)?passages.filter(p=>p.position!=='Literatura'):null;
   if(selected&&!selected.length)return [];
   const a=examEntries(exam,'Texto A'), b=exam.textoB?.atlPauLexical?examEntries(exam.textoB,'Texto B'):null;
-  const signature=entries=>JSON.stringify(entries.map(e=>[lexicalKey(e),normalizeLexical(e.value)]));
-  const distinct=b&&signature(a)!==signature(b);
+  const signature=entries=>JSON.stringify(entries.map(e=>[lexicalKey(e),orthography(e.value,e.kind)]).map(e=>JSON.stringify(e)).sort());
+  const distinct=b&&!(exam.textoB.atlNationalPau&&!b.length)&&signature(a)!==signature(b);
   if(!exam.textoB)return unique(a.map(e=>({...e,position:'Léxico'})));
   if(!distinct)return unique(a.map(e=>({...e,position:'Común'})));
   const wantA=!selected||selected.some(p=>!p.position||p.position==='Texto A');
@@ -104,12 +109,19 @@ export function buildLexicalIndex(records,recovered=new Map()) {
     }
     rows.push(...grouped.values());
   }
-  return {rows,missing};
+  const byLemma=new Map(),bySurface=new Map();
+  const add=(map,key,row)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(row);};
+  for(const row of rows){
+    add(byLemma,lexicalKey(row.entry),row);
+    for(const word of new Set(row.forms.map(f=>orthography(f,row.entry.kind))))add(bySurface,JSON.stringify([row.entry.kind,word]),row);
+  }
+  return {rows,missing,byLemma,bySurface};
 }
 export function lexicalMatches(index,entry,scope={}) {
   if(!entry)return [];
-  return index.rows.filter(row=>
-    (sameLexicalEntry(row.entry,entry)||row.entry.kind===entry.kind&&(!row.entry.lemma||!entry.lemma)&&row.forms.some(f=>normalizeLexical(f)===normalizeLexical(entry.value)))&&
+  const candidates=new Set([...(index.byLemma.get(lexicalKey(entry))??[]),...(index.bySurface.get(JSON.stringify([entry.kind,orthography(entry.value,entry.kind)]))??[])]);
+  return [...candidates].filter(row=>
+    (sameLexicalEntry(row.entry,entry)||row.entry.kind===entry.kind&&(!row.entry.lemma||!entry.lemma)&&row.forms.some(f=>orthography(f,entry.kind)===orthography(entry.value,entry.kind)))&&
     (!scope.year||row.record.year===scope.year)&&(!scope.level||row.record.level===scope.level)&&
     (!scope.evaluation||String(row.record.evaluation)===String(scope.evaluation)));
 }

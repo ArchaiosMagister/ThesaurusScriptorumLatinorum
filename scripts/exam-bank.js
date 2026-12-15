@@ -167,6 +167,7 @@ function registerExam() {
         const record={title:name,documentId,passages:captured,...scope,
           recordedAt:original?.recordedAt??new Date().toISOString(),date:useDate,
           ...(review?{editor:'examinator',purpose:'repaso',status:'delivered'}:{type,status:state,editor:'examinator'})};
+        record.lexicalUses=extractExamLexicalUses(current,captured);
         if(review||state==='held') {
           // Capture the complete document as it stands at registration,
           // without replacing a working archive or exposing a new draft.

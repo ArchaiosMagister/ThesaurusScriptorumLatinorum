@@ -41,3 +41,11 @@ test('cohorte, léxico confirmado, normalización, orden y duplicados A/B',()=>{
   assert.deepEqual(rankLexicalCandidates(index,['caelum','lactem','mare'],v=>lexicalEntry('phonetics',v),scope),['mare','lactem','caelum']);
   assert.ok(!validateLexicalUses([{kind:'unknown',value:'x',position:1}]));
 });
+
+test('un acento castellano no identifica palabras distintas y los homónimos acreditados no se fusionan',()=>{
+  const base={status:'held',year:'2026-2027',level:'latin-ii'};
+  const index=buildLexicalIndex([['atl-v1:docente:exam:1',{...base,lexicalUses:[lexicalEntry('prefix','reúno'),lexicalEntry('preverb','serit','Léxico','sero, sevi')]}]]);
+  assert.equal(lexicalMatches(index,lexicalEntry('prefix','reuno')).length,0);
+  assert.equal(lexicalMatches(index,lexicalEntry('preverb','serit','Léxico','sero, serui')).length,0);
+  assert.equal(lexicalMatches(index,lexicalEntry('preverb','serit')).length,1);
+});

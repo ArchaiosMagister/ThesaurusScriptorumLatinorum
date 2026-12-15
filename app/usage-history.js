@@ -908,17 +908,19 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       const key = oldKind === kind ? row.key : teacherKey(kind);
       validateTeacherRow(key, record);
       if (key !== row.key) assertTeacherRecord(key, null);
-      if(!row.key&&isHistoryUse(record)&&row.related?.type==='examen'){
+      if(!row.key&&row.related?.type==='examen'){
         const snapshot=await savedExam(row.documentId,row.related.archiveSignature);
         if(!snapshot||documentPassageSignature(examPassages(snapshot))!==documentPassageSignature(record.passages))
           throw Error('La copia guardada cambió. Vuelve a abrir el registro.');
-        const revision=crypto.randomUUID();
-        const exact={...snapshot,atlArchiveId:row.documentId,atlArchiveRevision:revision};
-        record.deliveryRevision=revision;
-        record.lexicalUses=extractExamLexicalUses(exact,record.passages);
-        validateTeacherRow(key,record);
-        await captureExamDelivery(row.documentId,record.title,exact,record.recordedAt);
-        assertTeacherRecord(key,null);
+        record.lexicalUses=extractExamLexicalUses(snapshot,record.passages);
+        if(isHistoryUse(record)){
+          const revision=crypto.randomUUID();
+          const exact={...snapshot,atlArchiveId:row.documentId,atlArchiveRevision:revision};
+          record.deliveryRevision=revision;
+          validateTeacherRow(key,record);
+          await captureExamDelivery(row.documentId,record.title,exact,record.recordedAt);
+          assertTeacherRecord(key,null);
+        }
       }
       putTeacherRecord(key, record);
       if (row.key && key !== row.key) {

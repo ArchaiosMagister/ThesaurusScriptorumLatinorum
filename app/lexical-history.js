@@ -5,13 +5,15 @@ import { documentPassageSignature, matchesExamDelivery } from './usage-history-m
 
 // No second database: the authoritative records are the existing academic-use records.
 // Older deliveries are reconstructed only when their original revision can be identified.
-let records=[], index=null, invalid=0, generation=0, recovering=false, watching=false;
+let records=[], index=null, invalid=0, generation=0, watching=false;
+const inBrowser=()=>typeof window!=='undefined'&&typeof document!=='undefined';
 const listeners=new Set();
 const scopes=new WeakMap();
 let mode='all';
 function emit(){for(const f of [...listeners])f();}
 function reload(){
-  const state=inspectTeacherRecords();
+  let state={records:[],invalid:[]};
+  if(inBrowser())try{state=inspectTeacherRecords();}catch{state.invalid=[{}];}
   records=state.records;invalid=state.invalid.length;
   index=buildLexicalIndex(records);
   index.invalid=invalid;index.recovering=false;
@@ -22,13 +24,13 @@ export function refreshLexicalHistory(){
   const rev=++generation;
   reload();
   if(!index.missing.length){emit();return Promise.resolve(index);}
-  index.recovering=true;recovering=true;emit();
+  index.recovering=true;emit();
   return recover(index.missing).then(recovered=>{
     if(rev!==generation)return getLexicalHistory();
     index=buildLexicalIndex(records,recovered);index.invalid=invalid;index.recovering=false;
-    recovering=false;emit();return index;
+    emit();return index;
   }).catch(()=>{
-    if(rev===generation){index.recovering=false;recovering=false;emit();}
+    if(rev===generation){index.recovering=false;emit();}
     return getLexicalHistory();
   });
 }
@@ -61,7 +63,7 @@ async function recover(missing){
   return recovered;
 }
 function startWatching(){
-  if(watching)return;
+  if(watching||!inBrowser())return;
   watching=true;
   window.addEventListener('storage',e=>{if(!e.key||isTeacherKey(e.key))void refreshLexicalHistory();});
   import('./modulos/shared/text-usage.js').then(({watchUsageChanges})=>{
@@ -105,6 +107,10 @@ let liveIndicators=new Set(),indicatorSubscription=false;
 function refreshIndicators(){
   for(const marker of liveIndicators){
     if(!marker.isConnected){liveIndicators.delete(marker);continue;}
+    paintMarker(marker);
+  }
+}
+function paintMarker(marker){
     const {entry,scope}=scopes.get(marker);
     const all=lexicalMatches(getLexicalHistory(),entry),current=scope();
     const same=current.year&&current.level?lexicalMatches(getLexicalHistory(),entry,{year:current.year,level:current.level}):[];
@@ -115,20 +121,21 @@ function refreshIndicators(){
     marker.textContent=count?((risk===2?'! Examen':risk===1?'! Repaso/cuaderno':'Uso anterior')+' · '+count):'';
     marker.title=count?'Consultar coincidencias de '+entry.value:'';
     marker.setAttribute('aria-label',marker.title);
-  }
 }
 function indicator(entry,scope){
   if(!entry)return null;
   if(!indicatorSubscription){indicatorSubscription=true;subscribeLexicalHistory(refreshIndicators);}
   const marker=button('',()=>detailsFor(entry,scope()));
   marker.className='atl-lexical-warning';marker.hidden=true;
-  scopes.set(marker,{entry,scope});liveIndicators.add(marker);
+  scopes.set(marker,{entry,scope});
+  for(const item of liveIndicators)if(!item.isConnected)liveIndicators.delete(item);
+  liveIndicators.add(marker);
   return marker;
 }
 function addMarker(parent,entry,scope,before=null){
   const marker=indicator(entry,scope);if(!marker)return;
   if(before)parent.insertBefore(marker,before);else parent.append(marker);
-  refreshIndicators();
+  paintMarker(marker);
 }
 const examBoxes=new WeakMap();
 export function annotateExamLexical(box,passage,scope){
@@ -178,7 +185,7 @@ export function orderExamLexical(candidates,kind,scope){
 }
 export function preferNotebookLexical(candidates,kind,edition){
   startWatching();
-  if(!edition||kind==='preverb'||mode==='off'||!candidates.length)return candidates;
+  if(!inBrowser()||!edition||kind==='preverb'||mode==='off'||!candidates.length)return candidates;
   const scope=notebookScope(edition);
   const risk=c=>{const r=lexicalRisk(getLexicalHistory(),lexicalEntry(kind,c.value),scope);return mode==='exams'?Number(r===2):r;};
   const best=Math.min(...candidates.map(risk));
@@ -186,7 +193,7 @@ export function preferNotebookLexical(candidates,kind,edition){
 }
 export function notebookHistoricalBases(edition){
   startWatching();
-  if(!edition||mode==='off')return [];
+  if(!inBrowser()||!edition||mode==='off')return [];
   const scope=notebookScope(edition);
   if(!scope.year||!scope.level)return [];
   return getLexicalHistory().rows.filter(r=>r.entry.kind==='preverb'&&r.entry.lemma&&r.record.year===scope.year&&r.record.level===scope.level&&(mode!=='exams'||r.type==='exam')).map(r=>r.entry.lemma);
@@ -235,10 +242,12 @@ export function installLexicalHistoryPanel(panel){
   const textButton=button('Textos',showText),lexicalButton=button('Léxico',()=>{
     original.hidden=true;layout.hidden=false;
     textButton.setAttribute('aria-pressed','false');lexicalButton.setAttribute('aria-pressed','true');
+    if(!subscribed){subscribed=true;subscribeLexicalHistory(()=>render(false));}
     render();void refreshLexicalHistory();
   });
   function showText(){original.hidden=false;layout.hidden=true;textButton.setAttribute('aria-pressed','true');lexicalButton.setAttribute('aria-pressed','false');}
   nav.append(textButton,lexicalButton);original.before(nav);layout.append(heading,filters,status,list,more);original.after(layout);
-  showText();subscribeLexicalHistory(()=>render(false));
+  let subscribed=false;
+  showText();
   return {showText};
 }
