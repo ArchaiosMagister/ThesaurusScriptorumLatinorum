@@ -92,6 +92,41 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
   expect(selectedColors.size).toBe(4);
 });
 
+
+test('la botonera general conserva contraste y estado activo en los tres temas', {tag:'@banco-docente'}, async ({page})=>{
+  await page.goto(path);
+  const root=page.locator('html');
+  const initial=await root.getAttribute('data-theme');
+  try {
+    for(const theme of ['light','dark','oled']){
+      await page.mouse.move(1,1);
+      await root.evaluate((el,value)=>{el.dataset.theme=value;},theme);
+      const measured=await page.locator('header').evaluate(header=>{
+        const nav=header.querySelector('nav');
+        const active=nav.querySelector('[aria-selected="true"]');
+        const resting=nav.querySelector('[aria-selected="false"]');
+        const update=header.querySelector('#app-update');
+        const sync=header.querySelector('#app-dropbox-sync');
+        const style=el=>getComputedStyle(el);
+        const luminance=color=>{
+          const values=color.match(/[\d.]+/g).slice(0,3).map(n=>Number(n)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+          return values[0]*.2126+values[1]*.7152+values[2]*.0722;
+        };
+        const contrast=(a,b)=>{const values=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (values[0]+.05)/(values[1]+.05);};
+        const background=style(header).backgroundColor;
+        return {active:contrast(style(active).color,style(active).backgroundColor),
+          resting:contrast(style(resting).color,background),action:contrast(style(update).color,background),
+          sync:contrast(style(sync).color,background),sameOutline:(update.matches(':hover')&&!update.disabled)===(sync.matches(':hover')&&!sync.disabled)?style(update).borderTopColor===style(sync).borderTopColor:style(update).borderTopColor!==style(sync).borderTopColor,
+          activeMarker:style(active).boxShadow!=='none',different:style(active).backgroundColor!==style(resting).backgroundColor};
+      });
+      for(const field of ['active','resting','action','sync'])expect(measured[field],theme+' '+field).toBeGreaterThanOrEqual(4.5);
+      expect(measured.sameOutline).toBe(true);
+      expect(measured.activeMarker).toBe(true);
+      expect(measured.different).toBe(true);
+    }
+  }finally{await root.evaluate((el,value)=>{if(value===null)delete el.dataset.theme;else el.dataset.theme=value;},initial);}
+});
+
 test('arrancan los tres módulos reales y se conserva el editor al cambiar de pestaña', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

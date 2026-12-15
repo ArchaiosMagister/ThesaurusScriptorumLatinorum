@@ -776,3 +776,83 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 .history-located > button { justify-self:start; }
 @media (max-width:480px) { .global-search-controls { grid-template-columns:minmax(0,1fr); } .global-search-controls label:first-child,.global-search-controls label[for="global-scope"] { grid-column:auto; grid-row:auto; } }
 @media (pointer:coarse) { #global-search-dialog :is(button,input,select),.history-located > button { min-height:44px; } #global-search-dialog :is(input,select) { font-size:16px; } }
+
+/* Botones generales inspirados en la botonera editorial de Kibotos.
+   Exclusivo de la interfaz exterior: conserva dimensiones, zonas táctiles,
+   navegación, áreas seguras y los estilos de los editores e impresiones. */
+@media screen {
+  :root {
+    --shell-control-radius: .4rem;
+    --shell-control-ink: #f0f5eb;
+    --shell-control-rule: #93bba480;
+    --shell-control-hover: #ffffff12;
+    --shell-control-focus: #c4e2cb;
+    --shell-selected-ink: #18382a;
+    --shell-selected-line: #79a58a;
+  }
+  :root[data-theme="oled"] {
+    --shell-control-rule: #6a977c80;
+    --shell-control-hover: #ffffff14;
+  }
+  header {
+    background: var(--banner);
+    border-bottom-color: var(--shell-control-rule);
+  }
+  header > nav { border-block-start-color: var(--shell-control-rule); }
+  header nav #tab-banco { --shell-selected: #e2eedf; }
+  header nav #tab-cuadernos { --shell-selected: #d3e6d5; }
+  header nav #tab-examinator { --shell-selected: #c4dfce; }
+  header nav #tab-historial { --shell-selected: #b7d5c1; }
+  header nav button,
+  header .app-actions > button:not(.dropbox-primary),
+  header .app-actions > button.dropbox-primary,
+  header .app-actions > .app-theme {
+    background: transparent;
+    border-color: var(--shell-control-rule);
+    color: var(--shell-control-ink);
+    border-radius: var(--shell-control-radius);
+    box-shadow: none;
+  }
+  header nav button { border-color: transparent; }
+  header .app-actions > .app-theme select {
+    background: var(--banner);
+    color: var(--shell-control-ink);
+    color-scheme: dark;
+    border: 0;
+    border-radius: .25rem;
+  }
+  header nav button:not(:disabled):hover,
+  header .app-actions > button:not(.dropbox-primary):not(:disabled):hover,
+  header .app-actions > button.dropbox-primary:not(:disabled):hover {
+    background: var(--shell-control-hover);
+    border-color: var(--shell-control-focus);
+    color: var(--shell-control-ink);
+  }
+  header nav button[aria-selected="true"],
+  header nav button[aria-selected="true"]:not(:disabled):hover {
+    color: var(--shell-selected-ink);
+    background: var(--shell-selected);
+    border-color: var(--shell-selected);
+    box-shadow: inset 0 -2px 0 var(--shell-selected-line);
+    font-weight: 700;
+  }
+  header .app-actions > #app-settings-toggle[aria-expanded="true"],
+  header .app-actions > #app-settings-toggle[aria-expanded="true"]:hover {
+    color: var(--shell-selected-ink);
+    background: #e2eedf;
+    border-color: #e2eedf;
+    box-shadow: inset 0 -2px 0 var(--shell-selected-line);
+  }
+  header :is(nav button,.app-actions button,.app-theme select):focus-visible {
+    outline: 2px solid var(--shell-control-focus);
+    outline-offset: 2px;
+  }
+  /* La marca azul de Dropbox se conserva en su propio diálogo; los controles
+     de la cabecera pertenecen a Scrinium y comparten el verde editorial. */
+  #panel-historial button,
+  :is(#backup-dialog,#dropbox-dialog) :is(.backup-primary,.backup-secondary,.dropbox-primary,.dropbox-secondary),
+  #backup-file::file-selector-button,
+  #global-search-dialog button {
+    border-radius: var(--shell-control-radius);
+  }
+}
