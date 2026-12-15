@@ -1,3 +1,4 @@
+import { extractExamLexicalUses } from './lexical-history-model.js';
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   notebookPassages, examPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
@@ -912,6 +913,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         const revision=crypto.randomUUID();
         const exact={...snapshot,atlArchiveId:row.documentId,atlArchiveRevision:revision};
         record.deliveryRevision=revision;
+        record.lexicalUses=extractExamLexicalUses(exact,record.passages);
         validateTeacherRow(key,record);
         await captureExamDelivery(row.documentId,record.title,exact,record.recordedAt);
         assertTeacherRecord(key,null);

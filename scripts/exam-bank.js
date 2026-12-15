@@ -1,3 +1,4 @@
+import { extractExamLexicalUses } from '../../lexical-history-model.js';
 import { authorityOfText, bibliographyLabel, bibliographySearch, exportBibliography } from '../cuaderno-integrado/core/bibliographic-authority.js';
 import * as latinContext from './js/atl-exam-context.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
@@ -167,6 +168,8 @@ function registerExam() {
           const snapshot=JSON.parse(JSON.stringify({...current,examinator:1,
             atlArchiveId:documentId,atlArchiveRevision:revision}));
           latinContext.validateExamContext(snapshot);
+          record.lexicalUses=extractExamLexicalUses(snapshot,captured);
+          validateTeacherRow(key,record);
           const result=await captureExamDelivery(documentId,name,snapshot,record.recordedAt);
           if(result.current)deliveryBase=revision;
           canSave();

@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeLexical,extractExamLexicalUses,extractNotebookLexicalUses,buildLexicalIndex,lexicalMatches,lexicalRisk,rankLexicalCandidates,lexicalEntry,validateLexicalUses} from '../app/lexical-history-model.js';
+const passage={texto:'amo',textAnalyzed:'amo',prev:[{txt:'amavit',lplain:'amo'}],evol:[{w:'caelum'}],pref:['deshacer'],latin:['ex æquo'],vocab:[{lemma:'amo'}]};
+test('A/B común, B independiente y ausencia de selección de traducción',()=>{
+  const common={...passage,textoB:{texto:'aliud'}};
+  assert.equal(extractExamLexicalUses(common,[{position:'Texto B'}]).length,4);
+  assert.ok(extractExamLexicalUses(common).every(e=>e.position==='Común'));
+  const split={...common,textoB:{...passage,atlPauLexical:true,evol:[{w:'mare'}]}};
+  assert.equal(extractExamLexicalUses(split,[{position:'Texto B'}]).find(e=>e.kind==='phonetics').value,'mare');
+  assert.equal(extractExamLexicalUses(split,[{position:'Literatura'}]).length,0);
+  assert.ok(!extractExamLexicalUses({...passage,textAnalyzed:'old'}).some(e=>e.kind==='preverb'));
+});
+test('cuaderno: solo opciones activas y bases preverbiales, no respuestas ni anclas pendientes',()=>{
+  const option={enabled:true,kind:'preverb',statement:{origin:'generated',value:'De *duxit* (3) y *fert* (2).'},preverbBaseIds:['duco','fero'],slots:[{value:'reducir'}]};
+  const edition={placements:[{text:{latin:'duxit'},questions:[
+    {enabled:true,kind:'choice',options:[option,{kind:'phonetics',enabled:true,slots:[{value:'caelum'},{value:'mare',sourceAnchor:{reviewRequired:true}}]},{kind:'prefix',enabled:false,slots:[{value:'deshacer'}]}]},
+    {enabled:false,kind:'choice',options:[option]}
+  ]}]};
+  const entries=extractNotebookLexicalUses(edition);
+  assert.deepEqual(entries.map(e=>[e.value,e.lemma]),[['duxit','duco'],['fert','fero'],['caelum',undefined]]);
+  assert.ok(validateLexicalUses(entries));
+});
+test('cohorte, léxico confirmado, normalización, orden y duplicados A/B',()=>{
+  assert.equal(normalizeLexical(' CÆLUM '),'caelum');
+  const e=lexicalEntry('phonetics','cælum','Texto A');
+  const base={status:'held',year:'2026-2027',level:'2bach',title:'Examen'};
+  const index=buildLexicalIndex([
+    ['exam:one',{...base,lexicalUses:[e,{...e,position:'Texto B'}]}],
+    ['exam:old',{...base,year:'2025-2026',lexicalUses:[lexicalEntry('phonetics','mare')]}],
+    ['exam:draft',{...base,status:'prepared',lexicalUses:[lexicalEntry('phonetics','lactem')]}],
+    ['notebook:two',{...base,status:'delivered',lexicalUses:[lexicalEntry('phonetics','lactem')]}],
+    ['exam:missing',base]
+  ]);
+  assert.equal(index.missing.length,1);
+  assert.equal(index.rows.length,3);
+  assert.deepEqual(index.rows[0].positions,['Texto A','Texto B']);
+  const scope={year:base.year,level:base.level};
+  assert.equal(lexicalMatches(index,lexicalEntry('phonetics','caelum'),scope).length,1);
+  assert.equal(lexicalRisk(index,e,{}),0);
+  assert.deepEqual(rankLexicalCandidates(index,['caelum','lactem','mare'],v=>lexicalEntry('phonetics',v),scope),['mare','lactem','caelum']);
+  assert.ok(!validateLexicalUses([{kind:'unknown',value:'x',position:1}]));
+});
