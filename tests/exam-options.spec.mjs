@@ -1,4 +1,5 @@
 import { test, expect } from './isolated-bank.mjs';
+import { expectSavedExamRevision } from './exam-save-assertions.mjs';
 
 // Measure the actual native History dialog in each theme. The print iframe
 // may scroll horizontally to preserve the paper format, but its parent and
@@ -1145,4 +1146,77 @@ test('la entrega fija preguntas y vocabulario completos y se consulta en Histori
  const draft=await root.evaluate(()=>structuredClone(M.S));
  expect(draft.atlArchiveId).not.toBe(captured.record.documentId);
  expect(draft.vocabItems[0].trad).toBe('Glosa conservada de B');
+});
+
+
+test('Guardar en iPad ofrece .examen y .json idénticos, con compartición y versión local independiente', async ({page}) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame=page.frameLocator('#panel-examinator iframe');
+  const root=frame.locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready','true');
+  await root.evaluate(()=>{
+    // Reproduce iPadOS with desktop user agent and a share sheet that rejects
+    // unknown extensions. Native Files itself is not emulated by Playwright.
+    Object.defineProperty(navigator,'platform',{configurable:true,value:'MacIntel'});
+    Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5});
+    Object.defineProperty(navigator,'canShare',{configurable:true,value:({files})=>files[0].name.endsWith('.json')});
+    Object.defineProperty(navigator,'share',{configurable:true,value:({files})=>{
+      const file=files[0];
+      window.sharedExam=file.text().then(text=>({name:file.name,text}));
+      return Promise.resolve();
+    }});
+  });
+  const title='Guardado de prueba iPad';
+  await frame.locator('[data-k="titulo"]').fill(title);
+  const save=frame.locator('#btnSave');
+  if(!await save.isVisible())await frame.getByRole('button',{name:'Abrir menú de acciones'}).click();
+  await save.click();
+  const dialog=frame.getByRole('dialog',{name:'Archivo de examen preparado'});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('link',{name:'Descargar .examen'})).toBeVisible();
+  await expect(dialog.getByRole('link',{name:'Descargar .json'})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Compartir .examen'})).toHaveCount(0);
+  // Do not fetch blob URLs: connect-src intentionally forbids them. Exercise
+  // both actual download links and read the files saved by the browser instead.
+  const {readFile}=await import('node:fs/promises');
+  const files=[];
+  for(const extension of ['.examen','.json']){
+    const link=dialog.getByRole('link',{name:'Descargar '+extension,exact:true});
+    const pending=page.waitForEvent('download');
+    await link.click();
+    const download=await pending;
+    expect(await download.failure()).toBeNull();
+    expect(download.suggestedFilename()).toBe(await link.getAttribute('download'));
+    files.push({name:download.suggestedFilename(),text:await readFile(await download.path(),'utf8')});
+    await expect(dialog).toBeVisible();
+  }
+  expect(files.map(f=>f.name.slice(f.name.lastIndexOf('.')))).toEqual(['.examen','.json']);
+  expect(files[0].text).toBe(files[1].text);
+  const snapshot=JSON.parse(files[0].text);
+  expect(snapshot.titulo).toBe(title);
+  await dialog.getByRole('button',{name:'Compartir .json'}).click();
+  await expect.poll(()=>root.evaluate(()=>window.sharedExam)).toEqual(files[1]);
+  await expect(dialog).toBeVisible();
+  await expectSavedExamRevision(root,snapshot);
+  await expect(frame.getByText('Examen descargado (archivo .examen).',{exact:true})).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('Guardar en escritorio solicita una descarga .examen real sin confirmar el guardado en disco', async ({page,hasTouch})=>{
+  test.skip(hasTouch,'La descarga directa de escritorio se prueba sin emulación táctil.');
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const frame=page.frameLocator('#panel-examinator iframe');
+  await expect(frame.locator('html')).toHaveAttribute('data-atl-exam-ready','true');
+  await frame.locator('[data-k="titulo"]').fill('Guardado escritorio');
+  const pending=page.waitForEvent('download');
+  await frame.locator('#btnSave').click();
+  const download=await pending;
+  expect(download.suggestedFilename()).toMatch(/\.examen$/);
+  expect(await download.failure()).toBeNull();
+  const {readFile}=await import('node:fs/promises');
+  const snapshot=JSON.parse(await readFile(await download.path(),'utf8'));
+  expect(snapshot.titulo).toBe('Guardado escritorio');
+  await expectSavedExamRevision(frame.locator('html'),snapshot);
+  await expect(frame.getByText('Examen descargado (archivo .examen).',{exact:true})).toHaveCount(0);
 });
