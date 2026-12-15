@@ -10,6 +10,14 @@ const inBrowser=()=>typeof window!=='undefined'&&typeof document!=='undefined';
 const listeners=new Set();
 const scopes=new WeakMap();
 let mode='all';
+const preferenceKey='atl-v1:lexical-preference';
+const validMode=value=>['all','exams','off'].includes(value)?value:'all';
+function setMode(value,persist=false){
+  mode=validMode(value);
+  if(persist)try{localStorage.setItem(preferenceKey,mode);}catch{/* Preference remains available in this tab. */}
+  if(inBrowser())for(const select of document.querySelectorAll('.atl-lexical-preference select'))select.value=mode;
+}
+function readMode(){try{return validMode(localStorage.getItem(preferenceKey));}catch{return 'all';}}
 function emit(){for(const f of [...listeners])f();}
 function reload(){
   let state={records:[],invalid:[]};
@@ -37,15 +45,15 @@ export function refreshLexicalHistory(){
 async function recover(missing){
   const recovered=new Map();
   const examRows=missing.filter(r=>r.record.deliveryRevision&&(r.type==='exam'||r.record.editor==='examinator'));
-  if(examRows.length){
+  if(examRows.length)try{
     const {savedExamDelivery}=await import('./modulos/shared/text-usage.js');
     for(const {key,record} of examRows)try{
       const snapshot=await savedExamDelivery(record.documentId,record.deliveryRevision);
       if(matchesExamDelivery(snapshot,record))recovered.set(key,extractExamLexicalUses(snapshot,record.passages));
     }catch{/* Preserve the gap, never infer from a later draft. */}
-  }
-  const notebookRows=missing.filter(r=>r.type==='notebook'&&r.record.editor!=='examinator');
-  if(notebookRows.length){
+  }catch{/* Archive unavailable; still consult the notebook journal. */}
+  const notebookRows=missing.filter(r=>r.type!=='exam'&&r.record.editor!=='examinator');
+  if(notebookRows.length)try{
     const {WorkspaceRepository}=await import('./modulos/cuaderno-integrado/storage/workspace-repository.js');
     const workspace=new WorkspaceRepository();
     const editions=new Map((await workspace.listEditions()).map(({edition})=>[edition.id,edition]));
@@ -59,13 +67,17 @@ async function recover(missing){
       }
       if(edition)recovered.set(key,extractNotebookLexicalUses(edition));
     }catch{/* A missing snapshot must not be reported as a verified non-use. */}
-  }
+  }catch{/* A notebook failure must not discard recovered exam evidence. */}
   return recovered;
 }
 function startWatching(){
   if(watching||!inBrowser())return;
   watching=true;
-  window.addEventListener('storage',e=>{if(!e.key||isTeacherKey(e.key))void refreshLexicalHistory();});
+  setMode(readMode());
+  window.addEventListener('storage',e=>{
+    if(!e.key||e.key===preferenceKey)setMode(readMode());
+    if(!e.key||isTeacherKey(e.key))void refreshLexicalHistory();
+  });
   import('./modulos/shared/text-usage.js').then(({watchUsageChanges})=>{
     watchUsageChanges(()=>void refreshLexicalHistory());
     return refreshLexicalHistory();
@@ -93,7 +105,9 @@ function detailsFor(entry,scope){
   const all=lexicalMatches(getLexicalHistory(),entry);
   const same=scope?.year&&scope?.level?lexicalMatches(getLexicalHistory(),entry,{year:scope.year,level:scope.level}):[];
   const dialog=node('dialog');dialog.className='atl-lexical-dialog';
-  const heading=node('h3',lexicalKinds[entry.kind]+' · '+entry.value);dialog.append(heading);
+  const heading=node('h3',lexicalKinds[entry.kind]+' · '+entry.value);
+  heading.id='atl-lexical-heading-'+crypto.randomUUID();
+  dialog.setAttribute('aria-labelledby',heading.id);dialog.append(heading);
   if(same.length)dialog.append(node('p','Usos con este curso académico y nivel: '+same.length));
   if(all.length)dialog.append(useList(all));
   else dialog.append(node('p','No constan usos registrados.'));
@@ -103,11 +117,12 @@ function detailsFor(entry,scope){
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   document.body.append(dialog);dialog.showModal();
 }
-let liveIndicators=new Set(),indicatorSubscription=false;
+let indicatorSubscription=false;
 function refreshIndicators(){
-  for(const marker of liveIndicators){
-    if(!marker.isConnected){liveIndicators.delete(marker);continue;}
-    paintMarker(marker);
+  // Notebook controls are assembled in detached subtrees. Query the actual
+  // document when records change, rather than pruning not-yet-mounted markers.
+  for(const marker of document.querySelectorAll('.atl-lexical-warning')){
+    if(scopes.has(marker))paintMarker(marker);
   }
 }
 function paintMarker(marker){
@@ -128,8 +143,6 @@ function indicator(entry,scope){
   const marker=button('',()=>detailsFor(entry,scope()));
   marker.className='atl-lexical-warning';marker.hidden=true;
   scopes.set(marker,{entry,scope});
-  for(const item of liveIndicators)if(!item.isConnected)liveIndicators.delete(item);
-  liveIndicators.add(marker);
   return marker;
 }
 function addMarker(parent,entry,scope,before=null){
@@ -137,24 +150,18 @@ function addMarker(parent,entry,scope,before=null){
   if(before)parent.insertBefore(marker,before);else parent.append(marker);
   paintMarker(marker);
 }
-const examBoxes=new WeakMap();
 export function annotateExamLexical(box,passage,scope){
   if(!box)return;
-  function paint(){
-    const current=examBoxes.get(box);if(!current)return;
-    for(const marker of box.querySelectorAll('.atl-lexical-warning')){liveIndicators.delete(marker);marker.remove();}
-    for(const input of box.querySelectorAll('input[data-q]')){
-      if(!['prev','evol','pref','latin'].includes(input.dataset.q))continue;
-      const row=input.closest('.qrow');if(!row)continue;
-      const entry=examLexicalEntry(current.passage,input.dataset.q,Number(input.dataset.k));
-      if(entry)addMarker(row.parentNode,entry,current.scope,row.nextSibling);
-    }
-    refreshIndicators();
+  // Called explicitly after the native editor updates the exercise. A
+  // second input listener + microtask can run before the native mutation.
+  for(const marker of box.querySelectorAll('.atl-lexical-warning'))marker.remove();
+  for(const input of box.querySelectorAll('input[data-q]')){
+    if(!['prev','evol','pref','latin'].includes(input.dataset.q))continue;
+    const row=input.closest('.qrow');if(!row)continue;
+    const entry=examLexicalEntry(passage,input.dataset.q,Number(input.dataset.k));
+    if(entry)addMarker(row.parentNode,entry,scope,row.nextSibling);
   }
-  if(!examBoxes.has(box))box.addEventListener('input',e=>{if(e.target.matches('input[data-q]'))queueMicrotask(paint);});
-  examBoxes.set(box,{passage,scope});
   if(!box.querySelector('.atl-lexical-preference'))box.prepend(preferenceControl());
-  paint();
 }
 export function appendNotebookSlotIndicator(section,option,slotId,edition){
   if(option.kind==='preverb'||!option.enabled)return;
@@ -175,7 +182,7 @@ export function preferenceControl(){
     const option=node('option',text);option.value=key;select.append(option);
   }
   select.value=mode;
-  select.addEventListener('change',()=>{mode=select.value;for(const other of document.querySelectorAll('.atl-lexical-preference select'))other.value=mode;});
+  select.addEventListener('change',()=>setMode(select.value,true));
   label.append(node('span','Historial léxico'),select);return label;
 }
 export function orderExamLexical(candidates,kind,scope){
@@ -230,9 +237,11 @@ export function installLexicalHistoryPanel(panel){
     const sorted=[...groups.values()].sort((a,b)=>normalizeLexical(a[0].entry.lemma||a[0].entry.value).localeCompare(normalizeLexical(b[0].entry.lemma||b[0].entry.value),'es'));
     status.textContent=groups.size+' términos · '+rows.length+' usos registrados'+(data.recovering?' · Consultando entregas anteriores…':'')+
       (data.missing.length?' · '+data.missing.length+' registros sin léxico verificable':'')+(data.invalid?' · '+data.invalid+' registros dañados':'');
+    const expanded=new Set([...list.querySelectorAll('details[open]')].map(item=>item.dataset.lexicalKey));
     list.replaceChildren();
     for(const group of sorted.slice(0,limit)){
       const entry=group[0].entry,details=node('details');details.className='atl-lexical-history-item';
+      details.dataset.lexicalKey=lexicalKey(entry);details.open=expanded.has(details.dataset.lexicalKey);
       const summary=node('summary');const term=node('i',entry.lemma||entry.value);
       summary.append(term,node('span',lexicalKinds[entry.kind]+' · '+group.length+' usos'));
       details.append(summary,useList(group));list.append(details);

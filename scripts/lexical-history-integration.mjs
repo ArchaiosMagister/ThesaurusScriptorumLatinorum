@@ -3,7 +3,9 @@ const fix=(s,a,b)=>requiredPatch(s,a,b,'Historial léxico');
 export function integrateExamLexicalHistoryEditor(source){
   const start=source.indexOf('function renderQ4('),end=source.indexOf('/* ---------- vocabulario ---------- */',start);
   if(start<0||end<0)throw Error('No se encuentra el editor léxico');
-  return source.slice(0,start)+fix(source.slice(start,end),'box.oninput = (e) => {','M.atlLexicalAnnotate?.(box,S);\n    box.oninput = (e) => {')+source.slice(end);
+  let section=fix(source.slice(start,end),'box.oninput = (e) => {','M.atlLexicalAnnotate?.(box,S);\n    box.oninput = (e) => {');
+  section=fix(section,"      if (q === 'latin') S.latin[k] = e.target.value;\n      changed();","      if (q === 'latin') S.latin[k] = e.target.value;\n      M.atlLexicalAnnotate?.(box,S);\n      changed();");
+  return source.slice(0,start)+section+source.slice(end);
 }
 export function integrateExamLexicalProposals(source){
   source=fix(source,'  const CATS =','  const order=(kind,items)=>M.atlLexicalOrder?.(kind,items)??items;\n  const CATS =');

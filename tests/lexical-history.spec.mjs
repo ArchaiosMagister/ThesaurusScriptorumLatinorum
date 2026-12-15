@@ -39,6 +39,11 @@ test('léxico de una entrega exacta, avisos en el editor, filtros y conservació
   expect(captured.uses).toEqual(expect.arrayContaining([{kind:'phonetics',value:expect.stringMatching(/^c(?:ae|æ)lum$/i),position:'Léxico'},{kind:'prefix',value:'deshacer',position:'Léxico'}]));
   await expect(frame.getByRole('button',{name:'Consultar coincidencias de deshacer'})).toBeVisible();
   await expect(frame.getByRole('button',{name:'Consultar coincidencias de deshacer'})).toHaveAttribute('data-lexical-risk','2');
+  const preference=frame.getByRole('combobox',{name:'Preferencia de usos léxicos'});
+  await preference.selectOption('exams');
+  await root.evaluate(()=>M.renderEditor());
+  await expect(preference).toHaveValue('exams');
+  await preference.selectOption('all');
   await frame.getByRole('button',{name:'Consultar coincidencias de deshacer'}).click();
   const dialog=frame.locator('dialog.atl-lexical-dialog');
   await expect(dialog).toContainText('Entrega de léxico');
@@ -61,4 +66,32 @@ test('léxico de una entrega exacta, avisos en el editor, filtros y conservació
   await expect(lexical.locator('.atl-lexical-history-item')).toHaveCount(0);
   await panel.getByRole('button',{name:'Textos',exact:true}).click();
   await expect(panel.locator('#history-filters')).toBeVisible();
+});
+
+test('avisos de cuaderno montados juntos se actualizan todos al registrar y retirar una entrega',async({page})=>{
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const state=await page.evaluate(async()=>{
+    const {appendNotebookSlotIndicator,refreshLexicalHistory}=await import('./lexical-history.js');
+    const {putTeacherRecord,withdrawTeacherRecord}=await import('./teacher-records.js');
+    const edition={academicYear:'2026-2027',notebookCourse:'2bach',academicEvaluation:'1'};
+    const option={enabled:true,kind:'prefix',slots:[{id:'one',value:'rehacer'},{id:'two',value:'deshacer'}]};
+    const wrapper=document.createElement('section');
+    for(const slot of option.slots)appendNotebookSlotIndicator(wrapper,option,slot.id,edition);
+    document.body.append(wrapper);
+    const markers=[...wrapper.querySelectorAll('.atl-lexical-warning')];
+    const states=()=>markers.map(m=>({hidden:m.hidden,risk:m.dataset.lexicalRisk}));
+    const before=states();
+    const key='atl-v1:docente:exam:lexical-detached';
+    const record={title:'Prueba de actualización',documentId:'lexical-detached',year:'2026-2027',level:'latin-ii',evaluation:'1',
+      status:'held',type:'partial',date:'2026-12-15',recordedAt:'2026-12-15T12:00:00.000Z',
+      passages:[{latin:'Roma est.'}],lexicalUses:option.slots.map(slot=>({kind:'prefix',value:slot.value,position:'Léxico'}))};
+    putTeacherRecord(key,record);await refreshLexicalHistory();
+    const registered=states();
+    withdrawTeacherRecord(key,record);await refreshLexicalHistory();
+    const removed=states();wrapper.remove();
+    return {before,registered,removed};
+  });
+  expect(state.before).toEqual([{hidden:true,risk:'0'},{hidden:true,risk:'0'}]);
+  expect(state.registered).toEqual([{hidden:false,risk:'2'},{hidden:false,risk:'2'}]);
+  expect(state.removed).toEqual(state.before);
 });
