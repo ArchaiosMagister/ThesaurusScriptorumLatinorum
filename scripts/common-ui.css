@@ -306,3 +306,24 @@
     --ink-3: #5f6668;
   }
 }
+
+
+/* Historial léxico: avisos editoriales, nunca contenidos del documento. */
+.atl-lexical-warning { font:inherit; font-size:.78rem; padding:.22rem .45rem; border:1px solid currentColor; border-radius:.35rem; background:transparent; color:inherit; max-width:100%; overflow-wrap:anywhere; cursor:pointer; }
+.atl-lexical-warning[data-lexical-risk="2"] { color:#b64a3b; }
+.atl-lexical-warning[data-lexical-risk="1"] { color:#906317; }
+@media(prefers-color-scheme:dark) { .atl-lexical-warning[data-lexical-risk="2"]{color:#ffb3a5}.atl-lexical-warning[data-lexical-risk="1"]{color:#f3cf86} }
+.atl-lexical-warning[hidden],.atl-lexical-history[hidden],.history-layout[hidden]{display:none!important}
+.atl-lexical-preference {display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.45rem 0;font-size:.8rem}
+.atl-lexical-preference select{max-width:100%;min-width:0;font:inherit}
+.atl-lexical-dialog{color:inherit;background:var(--panel,var(--paper,#fff));border:1px solid var(--line,#888);border-radius:.7rem;max-width:min(36rem,calc(100vw - 2rem));max-height:80vh;padding:1rem;overflow:auto}
+.atl-lexical-dialog::backdrop{background:#0007}
+.atl-lexical-dialog h3{margin-top:0}
+.atl-lexical-uses{padding-left:1.35rem;line-height:1.45;overflow-wrap:anywhere}
+.atl-lexical-history-tabs{display:flex;gap:.5rem;margin:.75rem auto;max-width:75rem;padding-inline:.75rem}
+.atl-lexical-history-tabs button[aria-pressed="true"]{font-weight:bold;text-decoration:underline;text-underline-offset:.25em}
+.atl-lexical-history-item{padding:.65rem .8rem;border-bottom:1px solid var(--line,#8885)}
+.atl-lexical-history-item summary{cursor:pointer;overflow-wrap:anywhere}
+.atl-lexical-history-item summary span{font-size:.82rem;margin-inline-start:.6rem;opacity:.85}
+@media(pointer:coarse){.atl-lexical-warning,.atl-lexical-preference select{min-height:44px}}
+@media print{.atl-lexical-warning,.atl-lexical-preference,.atl-lexical-dialog{display:none!important}}

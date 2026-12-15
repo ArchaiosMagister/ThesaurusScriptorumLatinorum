@@ -1,3 +1,4 @@
+import { integrateExamLexicalHistoryEditor, integrateExamLexicalProposals, integrateNotebookLexicalControls, integrateNotebookLexicalEngine } from './lexical-history-integration.mjs';
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
 import { integrateExamUndo } from './exam-undo-integration.mjs';
@@ -261,7 +262,7 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
     ], 'Sustitución morfológica de Cuadernos');
     await writeFile(morphSelection, updatedMorphSelection);
     const academicEngine = join(directory, 'core', 'academic-engine.js');
-    await writeFile(academicEngine, (await readFile(academicEngine, 'utf8')) + `
+    await writeFile(academicEngine, integrateNotebookLexicalEngine(await readFile(academicEngine, 'utf8')) + `
 const lexicalCollator = new Intl.Collator('es', { sensitivity: 'base' });
 export function lexicalValuesForDocument(option) {
     const values = option.slots.filter(slot => !slot.sourceAnchor?.reviewRequired).map(slot => displayedAcademicSlotValue(option.kind, slot));
@@ -714,7 +715,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     if (!sourceSegment.includes(sourceUi)) throw Error('Revisar bases originales PAU CV.');
     pauControls = pauControls.slice(0, sourceStart) + sourceSegment.replace(sourceUi,
         "        if (p.pauCv && o.statement.locked && o.statement.origin === 'manual') {\n            section.append(el('p', 'hint', 'Bases originales del examen PAU CV. Edita el enunciado para modificarlas.'));\n            return;\n        }\n" + sourceUi) + pauControls.slice(sourceEnd);
-    await writeFile(controls, pauControls);
+    await writeFile(controls, integrateNotebookLexicalControls(pauControls));
     const libraryFile = join(directory, notebookPage, 'js', 'library.js');
     const library = groupLibraryAuthors((await readFile(libraryFile, 'utf8'))
       .replace("    M.toast('Fragmento copiado al examen. Escribe el título del texto.');", ''));
@@ -905,10 +906,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       .replace("const S = M.S, box = $('#editor .q4'); if (!box) return;",
         "const S = M.S, box = $('#editor .q4'); if (!box) return;\n    const editor = $('#editor'), scrollTop = editor.scrollTop;")
       .replace("    $$('select[data-q=prevn]', box).forEach", match => "    editor.scrollTop = scrollTop;\n" + match);
-    const integratedEditor = integrateExamUndo(integrateExamAutosave(optionEditor(editorialEditor(integrateContextExam(
+    let integratedEditor = integrateExamUndo(integrateExamAutosave(optionEditor(editorialEditor(integrateContextExam(
       requiredPatch(editor, "    const saved = M.store.set('current', M.S);",
         "    if (M.atlReusePending?.()) return false;\n    const saved = M.store.set('current', M.S);",
         'Guardado automático pendiente de revisar'))))));
+    integratedEditor=integrateExamLexicalHistoryEditor(integratedEditor);
     await writeFile(join(directory, 'js', 'atl-exam-editor.js'), integratedEditor);
     const renderFile = join(directory, 'js', 'render.js');
     const rendering = integrateExamContextRender((await readFile(renderFile, 'utf8')).replace(
@@ -1076,10 +1078,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
   };
 
 `, 'Selección fonética de candidatos');
-    const distinctProposals = requiredPatch(proposals,
+    let distinctProposals = requiredPatch(proposals,
       "!(other && other.lplain && clash(c, other))",
       "!(other && ((other.lplain && clash(c, other)) || M.fold(c.txt) === M.fold(other.txt || '')))",
       'No repetir la base preverbial importada');
+    distinctProposals=integrateExamLexicalProposals(distinctProposals);
     await writeFile(join(directory, 'js', 'atl-exam-propose.js'), distinctProposals);
     const motorPath = join(directory, 'js', 'motor.js');
     const vocabularyPath = join(directory, 'js', 'vocabulario.js');

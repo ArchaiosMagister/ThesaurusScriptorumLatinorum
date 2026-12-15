@@ -1,3 +1,4 @@
+import { installLexicalHistoryPanel } from './lexical-history.js';
 import { extractExamLexicalUses } from './lexical-history-model.js';
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   notebookPassages, examPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
@@ -92,6 +93,7 @@ function notebookAcademicContent(placement) {
 }
 
 export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
+  const lexicalPanel=installLexicalHistoryPanel(panel);
   const filters = panel.querySelector('#history-filters'), list = panel.querySelector('#history-list');
   const status = panel.querySelector('#history-status'), more = panel.querySelector('#history-more');
   const dialog = panel.querySelector('#history-edit'), form = panel.querySelector('#history-edit-form');
@@ -976,6 +978,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     finally { busy = false; control.disabled = false; await refresh(); }
   }
   refresh.reveal = async identity => {
+    lexicalPanel.showText();
     if(panel.hidden||dialog.open||panel.querySelector('.history-document-modal[open]')||busy)throw Error('Cierra primero la ventana abierta en Historial.');
     await refresh();
     if(!rows.some(row=>historyIdentity(row)===identity))throw Error('El registro ya no está disponible. Actualiza la búsqueda.');

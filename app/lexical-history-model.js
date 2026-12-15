@@ -83,8 +83,8 @@ export function extractNotebookLexicalUses(edition) {
     values(placement.questions).filter(q=>q.enabled&&q.kind==='choice').flatMap(q=>values(q.options).flatMap(o=>notebookOptionEntries(o,i+1))):[]));
 }
 export function lexicalDocumentType(key,record) {
-  if(key.startsWith('exam:'))return 'exam';
-  if(key.startsWith('notebook:'))return record.editor==='examinator'||record.purpose==='repaso'?'review':'notebook';
+  if(key.startsWith('atl-v1:docente:exam:'))return 'exam';
+  if(key.startsWith('atl-v1:docente:notebook:'))return record.editor==='examinator'||record.purpose==='repaso'?'review':'notebook';
   return '';
 }
 export function buildLexicalIndex(records,recovered=new Map()) {

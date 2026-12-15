@@ -24,13 +24,13 @@ test('cuaderno: solo opciones activas y bases preverbiales, no respuestas ni anc
 test('cohorte, léxico confirmado, normalización, orden y duplicados A/B',()=>{
   assert.equal(normalizeLexical(' CÆLUM '),'caelum');
   const e=lexicalEntry('phonetics','cælum','Texto A');
-  const base={status:'held',year:'2026-2027',level:'2bach',title:'Examen'};
+  const base={status:'held',year:'2026-2027',level:'latin-ii',title:'Examen'};
   const index=buildLexicalIndex([
-    ['exam:one',{...base,lexicalUses:[e,{...e,position:'Texto B'}]}],
-    ['exam:old',{...base,year:'2025-2026',lexicalUses:[lexicalEntry('phonetics','mare')]}],
-    ['exam:draft',{...base,status:'prepared',lexicalUses:[lexicalEntry('phonetics','lactem')]}],
-    ['notebook:two',{...base,status:'delivered',lexicalUses:[lexicalEntry('phonetics','lactem')]}],
-    ['exam:missing',base]
+    ['atl-v1:docente:exam:one',{...base,lexicalUses:[e,{...e,position:'Texto B'}]}],
+    ['atl-v1:docente:exam:old',{...base,year:'2025-2026',lexicalUses:[lexicalEntry('phonetics','mare')]}],
+    ['atl-v1:docente:exam:draft',{...base,status:'prepared',lexicalUses:[lexicalEntry('phonetics','lactem')]}],
+    ['atl-v1:docente:notebook:two',{...base,status:'delivered',lexicalUses:[lexicalEntry('phonetics','lactem')]}],
+    ['atl-v1:docente:exam:missing',base]
   ]);
   assert.equal(index.missing.length,1);
   assert.equal(index.rows.length,3);

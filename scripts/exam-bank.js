@@ -1,3 +1,4 @@
+import { annotateExamLexical, orderExamLexical } from '../../lexical-history.js';
 import { extractExamLexicalUses } from '../../lexical-history-model.js';
 import { authorityOfText, bibliographyLabel, bibliographySearch, exportBibliography } from '../cuaderno-integrado/core/bibliographic-authority.js';
 import * as latinContext from './js/atl-exam-context.js';
@@ -29,6 +30,13 @@ import { comparisonPanel } from '../../passage-comparison.js';
 import { choiceField, inputField, lastExamOptions, rememberExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
+function lexicalScope(){
+  const S=exam.S;
+  let registered;try{registered=S&&examScope(S);}catch{/* Damaged academic rows are reported in Historial. */}
+  return {year:registered?.year||academicYear(),level:registered?.level||levelKey(S?.asig)||lastExamOptions().level||''};
+}
+exam.atlLexicalAnnotate=(box,S)=>annotateExamLexical(box,S,lexicalScope);
+exam.atlLexicalOrder=(kind,candidates)=>orderExamLexical(candidates,kind,lexicalScope());
 const editPassage = () => exam.editPassage();
 exam.atlExportBibliography = exportBibliography;
 let reviewing = false;
