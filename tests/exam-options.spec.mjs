@@ -1175,9 +1175,20 @@ test('Guardar en iPad ofrece .examen y .json idénticos, con compartición y ver
   await expect(dialog.getByRole('link',{name:'Descargar .examen'})).toBeVisible();
   await expect(dialog.getByRole('link',{name:'Descargar .json'})).toBeVisible();
   await expect(dialog.getByRole('button',{name:'Compartir .examen'})).toHaveCount(0);
-  const files=await dialog.locator('a[download]').evaluateAll(async links=>Promise.all(links.map(async a=>({
-    name:a.download,text:await (await fetch(a.href)).text()
-  }))));
+  // Do not fetch blob URLs: connect-src intentionally forbids them. Exercise
+  // both actual download links and read the files saved by the browser instead.
+  const {readFile}=await import('node:fs/promises');
+  const files=[];
+  for(const extension of ['.examen','.json']){
+    const link=dialog.getByRole('link',{name:'Descargar '+extension,exact:true});
+    const pending=page.waitForEvent('download');
+    await link.click();
+    const download=await pending;
+    expect(await download.failure()).toBeNull();
+    expect(download.suggestedFilename()).toBe(await link.getAttribute('download'));
+    files.push({name:download.suggestedFilename(),text:await readFile(await download.path(),'utf8')});
+    await expect(dialog).toBeVisible();
+  }
   expect(files.map(f=>f.name.slice(f.name.lastIndexOf('.')))).toEqual(['.examen','.json']);
   expect(files[0].text).toBe(files[1].text);
   const snapshot=JSON.parse(files[0].text);
@@ -1187,8 +1198,14 @@ test('Guardar en iPad ofrece .examen y .json idénticos, con compartición y ver
   await expect(dialog).toBeVisible();
   await expect.poll(()=>root.evaluate(async id=>{
     const {savedExam}=await import('../shared/text-usage.js');
-    return await savedExam(id);
-  },snapshot.atlArchiveId)).toEqual(snapshot);
+    return {
+      archived:await savedExam(id),
+      activeRevision:M.S.atlArchiveRevision,
+      persistedRevision:JSON.parse(localStorage.getItem('atl-v1:examinator.current')||'null')?.atlArchiveRevision
+    };
+  },snapshot.atlArchiveId)).toEqual({
+    archived:snapshot,activeRevision:snapshot.atlArchiveRevision,persistedRevision:snapshot.atlArchiveRevision
+  });
   await expect(frame.getByText('Examen descargado (archivo .examen).',{exact:true})).toHaveCount(0);
   await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
   await expect(dialog).toHaveCount(0);

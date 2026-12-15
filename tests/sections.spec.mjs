@@ -931,6 +931,23 @@ async function clickExamToolbar(frame, selector) {
   await action.click();
 }
 
+// A browser download event confirms a real file; the archive and draft
+// commit are separate asynchronous operations. Verify both before navigating.
+async function expectSavedExamRevision(frame,snapshot){
+  expect(typeof snapshot.atlArchiveId).toBe('string');
+  expect(typeof snapshot.atlArchiveRevision).toBe('string');
+  await expect.poll(()=>frame.locator('html').evaluate(async id=>{
+    const {savedExam}=await import('../shared/text-usage.js');
+    return {
+      archived:await savedExam(id),
+      activeRevision:M.S.atlArchiveRevision,
+      persistedRevision:JSON.parse(localStorage.getItem('atl-v1:examinator.current')||'null')?.atlArchiveRevision
+    };
+  },snapshot.atlArchiveId)).toEqual({
+    archived:snapshot,activeRevision:snapshot.atlArchiveRevision,persistedRevision:snapshot.atlArchiveRevision
+  });
+}
+
 test('Examinator actualiza el pasaje solo al confirmar y el archivo conserva el vínculo', async ({ page }) => {
   const { readFile } = await import('node:fs/promises');
   await page.goto(path);
@@ -1043,8 +1060,12 @@ test('el historial local distingue coincidencias anteriores y permite volver a a
   await exam.locator('[data-k="titulo"]').fill('Examen registrado');
   const pending = page.waitForEvent('download');
   await clickExamToolbar(exam, '#btnSave');
-  await pending;
-  await expect(exam.getByText('Examen descargado (archivo .examen).', { exact: true })).toBeVisible();
+  const download=await pending;
+  expect(await download.failure()).toBeNull();
+  const {readFile}=await import('node:fs/promises');
+  const saved=JSON.parse(await readFile(await download.path(),'utf8'));
+  expect(saved.titulo).toBe('Examen registrado');
+  await expectSavedExamRevision(exam,saved);
   await exam.locator('html').evaluate(() => window.M.loadExam(window.M.newExam()));
   await exam.getByRole('button', { name: 'Banco de textos…' }).click();
   await exam.getByRole('button', { name: /^Dos / }).click();
@@ -1287,8 +1308,10 @@ test('la copia integral recupera banco, examen y listas y detecta diferencias an
   const archive = page.waitForEvent('download');
   await clickExamToolbar(exam, '#btnSave');
   const examFile = await archive;
-  expect(JSON.parse(await readFile(await examFile.path(), 'utf8')).titulo).toBe('Examen de la copia');
-  await expect(exam.getByText('Examen descargado (archivo .examen).', { exact: true })).toBeVisible();
+  expect(await examFile.failure()).toBeNull();
+  const saved=JSON.parse(await readFile(await examFile.path(),'utf8'));
+  expect(saved.titulo).toBe('Examen de la copia');
+  await expectSavedExamRevision(exam,saved);
   await openShellSettings(page);
   await page.getByRole('button', { name: 'Copias de seguridad' }).click();
   const pending = page.waitForEvent('download');
