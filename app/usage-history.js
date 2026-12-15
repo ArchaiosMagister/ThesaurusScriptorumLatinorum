@@ -1,3 +1,5 @@
+import { installLexicalHistoryPanel } from './lexical-history.js';
+import { extractExamLexicalUses, portableLexicalUses } from './lexical-history-model.js';
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   notebookPassages, examPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
@@ -91,6 +93,7 @@ function notebookAcademicContent(placement) {
 }
 
 export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
+  const lexicalPanel=installLexicalHistoryPanel(panel);
   const filters = panel.querySelector('#history-filters'), list = panel.querySelector('#history-list');
   const status = panel.querySelector('#history-status'), more = panel.querySelector('#history-more');
   const dialog = panel.querySelector('#history-edit'), form = panel.querySelector('#history-edit-form');
@@ -905,16 +908,20 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       const key = oldKind === kind ? row.key : teacherKey(kind);
       validateTeacherRow(key, record);
       if (key !== row.key) assertTeacherRecord(key, null);
-      if(!row.key&&isHistoryUse(record)&&row.related?.type==='examen'){
+      if(!row.key&&row.related?.type==='examen'){
         const snapshot=await savedExam(row.documentId,row.related.archiveSignature);
         if(!snapshot||documentPassageSignature(examPassages(snapshot))!==documentPassageSignature(record.passages))
           throw Error('La copia guardada cambió. Vuelve a abrir el registro.');
-        const revision=crypto.randomUUID();
-        const exact={...snapshot,atlArchiveId:row.documentId,atlArchiveRevision:revision};
-        record.deliveryRevision=revision;
-        validateTeacherRow(key,record);
-        await captureExamDelivery(row.documentId,record.title,exact,record.recordedAt);
-        assertTeacherRecord(key,null);
+        const lexicalUses=portableLexicalUses(extractExamLexicalUses(snapshot,record.passages));
+        if(lexicalUses!==undefined)record.lexicalUses=lexicalUses;
+        if(isHistoryUse(record)){
+          const revision=crypto.randomUUID();
+          const exact={...snapshot,atlArchiveId:row.documentId,atlArchiveRevision:revision};
+          record.deliveryRevision=revision;
+          validateTeacherRow(key,record);
+          await captureExamDelivery(row.documentId,record.title,exact,record.recordedAt);
+          assertTeacherRecord(key,null);
+        }
       }
       putTeacherRecord(key, record);
       if (row.key && key !== row.key) {
@@ -974,6 +981,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     finally { busy = false; control.disabled = false; await refresh(); }
   }
   refresh.reveal = async identity => {
+    lexicalPanel.showText();
     if(panel.hidden||dialog.open||panel.querySelector('.history-document-modal[open]')||busy)throw Error('Cierra primero la ventana abierta en Historial.');
     await refresh();
     if(!rows.some(row=>historyIdentity(row)===identity))throw Error('El registro ya no está disponible. Actualiza la búsqueda.');

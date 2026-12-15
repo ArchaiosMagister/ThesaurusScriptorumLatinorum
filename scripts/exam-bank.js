@@ -1,3 +1,5 @@
+import { annotateExamLexical, orderExamLexical } from '../../lexical-history.js';
+import { extractExamLexicalUses, portableLexicalUses } from '../../lexical-history-model.js';
 import { authorityOfText, bibliographyLabel, bibliographySearch, exportBibliography } from '../cuaderno-integrado/core/bibliographic-authority.js';
 import * as latinContext from './js/atl-exam-context.js';
 import { IndexedDbCorpusRepository } from '../cuaderno-integrado/storage/indexeddb-corpus-repository.js';
@@ -28,6 +30,13 @@ import { comparisonPanel } from '../../passage-comparison.js';
 import { choiceField, inputField, lastExamOptions, rememberExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
+function lexicalScope(){
+  const S=exam.S;
+  let registered;try{registered=S&&(examScope(S)??examAcademicRecords(S.atlArchiveId)[0]?.[1]);}catch{/* Damaged academic rows are reported in Historial. */}
+  return {year:registered?.year||academicYear(),level:registered?.level||levelKey(S?.asig)||lastExamOptions().level||''};
+}
+exam.atlLexicalAnnotate=(box,S)=>annotateExamLexical(box,S,lexicalScope);
+exam.atlLexicalOrder=(kind,candidates)=>orderExamLexical(candidates,kind,lexicalScope());
 const editPassage = () => exam.editPassage();
 exam.atlExportBibliography = exportBibliography;
 let reviewing = false;
@@ -167,10 +176,16 @@ function registerExam() {
           const snapshot=JSON.parse(JSON.stringify({...current,examinator:1,
             atlArchiveId:documentId,atlArchiveRevision:revision}));
           latinContext.validateExamContext(snapshot);
+          const lexicalUses=portableLexicalUses(extractExamLexicalUses(snapshot,captured));
+          if(lexicalUses!==undefined)record.lexicalUses=lexicalUses;
+          validateTeacherRow(key,record);
           const result=await captureExamDelivery(documentId,name,snapshot,record.recordedAt);
           if(result.current)deliveryBase=revision;
           canSave();
           assertTeacherRecord(key,original);
+        }else{
+          const lexicalUses=portableLexicalUses(extractExamLexicalUses(current,captured));
+          if(lexicalUses!==undefined)record.lexicalUses=lexicalUses;
         }
         putTeacherRecord(key,record);
         if(!review)rememberExamOptions(scope,type);

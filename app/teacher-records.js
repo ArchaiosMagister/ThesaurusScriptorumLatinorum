@@ -1,3 +1,4 @@
+import { extractNotebookLexicalUses, portableLexicalUses, validateLexicalUses } from './lexical-history-model.js';
 import { validateExamFormatProfile } from './exam-format-model.js';
 import { isBankCollectionKey, validateBankCollection } from './bank-collections-model.js';
 
@@ -60,6 +61,7 @@ export const searchCriteria = state => Object.fromEntries(Object.keys(searchFiel
 export function validateTeacherRow(key, row) {
   if (!isTeacherKey(key) || !row || typeof row !== 'object' || Array.isArray(row) || !bounded(row.title, 500)) throw Error('Registro docente inválido.');
   const kind = key.split(':')[2];
+  if(row.lexicalUses!==undefined&&(!['exam','notebook'].includes(kind)||!validateLexicalUses(row.lexicalUses)))throw Error('Registro léxico inválido.');
   // Optional link to a complete local revision. The academic passages
   // themselves remain portable even when this local copy is unavailable.
   if(row.deliveryRevision!==undefined&&(
@@ -214,11 +216,13 @@ export function planNotebookDelivery(next, records, newDelivery, timestamp) {
     .sort((a, b) => b[1].recordedAt.localeCompare(a[1].recordedAt) || a[0].localeCompare(b[0]))[0];
   const metadata = { ...notebookScope(next), status: next.academicStatus, title: next.title };
   const passages = notebookPassages(next);
+  const lexicalUses = portableLexicalUses(extractNotebookLexicalUses(next));
   const differentDelivery = previous && (JSON.stringify(passages) !== JSON.stringify(previous[1].passages) ||
+    JSON.stringify(lexicalUses) !== JSON.stringify(previous[1].lexicalUses) ||
     ['year', 'level', 'evaluation'].some(field => metadata[field] !== previous[1][field]));
   if (!previous || newDelivery && differentDelivery) {
     return [teacherKey('notebook'), {
-      ...metadata, documentId: next.id, recordedAt: timestamp, passages
+      ...metadata, documentId: next.id, recordedAt: timestamp, passages, ...(lexicalUses!==undefined&&{lexicalUses})
     }];
   }
   const [key, record] = previous;
