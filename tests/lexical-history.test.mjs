@@ -49,3 +49,19 @@ test('un acento castellano no identifica palabras distintas y los homónimos acr
   assert.equal(lexicalMatches(index,lexicalEntry('preverb','serit','Léxico','sero, serui')).length,0);
   assert.equal(lexicalMatches(index,lexicalEntry('preverb','serit')).length,1);
 });
+
+import { planNotebookDelivery, validateTeacherRow } from '../app/teacher-records.js';
+test('un cambio de preguntas crea otra entrega explícita, no altera una entrega anterior al corregir metadatos',()=>{
+  const edition={id:'cuaderno',title:'Cuaderno de prueba',academicStatus:'delivered',academicYear:'2026-2027',notebookCourse:'2bach',academicEvaluation:'1',
+    placements:[{text:{latin:'Roma est.'},source:{},questions:[{kind:'choice',enabled:true,options:[{kind:'phonetics',enabled:true,slots:[{value:'caelum'}]}]}]}]};
+  const stamp='2026-12-15T12:00:00.000Z';
+  const [key,record]=planNotebookDelivery(edition,[],true,stamp);
+  validateTeacherRow(key,record);
+  assert.equal(record.lexicalUses[0].value,'caelum');
+  const next=structuredClone(edition);next.title='Título corregido';next.placements[0].questions[0].options[0].slots[0].value='mare';
+  const correction=planNotebookDelivery(next,[[key,record]],false,'2026-12-15T13:00:00.000Z');
+  assert.equal(correction[0],key);assert.equal(correction[1].lexicalUses[0].value,'caelum');
+  const delivery=planNotebookDelivery(next,[[key,record]],true,'2026-12-15T13:00:00.000Z');
+  assert.ok(delivery[0]!==key);assert.equal(delivery[1].lexicalUses[0].value,'mare');
+  assert.equal(record.lexicalUses[0].value,'caelum');
+});
