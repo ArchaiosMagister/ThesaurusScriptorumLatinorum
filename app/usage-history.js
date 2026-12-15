@@ -1,5 +1,5 @@
 import { installLexicalHistoryPanel } from './lexical-history.js';
-import { extractExamLexicalUses } from './lexical-history-model.js';
+import { extractExamLexicalUses, portableLexicalUses } from './lexical-history-model.js';
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   notebookPassages, examPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
@@ -912,7 +912,8 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
         const snapshot=await savedExam(row.documentId,row.related.archiveSignature);
         if(!snapshot||documentPassageSignature(examPassages(snapshot))!==documentPassageSignature(record.passages))
           throw Error('La copia guardada cambió. Vuelve a abrir el registro.');
-        record.lexicalUses=extractExamLexicalUses(snapshot,record.passages);
+        const lexicalUses=portableLexicalUses(extractExamLexicalUses(snapshot,record.passages));
+        if(lexicalUses!==undefined)record.lexicalUses=lexicalUses;
         if(isHistoryUse(record)){
           const revision=crypto.randomUUID();
           const exact={...snapshot,atlArchiveId:row.documentId,atlArchiveRevision:revision};

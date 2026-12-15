@@ -9,8 +9,12 @@ test('léxico de una entrega exacta, avisos en el editor, filtros y conservació
       texto:'Roma est.',textAnalyzed:'Roma est.',tokens:[],subr:[],
       prev:[{txt:'',n:3,rows:[],lplain:''},{txt:'',n:2,rows:[],lplain:''}],
       evol:[{w:'caelum',g:''},{w:'',g:''},{w:'',g:''},{w:'',g:''}],
-      pref:['deshacer','','',''],latin:['ex æquo','','',''],vocabItems:[],textoB:null,
+      pref:['deshacer','','',''],latin:['ex æquo','','',''],vocabItems:[],
       literatura:{texto:'',traduccion:''}};
+    // A one-passage document omits textoB; null is correctly rejected.
+    delete state.textoB;
+    const {validateExamStructure}=await import('../../exam-file-validation.js');
+    validateExamStructure(state);
     M.loadExam(state);await M.persistNow();
   });
   if(!await frame.locator('#btnAcademicHistory').isVisible())await frame.locator('#btnMobileMenu').click();
@@ -20,18 +24,30 @@ test('léxico de una entrega exacta, avisos en el editor, filtros y conservació
   await form.getByLabel('Nivel educativo').selectOption('latin-ii');
   await form.getByLabel('Evaluación').selectOption('1');
   await frame.getByRole('button',{name:'Guardar registro',exact:true}).click();
-  await expect(form).toBeHidden();
+  try{await expect(form).toBeHidden({timeout:15000});}
+  catch(error){throw new Error('Registrar uso: '+(await form.locator('[role=alert]').allTextContents()).join(' · '),{cause:error});}
   const captured=await root.evaluate(async()=>{
     const {teacherRecordsOf}=await import('../../teacher-records.js');
-    return teacherRecordsOf('exam')[0][1].lexicalUses;
+    const {savedExamDelivery}=await import('../shared/text-usage.js');
+    const {extractExamLexicalUses}=await import('../../lexical-history-model.js');
+    const [,record]=teacherRecordsOf('exam')[0];
+    const snapshot=await savedExamDelivery(record.documentId,record.deliveryRevision);
+    return {uses:record.lexicalUses,exact:extractExamLexicalUses(snapshot,record.passages),revision:snapshot?.atlArchiveRevision,expected:record.deliveryRevision};
   });
-  expect(captured).toEqual(expect.arrayContaining([{kind:'phonetics',value:expect.stringMatching(/^c(?:ae|æ)lum$/i),position:'Léxico'},{kind:'prefix',value:'deshacer',position:'Léxico'}]));
+  expect(captured.revision).toBe(captured.expected);
+  expect(captured.uses).toEqual(captured.exact);
+  expect(captured.uses).toEqual(expect.arrayContaining([{kind:'phonetics',value:expect.stringMatching(/^c(?:ae|æ)lum$/i),position:'Léxico'},{kind:'prefix',value:'deshacer',position:'Léxico'}]));
   await expect(frame.getByRole('button',{name:'Consultar coincidencias de deshacer'})).toBeVisible();
+  await expect(frame.getByRole('button',{name:'Consultar coincidencias de deshacer'})).toHaveAttribute('data-lexical-risk','2');
   await frame.getByRole('button',{name:'Consultar coincidencias de deshacer'}).click();
   const dialog=frame.locator('dialog.atl-lexical-dialog');
   await expect(dialog).toContainText('Entrega de léxico');
   await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
-  await root.evaluate(async()=>{M.S.pref=['rehacer','','',''];M.renderEditor();await M.persistNow();});
+  // Edit via the real control: the alert must follow the typed prompt,
+  // and the evidence of the original delivery must stay immutable.
+  await frame.locator('input[data-q="pref"][data-k="0"]').fill('rehacer');
+  await expect(frame.getByRole('button',{name:'Consultar coincidencias de deshacer'})).toHaveCount(0);
+  await root.evaluate(async()=>{await M.persistNow();});
   await page.getByRole('tab',{name:'Historial'}).click();
   const panel=page.locator('#panel-historial');
   await panel.getByRole('button',{name:'Léxico',exact:true}).click();

@@ -15,10 +15,13 @@ export function lexicalEntry(kind,value,position='Léxico',lemma='') {
 }
 export function validateLexicalUses(entries) {
   return Array.isArray(entries)&&entries.length<=100000&&entries.every(e=>e&&typeof e==='object'&&!Array.isArray(e)&&
-    Object.hasOwn(lexicalKinds,e.kind)&&nonempty(e.value)&&e.value.length<=500&&allowedPosition(e.position)&&
+    Object.hasOwn(lexicalKinds,e.kind)&&nonempty(e.value)&&e.value.length<=1000&&allowedPosition(e.position)&&
     (e.lemma===undefined||e.kind==='preverb'&&nonempty(e.lemma)&&e.lemma.length<=500)&&
     Object.keys(e).every(k=>['kind','value','position','lemma'].includes(k)));
 }
+// An unrepresentable lexical index must not prevent registration of the
+// original document. Never truncate a prompt or claim it was not used.
+export const portableLexicalUses = entries => validateLexicalUses(entries) ? entries : undefined;
 export const lexicalKey = e => JSON.stringify([e.kind,orthography(e.lemma||e.value,e.kind)]);
 function unique(entries) {
   const seen=new Set();
@@ -44,7 +47,7 @@ export function examLexicalEntry(passage,kind,index,position='Léxico') {
   if(kind==='evol')return lexicalEntry('phonetics',item?.w,position);
   if(kind==='pref')return lexicalEntry('prefix',item,position);
   if(kind==='latin') {
-    const raw=typeof item==='string'?item:item?.termino;
+    const raw=typeof item==='string'?item:typeof item?.termino==='string'?item.termino:undefined;
     const label=passage.atlPauLexical?raw:raw?.split(/\s*\/\s*|\s+[ou]\s+/)[0].replace(/\s*\(.*?\)\s*/g,' ').trim();
     return lexicalEntry('latinism',label,position);
   }
@@ -73,7 +76,14 @@ export function notebookOptionEntries(option,position='Léxico') {
   if(!option?.enabled||!Object.hasOwn(lexicalKinds,option.kind))return [];
   if(option.kind==='preverb') {
     // Record the two prompts, not the derived verbs stored as answer candidates.
-    const prompts=[...String(option.statement?.value??'').matchAll(/\*([^*]+)\*\s*\(\d+\)/g)];
+    const statement=String(option.statement?.value??'');
+    const prompts=[...statement.matchAll(/\*([^*]+)\*\s*\(\d+\)/g)];
+    // The national PAU importer writes this exact locked, comma-delimited
+    // form. Do not try to extract verbs from arbitrary explanatory prose.
+    if(!prompts.length&&option.statement?.origin==='manual'&&option.statement.locked){
+      const imported=/^Modificación preverbial:\s*([\p{L}\p{M}]+(?:\s*,\s*[\p{L}\p{M}]+)*)\s*\.?$/u.exec(statement);
+      if(imported)return unique(imported[1].split(/\s*,\s*/u).map(word=>lexicalEntry('preverb',word,position)));
+    }
     return unique(prompts.map((m,i)=>{
       const context=values(option.contextBases).find(b=>b.index===i);
       if(context?.anchor?.reviewRequired)return null;
@@ -99,10 +109,17 @@ export function buildLexicalIndex(records,recovered=new Map()) {
     if(!type||!used(record.status))continue;
     const entries=record.lexicalUses??recovered.get(key);
     if(!validateLexicalUses(entries)){missing.push({key,record,type});continue;}
-    const grouped=new Map();
+    const grouped=new Map(), verifiedSurfaces=new Map();
+    for(const e of entries)if(e.kind==='preverb'&&e.lemma){
+      const surface=orthography(e.value,e.kind);
+      if(!verifiedSurfaces.has(surface))verifiedSurfaces.set(surface,new Map());
+      verifiedSurfaces.get(surface).set(lexicalKey(e),e);
+    }
     for(const entry of entries){
-      const k=lexicalKey(entry);
-      if(!grouped.has(k))grouped.set(k,{key,record,type,entry,positions:[],forms:[]});
+      const verified=entry.kind==='preverb'&&!entry.lemma?verifiedSurfaces.get(orthography(entry.value,entry.kind)):null;
+      const canonical=verified?.size===1?verified.values().next().value:entry;
+      const k=lexicalKey(canonical);
+      if(!grouped.has(k))grouped.set(k,{key,record,type,entry:canonical,positions:[],forms:[]});
       const row=grouped.get(k);
       if(!row.positions.includes(entry.position))row.positions.push(entry.position);
       if(!row.forms.includes(entry.value))row.forms.push(entry.value);

@@ -1,4 +1,4 @@
-import { extractNotebookLexicalUses, validateLexicalUses } from './lexical-history-model.js';
+import { extractNotebookLexicalUses, portableLexicalUses, validateLexicalUses } from './lexical-history-model.js';
 import { validateExamFormatProfile } from './exam-format-model.js';
 import { isBankCollectionKey, validateBankCollection } from './bank-collections-model.js';
 
@@ -216,13 +216,13 @@ export function planNotebookDelivery(next, records, newDelivery, timestamp) {
     .sort((a, b) => b[1].recordedAt.localeCompare(a[1].recordedAt) || a[0].localeCompare(b[0]))[0];
   const metadata = { ...notebookScope(next), status: next.academicStatus, title: next.title };
   const passages = notebookPassages(next);
-  const lexicalUses = extractNotebookLexicalUses(next);
+  const lexicalUses = portableLexicalUses(extractNotebookLexicalUses(next));
   const differentDelivery = previous && (JSON.stringify(passages) !== JSON.stringify(previous[1].passages) ||
     JSON.stringify(lexicalUses) !== JSON.stringify(previous[1].lexicalUses) ||
     ['year', 'level', 'evaluation'].some(field => metadata[field] !== previous[1][field]));
   if (!previous || newDelivery && differentDelivery) {
     return [teacherKey('notebook'), {
-      ...metadata, documentId: next.id, recordedAt: timestamp, passages, lexicalUses
+      ...metadata, documentId: next.id, recordedAt: timestamp, passages, ...(lexicalUses!==undefined&&{lexicalUses})
     }];
   }
   const [key, record] = previous;

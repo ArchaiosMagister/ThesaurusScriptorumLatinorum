@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeLexical,extractExamLexicalUses,extractNotebookLexicalUses,buildLexicalIndex,lexicalMatches,lexicalRisk,rankLexicalCandidates,lexicalEntry,validateLexicalUses} from '../app/lexical-history-model.js';
+import {normalizeLexical,extractExamLexicalUses,extractNotebookLexicalUses,buildLexicalIndex,lexicalMatches,lexicalRisk,rankLexicalCandidates,lexicalEntry,validateLexicalUses,portableLexicalUses,notebookOptionEntries} from '../app/lexical-history-model.js';
 const passage={texto:'amo',textAnalyzed:'amo',prev:[{txt:'amavit',lplain:'amo'}],evol:[{w:'caelum'}],pref:['deshacer'],latin:['ex æquo'],vocab:[{lemma:'amo'}]};
 test('A/B común, B independiente y ausencia de selección de traducción',()=>{
   const common={...passage,textoB:{texto:'aliud'}};
@@ -64,4 +64,41 @@ test('un cambio de preguntas crea otra entrega explícita, no altera una entrega
   const delivery=planNotebookDelivery(next,[[key,record]],true,'2026-12-15T13:00:00.000Z');
   assert.ok(delivery[0]!==key);assert.equal(delivery[1].lexicalUses[0].value,'mare');
   assert.equal(record.lexicalUses[0].value,'caelum');
+});
+
+test('formato de importación nacional: bases expresas, sin inventar lemas ni extraer prosa',()=>{
+  const option={enabled:true,kind:'preverb',statement:{origin:'manual',locked:true,value:'Modificación preverbial: fert, tulit, duxit'},slots:[{value:'reducir'}]};
+  const entries=notebookOptionEntries(option,2);
+  assert.deepEqual(entries.map(e=>e.value),['fert','tulit','duxit']);
+  assert.ok(entries.every(e=>e.position===2&&!e.lemma));
+  assert.deepEqual(notebookOptionEntries({...option,statement:{...option.statement,value:'Modificación preverbial: a partir del segundo verbo.'}}),[]);
+});
+test('el índice no duplica una misma forma entre A y B aunque una opción carezca de lema',()=>{
+  const r={status:'held',year:'2026-2027',level:'latin-ii'};
+  const index=buildLexicalIndex([['atl-v1:docente:exam:a',{...r,lexicalUses:[
+    lexicalEntry('preverb','duxit','Texto A'),lexicalEntry('preverb','duxit','Texto B','duco')
+  ]}]]);
+  assert.equal(index.rows.length,1);
+  assert.deepEqual(index.rows[0].positions,['Texto A','Texto B']);
+  assert.equal(lexicalRisk(index,lexicalEntry('preverb','ducit','Léxico','duco'),r),2);
+});
+test('el índice léxico admite casillas válidas de cuaderno y no bloquea la entrega si excede sus límites',()=>{
+  const scope={status:'held',year:'2026-2027',level:'latin-ii'};
+  const long=lexicalEntry('phonetics','a'.repeat(1000));
+  assert.ok(portableLexicalUses([long]));
+  assert.equal(portableLexicalUses([lexicalEntry('phonetics','a'.repeat(1001))]),undefined);
+  assert.equal(buildLexicalIndex([['atl-v1:docente:exam:x',scope]]).missing.length,1);
+  const edition={id:'cuaderno-largo',title:'Cuaderno de prueba',academicStatus:'delivered',academicYear:'2026-2027',notebookCourse:'2bach',academicEvaluation:'1',
+    placements:[{text:{latin:'Roma est.'},source:{},questions:[{kind:'choice',enabled:true,options:[{kind:'phonetics',enabled:true,slots:[{value:long.value}]}]}]}]};
+  const [key,record]=planNotebookDelivery(edition,[],true,'2026-12-15T12:00:00.000Z');
+  validateTeacherRow(key,record);assert.equal(record.lexicalUses[0].value,long.value);
+});
+test('un documento de repaso cuenta como entrega y retirarlo elimina la coincidencia',()=>{
+  const key='atl-v1:docente:notebook:repaso',entry=lexicalEntry('prefix','rehacer');
+  const scope={year:'2026-2027',level:'latin-ii'};
+  const row={...scope,status:'delivered',editor:'examinator',purpose:'repaso',lexicalUses:[entry]};
+  assert.equal(lexicalRisk(buildLexicalIndex([[key,row]]),entry,scope),1);
+  assert.equal(lexicalRisk(buildLexicalIndex([]),entry,scope),0);
+  assert.deepEqual(rankLexicalCandidates(buildLexicalIndex([[key,row]]),['rehacer','deshacer'],word=>lexicalEntry('prefix',word),scope,'exams'),['rehacer','deshacer']);
+  assert.deepEqual(rankLexicalCandidates(buildLexicalIndex([[key,row]]),['rehacer','deshacer'],word=>lexicalEntry('prefix',word),scope,'all'),['deshacer','rehacer']);
 });
