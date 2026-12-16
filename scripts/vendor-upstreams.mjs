@@ -1,8 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdtemp, mkdir, readFile, readdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { readFile, readdir } from 'node:fs/promises';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -33,7 +31,7 @@ export async function assertVendoredSources(root = projectRoot, pins) {
   try {
     manifest = JSON.parse(await readFile(join(root, 'vendor', 'manifest.json'), 'utf8'));
   } catch {
-    throw new Error('Faltan los motores incorporados. Ejecuta npm run vendor antes de retirar los repositorios originales.');
+    throw new Error('Faltan los motores incorporados. Restaura vendor/ desde una revisión verificada de Scrinium o un respaldo local; no se consulta ningún repositorio histórico.');
   }
   const directories = [];
   for (const name of modules) {
@@ -50,43 +48,14 @@ export async function assertVendoredSources(root = projectRoot, pins) {
   return directories;
 }
 
-/** Operación explícita de mantenimiento; NO se ejecuta durante build, test o Pages. */
+/** Compatibilidad del antiguo comando vendor: únicamente verificación local.
+ * Para restaurar, recupera una revisión de ESTE repositorio o un respaldo
+ * privado verificado. Nunca se reemplazan motores locales desde GitHub.
+ */
 export async function vendorPinnedSources(root = projectRoot) {
-  const pins = JSON.parse(await readFile(join(root, 'upstream.json'), 'utf8'));
-  const vendor = join(root, 'vendor');
-  await mkdir(vendor, { recursive: true });
-  const manifest = { format: 1 };
-  for (const name of modules) {
-    const { repository, commit } = pins[name];
-    if (!/^[0-9a-f]{40}$/u.test(commit) ||
-        !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(repository))
-      throw new Error('Revisión o repositorio de origen no válido: ' + name);
-    const work = await mkdtemp(join(tmpdir(), 'atl-vendor-'));
-    try {
-      execFileSync('git', ['init', '-q'], { cwd: work, stdio: 'inherit' });
-      execFileSync('git', ['fetch', '-q', '--no-tags', '--depth=1',
-        'https://github.com/' + repository + '.git', commit], { cwd: work, stdio: 'inherit' });
-      execFileSync('git', ['checkout', '-q', '--detach', commit], { cwd: work, stdio: 'inherit' });
-      const actual = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: work, encoding: 'utf8' }).trim();
-      if (actual !== commit) throw new Error('Revisión inesperada de ' + name);
-      const destination = join(vendor, name);
-      await rm(destination, { recursive: true, force: true });
-      await cp(work, destination, {
-        recursive: true,
-        filter: path => {
-          const parts = relative(work, path).split(sep);
-          return !parts.some(part => ['.git', 'node_modules', 'dist', '.test-dist'].includes(part));
-        },
-      });
-      manifest[name] = { repository, commit, files: await inventory(destination) };
-    } finally {
-      await rm(work, { recursive: true, force: true });
-    }
-  }
-  const { writeFile } = await import('node:fs/promises');
-  await writeFile(join(vendor, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  await assertVendoredSources(root, pins);
-  console.log('Motores y recursos integrados en vendor/ y verificados sin depender de sus repositorios.');
+  const directories = await assertVendoredSources(root);
+  console.log('Motores incorporados verificados. No se descargan ni sustituyen fuentes.');
+  return directories;
 }
 
 /**

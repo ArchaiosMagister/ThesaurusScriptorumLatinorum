@@ -27,7 +27,7 @@ El archivo `upstream.json` documenta los commits de origen; `vendor/manifest.jso
 
 Los datos de Collatinus y los textos incluidos de César y Eutropio se leen de `vendor/examinator/js`. Las 25 vidas de Cornelio Nepote se compilan desde `vendor/cuaderno/library-sources/nepote`, que conserva los XML TEI de Perseus y su atribución. Las demás obras del catálogo de Perseus se consultan al seleccionarlas.
 
-Para mantener los motores, edita los ficheros de `vendor/cuaderno` o `vendor/examinator` y ejecuta `npm run vendor:seal` para actualizar sus huellas. Comprueba los cambios con `npm test`, `npm run build` y `npm run test:webkit`. El comando histórico `npm run vendor` reemplaza las instantáneas completas y eliminaría los cambios locales. Resérvalo para recuperar las fuentes históricas en una copia de trabajo aparte.
+Para mantener los motores, edita los ficheros de `vendor/cuaderno` o `vendor/examinator` y ejecuta `npm run vendor:seal` para actualizar sus huellas. Comprueba los cambios con `npm test`, `npm run build` y `npm run test:webkit`. `npm run vendor` comprueba exclusivamente las instantáneas locales y no sobrescribe ningún archivo. Los SHA de los repositorios originales son metadatos de procedencia. Si faltan archivos, restaura `vendor/` y su manifiesto desde una revisión íntegra de Scrinium o un respaldo privado verificado.
 
 ## Banco PAU y programación docente
 
