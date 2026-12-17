@@ -65,6 +65,74 @@ export function isAppleMobile(navigator) {
     (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
 }
 
+// The second tap invokes print synchronously, even after asynchronous analysis.
+// Isolate the existing printDoc markup from the editor and its zoom/theme.
+function offerIPadPrint(html, downloadPdf) {
+  const owner = window.top;
+  const panel = document.createElement('p');
+  panel.textContent = 'Para guardar el PDF también puedes compartirlo o descargarlo.';
+  let cleanup = () => {};
+  let busy = false;
+  window.M.modal('Exportar PDF', panel, [
+    { label: 'Imprimir', primary: true, onclick() {
+      if (busy) return false;
+      cleanup();
+      try {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const css = Array.from(doc.head.querySelectorAll('style'), s => s.textContent).join('\n');
+        const paper = css.match(/@page\s*\{[^}]*\}/);
+        if (!paper || !doc.body.firstElementChild) throw Error('Documento incompleto');
+        const host = owner.document.createElement('div');
+        host.id = 'atl-print-exam';
+        const rules = owner.document.createElement('style');
+        rules.textContent = `
+          #atl-print-exam { display:none !important }
+          @media print {
+            ${paper[0]}
+            html, body, body > #atl-print-exam {
+              all:initial !important; display:block !important; background:white !important;
+              color:black !important; -webkit-text-size-adjust:100% !important;
+            }
+            body > :not(#atl-print-exam), body::before, body::after { display:none !important }
+          }`;
+        const shadow = host.attachShadow({mode:'open'});
+        const style = document.createElement('style');
+        style.textContent = css.replace(paper[0], '');
+        shadow.append(style, ...doc.body.childNodes);
+        const clear = () => {
+          owner.removeEventListener('afterprint', clear);
+          host.remove();
+          rules.remove();
+        };
+        cleanup = clear;
+        owner.addEventListener('afterprint', clear, {once:true});
+        owner.document.head.append(rules);
+        owner.document.body.append(host);
+        owner.print();
+      } catch {
+        cleanup();
+        panel.textContent = 'No se pudo imprimir. Usa «Compartir o descargar».';
+      }
+      return false;
+    }},
+    { label: 'Compartir o descargar', async onclick() {
+      if (busy) return false;
+      busy = true;
+      cleanup();
+      panel.textContent = 'Preparando PDF…';
+      try {
+        await downloadPdf();
+      } catch (error) {
+        busy = false;
+        panel.textContent = 'No se pudo generar el PDF. ' + error.message;
+        return false;
+      }
+    }},
+    { label: 'Cerrar' }
+  ], {onClose: () => cleanup()});
+  return { prepared: true };
+}
+
 export function integrateExamFileAndPdf(source) {
   const pdfCall = '        const blob = await window.EXPdf.generate(html);';
   // iPadOS cannot classify the private .examen extension in Files.
@@ -78,7 +146,20 @@ export function integrateExamFileAndPdf(source) {
       "        finished = true;\n        inp.remove();\n        if (error) reject(error); else resolve(result);"],
     ["      inp.click();", "      try { inp.click(); } catch (error) { finish(null, error); }"],
     ["        if (!f) return finish(null);", "        if (!f) return finish(null);\n        if (f.size > 16 * 1024 * 1024) return finish(null, new Error('El archivo de examen supera el límite de 16 MiB.'));"],
-    [pdfCall, '        await window.atlLoadPdfExporter();\n' + pdfCall]
+    [pdfCall + '\n        return window.EXPdf.deliver(blob, defaultName);', () => `
+        const downloadPdf = async () => {
+          await window.atlLoadPdfExporter();
+          const blob = await window.EXPdf.generate(html);
+          return window.EXPdf.deliver(blob, defaultName);
+        };
+        let standalone = navigator.standalone === true;
+        try { standalone = standalone || window.top.navigator.standalone === true; }
+        catch { return downloadPdf(); }
+        if (standalone &&
+            (/iPad/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) {
+          return (${offerIPadPrint.toString()})(html, downloadPdf);
+        }
+        return downloadPdf();`]
   ], 'Selector de archivos y exportador PDF de Examinator');
 }
 
