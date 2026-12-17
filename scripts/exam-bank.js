@@ -18,7 +18,7 @@ import { installPauCvSeed, pauCvIdentity } from '../cuaderno-integrado/ui/atl-pa
 import { installNationalSeed } from '../cuaderno-integrado/ui/pau-national-seed.js';
 import { isPauModel, isPauPassage, groupPauPassages, samePauPassage } from '../cuaderno-integrado/ui/pau-national-storage.js';
 import nationalSeedSignatures from '../cuaderno-integrado/ui/atl-pau-national-signatures.js';
-import { findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, captureExamDelivery, savedExamDelivery, usageList, watchUsageChanges } from '../shared/text-usage.js';
+import { academicFilter, findTextUses, indexTextUses, isRecordedUse, loadUsageIndex, notifyUsageChange, recordExamRevision, importArchivedExam, savedExam, savedExamVersions, captureExamDelivery, savedExamDelivery, usageList, watchUsageChanges } from '../shared/text-usage.js';
 
 import { academicYear, examPassages, isTeacherKey, levelKey, levels, evaluations, examStatuses, localDate,
   searchFields, teacherKey, teacherRecordsOf, assertTeacherRecord, putTeacherRecord, validateTeacherRow, readTeacherRecord, yearKey } from '../../teacher-records.js';
@@ -646,9 +646,11 @@ document.addEventListener('click', async event => {
     control('Modelo', filters.examModel);
     control('Opción', filters.examOption);
     const kinds = historyKinds;
-    const previous = choice('Uso anterior', [['used', 'Usados'], ['unused', 'Sin uso registrado'], ...kinds], '', 'Cualquier uso');
+    const previous = choice('Uso anterior', [['used', 'Solo usados'], ['unused', 'Ocultar usados'], ...kinds], '', 'Cualquier uso', () => { academic.sync(); resetResults(); });
+    const academic = academicFilter(previous, 'examinator', resetResults);
     const year = choice('Curso académico', [], '', 'Todos los cursos');
     const order = choice('Orden', [['author', 'Autor'], ['title', 'Título'], ['pau', 'Año de PAU'], ['used', 'Último uso']], 'author', '');
+    filterFields.append(academic.group);
     panel.append(filterFields, grammar, status, list);
 
     const grammarMatches = new Map();
@@ -757,7 +759,7 @@ document.addEventListener('click', async event => {
       const matching = available.filter(({text}) => {
         if (year.value || previous.value) {
           if (!usageLookup) return false;
-          const inYear = usesOf(text).filter(doc => !year.value || doc.year === year.value);
+          const inYear = usesOf(text).filter(doc => academic.includes(doc) && (!year.value || doc.year === year.value));
           if (previous.value === 'unused' ? inYear.length :
               !inYear.some(doc => !previous.value || previous.value === 'used' || kindOf(doc) === previous.value)) return false;
         }

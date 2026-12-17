@@ -786,6 +786,13 @@ test('Examinator previsualiza el pasaje completo y registra A y B por separado s
   await root.evaluate(async () => { M.S.texto = 'Aliud exemplum.'; await M.persistNow(); });
   await exam.getByRole('button', { name: 'Banco de textos…' }).click();
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(title);
+  const priorUse = exam.getByRole('combobox', {name:'Uso anterior', exact:true});
+  await priorUse.selectOption('used');
+  await expect(row).toBeVisible();
+  await priorUse.selectOption('unused');
+  await expect(row).toHaveCount(0);
+  await exam.getByRole('checkbox', {name:'Exámenes', exact:true}).uncheck();
+  await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Historial', exact: true }).click();
   const exact = exam.locator('.atl-teacher-history .atl-usage-exact-text');
   await exact.getByText('Ver texto exacto', { exact: true }).click();

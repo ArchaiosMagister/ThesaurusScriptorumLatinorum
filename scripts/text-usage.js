@@ -521,3 +521,48 @@ export function usageList(matches, onOpen, { scope, manage } = {}) {
   body.append(list);
   return body;
 }
+
+// Store preferences only. Each picker keeps its own scope so that searching
+// for previously used texts in the bank never narrows a new notebook.
+export function academicFilter(select, scope, refresh) {
+  const key = 'scrinium:academic-filter:v1:' + scope;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+  if (!select.options.length) select.append(new Option('Todos los textos', ''),
+    new Option('Ocultar usados', 'unused'), new Option('Solo usados', 'used'));
+  if ([...select.options].some(option => option.value === saved?.mode)) select.value = saved.mode;
+  const group = document.createElement('div');
+  group.style.cssText = 'grid-column:1/-1;min-width:0';
+  const choices = document.createElement('div');
+  choices.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 16px';
+  group.append(choices);
+  const boxes = new Map();
+  for (const [id, title] of [['exam','Exámenes'], ['notebook','Cuadernos'], ['review','Repaso y pruebas']]) {
+    const label = document.createElement('label');
+    label.style.cssText = 'display:flex;align-items:center;gap:6px;min-height:36px';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.style.cssText = 'width:1.1rem;height:1.1rem;min-height:0';
+    box.checked = !Array.isArray(saved?.types) || saved.types.includes(id);
+    boxes.set(id, box);
+    label.append(box, title);
+    choices.append(label);
+    box.addEventListener('change', () => { sync(); refresh(); });
+  }
+  function sync() {
+    group.hidden = !['used','unused'].includes(select.value);
+    const types = [...boxes.keys()].filter(id => boxes.get(id).checked);
+    if (!types.length) {
+      for (const [id, box] of boxes) { box.checked = true; types.push(id); }
+    }
+    for (const box of boxes.values()) box.disabled = box.checked && types.length === 1;
+    try { localStorage.setItem(key, JSON.stringify({mode:select.value, types})); } catch {}
+  }
+  select.addEventListener('change', sync);
+  sync();
+  function includes(doc) {
+    if (group.hidden) return true;
+    return boxes.get(doc.type === 'examen' ? 'exam' : doc.purpose === 'repaso' ? 'review' : 'notebook').checked;
+  }
+  return { group, sync, includes, matches: match => isRecordedUse(match) && includes(match.document) };
+}

@@ -66,11 +66,35 @@ export function integrateNotebookWorkflow(source) {
     "    const alreadyUsed = (text) => placements.some(p => samePauPassage(text, p.text.latin, p.source.sourceId, pauGroups.membersById.get(text.id))) || (!text.teacherDocx && placements.some(p => !p.source.sourceId &&");
   source = replaceOnce(source, '    const usedIds = new Set(placements.flatMap(p => p.source.sourceId ? [p.source.sourceId] : []));\n', '');
   source = replaceOnce(source, 'p.text.reference === text.source.reference);', 'p.text.reference === text.source.reference));');
-  source = replaceOnce(source, '    panel.append(input, count, filtersPanel, list);', '    panel.append(input, count, filtersPanel, batch, list);');
+  source = replaceOnce(source, '    panel.append(input, count, filtersPanel, list);', `    const mode = el('select');
+    mode.setAttribute('aria-label', 'Uso académico');
+    const academic = academicFilter(mode, 'notebook-picker', updateScope);
+    const field = el('label', '', 'Uso académico ');
+    field.append(mode);
+    panel.append(input, field, academic.group, count, filtersPanel, batch, list);
+    let lookup, failed = false;
+    function updateScope() {
+        visibleLimit = 40;
+        populate();
+    }
+    mode.addEventListener('change', updateScope);
+    loadUsageIndex().then(entries => {
+        lookup = teacherUsageIndex(entries);
+        if (panel.isConnected && mode.value) updateScope();
+    }).catch(() => {
+        failed = true;
+        if (panel.isConnected && mode.value) updateScope();
+    });`);
   source = replaceOnce(source, "foldLatin([t.title, t.source.author ?? '', t.source.work ?? '', t.source.reference ?? '']",
     "foldLatin([t.title, ...(pauGroups.membersById.get(t.id) ?? [t]).flatMap(item => [item.title, item.latin, item.source.author ?? '', item.source.work ?? '', item.source.reference ?? '', selectividadLabel(item)])]");
   source = replaceOnce(source, '        const matching = availableTexts.filter(t => foldLatin(',
-    '        const matching = availableTexts.filter(t => !incorporated.has(t.id) && foldLatin(');
+    `        if (mode.value && !lookup) {
+            list.replaceChildren();
+            count.textContent = failed ? 'Historial no disponible' : 'Consultando el historial…';
+            return;
+        }
+        const matching = availableTexts.filter(t => !incorporated.has(t.id) &&
+            (!mode.value || lookup(t, pauGroups.membersById.get(t.id) ?? []).some(academic.matches) === (mode.value === 'used')) && foldLatin(`);
   source = replaceOnce(source, "matching.length + ' de ' + availableTexts.length +",
     "matching.length + ' de ' + (availableTexts.length - incorporated.size) +");
   const startMarker = "            if (active()) {\n                const add = button('Añadir al cuaderno',";

@@ -118,7 +118,7 @@ import { compareLastUse, excludeForExam, profileFor, registerBankExam, restoreBa
     savedSearches, showTeacherHistory, teacherFilters, teacherUsageIndex, toggleFavorite, wordCount,
     activeReservationIndex, changeReservation, usageIndicators, showBankCollections } from './atl-teacher-bank.js';
 ` + source;
-  patch('import { findTextUses, loadUsageIndex, recordedSourceIds, usageList }', 'import { findTextUses, isRecordedUse, loadUsageIndex, watchUsageChanges }');
+  patch('import { findTextUses, loadUsageIndex, recordedSourceIds, usageList }', 'import { academicFilter, findTextUses, isRecordedUse, loadUsageIndex, watchUsageChanges }');
   patch('let bankSection = \'general\';\nconst bankScroll = new Map();', `const bankSession = restoreBankSession();
 for (const [id, state] of Object.entries(bankStates)) {
     const saved = bankSession.states?.[id];
@@ -276,12 +276,14 @@ watchUsageChanges(refreshTeacherUses);
         }
     };`);
   patch("    const advancedTop = el('div', 'atl-advanced-top');",
-    "    characteristics.append(...teacher.main);\n    if (!administration) characteristics.append(teacher.collectionPanel);\n    filters.panel.append(teacher.highlight);\n    provenance.append(teacher.exam);\n    const advancedTop = el('div', 'atl-advanced-top');");
+    "    characteristics.append(...teacher.main);\n    if (!administration) characteristics.append(teacher.collectionPanel);\n    filters.panel.append(teacher.highlight);\n    const academic = academicFilter(filters.usage, section, populate);\n    provenance.append(academic.group, teacher.exam);\n    const advancedTop = el('div', 'atl-advanced-top');");
   patch("    moreFilters.append(filterHeader, advancedTop);", `    if (!administration) advancedTop.append(savedSearches({
         section, state: () => ({ ...bankState, ...teacher.read(), ...filters.read(), query: search.value, sort: sortSelect.value }),
         load: criteria => {
             moreFilters.close();
             Object.assign(bankState, searchCriteria(criteria));
+            filters.usage.value = bankState.usage;
+            academic.sync();
             bankState.visible.clear();
             bankScroll.set(section, { page: 0, editor: 0 });
             rememberBank();
@@ -306,7 +308,7 @@ watchUsageChanges(refreshTeacherUses);
             if (criteria.favorites && !profileFor(t).favorite) return false;
             if (selectedCollection && !hasCollectionText(selectedCollection,t,pauGroups.membersById.get(t.id) ?? [])) return false;
             if (criteria.reservedOnly && !bankReservations(t).length) return false;
-            if (usage && bankUses(t).some(isRecordedUse) !== (usage === 'used')) return false;
+            if (usage && bankUses(t).some(academic.matches) !== (usage === 'used')) return false;
             if (criteria.prepare && (!validYear(scope.year) || !scope.level || !usesReady || usesUnavailable ||
                 excludeForExam(bankUses(t), scope, criteria.excludeNotebooks, criteria.excludeExams, criteria.excludeUnknown))) return false;`);
   patch("            if (sortSelect.value === 'exam-community') {", `            if (sortSelect.value === 'last-use') {
@@ -319,7 +321,8 @@ watchUsageChanges(refreshTeacherUses);
   patch('        bankState.query = search.value;\n        if (searchFrame',
     '        bankState.query = search.value;\n        rememberBank();\n        if (searchFrame');
   patch('        filterChips.replaceChildren();', '        rememberBank();\n        filterChips.replaceChildren();');
-  patch("        activeSelect(filters.usage, 'Uso');", `        activeSelect(filters.usage, 'Uso');
+  patch("        activeSelect(filters.usage, 'Uso');", `        academic.sync();
+        activeSelect(filters.usage, 'Uso');
         if (criteria.minWords) clearFacet('Mínimo: ' + criteria.minWords + ' palabras', teacher.controls.minWords.input, '');
         if (criteria.maxWords) clearFacet('Máximo: ' + criteria.maxWords + ' palabras', teacher.controls.maxWords.input, '');
         if (criteria.reservedOnly) clearFacet('Reservas activas', teacher.controls.reservedOnly.input, '');
