@@ -70,7 +70,7 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   course.addEventListener('change', onChange);
   const usage = element('select');
   usage.setAttribute('aria-label', 'Filtrar textos por uso');
-  usage.append(new Option('Cualquier uso', ''), new Option('Usados', 'used'), new Option('Sin uso registrado', 'unused'));
+  usage.append(new Option('Cualquier uso', ''), new Option('Solo usados', 'used'), new Option('Ocultar usados', 'unused'));
   usage.value = state.usage;
   usage.addEventListener('change', onChange);
 
