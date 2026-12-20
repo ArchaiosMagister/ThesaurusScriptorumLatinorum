@@ -25,7 +25,7 @@ export async function integrateLexicon(root,exam,notebook){
   ["callCollatinus('analyze', { text: latin }).then(raw => {",`callCollatinus('analyze', { text: latin }).then(async raw => {`],
   ["return raw;\n    }).catch(error => {",`try {
             const bridge=await import('../../examinator/lexicon-backup/puente.mjs');
-            return bridge.infinitivosPosteriores(bridge.infinitivosLatinos(raw,latin),latin);
+            return await bridge.analyzeCombined(raw,latin,callCollatinus);
         } catch(error) {
             console.warn('Se conserva el análisis de Cuadernos',error);
             return raw;

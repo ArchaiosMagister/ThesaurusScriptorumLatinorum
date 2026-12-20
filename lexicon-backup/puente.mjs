@@ -1,3 +1,4 @@
+import {combineLatin, recoverNames, markPraenomina} from './contexto-latino.mjs';
 // Propuestas sobre un análisis recién generado. No aplicar a lecturas guardadas.
 // Solo se eligen combinaciones de lema y morfología ya propuestas por el lector.
 export function infinitivosLatinos(tokens,text){
@@ -280,7 +281,7 @@ function includeNumerals(entries,tokens,lids){
 const proposals=new WeakMap();
 const normLatin=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
  .replace(/æ/g,'ae').replace(/œ/g,'oe').replace(/j/g,'i').replace(/\d+$/u,'').split(',')[0].trim();
-const empty=s=>!s?.trim()||/^(?:[-–—…]+|\[traducción pendiente\])$/iu.test(s.trim());
+const empty=s=>!s?.trim()||/^(?:adj|pron|tr|intr|ac|1|\+ (?:ind|Acc))$/iu.test(s.trim())||/^(?:[-–—…]+|\[traducción pendiente\])$/iu.test(s.trim());
 const bySpan=t=>t.s+':'+t.e+':'+t.w;
 function nativeCandidate(t){return t?.cands?.find(c=>c.lid===t.sel?.lid)}
 function joinReadings(tokens,alternatives,{includeGreek=false,allowNew=false}={}){
@@ -318,13 +319,33 @@ function safeGloss(token,c){
  if(c.language==='la'&&/(?:que|ve)$/iu.test(token.w)&&!normLatin(c.lemma).endsWith('que'))return false;
  return true;
 }
+function fixed(e){
+ return e?.preferred||e?.manual||e?.lexLocked||e?.eHead||e?.eTrad||e?.eNote;
+}
+function schoolGlosses(entries,tokens){
+ return entries.map(e=>{
+  if(fixed(e))return e;
+  const group=tokens.filter(t=>t.sel?.lid===e.lid);
+  if(!group.length || group.some(t=>t.teacherEdited||t.locked||t.manual))return e;
+  const first=group[0];
+  if(first.praenomenGloss && group.every(t=>t.praenomenGloss===first.praenomenGloss &&
+    t.w===first.w && t.cands?.some(c=>c.lid===e.lid&&c.proper))){
+   return {...e,head:first.w+'.',trad:first.praenomenGloss,note:'prenombre romano',proper:true};
+  }
+  if(empty(e.trad) && group.every(t=>/^quam$/iu.test(t.w)&&nativeCandidate(t)?.pos==='d')){
+   return {...e,trad:'que, como, cuán',source:'Lexicon · adverbio'};
+  }
+  return e;
+ });
+}
 function supplement(entries,lids,tokens,mode,notebook=false){
  const active=new Map(entries.map(e=>[e.lid,e]));
  for(const lid of lids){
   if(!Number.isSafeInteger(lid))continue;
   const old=active.get(lid);
-  if(old?.preferred||old?.manual||old?.lexLocked||old?.eHead||old?.eTrad||old?.eNote)continue;
+  if(fixed(old))continue;
   const group=tokens.filter(t=>t.sel?.lid===lid);
+  if(group.some(t=>t.teacherEdited||t.locked||t.manual))continue;
   // Al reabrir, los tokens griegos mantienen su propia entrada serializada.
   const proposalFor=t=>{
    const c=nativeCandidate(t);
@@ -345,7 +366,7 @@ function supplement(entries,lids,tokens,mode,notebook=false){
    return other?.key===c.key&&other.trad===c.trad&&safeGloss(t,other);
   });
   const provisional=!!(token===alt);
-  if(!greek&&(!agreement||c.partial&&!provisional))continue;
+  if(!greek&&(!agreement||c.partial&&!provisional&&(!old?.head?.trim()||!missingMeaning)))continue;
   const extra=notebook?{lid,head:c.head,trad:c.trad,note:'',pos:c.pos,proper:c.proper}:entry(c,mode);
   if(!old)active.set(lid,{...extra,source:'Lexicon · propuesta · '+c.source,lexiconProposal:true});
   else {
@@ -359,25 +380,42 @@ function supplement(entries,lids,tokens,mode,notebook=false){
 }
 export async function notebookEntries({text,tokens,entries,lids,mode}){
  // Nunca modificar el análisis ni los objetos almacenados por Cuadernos.
- entries=includeNumerals(entries,tokens,lids);
+ entries=schoolGlosses(includeNumerals(entries,tokens,lids),tokens);
  if(!lids.some(id=>!entries.some(e=>e.lid===id&&!empty(e.trad)&&e.head)))return entries;
+ if(tokens.every(t=>!t.sel || proposals.has(t)))return supplement(entries.map(e=>({...e})),lids,tokens,mode,true);
  const {tokens:extra}=await query(text).catch(()=>({tokens:[]}));
  const copies=tokens.map(t=>({...t}));
  joinReadings(copies,extra);
  return supplement(entries.map(e=>({...e})),lids,copies,mode,true);
 }
+// Las dos aplicaciones usan este camino solo al generar lecturas nuevas.
+// Al reabrir una ficha se conservan las decisiones guardadas en el documento.
+export async function analyzeCombined(raw,text,native,exam=false,locale='es'){
+ const primary=infinitivosPosteriores(infinitivosLatinos(identifyNumerals(raw),text),text);
+ let extra=[];
+ try {
+  extra=(await query(text,locale==='va'?'va':'es')).tokens;
+ } catch(error){console.warn('Lexicon no está disponible.',error.message)}
+ const recovered=await recoverNames(primary,native).catch(()=>primary);
+ const resolved=markPraenomina(combineLatin(recovered,extra,text),text);
+ for(let i=0;i<resolved.length;i++){
+  const t=resolved[i], old=primary[i];
+  if(t.sel?.lid===old.sel?.lid)continue;
+  // El índice de compuestos y las ligaduras pertenecen al lema elegido.
+  try{
+   const info=await native('tokenInfo',{...t.sel,word:t.w});
+   if(info)Object.assign(t,info);
+  }catch{t.lig=t.w}
+ }
+ return joinReadings(resolved,extra,{includeGreek:exam,allowNew:exam});
+}
+
 export async function hybrid(method,args={},native){
  if(args.lexiconOnly)return call(method,args);
- if(method==='analyze'){
-  const primary=infinitivosPosteriores(infinitivosLatinos(identifyNumerals(await native(method,args)),args.text),args.text);
-  try{
-   const {tokens:alt}=await query(args.text,args.locale==='va'?'va':'es');
-   return joinReadings(primary,alt,{includeGreek:true,allowNew:true});
-  }catch(e){console.warn('Se conserva el análisis de Scrinium.',e.message);return primary}
- }
+ if(method==='analyze')return analyzeCombined(await native(method,args),args.text,native,true,args.locale);
  if(method==='vocabEntries'){
   const entries=await native(method,{...args,lids:args.lids.filter(l=>l<greekBase)});
-  return supplement(includeNumerals(entries,args.tokens||[],args.lids),args.lids,args.tokens||[],args.mode);
+  return supplement(schoolGlosses(includeNumerals(entries,args.tokens||[],args.lids),args.tokens||[]),args.lids,args.tokens||[],args.mode);
  }
  if(method==='tokenInfo'){
   if(args.lid!=null&&args.lid===romanKey(args.word))return {cat:'num',rows:[],sum:false,proper:false,lemma:args.word,lplain:args.word.toLowerCase(),lig:args.word};
