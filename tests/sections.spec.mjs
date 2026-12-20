@@ -2388,6 +2388,7 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
             json: { access_token: 'prueba', refresh_token: 'renovacion-prueba', account_id: 'cuenta-prueba', expires_in: 3600 }
           };
         }
+        if (url.endsWith('/get_metadata')) return { status: 200, json: { '.tag': 'file', rev: 'rev-' + uploads } };
         const args = JSON.parse(headers['dropbox-api-arg']);
         if (args.path === '/thesaurus-withdrawals-v1.json') {
           const revision = 'withdrawn-' + withdrawalRevision;
@@ -2400,7 +2401,11 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
           return { status: 200, json: { rev: 'withdrawn-' + withdrawalRevision } };
         }
         if (args.path.startsWith('/thesaurus-recovery-')) {
-          if (url.endsWith('/upload')) recovery.set(args.path, JSON.parse(body));
+          expect(args.path).toBe('/thesaurus-recovery-previous-v1.json');
+          if (url.endsWith('/upload')) {
+            expect(args.mode).toEqual(recovery.has(args.path) ? { '.tag': 'update', update: 'recovery' } : 'add');
+            recovery.set(args.path, JSON.parse(body));
+          }
           else if (!recovery.has(args.path)) return { status: 409, json: { error: { '.tag': 'path', path: { '.tag': 'not_found' } } } };
           return { status: 200, headers: { 'Dropbox-API-Result': JSON.stringify({ rev: 'recovery' }) },
             json: recovery.get(args.path) };
@@ -2620,6 +2625,14 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
     const previousRemote = remote;
     const beforeInterruptedUpload = uploads;
     await changeReview(page, 'gram.participio');
+    const [[recoveryPath, savedRecovery]] = recovery;
+    const damaged = { ...savedRecovery, hash: 'incorrecta' };
+    recovery.set(recoveryPath, damaged);
+    await sourceSync.click();
+    await expect(page.locator('#app-status')).toContainText('La huella del archivo de Dropbox es incorrecta');
+    expect(uploads).toBe(beforeInterruptedUpload);
+    expect(recovery.get(recoveryPath)).toBe(damaged);
+    recovery.set(recoveryPath, savedRecovery);
     rejectUpload = true;
     await sourceSync.click();
     await expect(page.locator('#app-status')).toContainText('Otro dispositivo actualizó Dropbox');
@@ -2629,6 +2642,7 @@ test('Dropbox sincroniza el banco, los cuadernos y el uso de exámenes sin compa
       return readSyncState('checkpoint-pending:claveprueba:cuenta-prueba');
     })).toBeNull();
     const archivedBeforeRetry = recovery.size;
+    expect(archivedBeforeRetry).toBe(1);
     loseUploadResponse = true;
     await sourceSync.click();
     await expect(page.locator('#app-status')).toContainText('No se pudo conectar con Dropbox');

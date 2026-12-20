@@ -7,6 +7,7 @@ import { changedBankReviewKeys, checkpointWithdrawals, editorForComparison, fing
 
 const key = 'atl-v1:dropbox';
 const file = '/thesaurus-sync-v1.json';
+const recoveryFile = '/thesaurus-recovery-previous-v1.json';
 const withdrawalFile = '/thesaurus-withdrawals-v1.json';
 const withdrawalFormat = 'thesaurus-withdrawals-v1';
 const redirect = new URL('./', location.href).href;
@@ -255,21 +256,25 @@ async function persistWithdrawalLedger(session, known, ledger) {
 }
 
 async function archiveRemote(session, remote) {
-  // Deduplicación por contenido: dos dispositivos o un reintento no generan
-  // varias copias de la misma versión. Nunca se sobrescribe una recuperación.
-  const path = '/thesaurus-recovery-' + remote.hash + '.json';
-  let copy = await readRemote(session, path);
-  if (!copy) {
-    try {
-      await content(session, 'upload', {
-        path, mode: 'add', autorename: false, strict_conflict: true, mute: true
-      }, new Blob([JSON.stringify(remote.envelope)]));
-    } catch (error) {
-      if (!(error instanceof RevisionConflict)) throw error;
-    }
-    copy = await readRemote(session, path);
+  // Solo se renueva este archivo. Las recuperaciones antiguas por huella y
+  // las copias guardadas a mano quedan fuera de la rotación.
+  const copy = await readRemote(session, recoveryFile);
+  if (copy?.hash === remote.hash) return;
+  // Un cliente lento no debe desplazar una recuperación más reciente. Leemos
+  // primero su revisión y después reconfirmamos la del archivo principal.
+  const latest = await remoteRevision(session) ?? (await readRemote(session))?.revision;
+  if (latest !== remote.revision) throw new RevisionConflict('Otro dispositivo actualizó Dropbox. Vuelve a sincronizar.');
+  try {
+    await content(session, 'upload', {
+      path: recoveryFile, mode: copy ? { '.tag': 'update', update: copy.revision } : 'add',
+      autorename: false, strict_conflict: true, mute: true
+    }, new Blob([JSON.stringify(remote.envelope)]));
+  } catch (error) {
+    // Otro dispositivo puede haber protegido la misma versión.
+    if (!(error instanceof RevisionConflict)) throw error;
   }
-  if (copy?.hash !== remote.hash) throw Error('No se pudo verificar la copia anterior de Dropbox.');
+  const saved = await readRemote(session, recoveryFile);
+  if (saved?.hash !== remote.hash) throw Error('No se pudo verificar la copia anterior de Dropbox.');
 }
 
 function reloadAfterSync(result, value = true) {
