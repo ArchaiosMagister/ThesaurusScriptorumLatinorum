@@ -33,7 +33,8 @@ function draw(seed){
  return sample;
 }
 const diagnostic=draw('17c9d10fed8d3361411f7f236772d374');
-const sample=draw('b464670eecc64c26e9df8e042d2e518f');
+const validation=draw('b464670eecc64c26e9df8e042d2e518f');
+const sample=draw('2a1ba0d340529cc8254ffe34826aebe2');
 const train=process.argv.includes('--previous');
 const baseline=execFileSync('git',['show','5b5dbe0e76afefefcde37aa5c0f6b4eb7a6dc894:lexicon-backup/puente.mjs'],{encoding:'utf8'});
 const server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,THESAURUS_CANDIDATE:'1'},stdio:['ignore','ignore','inherit']});
@@ -62,7 +63,8 @@ try{
  await exam.waitForFunction(()=>window.M?.lists?.preverbios?.length);
  await book.goto(base+'cuaderno-integrado/examinator-cuadernos/atl-repertorios.html');
  await book.waitForFunction(()=>window.analyzeLatin);
- const selected=train?original:process.argv.includes('--diagnostic')?diagnostic:sample;
+ const selected=train?original:process.argv.includes('--diagnostic')?diagnostic:
+   process.argv.includes('--validation')?validation:sample;
  for(const {id,latin:text,literaryForm} of selected){
   const [results,notebook]=await Promise.all([
    exam.evaluate(async text=>{

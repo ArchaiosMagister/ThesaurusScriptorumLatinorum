@@ -61,7 +61,7 @@ function supportsInfinitive(ts,i,text){
      prior.slice(0,verb).some(u=>u.sel?.morpho?.startsWith('infinitivo')))return prior[verb];
  }
  for (const dir of [-1,1]){
-  let link=false, commas=0;
+  let link=false, commas=0, disjunction=false;
   for(let j=i+dir; j>=0 && j<ts.length && Math.abs(j-i)<=12; j+=dir){
    const t=ts[j], w=word(t), gap=text.slice(ts[Math.min(j,j-dir)].e,ts[Math.max(j,j-dir)].s);
    if(t.sent!==here.sent || locked(t) || !/^[\s,]+$/u.test(gap) || second.test(w)) break;
@@ -74,6 +74,9 @@ function supportsInfinitive(ts,i,text){
    }
    const c=chosen(t), m=t.sel?.morpho || '';
    if(link && m.startsWith('infinitivo') && !commas) return t;
+   // Una disyunción puede comenzar tras la coma que separa dos miembros.
+   if(dir===-1 && commas===1 && gap.includes(',') && /^(aut|uel)$/u.test(word(ts[j+1])))disjunction=true;
+   if(disjunction && commas===1 && m.startsWith('infinitivo'))return t;
    if(!commas && (/^(et|ac|atque|aut|uel|neque)$/u.test(w) || /que$/u.test(w) && !/^(quoque|itaque|ubique|atque|quisque|utroque)$/u.test(w))) link=true;
    const gov=governs.has(lemma(c));
    const prep=ts[j-1];
@@ -86,10 +89,14 @@ function supportsInfinitive(ts,i,text){
      ts[i+dir].cands?.some(x=>x.morphos.includes('vocativo singular'));
     if(vocative && !link)return t;
     if(commas && !(commas===2 && !link && /^(memini|dico|puto|credo|audio|uideo)$/u.test(lemma(c)))) break;
+    // Infinitivos a ambos lados de un mismo regente, con -que en el
+    // primer complemento del segundo miembro.
+    if(dir===-1 && !commas && link && gov && indicative(m) && prep?.sent===here.sent &&
+       prep.sel?.morpho?.startsWith('infinitivo') && /^\s+$/u.test(text.slice(prep.e,t.s)))return t;
     if(link && !/^(iuuo|licet|oportet|possum|soleo|debeo|coepio|uolo|nolo|malo)$/u.test(lemma(c))) break;
     return t;
    }
-   if(finite(m) || (link && commas)) break;
+   if(finite(m) || (link && commas && !(disjunction && commas===1))) break;
   }
  }
 }
@@ -184,6 +191,17 @@ function pick(ts,i,text,alt){
   if(noun && predicate?.sel.morpho.includes('3ª pers. plural') && governs.has(lemma(chosen(predicate))))
    return select(t,noun,'nominativo plural','sujeto plural del modal');
  }
+ // Serie de formas volitivas, p. ej. infinitivo + subjuntivo seguido
+ // de un objeto coordinado y un segundo subjuntivo de la misma persona.
+ if(/^(uelis|malis)$/u.test(w)){
+  const verb=one(t.cands.filter(x=>/^(uolo|malo)$/u.test(lemma(x)) &&
+    x.morphos.some(f=>f.startsWith('presente de subjuntivo activo, 2ª pers. singular'))));
+  const first=left?.sel?.morpho?.startsWith('infinitivo') && /que$/u.test(word(right)) &&
+    ts[i+2]?.sent===t.sent && /^(uelis|malis)$/u.test(word(ts[i+2]));
+  const secondMember=/que$/u.test(word(left)) && ts[i-2]?.sent===t.sent &&
+    ts[i-2]?.latinEvidence?.reason==='subjuntivos coordinados';
+  if(verb && (first || secondMember))return select(t,verb,one(verb.morphos),'subjuntivos coordinados');
+ }
  if(w==='uelis' && word(left)==='si' && ts.slice(i+1,i+5).some(u=>u.sent===t.sent && chosen(u)?.morphos.includes(inf))){
   const verb=one(t.cands.filter(x=>lemma(x)==='uolo'));
   if(verb)return select(t,verb,one(verb.morphos),'modal en condicional');
@@ -200,6 +218,9 @@ function pick(ts,i,text,alt){
  if(c.pos==='d')return t;
  const aux=[left,right].find(u=>u?.sum && finite(u.sel?.morpho||''));
  if(aux && !aux.group && !t.group && !/^(tam|quam|ita|adeo)$/u.test(word(left)) && c.pos==='n'){
+  // En «erat» + sustantivo neutro predicativo, la mera coincidencia
+  // con un participio no demuestra una pasiva perifrástica.
+  if(aux===left && /, n\./u.test(c.im) && m.startsWith('nominativo'))return t;
   const parts=t.cands.flatMap(x=>x.morphos.filter(y=>y.startsWith('participio de perfecto') &&
    y.includes('nominativo') && number(y)===number(aux.sel.morpho)).map(y=>[x,y]));
   const pair=one(parts.filter(([x])=>x===match)) ||
@@ -278,6 +299,13 @@ function spellings(w){
  const options=new Set();
  if(/que$/iu.test(w) && w.length>5)options.add(w.slice(0,-3));
  for(const base of [w,...options]){
+  // Monoptongación. Probar una sola vocal por vez y verificar el resultado
+  // en el diccionario, sin alterar el texto que escribió el docente.
+  if(base.length>=6 && base.length<=30){
+   for(const m of base.matchAll(/(?<=[bcdfghlmnprst])e(?=[bcdfghlmnprst])/gu)){
+    options.add(base.slice(0,m.index)+'ae'+base.slice(m.index+1));
+   }
+  }
   for(const [re,to] of [[/^Britan(?!n)/u,'Britann'],[/^Britann/u,'Britan'],[/^Carth/u,'Cart'],
     [/^Cartag/u,'Carthag'],[/^Karth/u,'Carth'],[/^Gnaeu/u,'Cnaeu'],[/^Cnaeu/u,'Gnaeu'],
     [/^Phyrr/u,'Pyrrh'],[/^Hann/u,'Ann'],[/^Annib/u,'Hannib'],[/^V(?=[bcdfghlmnpqrstv])/u,'U']]){
@@ -307,11 +335,14 @@ export async function recoverNames(tokens,native){
   if(disputed.has(i))continue;
   const original=tokens[i],hit=byWord.get(form);
   const names=hit.cands.filter(c=>c.proper && c.pos==='n' && c.lid!=null);
-  const c=one(names);
+  const prep=regimes.get(word(tokens[i-1]));
+  const plural=prep && names.length>1 && names.every(x=>x.morphos.includes(prep+' plural')) &&
+    one(names.filter(x=>/ii$/u.test(lemma(x)) && names.every(y=>x===y||lemma(y)===lemma(x).slice(0,-1)+'us')));
+  const c=one(names) || plural;
   if(!c || !c.trad || !c.morphos.length || (required && !c.morphos.includes(required)))continue;
   const old=out[i];
   if(old!==original && old.sel?.lid!==c.lid){disputed.add(i);out[i]=original;continue}
-  const choice=required || (hit.sel?.lid===c.lid?hit.sel.morpho:one(c.morphos));
+  const choice=required || (plural && prep+' plural') || (hit.sel?.lid===c.lid?hit.sel.morpho:one(c.morphos));
   if(!choice)continue;
   out[i]={...original,cands:required?[{...c,morphos:[required]}]:hit.cands,sel:{lid:c.lid,morpho:choice},cat:'n',proper:true,lemma:c.lemma,
    lplain:lemma(c),sum:false,rows:[],lig:original.w,latinEvidence:{reason:'variante documentada',form,certified:false}};

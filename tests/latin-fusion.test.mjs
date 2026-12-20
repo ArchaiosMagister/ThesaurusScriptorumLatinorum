@@ -134,3 +134,36 @@ test('El astro se pone, el soldado puede matar',()=>{
   assert.equal(verb.sel.morpho,inf);
  }
 });
+test('La disyunción permite coordinar complementos de un regente compartido',()=>{
+ const text='ire iubet librosque legere domi, aut laborare';
+ const raw=parse(text,{iubet:[candidate(7,'iubeo','v',active)]});
+ const out=combineLatin(raw,[],text);
+ assert.equal(out[3].sel.morpho,inf);
+ assert.equal(out.at(-1).sel.morpho,inf);
+ for(const other of ['ire. aut legere','ire, aut tu legere','ire, aut potest. legere']){
+  assert.equal(combineLatin(parse(other),[],other).at(-1).sel.morpho,passive);
+ }
+});
+test('La cópula y un sustantivo neutro no bastan para formar una pasiva',()=>{
+ const text='erat portentum';
+ const part='participio de perfecto pasivo: nominativo neutro singular';
+ const raw=parse(text,{
+  erat:[candidate(10,'sum','v',active)],
+  portentum:[{...candidate(11,'portentum','n',nom),im:'i, n.'},candidate(12,'portendo','v',part)]
+ });
+ raw[0].sum=true;
+ const extra=structuredClone(raw);
+ extra[1].sel={lid:12,morpho:part};
+ assert.deepEqual(combineLatin(raw,extra,text),raw);
+});
+test('Un étnico en plural puede tener dos lemas y conserva sus alternativas',async()=>{
+ const raw=parse('a Lacedemoniis',{Lacedemoniis:[]});
+ const entry=(id,l)=>({...candidate(id,l,'n','dativo plural','ablativo plural'),trad:'lacedemonios'});
+ const result=await recoverNames(raw,(_,args)=>parse(args.text,{
+  Lacedaemoniis:[entry(2,'Lacedaemonii'),entry(3,'Lacedaemonius')]
+ }));
+ assert.equal(result[1].sel.lid,2);
+ assert.equal(result[1].sel.morpho,'ablativo plural');
+ assert.equal(result[1].w,raw[1].w);
+ assert.equal(result[1].cands.length,2);
+});
