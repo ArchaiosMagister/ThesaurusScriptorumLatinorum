@@ -167,3 +167,12 @@ test('Un étnico en plural puede tener dos lemas y conserva sus alternativas',as
  assert.equal(result[1].w,raw[1].w);
  assert.equal(result[1].cands.length,2);
 });
+test('Una propuesta de acusativo plural no descarta un sujeto singular concordante',()=>{
+ const text='dies advenit',raw=parse(text,{
+  dies:[candidate(7,'dies','n',nom,'acusativo plural')],
+  advenit:[candidate(8,'advenio','v',active)]
+ });
+ const extra=structuredClone(raw);
+ extra[0].sel.morpho='acusativo plural';
+ assert.deepEqual(combineLatin(raw,extra,text),raw);
+});

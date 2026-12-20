@@ -251,7 +251,10 @@ function pick(ts,i,text,alt){
     suggestion.startsWith('participio') && aux && suggestion.includes('nominativo') && number(suggestion)===number(aux.sel.morpho) ||
     suggestion.startsWith('perfecto de') && /[āēīōū]/iu.test(t.w) && m.startsWith('presente de') ||
     suggestion.includes('masculino') && m.includes('neutro') && w==='se' && ts.slice(Math.max(i-6,0),i).some(n=>chosen(n)?.proper && /, m\./u.test(chosen(n).im)) ||
-    suggestion.startsWith('acusativo') && m.startsWith('nominativo') && [left,right].some(n=>finite(n?.sel?.morpho||'') && /activo, 3ª/.test(n.sel.morpho) && number(suggestion)!==number(n.sel.morpho))){
+    // La discrepancia con el verbo solo prueba algo si no se ha cambiado
+    // el número del sustantivo al proponer otro caso.
+    suggestion.startsWith('acusativo') && m.startsWith('nominativo') && number(m)===number(suggestion) &&
+    [left,right].some(n=>finite(n?.sel?.morpho||'') && /activo, 3ª/.test(n.sel.morpho) && number(suggestion)!==number(n.sel.morpho))){
   return select(t,c,suggestion,'lectura contextual compatible');
  }
  return t;
