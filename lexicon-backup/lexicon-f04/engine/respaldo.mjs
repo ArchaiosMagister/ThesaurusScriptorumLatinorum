@@ -395,6 +395,11 @@ export function schoolUse(view,record,clause){
   Object.assign(view,props,{meaning:va?val:es,displayOnlyGloss:true,provisional:true,certified:false,
    source:'C24 · '+source+' · revisar',ordinaryGlossEvidence:'C24-uso'});
  };
+ // Eulexis agrupa la variante ática con el lema de espíritu suave.
+ if(String(c.sourceId)==='11367'&&c.lemma==='ἄμαξα'&&c.readings.some(r=>r.exact)){
+  set('carro','carro','LSJ, ἄμαξα · Eulexis 11367',{entry:'ἄμαξα, –ης (ἡ)',partial:false});
+  return;
+ }
  if(id===55526&&c.readings.some(r=>r.exact&&r.voices.some(v=>['passive','middle','medio-passive'].includes(v)))&&
    !c.readings.some(r=>r.exact&&r.voices.includes('active'))){
   set('dormirse, acostarse','adormir-se, gitar-se','Lector Griego · Eulexis 55526 · voz media o pasiva');
