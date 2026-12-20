@@ -2,7 +2,7 @@ const keys = { preverb: 'preverbios', prefix: 'prefijos', latinism: 'latinismos'
 const normal = value => typeof value === 'string' ? value.trim().normalize('NFC').toLocaleLowerCase('es') : '';
 const phoneticKey = value => normal(value).replaceAll('æ', 'ae').replaceAll('œ', 'oe')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const ruleId = /^N(?:0[1-9]|1[0-9]|20)$/;
+const ruleId = /^N(?:0[1-9]|1[0-9]|2[01])$/;
 const typed = (values, pick = value => value) => Array.isArray(values) ? values.map(pick).filter(normal) : [];
 
 function lists() {
@@ -53,11 +53,44 @@ function identifier(value) {
   return (a >>> 0).toString(16) + '.' + (b >>> 0).toString(16);
 }
 
+// Preference for new notebook draws. Never remove previously stored exercises.
+let currentLevels;
+export function notebookLevels(){
+  if(currentLevels)return currentLevels;
+  try {
+    const saved=JSON.parse(localStorage.getItem('atl.notebook.phoneticLevels.v1'));
+    if(Array.isArray(saved)&&saved.every(x=>['F','M','D','P'].includes(x)))return currentLevels=new Set(saved);
+  } catch {}
+  return currentLevels=new Set(['F','M']);
+}
+export function notebookLevelControls(section){
+  const field=document.createElement('fieldset');
+  const title=document.createElement('legend');
+  title.textContent='Familiaridad del resultado castellano';
+  field.append(title);
+  for(const [code,name] of [['F','Fácil'],['M','Media'],['D','Difícil'],['P','Personales sin clasificar']]){
+    const label=document.createElement('label');
+    label.className='edition-option-head';
+    const input=document.createElement('input');
+    input.type='checkbox';input.checked=notebookLevels().has(code);
+    input.addEventListener('change',()=>{
+      const levels=notebookLevels();
+      if(input.checked)levels.add(code);else levels.delete(code);
+      try{localStorage.setItem('atl.notebook.phoneticLevels.v1',JSON.stringify([...levels]))}catch{}
+      for(const other of document.querySelectorAll('[data-atl-phonetic-level]'))
+        other.checked=levels.has(other.dataset.atlPhoneticLevel);
+    });
+    input.dataset.atlPhoneticLevel=code;
+    label.append(input,name);field.append(label);
+  }
+  section.append(field);
+}
 export function withPersonalLists(report, snapshot) {
   const base = report.bank;
   const rules = globalThis.ATLTeacherBank.exam.phoneticsMetadata.normas;
   const ruleByName = new Map(rules.map(rule => [normal(rule.nombre), rule.id]));
   const knownEtyma = new Set(snapshot.phonetics.map(row => phoneticKey(row.latin)));
+  const difficultyById=new Map(globalThis.ATLTeacherBank.phonetics.map(row=>['ge.phonetics.'+row.id,row.dificultad]));
   const eligiblePhonetics = new Map();
   for (const record of base.verified('phonetics')) {
     const key = phoneticKey(record.value);
@@ -115,7 +148,13 @@ export function withPersonalLists(report, snapshot) {
 
   return { ...report, bank: {
     manifest: base.manifest,
-    verified: records,
+    verified(kind,sourceForm,filter){
+      const available=records(kind,sourceForm,filter);
+      if(kind!=='phonetics')return available;
+      const levels=notebookLevels();
+      return available.filter(item=>item.id.startsWith('atl.personal.')?levels.has('P'):
+        levels.has(difficultyById.get(item.id)??'D'));
+    },
     statusCounts: kind => base.statusCounts(kind),
     findVerified(id) {
       const canonical = base.findVerified(id);

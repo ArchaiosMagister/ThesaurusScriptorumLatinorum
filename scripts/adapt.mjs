@@ -689,6 +689,12 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     ], 'Presentación léxica de Cuadernos');
     const historyComposer = integrateNotebookHistoryControls(ratifiedRelease ? protectQuarterlyComposer(finalComposer) : finalComposer);
     await writeFile(join(directory, 'ui', 'atl-edition.js'), historyComposer);
+    for (const file of ['academic-bank.js','academic-teacher-adapter.js']) {
+      const path=join(directory,'core',file);
+      const old=await readFile(path,'utf8');
+      if(!old.includes('|20)$'))throw Error('Validación de normas no localizada en '+file);
+      await writeFile(path,old.replaceAll('|20)$','|2[01])$').replaceAll('N20','N21'));
+    }
     const teacher = join(directory, 'core', 'academic-teacher-bank.js');
     const teacherSource = "import { withPersonalLists } from '../../shared/personal-academic.js';\n" +
       (await readFile(teacher, 'utf8')).replace('return importTeacherAcademicSources(academicTeacherSnapshotV1);',
@@ -721,7 +727,13 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     if (!sourceSegment.includes(sourceUi)) throw Error('Revisar bases originales PAU CV.');
     pauControls = pauControls.slice(0, sourceStart) + sourceSegment.replace(sourceUi,
         "        if (p.pauCv && o.statement.locked && o.statement.origin === 'manual') {\n            section.append(el('p', 'hint', 'Bases originales del examen PAU CV. Edita el enunciado para modificarlas.'));\n            return;\n        }\n" + sourceUi) + pauControls.slice(sourceEnd);
-    await writeFile(controls, integrateNotebookLexicalControls(pauControls));
+    const filteredControls=requiredPatches(integrateNotebookLexicalControls(pauControls),[
+      [/const allRules = Array.from\(\{ length: 20 \}/, 'const allRules = Array.from({ length: 21 }'],
+      ['Normas fonéticas permitidas (N01–N20)','Normas fonéticas permitidas (N01–N21)'],
+      ['function phoneticControls(section, q) {','function phoneticControls(section, q) {\n        notebookLevelControls(section);'],
+      [/el\((['"])span\1, (['"])\2, code\)/, "el('span', '', code+' · '+(globalThis.ATLTeacherBank.exam.phoneticsMetadata.normas.find(n=>n.id===code)?.nombre||''))"]
+    ],'Niveles de Cuadernos');
+    await writeFile(controls, "import { notebookLevelControls } from '../../shared/personal-academic.js';\n"+filteredControls);
     const libraryFile = join(directory, notebookPage, 'js', 'library.js');
     const library = groupLibraryAuthors((await readFile(libraryFile, 'utf8'))
       .replace("    M.toast('Fragmento copiado al examen. Escribe el título del texto.');", ''));
@@ -929,7 +941,21 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         "    if (M.atlReusePending?.()) return false;\n    const saved = M.store.set('current', M.S);",
         'Guardado automático pendiente de revisar'))))));
     integratedEditor=integrateExamLexicalHistoryEditor(integratedEditor);
-    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), integratedEditor);
+    const levelEditor=requiredPatches(integratedEditor,[
+      ['const chosen = new Set(F.normasSeleccionadas(S));',`const chosen = new Set(F.normasSeleccionadas(S));
+    const levels = F.levels(S);
+    const levelHtml = '<fieldset><legend>Familiaridad del resultado castellano</legend>' +
+      [['F','Fácil'],['M','Media'],['D','Difícil'],['P','Personales sin clasificar']].map(([code,label]) =>
+        '<label class="normOption"><input type="checkbox" data-level="'+code+'" '+(levels.has(code)?'checked':'')+'> '+label+'</label>').join('')+'</fieldset>';`],
+      ["const html = '<p class=\"small muted\">Se eligen cuatro palabras", "const html = levelHtml + '<p class=\"small muted\">Se eligen cuatro palabras"],
+      ['{ evolNormas: [...chosen],','{ evolVersion:21, evolLevels:[...levels], evolNormas: [...chosen],'],
+      ['S.evolNormas = [...chosen];','S.evolVersion=21; S.evolLevels=[...levels]; S.evolNormas = [...chosen];'],
+      ["if (input.classList.contains('onlyPatrimonial'))", "if(input.dataset.level){if(input.checked)levels.add(input.dataset.level);else levels.delete(input.dataset.level);return;}\n      if (input.classList.contains('onlyPatrimonial'))"],
+      ['Seleccionar normas</button>','Normas y dificultad</button>']
+    ],'Niveles de Examinator').replaceAll('cuatro fenómenos distintos','cuatro étimos distintos')
+      .replaceAll('Se eligen cuatro palabras de cuatro fenómenos diferentes','Se eligen cuatro étimos distintos')
+      .replaceAll('Amplía la selección de normas.', 'Amplía las normas o los niveles.');
+    await writeFile(join(directory, 'js', 'atl-exam-editor.js'), levelEditor);
     const renderFile = join(directory, 'js', 'render.js');
     const rendering = integrateExamContextRender((await readFile(renderFile, 'utf8')).replace(
       ' }))\n      .sort((a, b) => coll.compare(a.txt, b.txt));', ' }));'));
@@ -1078,7 +1104,16 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
   };
   const latinNum =`]
     ], 'Filtros y selección de léxico');
-    await writeFile(join(directory, 'js', 'atl-exam-filters.js'), filters);
+    const levelFilters=requiredPatches(filters,[
+      ['F.normasSeleccionadas = (S) => {',`F.levels = S => new Set(Array.isArray(S.evolLevels) ? S.evolLevels.filter(x=>['F','M','D','P'].includes(x)) : ['F','M']);
+  F.normasSeleccionadas = (S) => {
+    if(!S.evolVersion && Array.isArray(S.evolNormas) && S.evolNormas.includes('N20'))
+      S={...S,evolNormas:[...S.evolNormas,'N21']};`],
+      ['const selected = F.normasSeleccionadas(S);','const selected = F.normasSeleccionadas(S), levels = F.levels(S); if(!levels.size)return [];'],
+      ['return !onlyPatrimonial && !knownEtima.has(spelling);', "return levels.has('P') && !onlyPatrimonial && !knownEtima.has(spelling);"],
+      ['return hits.some((item) => item.normas.every','return hits.some((item) => levels.has(item.dificultad) && item.normas.every']
+    ],'Filtro léxico de Examinator');
+    await writeFile(join(directory, 'js', 'atl-exam-filters.js'), levelFilters);
     const proposalFile = join(directory, 'js', 'propose.js');
     const originalProposals = await readFile(proposalFile, 'utf8');
     const proposals = requiredPatch(requiredPatch(originalProposals, '  P.preverbs = function (S) {',
