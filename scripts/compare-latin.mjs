@@ -18,15 +18,22 @@ function spans(t){
  return words.slice(7).map((_,i)=>words.slice(i,i+8).join(' '));
 }
 const excluded=new Set(original.flatMap(spans));
-const sample=[];
-for(const t of rank('17c9d10fed8d3361411f7f236772d374',active)){
- const parts=spans(t);
- if(original.some(o=>o.id===t.id)||parts.some(p=>excluded.has(p)))continue;
- sample.push(t);
- for(const part of parts)excluded.add(part);
- if(sample.length===50)break;
+const ids=new Set(original.map(o=>o.id));
+function draw(seed){
+ const sample=[];
+ for(const t of rank(seed,active)){
+  const parts=spans(t);
+  if(ids.has(t.id)||parts.some(p=>excluded.has(p)))continue;
+  sample.push(t);
+  ids.add(t.id);
+  for(const part of parts)excluded.add(part);
+  if(sample.length===50)break;
+ }
+ assert.equal(sample.length,50);
+ return sample;
 }
-assert.equal(sample.length,50);
+const diagnostic=draw('17c9d10fed8d3361411f7f236772d374');
+const sample=draw('b464670eecc64c26e9df8e042d2e518f');
 const train=process.argv.includes('--previous');
 const baseline=execFileSync('git',['show','5b5dbe0e76afefefcde37aa5c0f6b4eb7a6dc894:lexicon-backup/puente.mjs'],{encoding:'utf8'});
 const server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,THESAURUS_CANDIDATE:'1'},stdio:['ignore','ignore','inherit']});
@@ -55,7 +62,7 @@ try{
  await exam.waitForFunction(()=>window.M?.lists?.preverbios?.length);
  await book.goto(base+'cuaderno-integrado/examinator-cuadernos/atl-repertorios.html');
  await book.waitForFunction(()=>window.analyzeLatin);
- const selected=train?original:sample;
+ const selected=train?original:process.argv.includes('--diagnostic')?diagnostic:sample;
  for(const {id,latin:text,literaryForm} of selected){
   const [results,notebook]=await Promise.all([
    exam.evaluate(async text=>{
@@ -80,7 +87,7 @@ try{
   for(const r of [...Object.values(results),notebook])assert.deepEqual(r.tokens.map(t=>[t.s,t.e,t.w]),expected,id);
   const keys=ts=>ts.map(t=>[t.sel?.lid,t.sel?.morpho]);
   assert.deepEqual(keys(notebook.raw),keys(results.reader.tokens));
-  if(!train)assert.deepEqual(keys(notebook.tokens),keys(results.combined.tokens),id);
+  assert.deepEqual(keys(notebook.tokens),keys(results.combined.tokens),id);
   delete notebook.raw;
   console.log(JSON.stringify({id,text,literaryForm,...results,notebook}));
  }

@@ -15,7 +15,7 @@ const position = t => [t.s,t.e,t.w].join('|');
 const governs = new Set(('possum debeo soleo coepi coepio incipio desino conor constituo instituo statuo decerno '+
   'uolo nolo malo cupio audeo paro iubeo cogo sino prohibeo ueto patior licet oportet decet iuuo libet '+
   'scio memini dico puto credo nego existimo arbitror uideor uideo audio spero polliceor impero '+
-  'studeo disco doceo quaero opto postulo pergo festino contendo ualeo adsuesco assuesco desidero nescio fateor profiteor').split(' ').map(normal));
+  'consuesco erubesco desisto gaudeo studeo disco doceo quaero opto postulo pergo festino contendo ualeo adsuesco assuesco desidero nescio fateor profiteor').split(' ').map(normal));
 const boundary = /^(quod|quia|sed|autem|tamen|cum|si|nisi|ne|dum|ubi|ut|qui|quae|quam|quem|cui|quo|quibus|quoniam|itaque|ergo)$/u;
 const second = /^(tu|uos|tibi|uobis|tuus|uestra)$/u;
 const title = /^(consul|praetor|proconsul|quaestor|dux|rex|imperator|legatus|tribunus|dictator|pontifex|censor)$/u;
@@ -40,6 +40,18 @@ function supportsInfinitive(ts,i,text){
  // Elipsis con dos sujetos contrapuestos y un único regente de hábito.
  // Se exigen un infinitivo paralelo y un cambio explícito de sujeto.
  const prior=ts.slice(Math.max(0,i-12),i).filter(u=>u.sent===here.sent);
+ // «Satis habeo» puede regir el infinitivo después de una enumeración
+ // de complementos en el mismo caso, incluso con una coma interior.
+ const satis=prior.findLastIndex((u,k)=>k>0 && word(prior[k-1])==='satis' &&
+   lemma(chosen(u))==='habeo' && indicative(u.sel?.morpho||''));
+ if(satis>0 && !prior.slice(satis-1).some(locked)){
+  const tail=prior.slice(satis+1);
+  const items=tail.slice(-3), cas=grammaticalCase(items[0]?.sel?.morpho);
+  if(items.length===3 && cas && /que$/u.test(word(items[2])) &&
+     items.every(x=>chosen(x)?.pos==='n' && grammaticalCase(x.sel?.morpho)===cas) &&
+     tail.every(x=>!finite(x.sel?.morpho||'') && !boundary.test(word(x)) && !second.test(word(x))) &&
+     /^[\p{L}\p{M}\s,]+$/u.test(text.slice(prior[satis-1].s,here.s)))return prior[satis];
+ }
  const contrast=prior.findLastIndex(u=>/^(tu|ego|nos|uos)$/u.test(word(u)));
  if(contrast>1 && !prior.some(locked) &&
     /^,\s*$/u.test(text.slice(prior[contrast-1].e,prior[contrast].s)) &&
@@ -55,7 +67,7 @@ function supportsInfinitive(ts,i,text){
    if(t.sent!==here.sent || locked(t) || !/^[\s,]+$/u.test(gap) || second.test(w)) break;
    if(gap.includes(',') && ++commas>2) break;
    const near=Math.abs(j-i)===1;
-   if(boundary.test(w)){
+   if(boundary.test(w) && !(w==='cum' && chosen(t)?.pos?.includes('r'))){
     // Infinitivo anticipado delante de ut + negación + verbo modal.
     if(near && dir===1 && w==='ut' && word(ts[j+1])==='non' && lemma(chosen(ts[j+2]))==='possum')continue;
     break;
@@ -64,7 +76,15 @@ function supportsInfinitive(ts,i,text){
    if(link && m.startsWith('infinitivo') && !commas) return t;
    if(!commas && (/^(et|ac|atque|aut|uel|neque)$/u.test(w) || /que$/u.test(w) && !/^(quoque|itaque|ubique|atque|quisque|utroque)$/u.test(w))) link=true;
    const gov=governs.has(lemma(c));
-   if(gov && (indicative(m)||m.startsWith('infinitivo'))){
+   const prep=ts[j-1];
+   const phrase=(lemma(c)==='habeo' && word(prep)==='satis' && prep.sent===t.sent) ||
+    (t.sum && dir===-1 && (word(ts[j+1])==='in' && word(ts[j+2])==='animo' ||
+     ts[j+1]?.sel?.morpho?.startsWith('genitivo') && chosen(ts[j+1])?.pos==='n' && i-j<=4));
+   if((gov && (indicative(m)||m.startsWith('infinitivo')||m.startsWith('participio')) || phrase && indicative(m))){
+    if(phrase && !commas)return t;
+    const vocative=commas===2 && Math.abs(j-i)===2 &&
+     ts[i+dir].cands?.some(x=>x.morphos.includes('vocativo singular'));
+    if(vocative && !link)return t;
     if(commas && !(commas===2 && !link && /^(memini|dico|puto|credo|audio|uideo)$/u.test(lemma(c)))) break;
     if(link && !/^(iuuo|licet|oportet|possum|soleo|debeo|coepio|uolo|nolo|malo)$/u.test(lemma(c))) break;
     return t;
@@ -101,7 +121,13 @@ function pick(ts,i,text,alt){
   const apposition=[left,right].find(n=>title.test(lemma(chosen(n))));
   const inName=prefix || apposition || [left,right].some(n=>upper(n) && chosen(n)?.proper && chosen(n)?.pos==='n');
   const name=one(names);
-  if(name && inName && !/^(primum|primo|paulum|postea|antea|olim|magis|interim|inde|tum|cum|post|ante|ubi|dum|ita|hic|haec|quod|quae|sed|iam|nunc|deinde|subito)$/u.test(w)){
+  // Evitar que la ciudad de destino se convierta en el segundo nombre
+  // del sujeto, o que el gentilicio de un cargo se trate como cognomen.
+  const neighbor=[left,right].find(n=>upper(n) && chosen(n)?.proper);
+  const mismatch=neighbor && grammaticalCase(neighbor.sel?.morpho) &&
+    !name?.morphos.some(f=>grammaticalCase(f)===grammaticalCase(neighbor.sel.morpho));
+  const ethnic=c.pos==='a' && /^(romanus|graecus|gallus|poenus|latinus|africanus|hispanus|carthaginiensis)$/u.test(lemma(c));
+  if(name && inName && (prefix || !mismatch && !(ethnic && apposition)) && !/^(primum|primo|paulum|postea|antea|olim|magis|interim|inde|tum|cum|post|ante|ubi|dum|ita|hic|haec|quod|quae|sed|iam|nunc|deinde|subito)$/u.test(w)){
    const cas=regimes.get(word(left)) || (prefix && regimes.get(word(ts[i-2]))) || grammaticalCase(apposition?.sel?.morpho)
     || (chosen(left)?.proper && grammaticalCase(left.sel?.morpho));
    if(c===name && m.startsWith('genitivo') && !prefix && !regimes.has(word(left)))return t;
@@ -120,12 +146,43 @@ function pick(ts,i,text,alt){
  // de segunda persona o si solo se dispone de una terminación ambigua.
  if(c.morphos.includes(inf) && /pasivo, 2ª pers\. singular/u.test(m)){
   const gov=supportsInfinitive(ts,i,text);
-  if(gov)return {...select(t,c,inf,'régimen verbal'),infinitiveEvidence:{governor:gov.w,start:gov.s,certified:false}};
+  if(gov){
+   // La caída de un astro corresponde al compuesto de cado.
+   const sunset=lemma(c)==='occido' && /^(sol|luna|sidus|stella)$/u.test(lemma(chosen(left))) &&
+    left.sel.morpho.startsWith('nominativo') && one(t.cands.filter(x=>lemma(x)==='occido' &&
+      x.morphos.includes(inf) && /occasum/u.test(normal(x.im))));
+   return {...select(t,sunset||c,inf,'régimen verbal'),infinitiveEvidence:{governor:gov.w,start:gov.s,certified:false}};
+  }
+  // Adjetivo neutro con genitivo interpuesto en una frase nominal.
+  const head=ts[i+2];
+  if((!prev || prev.sent!==t.sent) && right?.sel?.morpho?.startsWith('genitivo') &&
+     chosen(head)?.pos==='n' && /, n\./u.test(chosen(head).im) && head.sent===t.sent &&
+     head.sel?.morpho?.startsWith('nominativo') && /^\s+$/u.test(text.slice(right.e,head.s)) &&
+     (ts[i+3]?.sent!==t.sent || word(ts[i+3])==='sed')){
+   const pair=one(t.cands.flatMap(x=>x.pos==='a'?x.morphos.filter(y=>agrees(y,head)).map(y=>[x,y]):[]));
+   if(pair)return select(t,...pair,'adjetivo con genitivo interpuesto');
+  }
  }
  if(!m.startsWith('infinitivo') && /^(esse|posse|ferre|ire|dare|uelle|nolle|malle|fieri)$/u.test(w) &&
     !c.proper && !t.group && !locked(t)){
   const verb=one(t.cands.filter(x=>x.pos==='v' && x.morphos.includes(inf)));
   if(verb && supportsInfinitive(ts,i,text))return select(t,verb,inf,'infinitivo irregular con regente');
+ }
+ // Collatinus consigna fieri en el enunciado de fio, pero en algunas
+ // versiones solo devuelve para la forma el imperativo de segunda persona.
+ if(w==='fieri' && lemma(c)==='fio' && /\bfieri\b/u.test(normal(c.im)) && supportsInfinitive(ts,i,text)){
+  const form='infinitivo de presente pasivo';
+  const restored={...c,morphos:[...new Set([...c.morphos,form])]};
+  return select({...t,cands:t.cands.map(x=>x===c?restored:x)},restored,form,'infinitivo documentado de fio');
+ }
+ // Un nombre en plural al comienzo de oración puede coincidir con una
+ // segunda persona. Comprobar el infinitivo y el modal en tercera plural.
+ if(m.includes('2ª pers. singular') && (!prev || prev.sent!==t.sent) && chosen(right)?.morphos.includes(inf)){
+  const clause=ts.slice(i+1,i+7).filter(u=>u.sent===t.sent);
+  const predicate=clause.find(u=>indicative(u.sel?.morpho||'') && !chosen(u)?.morphos.includes(inf));
+  const noun=one(t.cands.filter(x=>x.pos==='n' && !x.proper && x.morphos.includes('nominativo plural')));
+  if(noun && predicate?.sel.morpho.includes('3ª pers. plural') && governs.has(lemma(chosen(predicate))))
+   return select(t,noun,'nominativo plural','sujeto plural del modal');
  }
  if(w==='uelis' && word(left)==='si' && ts.slice(i+1,i+5).some(u=>u.sent===t.sent && chosen(u)?.morphos.includes(inf))){
   const verb=one(t.cands.filter(x=>lemma(x)==='uolo'));
@@ -223,7 +280,7 @@ function spellings(w){
  for(const base of [w,...options]){
   for(const [re,to] of [[/^Britan(?!n)/u,'Britann'],[/^Britann/u,'Britan'],[/^Carth/u,'Cart'],
     [/^Cartag/u,'Carthag'],[/^Karth/u,'Carth'],[/^Gnaeu/u,'Cnaeu'],[/^Cnaeu/u,'Gnaeu'],
-    [/^Hann/u,'Ann'],[/^Annib/u,'Hannib'],[/^V(?=[bcdfghlmnpqrstv])/u,'U']]){
+    [/^Phyrr/u,'Pyrrh'],[/^Hann/u,'Ann'],[/^Annib/u,'Hannib'],[/^V(?=[bcdfghlmnpqrstv])/u,'U']]){
    const form=base.replace(re,to);
    if(form!==base)options.add(form);
   }

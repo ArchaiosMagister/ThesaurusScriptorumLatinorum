@@ -20,7 +20,7 @@ export function infinitivosLatinos(tokens,text){
    if(t.sent!==gov.sent||!/^\s+$/u.test(text.slice(t.e,right.s))||
       !/^[a-z]+$/u.test(word)||/^(tu|vos|te|tibi|si|ut|ne|cum|quod|sed|autem|tamen|qui|quae|ubi|dum)$/u.test(word))break;
    const cs=readings(t),options=cs.filter(c=>forms(c).includes(inf));
-   if(!cs.length||t.locked||t.teacherEdited)break;
+   if(!cs.length||t.locked||t.manual||t.lexLocked||t.teacherEdited)break;
    if(options.length){
     if(chain.length&&(!object||!link)||options.length!==1||!chain.length&&i!==g-1)break;
     const c=options[0];
@@ -57,7 +57,7 @@ export function infinitivosPosteriores(tokens,text){
   let acc=false;
   for(let i=g+1;i<Math.min(g+9,tokens.length);i++){
    const t=tokens[i],cs=visible(t);
-   if(t.locked||t.teacherEdited||t.sent!==gov.sent||!/^\s+$/u.test(text.slice(tokens[i-1].e,t.s))||!cs.length||
+   if(t.locked||t.manual||t.lexLocked||t.teacherEdited||t.sent!==gov.sent||!/^\s+$/u.test(text.slice(tokens[i-1].e,t.s))||!cs.length||
      /^(tu|vos|te|tibi|cum|ab?|ex?|de|ad|in|per|post|ante|propter|apud|si|ut|ne|quod|et|aut|qui|quae|sed)$/u.test(norm(t.w)))break;
    const opts=cs.filter(c=>forms(c).includes(inf));
    if(opts.length){
@@ -288,7 +288,7 @@ function joinReadings(tokens,alternatives,{includeGreek=false,allowNew=false}={}
  const byPlace=new Map(alternatives.map(t=>[bySpan(t),t]));
  const combined=tokens.map(t=>{
   const alt=byPlace.get(bySpan(t));
-  if(!alt)return t;
+  if(!alt||t.locked||t.teacherEdited||t.manual||t.lexLocked)return t;
   if(!t.sel){
    // La falta de decisión de Collatinus no equivale a una lectura descartada.
    if(!allowNew||t.cands?.length||!alt.sel||!['ordinary-display','support-proposal'].includes(alt.decision))return t;
@@ -322,16 +322,26 @@ function safeGloss(token,c){
 function fixed(e){
  return e?.preferred||e?.manual||e?.lexLocked||e?.eHead||e?.eTrad||e?.eNote;
 }
+// Solo para residuos de marcas editoriales. Las traducciones completas
+// y las preferencias de usuario tienen prioridad sobre estas glosas.
+const elementary=new Map([
+ ['suus','su, suyo'],['ut','como, cuando, para que, que'],['dum','mientras, hasta que'],
+ ['effugio','escapar, evitar'],['aliquis','alguien, algo'],['mitto','enviar'],
+ ['credo','creer, confiar'],['trans','al otro lado de, a través de']
+]);
 function schoolGlosses(entries,tokens){
  return entries.map(e=>{
   if(fixed(e))return e;
   const group=tokens.filter(t=>t.sel?.lid===e.lid);
-  if(!group.length || group.some(t=>t.teacherEdited||t.locked||t.manual))return e;
+  if(!group.length || group.some(t=>t.teacherEdited||t.locked||t.manual||t.lexLocked))return e;
   const first=group[0];
   if(first.praenomenGloss && group.every(t=>t.praenomenGloss===first.praenomenGloss &&
     t.w===first.w && t.cands?.some(c=>c.lid===e.lid&&c.proper))){
    return {...e,head:first.w+'.',trad:first.praenomenGloss,note:'prenombre romano',proper:true};
   }
+  const key=normLatin(nativeCandidate(first)?.lemma);
+  if(empty(e.trad) && elementary.has(key) && group.every(t=>!nativeCandidate(t)?.proper && normLatin(nativeCandidate(t)?.lemma)===key))
+   return {...e,trad:elementary.get(key),source:'Lexicon · glosa escolar'};
   if(empty(e.trad) && group.every(t=>/^quam$/iu.test(t.w)&&nativeCandidate(t)?.pos==='d')){
    return {...e,trad:'que, como, cuán',source:'Lexicon · adverbio'};
   }
@@ -345,7 +355,7 @@ function supplement(entries,lids,tokens,mode,notebook=false){
   const old=active.get(lid);
   if(fixed(old))continue;
   const group=tokens.filter(t=>t.sel?.lid===lid);
-  if(group.some(t=>t.teacherEdited||t.locked||t.manual))continue;
+  if(group.some(t=>t.teacherEdited||t.locked||t.manual||t.lexLocked))continue;
   // Al reabrir, los tokens griegos mantienen su propia entrada serializada.
   const proposalFor=t=>{
    const c=nativeCandidate(t);
@@ -366,7 +376,7 @@ function supplement(entries,lids,tokens,mode,notebook=false){
    return other?.key===c.key&&other.trad===c.trad&&safeGloss(t,other);
   });
   const provisional=!!(token===alt);
-  if(!greek&&(!agreement||c.partial&&!provisional&&(!old?.head?.trim()||!missingMeaning)))continue;
+  if(!greek&&(!agreement||c.partial&&!provisional))continue;
   const extra=notebook?{lid,head:c.head,trad:c.trad,note:'',pos:c.pos,proper:c.proper}:entry(c,mode);
   if(!old)active.set(lid,{...extra,source:'Lexicon · propuesta · '+c.source,lexiconProposal:true});
   else {

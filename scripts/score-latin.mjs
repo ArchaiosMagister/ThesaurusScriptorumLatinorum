@@ -43,10 +43,8 @@ for(const r of rows){
  for(const [i,t] of r.reader.tokens.entries()){
   n.words++;
   const tags=[...(evidence.get(key(r.id,t))||[])];
-  // Mismo criterio de la primera revisión. Las perífrasis se anotan como
-  // unidad y la voz de los deponentes puede estar anotada semánticamente.
-  const tag=tags.length===1 && !(t.w==='acta' && tags[0]==='verb.perfectum.indicativo.pasiva') &&
-    !(t.w==='versarentur' && tags[0]==='verb.infectum.subjuntivo.activa') ? tags[0] : null;
+  // Comparación literal por intervalo, sin excluir palabras por su grafía.
+  const tag=tags.length===1 ? tags[0] : null;
   const category=!tag?null:tag.startsWith('morph.inf.')?'inf':tag.startsWith('morph.part.')?'part':'finite';
   if(category)n[category]++;
   if(category==='inf')stats.inf++;

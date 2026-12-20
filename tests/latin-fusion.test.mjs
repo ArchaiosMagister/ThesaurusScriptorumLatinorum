@@ -97,3 +97,40 @@ test('Una lectura nominal solo cede ante el infinitivo irregular con un regente'
   assert.equal(out.at(-1).sel.lid,text==='ire'?4:7);
  }
 });
+test('La mayúscula no convierte un ordinal ni un gentilicio en un nombre propio',()=>{
+ const dict={
+  Primus:[candidate(7,'primus','a','nominativo masculino singular'),candidate(8,'Primus','n',nom)],
+  Romam:[candidate(9,'Roma','n',acc)],
+  dictator:[candidate(10,'dictator','n',nom)],
+  Romanus:[candidate(11,'Romanus','a','nominativo masculino singular'),candidate(12,'Romanus','n',nom)]
+ };
+ for(const text of ['Primus Romam','dictator Romanus']){
+  const raw=parse(text,dict);
+  assert.deepEqual(combineLatin(raw,[],text),raw);
+ }
+});
+test('Fieri exige un regente y el infinitivo documentado en el enunciado',()=>{
+ const imperative='presente de imperativo pasivo, 2ª pers. singular';
+ const dict={fieri:[{...candidate(8,'fio','v',imperative),im:'is, fieri, factus sum'}],solet:[candidate(9,'soleo','v',active)]};
+ const t='fieri solet',raw=parse(t,dict);
+ const [first]=combineLatin(raw,[],t);
+ assert.equal(first.sel.morpho,'infinitivo de presente pasivo');
+ assert.deepEqual(first.cands[0].morphos,[imperative,first.sel.morpho]);
+ assert.deepEqual(raw[0].cands[0].morphos,[imperative]);
+ assert.equal(combineLatin(parse('fieri',dict),[],'fieri')[0].sel.morpho,imperative);
+ delete dict.fieri[0].im;
+ assert.equal(combineLatin(parse(t,dict),[],t)[0].sel.morpho,imperative);
+});
+test('El astro se pone, el soldado puede matar',()=>{
+ const dict={
+  Sol:[candidate(10,'sol','n',nom)],
+  Miles:[candidate(11,'miles','n',nom)],
+  occidere:[{...candidate(12,'occīdo','v',passive,inf),im:'is, ere, occidi, occisum'},
+            {...candidate(13,'occĭdo','v',passive,inf),im:'is, ere, occidi, occasum'}]
+ };
+ for(const [text,lid] of [['Sol occidere potest',13],['Miles occidere potest',12]]){
+  const [,verb]=combineLatin(parse(text,dict),[],text);
+  assert.equal(verb.sel.lid,lid);
+  assert.equal(verb.sel.morpho,inf);
+ }
+});
