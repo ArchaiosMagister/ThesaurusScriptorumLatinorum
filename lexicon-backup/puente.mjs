@@ -400,12 +400,17 @@ export async function notebookEntries({text,tokens,entries,lids,mode}){
 }
 // Las dos aplicaciones usan este camino solo al generar lecturas nuevas.
 // Al reabrir una ficha se conservan las decisiones guardadas en el documento.
-export async function analyzeCombined(raw,text,native,exam=false,locale='es'){
+export async function latinSuggestions(text,locale='es'){
+ try{
+  return (await query(text,locale==='va'?'va':'es')).tokens;
+ }catch(error){
+  console.warn('Lexicon no está disponible.',error.message);
+  return [];
+ }
+}
+export async function analyzeCombined(raw,text,native,exam=false,locale='es',suggestions){
  const primary=infinitivosPosteriores(infinitivosLatinos(identifyNumerals(raw),text),text);
- let extra=[];
- try {
-  extra=(await query(text,locale==='va'?'va':'es')).tokens;
- } catch(error){console.warn('Lexicon no está disponible.',error.message)}
+ const extra=suggestions??await latinSuggestions(text,locale);
  const recovered=await recoverNames(primary,native).catch(()=>primary);
  const resolved=markPraenomina(combineLatin(recovered,extra,text),text);
  for(let i=0;i<resolved.length;i++){

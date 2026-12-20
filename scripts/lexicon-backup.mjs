@@ -22,10 +22,16 @@ export async function integrateLexicon(root,exam,notebook){
       }`]]);
  await update(join(exam,'js/vocabulario.js'),[["const entries = await M.call('vocabEntries', args);","const entries = await M.call('vocabEntries', {...args,tokens});"]]);
  await update(join(notebook,'ui/atl-repertorios.js'),[
-  ["callCollatinus('analyze', { text: latin }).then(raw => {",`callCollatinus('analyze', { text: latin }).then(async raw => {`],
+  ["const pending = callCollatinus('analyze', { text: latin }).then(raw => {",`// Consultas independientes para el mismo texto. El lector conserva su
+    // caché y el fallo del complemento nunca impide devolver la lectura nativa.
+    const suggested=import('../../examinator/lexicon-backup/puente.mjs')
+      .then(async bridge=>({bridge,extra:await bridge.latinSuggestions(latin)}))
+      .catch(error=>{console.warn('Se conserva el análisis de Cuadernos',error);return null});
+    const pending = callCollatinus('analyze', { text: latin }).then(async raw => {`],
   ["return raw;\n    }).catch(error => {",`try {
-            const bridge=await import('../../examinator/lexicon-backup/puente.mjs');
-            return await bridge.analyzeCombined(raw,latin,callCollatinus);
+            const match=await suggested;
+            if(!match)return raw;
+            return await match.bridge.analyzeCombined(raw,latin,callCollatinus,false,'es',match.extra);
         } catch(error) {
             console.warn('Se conserva el análisis de Cuadernos',error);
             return raw;

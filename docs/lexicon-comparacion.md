@@ -43,6 +43,17 @@ Los resultados son aciertos de infinitivo. Los controles conocidos sirvieron par
 
 La [versión sorteada](https://github.com/ArchaiosMagister/ThesaurusScriptorumLatinorum/commit/7c4b6412cd633b83aeaf3c974180b613b4cb62e3) obtuvo 27/35 en el último lote. Al revisar las diferencias se detectó una regresión en *cum triumphi dies advenit*. La [protección de concordancia](https://github.com/ArchaiosMagister/ThesaurusScriptorumLatinorum/commit/0af6ff286fbfcc4f36327ea711dc173073140f71) conserva *dies* como nominativo singular. En las 200 fichas repetidas solo cambió esa lectura. Se mantuvieron todas las cifras de la tabla.
 
+## Tiempo de espera en Cuadernos
+
+Al incorporar un primer texto en un cuaderno vacío, dos comprobaciones remotas superaron los cinco segundos. Cuadernos ahora inicia el lector y Lexicon en paralelo al solicitar el análisis, y conserva la respuesta del lector si Lexicon falla. Se mantuvo el límite de la prueba. La repetición de los 50 pasajes produjo en ambos navegadores exactamente la misma huella que la versión anterior al cambio de carga.
+
+Tiempos locales desde «Añadir al cuaderno» hasta el cierre del formulario en tres perfiles nuevos por configuración. Se usó el texto corto de la prueba de incorporación de ejercicios de [Cuadernos](../tests/latin-context.spec.mjs). Son mediciones locales en dispositivos simulados y pueden variar según el equipo.
+
+| Configuración | Mediana inicial | Mediana en paralelo |
+|---|---:|---:|
+| Chromium en iPad | 1,94 s | 0,91 s |
+| WebKit en escritorio | 2,03 s | 1,23 s |
+
 ## Detalle del último sorteo
 
 Las dos columnas de aciertos se refieren a los infinitivos. Las últimas columnas permiten localizar por separado los errores de análisis y los huecos de vocabulario.
