@@ -523,14 +523,17 @@ function applyManual(field, value) {
   field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 function detachManualSource(field, current, original, value) {
-  if (field.dataset.k !== 'texto' || !current.atlBankSource) return;
+  if (field.dataset.k !== 'texto') return;
   // A deliberate short excerpt still belongs to the source even when it is below
   // the general duplicate detector's eight-word overlap threshold.
   const excerpt = normalizedLatinKey(value), source = normalizedLatinKey(original);
   if (excerpt && (' ' + source + ' ').includes(' ' + excerpt + ' ')) return;
-  if (findTextUses([{ latin: original, document: { type: 'examen', title: current.titulo } }], { latin: value }).length) return;
+  if ((current.atlBankSource || current.urn) && value.trim() &&
+      findTextUses([{ latin: original, document: { type: 'examen', title: current.titulo } }], { latin: value }).length) return;
   delete current.atlBankSource;
-  document.querySelector('[data-act="atlBankRefresh"]')?.classList.add('hidden');
+  current.source = 'own';
+  current.urn = '';
+  exam.atlRenderSource();
 }
 async function reviewManual(field, value, original = field.value, alreadyEdited = false) {
   const current = exam.S;
@@ -570,7 +573,11 @@ document.addEventListener('input', ({ target }) => {
 function checkManualChange(field) {
   if (!field?.isConnected || !field.matches(latinField) || !beforeEdit.has(field) || reviewing) return;
   const original = beforeEdit.get(field), value = field.value;
-  if (value === original || !value.trim()) return;
+  if (value === original) return;
+  if (!value.trim()) {
+    detachManualSource(field, editPassage(), original, value);
+    return;
+  }
   const current = exam.S;
   void reviewManual(field, value, original, true)
     .catch(error => {

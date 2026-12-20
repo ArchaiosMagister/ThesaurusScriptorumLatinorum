@@ -177,7 +177,7 @@ test('exámenes preparados y realizados permiten avisar por coincidencia exacta 
   await capture(page, testInfo, 'aviso');
   await exam.getByRole('button', { name: 'Volver', exact: true }).click();
   await expect(exam.locator('[data-k="texto"]')).toHaveValue('');
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   await exam.getByRole('button', { name: /^Pasaje PAU / }).click();
   await expect(exam.getByText(/Coincidencia exacta · examen «Pasaje PAU».*Preparado/)).toBeVisible();
   await exam.getByRole('button', { name: 'Usar de todos modos' }).click();
@@ -219,7 +219,7 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
   page.once('dialog', dialog => dialog.accept('Cuaderno de otoño'));
   await notebook.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
   await openNotebookAdd(notebook);
-  await notebook.getByRole('button', { name: 'Banco propio' }).click();
+  await notebook.getByRole('button', { name: 'Texto del banco' }).click();
   const picker = notebook.locator('.original-bank-picker');
   await expect(picker).toContainText('2 textos reservados para examen');
   await expect(picker).not.toContainText('Pasaje PAU');
@@ -730,7 +730,7 @@ test('Examinator previsualiza el pasaje completo y registra A y B por separado s
   const field = exam.locator('[data-k="texto"]');
   const root = exam.locator('html');
   await expect(root).toHaveAttribute('data-atl-exam-ready', 'true');
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   const row = exam.locator('.atl-exam-bank-result[data-source-id="' + sourceId + '"]');
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(title);
   await expect(row.locator('.atl-exam-bank-text i')).not.toHaveText(full);
@@ -759,7 +759,7 @@ test('Examinator previsualiza el pasaje completo y registra A y B por separado s
   await exam.getByRole('button', { name: 'Guardar registro' }).click();
   await expect(form).toBeHidden();
 
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill('Lectura breve');
   await exam.locator('.atl-exam-bank-result[data-source-id="fixture.other"] .atl-exam-bank-text').click();
   await expect(field).toHaveValue(other);
@@ -784,7 +784,7 @@ test('Examinator previsualiza el pasaje completo y registra A y B por separado s
   ]);
   // An unrelated subsequent editor change must not rewrite this historical snapshot.
   await root.evaluate(async () => { M.S.texto = 'Aliud exemplum.'; await M.persistNow(); });
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(title);
   const priorUse = exam.getByRole('combobox', {name:'Uso anterior', exact:true});
   await priorUse.selectOption('used');
@@ -1112,7 +1112,7 @@ test('el filtro compartido de Examinator oculta las etiquetas no coincidentes y 
   const { exam } = await seed(page, fixtureScope);
   await page.getByRole('tab', { name: 'Examinator' }).click();
   await expect(exam.locator('html')).toHaveAttribute('data-atl-exam-ready', 'true');
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   const picker = exam.locator('.atl-exam-bank-picker');
   await picker.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(fixtureScope);
   await expect(picker.locator('.atl-exam-bank-result')).toHaveCount(3);

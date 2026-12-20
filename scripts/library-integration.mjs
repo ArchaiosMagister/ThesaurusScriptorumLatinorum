@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { requiredPatch } from './required-patch.mjs';
 
 export async function prepareLibrary(notebook, exam, shared) {
   const folder = join(notebook, 'library');
@@ -39,6 +40,30 @@ export function integrateNotebookLibrary(source) {
 }
 
 export function groupLibraryAuthors(source, useSharedLibrary = false) {
+  // While the catalogue loads, keep the previous selection inaccessible and
+  // always offer a way back, including on the very first visit offline.
+  source = requiredPatch(source, '    await loadCatalog();\n    if (!box.dataset.built) build(box);',
+    `    const notice = document.createElement('div');
+    notice.className = 'lhead atl-library-loading';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'hbtn';
+    cancel.textContent = 'Cancelar';
+    cancel.onclick = () => { notice.remove(); close(); };
+    notice.append('Abriendo la biblioteca de autores… ', cancel);
+    box.prepend(notice);
+    try { await loadCatalog(); }
+    catch {
+      if (notice.isConnected) {
+        notice.remove();
+        close();
+        M.toast('No se pudo abrir la biblioteca de autores. Comprueba la conexión e inténtalo de nuevo.', 6500);
+      }
+      return;
+    }
+    if (!notice.isConnected) return;
+    notice.remove();
+    if (!box.dataset.built) build(box);`, 'Apertura de la biblioteca de autores');
   if (useSharedLibrary) {
     source = source.replace('  const P = M.Propose;', `  const P = M.Propose;
   const sharedLibrary = () => import('../../shared/latin-library.js').then(module => module.latinLibrary);
@@ -67,6 +92,7 @@ export function groupLibraryAuthors(source, useSharedLibrary = false) {
 }
 
 export const libraryStyles = `
+#lib .atl-library-loading ~ * { display: none !important; }
 #lib .atl-library-author { border-bottom: 1px solid var(--rule); }
 #lib .atl-library-author > summary { cursor: pointer; padding: .65rem .7rem; font-weight: 600; }
 #lib .atl-library-author .lrow { padding-inline-start: 1.2rem; }

@@ -36,7 +36,7 @@ test('descarga e importa TXT por el selector de Word y completa los apartados va
 
   await page.getByRole('tab',{name:'Examinator'}).click();
   const exam=page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button',{name:'Banco de textos…',exact:true}).click();
+  await exam.getByRole('button',{name:'Texto del banco',exact:true}).click();
   await exam.getByRole('button',{name:new RegExp(title)}).click();
   await expect.poll(()=>exam.locator('html').evaluate(()=>window.M.S.textAnalyzed)).toBe(latin);
   const parts=await exam.locator('html').evaluate(()=>{

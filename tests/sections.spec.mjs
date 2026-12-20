@@ -255,7 +255,7 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   await expect(edition).toHaveValue(editionId);
   await expect(bank).toBeHidden();
   await openNotebookAdd(notebook);
-  await notebook.getByRole('button', { name: 'Banco propio', exact: true }).click();
+  await notebook.getByRole('button', { name: 'Texto del banco', exact: true }).click();
   const pickerUsage = notebook.locator('.original-bank-picker').getByLabel('Uso académico');
   await pickerUsage.selectOption('used');
   await expect(notebook.locator('.original-bank-result-count')).toContainText('0 de 1');
@@ -730,7 +730,7 @@ test('Examinator importa una copia del texto y mantiene el acceso a Perseus', as
   const bankFrame = await seedBank(page);
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   await expect(exam.getByRole('button', { name: /^Cuatro / })).toBeVisible();
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill('Secunda');
   await exam.getByRole('button', { name: /^Dos / }).click();
@@ -738,7 +738,7 @@ test('Examinator importa una copia del texto y mantiene el acceso a Perseus', as
   await expect(exam.locator('[data-k="titulo"]')).toHaveValue('Dos');
   await expect(exam.locator('[data-k="refCita"]')).toHaveValue('2');
   await expect.poll(() => exam.locator('html').evaluate(() => window.M.S.atlBankSource?.id)).toBe('doc.dos');
-  await expect(exam.getByRole('button', { name: 'Elegir un fragmento…' })).toBeVisible();
+  await expect(exam.getByRole('button', { name: 'Biblioteca de autores' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await editBankCard(bankFrame.getByRole('button', { name: 'Abrir ficha de «Dos»' }));
@@ -753,7 +753,7 @@ test('Examinator importa una copia del texto y mantiene el acceso a Perseus', as
     navigator.serviceWorker.controller?.scriptURL.endsWith('/ThesaurusScriptorumLatinorum/sw.js'))).toBe(true);
   await page.context().setOffline(true);
   try {
-    await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+    await exam.getByRole('button', { name: 'Texto del banco' }).click();
     await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill('Roma clara');
     await expect(exam.getByRole('button', { name: /^Dos / })).toBeVisible();
   } finally {
@@ -788,7 +788,7 @@ test('Cuadernos incorpora varios pasajes y actualiza solo la copia elegida', asy
   page.once('dialog', dialog => dialog.accept('Lecturas compartidas'));
   await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
   await openNotebookAdd(frame);
-  await frame.getByRole('button', { name: 'Banco propio', exact: true }).click();
+  await frame.getByRole('button', { name: 'Texto del banco', exact: true }).click();
   const picker = frame.locator('.original-bank-picker');
   await picker.getByRole('checkbox', { name: 'Seleccionar «Uno»' }).check();
   await picker.getByRole('searchbox', { name: 'Buscar textos guardados' }).fill('Secunda');
@@ -981,7 +981,7 @@ test('Examinator actualiza el pasaje solo al confirmar y el archivo conserva el 
   const bank = await seedBank(page);
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   await exam.getByRole('button', { name: /^Dos / }).click();
   await exam.locator('[data-k="titulo"]').fill('Título docente del examen');
   const snapshot = () => exam.locator('html').evaluate(() => ({
@@ -1081,7 +1081,7 @@ test('el historial local distingue coincidencias anteriores y permite volver a a
   const bank = await seedBank(page);
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   await exam.getByRole('button', { name: /^Dos / }).click();
   await expect(exam.locator('[data-k="texto"]')).toHaveValue('Secunda lux orta est.');
   await exam.locator('[data-k="titulo"]').fill('Examen registrado');
@@ -1094,7 +1094,7 @@ test('el historial local distingue coincidencias anteriores y permite volver a a
   expect(saved.titulo).toBe('Examen registrado');
   await expectSavedExamRevision(exam.locator('html'),saved);
   await exam.locator('html').evaluate(() => window.M.loadExam(window.M.newExam()));
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   await exam.getByRole('button', { name: /^Dos / }).click();
   await expect(exam.getByText(/Coincidencia exacta · examen «Examen registrado»/)).toBeVisible();
   await exam.getByRole('button', { name: 'Usar de todos modos' }).click();
@@ -1271,7 +1271,7 @@ test('la PWA prepara las cuatro pestañas y vuelve a abrir la portada sin red', 
     await page.getByRole('tab', { name: 'Examinator' }).click();
     const exam = page.frameLocator('#panel-examinator iframe');
     await exam.locator('html[data-atl-exam-ready="true"]').waitFor();
-    await expect(exam.getByRole('button', { name: 'Banco de textos…' })).toBeVisible();
+    await expect(exam.getByRole('button', { name: 'Texto del banco' })).toBeVisible();
     const offlineLatin = exam.locator('textarea[data-k=texto]');
     await offlineLatin.fill('Suas copias.');
     await offlineLatin.evaluate(field => { field.focus(); field.setSelectionRange(5, 11); });
@@ -1285,7 +1285,7 @@ test('la PWA prepara las cuatro pestañas y vuelve a abrir la portada sin red', 
       const word = await zip.file('word/document.xml').async('string');
       return { pdf: typeof window.html2pdf, word: word.includes('Word sin conexión') };
     })).toEqual({ pdf: 'function', word: true });
-    await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+    await exam.getByRole('button', { name: 'Texto del banco' }).click();
     await expect(exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' })).toBeVisible();
     await exam.locator('.modal').getByRole('button', { name: 'Cerrar', exact: true }).last().click();
     await exam.locator('[data-k="titulo"]').fill('Conservado al actualizar');
@@ -1323,7 +1323,7 @@ test('la copia integral recupera banco, examen y listas y detecta diferencias an
   await seedBank(page);
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   await exam.getByRole('button', { name: /^Dos / }).click();
   const examTitle = exam.locator('[data-k="titulo"]');
   await expect(examTitle).toHaveValue('Dos');
@@ -1575,7 +1575,7 @@ test('una ficha editorial recuperada admite notas y vocabulario reutilizables', 
   page.once('dialog', prompt => prompt.accept('Vocabulario recuperado'));
   await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
   await openNotebookAdd(frame);
-  await frame.getByRole('button', { name: 'Banco propio', exact: true }).click();
+  await frame.getByRole('button', { name: 'Texto del banco', exact: true }).click();
   await frame.getByRole('button', { name: 'Añadir «Cuatro» al cuaderno' }).click();
   await expect.poll(async () => (await notebookSnapshot(frame, 'Vocabulario recuperado')).edition.placements[0]?.vocabulary)
     .toEqual(expect.arrayContaining([expect.objectContaining({ headword: 'lux, lucis', meaning: 'luz', reviewState: 'manual' })]));
@@ -1596,7 +1596,7 @@ test('Examinator usa el banco fonético multietiqueta de Cuadernos', async ({ pa
   });
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await expect(exam.getByRole('button', { name: 'Banco de textos…' })).toBeVisible();
+  await expect(exam.getByRole('button', { name: 'Texto del banco' })).toBeVisible();
   const normalize = words => [...new Set(words.map(word => word.normalize('NFC').trim().toLowerCase()))].sort();
   const pools = await exam.locator('html').evaluate((_, selected) => {
     const filters = window.M.LexicalFilters;
@@ -1629,7 +1629,7 @@ test('el selector común de tema está visible en Examinator y sincroniza las tr
   const theme = page.getByRole('combobox', { name: 'Tema' });
   await expect(theme).toBeVisible();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await expect(exam.getByRole('button', { name: 'Banco de textos…' })).toBeVisible();
+  await expect(exam.getByRole('button', { name: 'Texto del banco' })).toBeVisible();
   await theme.selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(exam.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -1744,7 +1744,7 @@ test('Cuadernos y Examinator muestran las mismas obras en desplegables de autor'
 
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button', { name: 'Elegir un fragmento…' }).click();
+  await exam.getByRole('button', { name: 'Biblioteca de autores' }).click();
   const examLibrary = exam.locator('#lib');
   await expect(examLibrary.locator('.atl-library-author').first()).toBeVisible();
   expect(await entries(examLibrary)).toEqual(catalogue);
@@ -1902,7 +1902,7 @@ test('las descargas de biblioteca se comparten y las antiguas siguen disponibles
 
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button', { name: 'Elegir un fragmento…' }).click();
+  await exam.getByRole('button', { name: 'Biblioteca de autores' }).click();
   const examLibrary = exam.locator('#lib');
   await examLibrary.locator('.lf').fill(works.author);
   const newWork = examLibrary.locator(`.lrow[data-i="${works.downloaded}"]`);
@@ -2751,7 +2751,7 @@ test('etiquetas por curso: filtrar el Banco y excluir un curso en un cuaderno pe
   const exclude = frame.getByRole('combobox', { name: 'Curso excluido del cuaderno' });
   await exclude.selectOption('1bach');
   await openNotebookAdd(frame);
-  await frame.getByRole('button', { name: 'Banco propio', exact: true }).click();
+  await frame.getByRole('button', { name: 'Texto del banco', exact: true }).click();
   const chooser = frame.locator('.original-bank-picker');
   await expect(chooser.getByRole('checkbox', { name: 'Seleccionar «Uno»' })).toHaveCount(0);
   await expect(chooser.getByRole('checkbox', { name: 'Seleccionar «Dos»' })).toBeVisible();

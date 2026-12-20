@@ -63,7 +63,7 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
 
   await page.getByRole('tab',{name:'Examinator'}).click();
   const exam=page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button',{name:'Banco de textos…',exact:true}).click();
+  await exam.getByRole('button',{name:'Texto del banco',exact:true}).click();
   await exam.getByRole('button',{name:/Puer aquam portat/}).click();
   const root=exam.locator('html');
   await expect.poll(()=>root.evaluate(()=>window.M.S.textAnalyzed),{timeout:45000}).toBe('Puer aquam portat.');

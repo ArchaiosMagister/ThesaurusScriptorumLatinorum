@@ -465,6 +465,7 @@ window.addEventListener('atl-view', () => {
     const fromBank = document.body.dataset.atlBank === 'true';
     library.dataset.atlBankOverlay = String(fromBank);
     void M.openLibrary().then(() => {
+        if (library.classList.contains('hidden') || !library.dataset.built) return;
         library.querySelector('[data-act="close"]').textContent = fromBank ? 'Volver al banco' : 'Volver al cuaderno';
         library.querySelector('[data-act="use"]').textContent = fromBank ? 'Guardar en el banco' : 'Añadir al cuaderno';
     }).catch(e => M.toast('Biblioteca: ' + String(e), 5500));`);

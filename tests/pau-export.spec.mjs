@@ -59,7 +59,7 @@ test('Cuadernos incorpora un PAU reciente y mantiene las marcas y el léxico en 
  page.once('dialog',d=>d.accept(notebookTitle));
  await frame.getByRole('button',{name:'Nuevo cuaderno',exact:true}).click();
  await openNotebookAdd(frame);
- await frame.getByRole('button',{name:'Banco propio',exact:true}).click();
+ await frame.getByRole('button',{name:'Texto del banco',exact:true}).click();
  const picker=frame.locator('.original-bank-picker');
  await picker.getByRole('searchbox',{name:'Buscar textos guardados'}).fill(recent.title);
  await picker.getByRole('checkbox',{name:'Seleccionar «'+recent.title+'»',exact:true}).check();

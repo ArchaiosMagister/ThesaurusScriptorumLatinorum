@@ -571,8 +571,23 @@ function renderBank() {`);
     "    const exportMenu = actionDisclosure('Exportar', 'cuaderno-header-exports');");
   replace("    exports.append(word, pdf);", "    exportMenu.panel.append(word, pdf);");
   replace("    header.append(exports);", "    header.append(exportMenu.menu);");
-  replace("        addPanel.append(actions);", `        const add = actionDisclosure('Añadir textos', 'atl-notebook-add');
-        add.panel.append(...primary.children, ...secondary.children);
+  replace("    if (active())\n        panel.append(button('Pegar texto propio', () => { close(); pasteText(); }, 'tbtn'));", '');
+  replace("Elige textos del banco propio.", "Elige uno o varios textos del banco.");
+  replace("Buscar en el banco propio…", "Buscar en el banco…");
+  replace("Cuaderno creado. Selecciona un pasaje en Biblioteca.", "Cuaderno creado. Pulsa «Añadir textos» para elegir el primer pasaje.");
+  source = requiredPatch(source, /        const actions = el\('div', 'cuaderno-add-actions'\);[\s\S]*?        addPanel\.append\(actions\);/u,
+    `        const add = actionDisclosure('Añadir textos', 'atl-notebook-add');
+        const bank = document.getElementById('btnLists');
+        const library = document.getElementById('btnLib');
+        bank.textContent = 'Texto del banco';
+        library.textContent = 'Biblioteca de autores';
+        bank.removeAttribute('title');
+        library.removeAttribute('title');
+        const sources = el('div', 'atl-text-sources');
+        sources.setAttribute('role', 'group');
+        sources.setAttribute('aria-label', 'Origen del texto');
+        sources.append(bank, library, button('Pegar texto', pasteText, 'hbtn'));
+        add.panel.append(sources, button('Importar Word', importWord, 'hbtn'));
         addPanel.append(add.menu);`);
 
   // Work on the generated tag editor alone; keep its persistence and Collatinus handlers.

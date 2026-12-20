@@ -4,6 +4,79 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { openActions, openBankFilters, closeBankFilters } from './scrinium-ui.mjs';
 
+test.describe('Apertura de editores y origen del texto', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('un módulo interrumpido se reintenta una vez sin recargar el examen abierto', async ({page}) => {
+    let attempts = 0;
+    await page.route('**/ui/atl-repertorios.js', route => ++attempts === 1
+      ? route.fulfill({ status: 503, body: '' }) : route.continue());
+    await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+    const exam = page.frameLocator('#panel-examinator iframe');
+    const title = exam.locator('[data-k=titulo]');
+    await title.fill('Borrador conservado');
+    await page.locator('#tab-banco').click();
+    const bank = page.frameLocator('#panel-cuaderno iframe');
+    await expect(bank.locator('#editor')).toHaveAttribute('data-atl-ready', 'true', { timeout: 30000 });
+    expect(attempts).toBe(2);
+    await page.locator('#tab-examinator').click();
+    await expect(title).toHaveValue('Borrador conservado');
+    await expect(page.locator('.editor-start')).toHaveCount(0);
+  });
+
+  test('los dos editores ofrecen las tres entradas una sola vez y reutilizan el banco validado', async ({page}) => {
+    let releases = 0;
+    page.on('request', request => { if (/ratified-release-[a-f0-9]+\.json$/.test(request.url())) releases++; });
+    await page.goto('/ThesaurusScriptorumLatinorum/#cuadernos');
+    const book = page.frameLocator('#panel-cuaderno iframe');
+    page.once('dialog', dialog => dialog.accept('Lecturas'));
+    await book.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
+    await openActions(book, 'atl-notebook-add');
+    const labels = ['Texto del banco', 'Biblioteca de autores', 'Pegar texto'];
+    const source = frame => frame.getByRole('group', {name:'Origen del texto'});
+    await expect(source(book).getByRole('button')).toHaveText(labels);
+    await expect(book.getByRole('button', { name: 'Importar Word', exact: true })).toBeVisible();
+    await source(book).getByText(labels[0]).click();
+    const picker = book.locator('.original-bank-picker');
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole('button', { name: /Pegar/ })).toHaveCount(0);
+    await picker.locator('.original-bank-filters > summary').click();
+    const group = picker.locator('.original-bank-filter-group').first();
+    await group.locator('summary').click();
+    const option = group.locator('.original-bank-filter-option').first();
+    const total = await option.locator('small').innerText();
+    await option.locator('input').check();
+    await expect(picker.locator('.original-bank-result-count')).toHaveText(new RegExp('^' + total + ' de '));
+    await book.locator('.modal').getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await page.locator('#tab-examinator').click();
+    const exam = page.frameLocator('#panel-examinator iframe');
+    await expect(source(exam).getByRole('button')).toHaveText(labels);
+    await expect(exam.locator('#btnLib, #btnMobileLibrary, .srcSeg')).toHaveCount(0);
+    await source(exam).getByText(labels[0]).click();
+    await exam.locator('.atl-exam-bank-text').first().click();
+    const field = exam.locator('textarea[data-k=texto]');
+    await expect(field).not.toHaveValue('');
+    expect(releases).toBe(1);
+    const latin = await field.inputValue();
+    await page.route('**/library/catalog.json', route => route.fulfill({ status: 503, body: '' }), { times: 1 });
+    await source(exam).getByText(labels[1]).click();
+    await expect(exam.getByText(/No se pudo abrir la biblioteca de autores/)).toBeVisible();
+    await expect(exam.locator('#lib')).toBeHidden();
+    await expect(field).toHaveValue(latin);
+    await source(exam).getByText(labels[1]).click();
+    await expect(exam.locator('.atl-library-author').first()).toBeVisible();
+    await exam.locator('#lib [data-act=close]').click();
+    await source(exam).getByText(labels[2]).click();
+    await expect(field).toBeFocused();
+    expect(await field.evaluate(node => node.value.slice(node.selectionStart, node.selectionEnd))).toBe(latin);
+    await expect(exam.locator('[data-act=atlBankRefresh]')).toBeVisible();
+    await field.fill('Puella cum amicis in foro ambulat.');
+    await field.blur();
+    await expect(exam.locator('[data-act=atlBankRefresh]')).toBeHidden();
+    await expect.poll(() => field.evaluate(() => M.editPassage().source)).toBe('own');
+  });
+});
+
 test.describe('Copias durante el arranque de Examinator', () => {
   test.use({ serviceWorkers: 'block' });
 

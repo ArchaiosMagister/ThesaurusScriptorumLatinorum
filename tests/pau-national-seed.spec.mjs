@@ -44,7 +44,7 @@ test('el banco inicial reúne las 17 comunidades y conserva metadatos y etiqueta
 test('Examinator encuentra el catálogo al abrirse directamente', async ({page}) => {
   await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
   const frame = page.frameLocator('#panel-examinator iframe');
-  await frame.getByRole('button', {name:'Banco de textos…',exact:true}).click();
+  await frame.getByRole('button', {name:'Texto del banco',exact:true}).click();
   await frame.getByRole('searchbox', {name:'Buscar en el banco de textos'}).fill('La caída de Troya');
   const passage = frame.getByRole('button', {name:/La caída de Troya.*La Rioja/u});
   await expect(passage).toHaveCount(1);
@@ -175,7 +175,7 @@ test('agrupa una antigua importación PAU sin borrar su nota, su identificador n
   page.once('dialog',dialog=>dialog.accept('Cuaderno de agrupación PAU'));
   await frame.getByRole('button',{name:'Nuevo cuaderno',exact:true}).click();
   await openNotebookAdd(frame);
-  await frame.getByRole('button',{name:'Banco propio',exact:true}).click();
+  await frame.getByRole('button',{name:'Texto del banco',exact:true}).click();
   const chooser=frame.locator('.original-bank-picker');
   await chooser.getByRole('searchbox',{name:'Buscar textos guardados'}).fill('Importación docente anterior');
   await expect(chooser.getByRole('button',{name:/Añadir «Escaramuzas entre César y Ariovisto» al cuaderno/})).toHaveCount(1);
@@ -183,7 +183,7 @@ test('agrupa una antigua importación PAU sin borrar su nota, su identificador n
   await frame.locator('.modal').last().getByRole('button',{name:'Cerrar',exact:true}).click();
   await page.getByRole('tab',{name:'Examinator'}).click();
   const exam=page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button',{name:'Banco de textos…',exact:true}).click();
+  await exam.getByRole('button',{name:'Texto del banco',exact:true}).click();
   await exam.getByRole('searchbox',{name:'Buscar en el banco de textos'}).fill('Importación docente anterior');
   await expect(exam.getByRole('button',{name:/Escaramuzas entre César y Ariovisto/})).toHaveCount(1);
 });

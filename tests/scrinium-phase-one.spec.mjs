@@ -117,7 +117,7 @@ test('cuadernos ofrece creación, tarjetas y acciones de editor sin afectar Exam
   await frame.getByRole('button', { name: 'Nuevo cuaderno', exact: true }).click();
   await expect(frame.getByRole('heading', { name: 'Cuaderno de revisión' })).toBeVisible();
   await frame.locator('.atl-notebook-add summary').click();
-  await frame.getByRole('button', { name: 'Banco propio' }).click();
+  await frame.getByRole('button', { name: 'Texto del banco' }).click();
   const picker = frame.locator('.original-bank-picker');
   await expect(picker).toBeVisible();
   await frame.locator('.modal:has(.original-bank-picker) .xbtn').click();

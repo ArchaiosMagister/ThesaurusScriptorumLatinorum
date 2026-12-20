@@ -1820,7 +1820,7 @@
     border-radius: .55rem;
     box-shadow: 0 .45rem 1.4rem rgb(0 0 0 / 18%);
   }
-  .atl-actions-panel > :is(button, label) {
+  .atl-actions-panel > :is(button, label), .atl-notebook-add .atl-text-sources > button {
     justify-content: start;
     min-height: 44px;
     white-space: normal;
@@ -2055,6 +2055,13 @@
     width: max-content;
   }
   .atl-notebook-header .atl-notebook-add:not([open]) > .atl-actions-panel { display: none; }
+  .atl-notebook-add .atl-text-sources {
+    display: grid;
+    gap: inherit;
+    padding-bottom: .35rem;
+    margin-bottom: .2rem;
+    border-bottom: 1px solid var(--rule);
+  }
   .atl-notebook-header :is(.atl-notebook-add, .cuaderno-header-exports) > summary {
     white-space: nowrap;
   }

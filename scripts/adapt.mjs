@@ -682,6 +682,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         "            if (reservationMatcher()(text)) throw Error('Este texto está reservado para examen.');", 'Reserva en la incorporación al cuaderno')));
     const finalComposer = requiredPatches(integrateNotebookEditorWorkspace(
       integrateContextNotebookPreview(integrateNotebookAcademicMenu(integrateContextNotebook(editionWithCards)))), [
+      ['utiliza «Banco propio» encima del editor.', 'elige «Añadir textos» y después «Texto del banco».'],
       ['import { displayedAcademicSlotValue }', 'import { displayedAcademicSlotValue, lexicalValuesForDocument }'],
       ['option.slots.forEach((slot, index) => {', 'lexicalValuesForDocument(option).forEach((value, index) => {'],
       ['displayedAcademicSlotValue(option.kind, slot)', 'value']
@@ -789,14 +790,32 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
   for (const install of`) : bankScript);
     const mainFile = join(directory, 'js', 'exam.js');
     const original = await readFile(mainFile, 'utf8');
-    const button = '<button class="tbtn libBtn" data-act="lib">Elegir un fragmento…</button>';
     const copy = '    M.renderEditor();\n    M.analyzeNow(true);\n    changed();';
-    if (!original.includes(button) || !original.includes(copy)) throw new Error('Revisar el selector de textos de Examinator.');
-    const exam = original.replace(button, button + '\n          <button class="tbtn" type="button" data-act="atlBank">Banco de textos…</button>' +
-      '\n          <button class="tbtn hidden" type="button" data-act="atlBankRefresh">Actualizar desde el banco</button>')
-      .replace("    $('.libBtn', ed).classList.toggle('hidden', S.source !== 'lib');",
-        "    $('.libBtn', ed).classList.toggle('hidden', S.source !== 'lib');\n" +
-        "    $('[data-act=atlBankRefresh]', ed).classList.toggle('hidden', typeof S.atlBankSource?.id !== 'string' || !S.atlBankSource.id);")
+    if (!original.includes(copy)) throw new Error('Revisar el selector de textos de Examinator.');
+    const exam = requiredPatches(original, [
+      [/<span class="seg srcSeg">[^\n]+\n +<button class="tbtn libBtn"[^\n]+/u,
+        `<div class="atl-text-sources" role="group" aria-label="Origen del texto">
+            <button type="button" class="tbtn" data-act="atlBank">Texto del banco</button>
+            <button type="button" class="tbtn" data-act="lib">Biblioteca de autores</button>
+            <button type="button" class="tbtn" data-act="atlPaste">Pegar texto</button>
+          </div>
+          <button type="button" class="tbtn hidden" data-act="atlBankRefresh">Actualizar desde el banco</button>`],
+      [/    \$\$\('\.srcSeg button', ed\)[^\n]+\n    \$\('\.libBtn', ed\)[^\n]+\n    \$\('\.srcHint', ed\)[^\n]+/u,
+        `    const bank = Boolean(S.atlBankSource?.id);
+    $('[data-act=atlBankRefresh]', ed).classList.toggle('hidden', !bank);
+    $('.srcHint', ed).textContent = !S.texto ? '' : bank ? '· Banco de textos' : S.urn ? '· Biblioteca de autores' : '';`],
+      [/    if \(b\.closest\('\.srcSeg'\)\)[^\n]+/u,
+        `    if (b.dataset.act === 'atlPaste') {
+      const field = $('#editor textarea[data-k="texto"]');
+      field.focus();
+      field.select();
+      field.scrollIntoView({block:'center'});
+      return;
+    }`],
+      ['  function renderSource() {', '  M.atlRenderSource = renderSource;\n  function renderSource() {'],
+      ['Pega o escribe aquí el texto, o elige un fragmento de la biblioteca. Solo el texto latino: el vocabulario se saca de este campo.',
+        'Pega o escribe aquí el texto latino. Puedes recortarlo e indicar las omisiones con […].']
+    ], 'Origen del texto en Examinator')
       .replace(copy, `    if (d.bank) {
       S.titulo = d.bank.title;
       S.atlBankSource = { id: d.bank.id, updatedAt: d.bank.updatedAt };
@@ -943,7 +962,14 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       '  <span class="sep"></span>', '  <button class="hbtn" id="btnAcademicHistory" type="button">Registrar uso…</button>\n  <span class="sep"></span>',
       'Registro académico de Examinator'));
     const nativeStart = await readFile(join(directory, 'js', 'start.js'), 'utf8');
+    const mobileFile = join(directory, 'js', 'mobile.js');
+    await writeFile(mobileFile, requiredPatches(await readFile(mobileFile, 'utf8'), [
+      ["    const libShortcut = document.getElementById('btnMobileLibrary');", ''],
+      [' || !libShortcut', ''],
+      [/    libShortcut\.addEventListener\('click',[\s\S]*?\n    \}\);/u, '']
+    ], 'Acceso único a la biblioteca de Examinator'));
     const start = requiredPatches(nativeStart, [
+      ["    $('#btnLib').onclick = () => M.openLibrary();", ''],
       ['      const loaded = restoreExam(saved);',
       '      const loaded = restoreExam(saved);\n      if (M.atlReviewImportedExam && !await M.atlReviewImportedExam(loaded, previous)) return;'],
       ["    const data = JSON.stringify(Object.assign({ examinator: 1 }, M.S));", `    const current = M.S;
@@ -1106,6 +1132,9 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     let html = embeddedHtml(await readFile(path, 'utf8')).replace('./integracion.css', './' + stylesheet);
     if (module === 'examinator') {
       html = requiredPatches(html, [
+        ['<script src="js/incluidos.js"></script>', ''],
+        [/<button [^>]+id="btnLib"[^>]*>Biblioteca<\/button>/u, ''],
+        [/<button [^>]+id="btnMobileLibrary"[^>]*>Biblioteca<\/button>/u, ''],
         ['js/exam.js', 'js/atl-exam-editor.js'],
         ['js/start.js', 'js/atl-exam-start.js'],
         ['<script src="js/pwa.js"></script>', ''],
@@ -1119,7 +1148,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         ['</body>', '<script type="module" src="./atl-exam-bank.js"></script>\n</body>']
       ], 'HTML de Examinator');
       html = requiredPatch(html, '<header>', '<header aria-busy="true">', 'Cabecera de Examinator durante el inicio');
-      for (const id of ['btnMobileMenu', 'btnMobileLibrary', 'btnNew', 'btnOpen', 'btnSave', 'btnLib',
+      for (const id of ['btnMobileMenu', 'btnNew', 'btnOpen', 'btnSave',
         'btnLists', 'btnSettings', 'btnAcademicHistory', 'btnDocx', 'btnPdf', 'previewLatinSpacing']) {
         const marker = 'id="' + id + '"';
         html = requiredPatch(html, marker, marker + ' disabled data-atl-startup-control', 'Control inicial de Examinator: ' + id);
@@ -1158,6 +1187,9 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 .atl-exam-undo button { flex:0 0 auto; min-width:0; }
 .atl-undo-state { flex:1 0 100%; }
 @media (pointer:coarse) { .atl-exam-undo :is(select,button) { min-height:44px; } }
+.atl-text-sources { display:grid; grid-template-columns:1fr 1.3fr 1fr; gap:.4rem; width:100%; min-width:0; }
+.atl-text-sources > .tbtn { min-width:0; white-space:normal; line-height:1.2; min-height:44px; padding:.45rem .3rem; text-wrap:balance; }
+@media (max-width:380px) { .atl-text-sources { grid-template-columns:1fr; } }
 .atl-exam-bank-list { display: grid; gap: .5rem; }
 .atl-exam-bank-text { display: grid; gap: .25rem; text-align: start; white-space: normal; }
 .atl-exam-bank-text i { font-family: var(--text-font); }

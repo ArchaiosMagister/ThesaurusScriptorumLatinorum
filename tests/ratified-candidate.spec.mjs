@@ -358,7 +358,7 @@ test('Examinator usa el banco congelado y conserva el vínculo del texto al reca
   }, modules);
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
-  await exam.getByRole('button', { name: 'Banco de textos…' }).click();
+  await exam.getByRole('button', { name: 'Texto del banco' }).click();
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill('César deja a Atio');
   await exam.getByRole('button', { name: /^César deja a Atio/ }).click();
   await expect(exam.locator('[data-k="texto"]')).toHaveValue(latin);

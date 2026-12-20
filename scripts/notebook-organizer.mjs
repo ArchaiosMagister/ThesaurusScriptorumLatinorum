@@ -163,7 +163,7 @@ export function simplifyNotebookOrganization(source) {
             list.append(row);
         });
         if (e.placements.length) principal.append(list);
-        else principal.append(node('p', 'hint', 'Añade textos desde el banco, la biblioteca o un archivo Word.'));
+        else principal.append(node('p', 'hint', 'En «Añadir textos» puedes elegir un texto del banco, abrir la biblioteca de autores o pegar un texto.'));
         panel.append(principal);
         organizationSection(panel, 'Formato y portada', body => {
             body.classList.add('edition-menu-format');
