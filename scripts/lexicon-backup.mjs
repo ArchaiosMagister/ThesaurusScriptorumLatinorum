@@ -10,7 +10,22 @@ export async function integrateLexicon(root,exam,notebook){
    await writeFile(file,code);
  }
  const native="return new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); handler({ type: 'call', id, method, args }); });";
- await update(join(exam,'js/shim.js'),[[native,`
+ // The shared library reads the selected work on demand, including legacy
+ // downloads. The native engine only needs the locally edited academic lists.
+ await update(join(exam,'js/shim.js'),[
+   ['    db = await idb();', `  }
+  let worksReady;
+  async function preloadWorks() {
+    db = await idb();`],
+   ['      await ready;', `      await ready;
+      if (['catalog','download','work','deleteTexts'].includes(method)) await (worksReady ??= preloadWorks());`],
+   ['  window.EXREADY = ready;', `  window.EXREADY = ready;
+  if (!window.frameElement?.parentElement.hidden && !navigator.connection?.saveData) {
+    void import('../lexicon-backup/puente.mjs').then(bridge => bridge.prepareLatin()).catch(() => {});
+  }`],
+   ['      await new Promise((r) => setTimeout(r, 20)); // deja pintar la interfaz antes de calcular',
+    "      if (method === 'analyze') await new Promise(resolve => setTimeout(resolve, 0));"],
+   [native,`
       const native=(method,args)=>{ ${native} };
       if(!['analyze','tokenInfo','vocabEntries','lookup','ligateTokens'].includes(method))return native(method,args);
       try {

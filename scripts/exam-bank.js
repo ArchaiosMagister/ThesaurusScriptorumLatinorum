@@ -30,6 +30,17 @@ import { comparisonPanel } from '../../passage-comparison.js';
 import { choiceField, inputField, lastExamOptions, rememberExamOptions } from '../shared/teacher-forms.js';
 
 const exam = window.M;
+// Start the optional reader while the teacher is choosing or pasting a
+// passage. The real analysis keeps its history checks and native fallback.
+let preparingLatin;
+function prepareLatin() {
+  preparingLatin ??= import('./lexicon-backup/puente.mjs')
+    .then(bridge => bridge.prepareLatin())
+    .catch(() => { preparingLatin = undefined; });
+}
+document.addEventListener('click', event => {
+  if (event.target.closest('.atl-text-sources button')) prepareLatin();
+}, true);
 function lexicalScope(){
   const S=exam.S;
   let registered;try{registered=S&&(examScope(S)??examAcademicRecords(S.atlArchiveId)[0]?.[1]);}catch{/* Damaged academic rows are reported in Historial. */}
@@ -404,6 +415,7 @@ window.atlUseBankText = async (text, options = {}) => {
   const current = exam.S;
   if (isPauModel(text)) throw Error('Los modelos orientativos no pertenecen al banco oficial.');
   if (!current) throw Error('Examinator aún no está preparado.');
+  prepareLatin();
   const passage = editPassage();
   const canApply = () => editPassage() === passage && (options.canApply?.() ?? true);
   const checkOtherOption = () => {
@@ -502,6 +514,7 @@ exam.atlReviewLibraryUse = async (passage, apply) => {
 const latinField = 'textarea[data-k="texto"], textarea[data-lit="texto"]';
 const beforeEdit = new WeakMap();
 document.addEventListener('focusin', ({ target }) => {
+  if (target.matches(latinField)) prepareLatin();
   if (target.matches(latinField) && !unreviewed.has(target)) beforeEdit.set(target, target.value);
 });
 function applyManual(field, value) {
@@ -583,7 +596,7 @@ document.addEventListener('click', async event => {
       await refreshFromBank();
       return;
     }
-    const corpus = await loadBank();
+    const target = editPassage();
     const panel = document.createElement('div');
     const search = document.createElement('input');
     search.type = 'search';
@@ -594,15 +607,23 @@ document.addEventListener('click', async event => {
     const list = document.createElement('div');
     list.className = 'atl-exam-bank-list';
     panel.className = 'atl-exam-bank-picker';
-    panel.append(search);
+    status.textContent = 'Cargando textos del banco…';
+    panel.append(search, status);
     const refresh = exam.debounce(refreshUsage, 80);
-    const unsubscribe = watchUsageChanges(refresh);
+    let unsubscribe;
     const onStorage = ({ key }) => { if (!key || isTeacherKey(key)) refresh(); };
-    window.addEventListener('storage', onStorage);
     const picker = exam.modal('Banco de textos', panel, [{ label: 'Cerrar' }], { onClose() {
-      unsubscribe();
+      unsubscribe?.();
       window.removeEventListener('storage', onStorage);
     } });
+    let corpus;
+    try { corpus = await loadBank(); }
+    catch (error) {
+      status.textContent = 'No se pudo abrir el banco. ' + error.message;
+      return;
+    }
+    if (!panel.isConnected) return;
+    if (editPassage() !== target) { picker.close(); return; }
     const compare = new Intl.Collator('es', { numeric: true, sensitivity: 'base' }).compare;
     const groups = corpus.groups ?? groupPauPassages(corpus.texts, pauCvIdentity);
     const aliasesFor = text => groups.membersById.get(text.id) ?? [text];
@@ -763,10 +784,11 @@ document.addEventListener('click', async event => {
           if (previous.value === 'unused' ? inYear.length :
               !inYear.some(doc => !previous.value || previous.value === 'used' || kindOf(doc) === previous.value)) return false;
         }
+        if (!criteria.tags.length) return true;
         const ids = tagsFor(text);
         const matches = id => id === infinitiveId ? matchesInfinitive(ids, criteria.infTime, criteria.infVoice)
           : ids.some(tag => matchesCached(tag, id));
-        return !criteria.tags.length || (criteria.mode === 'any' ? criteria.tags.some(matches) : criteria.tags.every(matches));
+        return criteria.mode === 'any' ? criteria.tags.some(matches) : criteria.tags.every(matches);
       });
       const byTitle = (a, b) => compare(a.text.title, b.text.title);
       const byAuthor = (a, b) => compare(a.author, b.author) || byTitle(a, b);
@@ -806,7 +828,7 @@ document.addEventListener('click', async event => {
         const choose = async (original, button) => {
           button.disabled = true;
           try {
-            if (await window.atlUseBankText(original, { canApply: () => button.isConnected,
+            if (await window.atlUseBankText(original, { canApply: () => button.isConnected && editPassage() === target,
               closePicker: picker.close, aliases: members })) picker.close();
           } catch (error) {
             exam.toast(error.message, 6500);
@@ -854,6 +876,8 @@ document.addEventListener('click', async event => {
     search.addEventListener('input', resetResults);
     grammar.addEventListener('toggle', () => { if (grammar.open) showResults(); });
     showResults();
+    unsubscribe = watchUsageChanges(refresh);
+    window.addEventListener('storage', onStorage);
     void refreshUsage();
   } catch (error) {
     exam.toast(error.message || String(error), 7000);

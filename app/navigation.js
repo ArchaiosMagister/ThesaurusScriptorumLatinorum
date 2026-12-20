@@ -403,11 +403,19 @@ for (const tab of tabs) {
   });
 }
 
+// Reuse the validated catalogue of the open bank. The editor still reads
+// personal records afresh and keeps its own detached copy of the passage.
+window.atlReadExamBank = () => {
+  const child = document.querySelector('#panel-cuaderno iframe')?.contentDocument?.defaultView;
+  if (child?.document.body?.dataset.scriniumBank === 'ready') return child.atlReadExamBank?.();
+};
+
 window.atlUseBankText = async (destination, text, options) => {
   if (!['examinator', 'cuadernos'].includes(destination) || !text?.id)
     throw Error('Destino o texto inválido.');
   const runtime = await openRuntime(destination, child => child.atlUseBankText &&
-    (destination === 'examinator' ? child.M?.S : child.document.getElementById('editor')?.dataset.atlReady));
+    (destination === 'examinator' ? child.document.documentElement.dataset.atlExamReady === 'true'
+      : child.document.getElementById('editor')?.dataset.atlReady));
   try {
     return await runtime.atlUseBankText(structuredClone(text), options && structuredClone(options));
   } catch (error) {

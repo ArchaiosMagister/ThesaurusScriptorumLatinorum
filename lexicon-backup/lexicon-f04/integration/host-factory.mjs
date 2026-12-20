@@ -33,7 +33,8 @@ export async function createHostIntegration({host,store=null,indexedDBImpl=globa
    }finally{reader.close()}
   },
   async synchronize({transport,requested=false}={}){alive();explicit(requested);if(reason)throw Error('Diario T29 no disponible: '+reason);try{return await synchronizeT29({store:activeStore,transport,requested:true});}finally{adapter.invalidate();}},
-  resources:Object.freeze({async prepare(language){alive();return school.prepare(language);},async dictionaryStatus(language){alive();return school.dictionaryStatus(language);},async greekPhraseologyStatus(){alive();return school.greekPhraseologyStatus();},
+  resources:Object.freeze({async prepareLatin(){alive();await school.prepareLatin();},
+   async prepare(language){alive();return school.prepare(language);},async dictionaryStatus(language){alive();return school.dictionaryStatus(language);},async greekPhraseologyStatus(){alive();return school.greekPhraseologyStatus();},
    async installGreek({file,requested=false}={}){alive();explicit(requested);adapter.invalidate();return school.installGreek(file);},
    async installDictionary({language,file,requested=false}={}){alive();explicit(requested);adapter.invalidate();return school.installDictionary(language,file);}}),
   invalidate(){alive();adapter.invalidate();},close(){if(!closed){closed=true;adapter.close();school.close();opened?.close();}}});

@@ -52,25 +52,26 @@ async function boot(files){
 }
 async function loadLocal(){
   if(engineReady)return;
-  let cache=null,files=null;
+  let cache=null;
   try{
     cache=await caches.open(ENGINE_CACHE);
     if(await cache.match(marker)){
-      const local=[];
-      for(const [name] of assets){
+      const local=await Promise.all(assets.map(async ([name])=>{
         const hit=await cache.match(base+name);if(!hit)throw Error('Caché incompleta');
-        local.push(await hit.arrayBuffer());
-      }
-      await verified(local);files=local;
+        return hit.arrayBuffer();
+      }));
+      await boot(local);
+      return;
     }
-  }catch{if(cache)try{await cache.delete(marker);}catch{}}
-  if(files){await boot(files);return;}
-  files=[];
-  for(const [name] of assets){
+  }catch(error){
+    if(engineAttempted)throw error;
+    if(cache)try{await cache.delete(marker);}catch{}
+  }
+  const files=await Promise.all(assets.map(async ([name])=>{
     const response=await fetch(base+name,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(40000)});
     if(!response.ok)throw Error('No se pudo descargar '+name+' (HTTP '+response.status+').');
-    files.push(await response.arrayBuffer());
-  }
+    return response.arrayBuffer();
+  }));
   await boot(files);
   // Only a completely verified and successfully initialized engine gets a marker.
   if(cache)try{
@@ -97,6 +98,7 @@ async function status(){
 }
 async function handle(method,args){
   if(method==='status')return status();
+  if(method==='warm'){await loadLocal();return true;}
   if(method==='latinCatalogue'||method==='latinParadigm'||method==='latinParadigms'){await loadLocal();return self.api.call(method,args);}
   if(method==='install'){await loadLocal();return status();}
   if(method==='analyzeLatinContext'){

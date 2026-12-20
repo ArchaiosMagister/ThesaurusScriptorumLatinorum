@@ -105,7 +105,7 @@ import {ligateLatin} from './lexicon-f04/engine/citation.mjs';
 
 // Una instancia por editor. Cada consumidor retiene los resultados de su
 // propia consulta, sin registrar decisiones ni reutilizar tickets.
-let integration,scope,queue=Promise.resolve(),revision=0,greek;
+let integration,opening,scope,queue=Promise.resolve(),revision=0,greek;
 const doc=crypto.randomUUID();
 const plain=x=>String(x||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/\d+$/u,'');
 const greekBase=2**40;
@@ -137,11 +137,20 @@ async function analyze(text,locale){
  // No proyectar anclas locales ni inferir sintagmas entre alfabetos.
  return {tokens,status,hits:[]};
 }
+function openReader(){
+ return opening??=createHostIntegration({host:'examinator',readScope:()=>scope,
+  readRow:()=>({version:scope.revision,locked:false}),
+  compareAndSetRow:()=>{throw Error('El documento se edita en Examinator')}})
+  .then(reader=>integration=reader).catch(error=>{opening=null;throw error});
+}
+let warming;
+export function prepareLatin(){
+ return warming??=openReader().then(reader=>reader.resources.prepareLatin())
+  .catch(error=>{warming=null;throw error});
+}
 async function inspectPart(masked,language,locale){
  scope={documentId:doc,fieldId:'consulta',revision:String(++revision),text:masked,language,locale,verbStyle:'full'};
- integration??=await createHostIntegration({host:'examinator',readScope:()=>scope,
-  readRow:()=>({version:scope.revision,locked:false}),
-  compareAndSetRow:()=>{throw Error('El documento se edita en Examinator')}});
+ await openReader();
  if(language==='grc'){
   greek??=integration.resources.prepare('grc').catch(async()=>{
    const response=await fetch(new URL('./lexicon-f04/engine/private/eulexis-local.json',import.meta.url));
@@ -410,8 +419,9 @@ export async function latinSuggestions(text,locale='es'){
 }
 export async function analyzeCombined(raw,text,native,exam=false,locale='es',suggestions){
  const primary=infinitivosPosteriores(infinitivosLatinos(identifyNumerals(raw),text),text);
- const extra=suggestions??await latinSuggestions(text,locale);
- const recovered=await recoverNames(primary,native).catch(()=>primary);
+ const [extra,recovered]=await Promise.all([
+  suggestions??latinSuggestions(text,locale),recoverNames(primary,native).catch(()=>primary)
+ ]);
  const resolved=markPraenomina(combineLatin(recovered,extra,text),text);
  for(let i=0;i<resolved.length;i++){
   const t=resolved[i], old=primary[i];
@@ -427,7 +437,10 @@ export async function analyzeCombined(raw,text,native,exam=false,locale='es',sug
 
 export async function hybrid(method,args={},native){
  if(args.lexiconOnly)return call(method,args);
- if(method==='analyze')return analyzeCombined(await native(method,args),args.text,native,true,args.locale);
+ if(method==='analyze'){
+  const [raw,extra]=await Promise.all([native(method,args),latinSuggestions(args.text,args.locale)]);
+  return analyzeCombined(raw,args.text,native,true,args.locale,extra);
+ }
  if(method==='vocabEntries'){
   const entries=await native(method,{...args,lids:args.lids.filter(l=>l<greekBase)});
   return supplement(schoolGlosses(includeNumerals(entries,args.tokens||[],args.lids),args.tokens||[]),args.lids,args.tokens||[],args.mode);

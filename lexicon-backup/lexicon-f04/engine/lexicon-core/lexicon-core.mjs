@@ -185,6 +185,7 @@ export function createLexiconCore({workerFactory=(url,options)=>new Worker(url,o
     return {...entryEvidence(language,raw,{meanings}),ordinal};
   }
   return Object.freeze({version:CORE_VERSION,schema:CORE_SCHEMA,status,morphologyStatus,dictionaryStatus,installMorphology,installDictionary,analyze,analyzeMany,lookup,lookupMany,suggest,readEntry,entry,
+    warmLatin:()=>latinGeneration?rpc('latin','warm'):installMorphology('la'),
     analyzeRaw(query,{language='la'}={}){return rpc(engine(language),'analyze',{query:normalizeWord(query,language)});},
     analyzeLatinContext(text){
       if(typeof text!=='string'||text.length>8000)throw TypeError('Invalid Latin context');

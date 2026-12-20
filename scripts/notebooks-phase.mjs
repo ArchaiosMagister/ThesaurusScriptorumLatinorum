@@ -66,6 +66,24 @@ export function integrateNotebookWorkflow(source) {
     "    const alreadyUsed = (text) => placements.some(p => samePauPassage(text, p.text.latin, p.source.sourceId, pauGroups.membersById.get(text.id))) || (!text.teacherDocx && placements.some(p => !p.source.sourceId &&");
   source = replaceOnce(source, '    const usedIds = new Set(placements.flatMap(p => p.source.sourceId ? [p.source.sourceId] : []));\n', '');
   source = replaceOnce(source, 'p.text.reference === text.source.reference);', 'p.text.reference === text.source.reference));');
+  // Resolve the hierarchy once per distinct pair, not for every tag of every
+  // passage. Keep the same grouping and voice rules as the bank.
+  source = replaceOnce(source,
+    'const tagCount = (tagId) => availableTexts.filter(t => matchesGrammarFilters(t.tagIds, [tagId], tags)).length;',
+    `const usedTags = [...new Set(availableTexts.flatMap(t => t.tagIds))];
+    const tagFilters = new Map();
+    function filterFor(tagId) {
+        if (!tagFilters.has(tagId)) {
+            const included = new Set(usedTags.filter(id => matchesGrammarTag(id, tagId, tags)));
+            const matches = text => text.tagIds.some(id => included.has(id));
+            const count = availableTexts.filter(matches).length;
+            tagFilters.set(tagId, { matches, count });
+        }
+        return tagFilters.get(tagId);
+    }
+    const tagCount = id => filterFor(id).count;`);
+  source = replaceOnce(source, 'matchesGrammarFilters(t.tagIds, filters, tags));',
+    'filters.every(id => filterFor(id).matches(t)));');
   source = replaceOnce(source, '    panel.append(input, count, filtersPanel, list);', `    const mode = el('select');
     mode.setAttribute('aria-label', 'Uso académico');
     const academic = academicFilter(mode, 'notebook-picker', updateScope);

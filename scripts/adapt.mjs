@@ -437,6 +437,11 @@ let projectCommonOptions;
 function groupRatifiedPau(texts) {
     return groupPauPassages(texts, pauCvIdentity, ratifiedJournal?.active ? projectCommonOptions : undefined);
 }
+window.atlReadExamBank = async () => {
+    if (!immutablePublicBank || !ratifiedJournal?.active) return null;
+    const latest = await loadCombinedCorpus();
+    return { ...latest, groups: groupRatifiedPau(latest.texts) };
+};
 async function activateRatified(reactivate = false, staged) {
     let nextRelease;
     try { nextRelease = staged ?? await loadRatifiedRelease(); }
@@ -770,21 +775,15 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await writeFile(join(directory, 'atl-exam-bank.js'), ratifiedRelease ?
       "import { loadRatifiedRelease, installRatifiedSeed, immutablePublicBank } from '../cuaderno-integrado/ui/ratified-install.js';\n" +
       "import { prepareCommonOptions } from '../cuaderno-integrado/ui/r30-common-options.js';\n" +
-      "import { projectR29OfficialWitness, projectAuditedTags } from '../cuaderno-integrado/ui/ratified-bank.js';\n" +
+      "import { projectActiveBankTexts } from '../cuaderno-integrado/ui/ratified-bank.js';\n" +
       bankScript.replace('  for (const install of', `  if (immutablePublicBank) {
-    const release = await loadRatifiedRelease();
-    const historical = (await repo.load()).corpus;
+    const shared = await window.parent.atlReadExamBank?.();
+    if (shared) return shared;
+    const [release, {corpus:historical}] = await Promise.all([loadRatifiedRelease(), repo.load()]);
     const project = await prepareCommonOptions(release.seed.texts, release.commonOptions);
     await installRatifiedSeed(workspace, historical, release.seed, true, { release, protect: options.protect });
     const combined = await loadCombinedCorpus();
-    const texts = await Promise.all(combined.texts.map(async stored => {
-      const canonical = release.data.texts.get(stored.id);
-      if (!canonical) return stored;
-      const witness = await projectR29OfficialWitness(stored, canonical);
-      const audited = projectAuditedTags(witness, canonical);
-      return { ...audited, bankProvenance: canonical.bankProvenance,
-        ...(canonical.latin === witness.latin && { literaryForm: canonical.literaryForm }) };
-    }));
+    const texts = await projectActiveBankTexts(combined.texts, release);
     return { ...combined, texts, groups: groupPauPassages(texts, pauCvIdentity, project) };
   }
   for (const install of`) : bankScript);

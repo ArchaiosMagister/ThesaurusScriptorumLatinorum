@@ -158,6 +158,7 @@ export function createSchoolLexicon({coreOptions={},correctionStore=null,greekPh
  async function reviewer(){alive();return review??=Promise.all([json('lexicon-core/experimental/phraseology/phrases.json'),json('lexicon-core/experimental/phraseology/names.json'),pinnedGreek()]).then(([phraseData,nameData,grc])=>createExperimentalDocumentReview({latin:createLatinPhraseology({phraseData,nameData}),greek:createGreekPhraseology(grc)})).catch(e=>{review=null;throw e;});}
  const dictionaryFlow=createDictionaryWorkflow({engine,journal,corrections,lookup});
  return Object.freeze({schema:SCHEMA,prepare,lookup,lookupMany,nativeLatinContext,analyzeMany:context.analyzeMany,renderEntry,greekPerformance:()=>greekReader.stats(),
+  async prepareLatin(){alive();await Promise.all([load(),engine.core.warmLatin()]);},
   dictionaryCandidates:(...args)=>{alive();return dictionaryFlow.candidates(...args);},
   consultDictionary:(...args)=>{alive();return dictionaryFlow.consult(...args);},
   translateSenses:(...args)=>{alive();return dictionaryFlow.translate(...args);},
