@@ -1,0 +1,777 @@
+{
+  "source": "LexiconClassicum-T29-autonoma-Mac(1).zip",
+  "note": "Static snapshot only. Reconcile against current local clones; not a claim that the files remain unchanged. No app modifications.",
+  "files": [
+    {
+      "pathInT29Zip": "sitio/generador/index.html",
+      "sha256": "25476d99e4ac68241b17aeda609bd0a6e42463c470a1a692231778e96a8e3e4f",
+      "bytes": 997686,
+      "anchors": [
+        {
+          "literal": "sentenceGlossary",
+          "count": 4,
+          "firstLines": [
+            2232,
+            3124,
+            5372,
+            7755
+          ]
+        },
+        {
+          "literal": "queryExamReader",
+          "count": 5,
+          "firstLines": [
+            1261,
+            2274,
+            2389,
+            2570,
+            2597
+          ]
+        },
+        {
+          "literal": "automaticExamGlossChoice",
+          "count": 4,
+          "firstLines": [
+            2536,
+            2571,
+            2667,
+            2729
+          ]
+        },
+        {
+          "literal": "completeSentenceGlossInBackground",
+          "count": 2,
+          "firstLines": [
+            2634,
+            2641
+          ]
+        },
+        {
+          "literal": "examMorphologyBank",
+          "count": 8,
+          "firstLines": [
+            1217,
+            1228,
+            2417,
+            2436,
+            2658,
+            2722,
+            3094,
+            3223
+          ]
+        },
+        {
+          "literal": "latinSentenceGlossaryBank",
+          "count": 2,
+          "firstLines": [
+            3095,
+            3137
+          ]
+        },
+        {
+          "literal": "isRequired",
+          "count": 4,
+          "firstLines": [
+            1729,
+            1758,
+            3258,
+            3262
+          ]
+        },
+        {
+          "literal": "exportWordResolved",
+          "count": 2,
+          "firstLines": [
+            5768,
+            5770
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/generador/offline.html",
+      "sha256": "6276fb2b1b3581a504d684d131838f8dbd04c8ecbbd47d50718d0d5bc2ce2e82",
+      "bytes": 24121267,
+      "anchors": [
+        {
+          "literal": "automaticExamGlossChoice",
+          "count": 4,
+          "firstLines": [
+            7032,
+            7067,
+            7163,
+            7225
+          ]
+        },
+        {
+          "literal": "completeSentenceGlossInBackground",
+          "count": 2,
+          "firstLines": [
+            7130,
+            7137
+          ]
+        },
+        {
+          "literal": "isRequired",
+          "count": 4,
+          "firstLines": [
+            6225,
+            6254,
+            7754,
+            7758
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/generador/morphology-engine.js",
+      "sha256": "3a5797fc45e9ab86871986c397423a306b49154bae0bf6402ff245b4f0a9b944",
+      "bytes": 14189,
+      "anchors": [
+        {
+          "literal": "analyze",
+          "count": 0,
+          "firstLines": []
+        },
+        {
+          "literal": "quoteVocabularyGloss",
+          "count": 0,
+          "firstLines": []
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/generador/morphology-readers.js",
+      "sha256": "752e3756f8b74367a9e4bda655a83243b762b437452986fd8aed39fe1a1e046c",
+      "bytes": 6508,
+      "anchors": [
+        {
+          "literal": "Collatinus",
+          "count": 2,
+          "firstLines": [
+            1,
+            5
+          ]
+        },
+        {
+          "literal": "Eulexis",
+          "count": 2,
+          "firstLines": [
+            1,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/generador/required-latin-units.js",
+      "sha256": "fa1b3e717ee72995c5656571939b2a6ef89dbf997126ada620c885c24f1585fd",
+      "bytes": 52741,
+      "anchors": [
+        {
+          "literal": "ExaminaRequiredLatinUnits",
+          "count": 1,
+          "firstLines": [
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/generador/sw.js",
+      "sha256": "2cf3ccac939d20033521f1421362efee73d98a1d2838301f5d22a56037324f93",
+      "bytes": 11669,
+      "anchors": [
+        {
+          "literal": "CACHE",
+          "count": 8,
+          "firstLines": [
+            3,
+            4,
+            41,
+            54,
+            61,
+            68,
+            80,
+            88
+          ]
+        },
+        {
+          "literal": "lexicon",
+          "count": 2,
+          "firstLines": [
+            17,
+            34
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/generador/lexicon-ensayo-t29/editor.mjs",
+      "sha256": "67b29a0ffbd90249d8ea162dfd4bf105a4a010862d2eb258e32f51e819d86464",
+      "bytes": 11894,
+      "anchors": [
+        {
+          "literal": "fieldId",
+          "count": 6,
+          "firstLines": [
+            18,
+            29,
+            127,
+            130,
+            132,
+            141
+          ]
+        },
+        {
+          "literal": "fieldKey",
+          "count": 6,
+          "firstLines": [
+            29,
+            32,
+            34,
+            127,
+            130,
+            132
+          ]
+        },
+        {
+          "literal": "openContextLocalPersistence",
+          "count": 2,
+          "firstLines": [
+            5,
+            144
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/generador/lexicon-ensayo-t29/diario.mjs",
+      "sha256": "eeb2c9fce72b65ca07e137a4f7c8c1bf140a4ac2c7364ac7611e50467cb8a037",
+      "bytes": 9088,
+      "anchors": [
+        {
+          "literal": "datasetId",
+          "count": 2,
+          "firstLines": [
+            7,
+            48
+          ]
+        },
+        {
+          "literal": "scope",
+          "count": 2,
+          "firstLines": [
+            33,
+            45
+          ]
+        },
+        {
+          "literal": "origin",
+          "count": 1,
+          "firstLines": [
+            80
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/examinator/js/motor.js",
+      "sha256": "46056ae50b69b3412942e867e3d70270ffc20f4de828668529e89f0ec2a9bce6",
+      "bytes": 78849,
+      "anchors": [
+        {
+          "literal": "function vocabEntries",
+          "count": 1,
+          "firstLines": [
+            333
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/examinator/js/vocabulario.js",
+      "sha256": "c7080a07cb91699134e8a8a90eed59d70f1bdfbf95c47cc940f2b87b574db85c",
+      "bytes": 16192,
+      "anchors": [
+        {
+          "literal": "M.vocabEntries",
+          "count": 1,
+          "firstLines": [
+            212
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/examinator/js/atl-exam-editor.js",
+      "sha256": "bf4f1e88c1f3c304422e0f29cafa20d780727055c19e846b7a6d33e528be6cbc",
+      "bytes": 71769,
+      "anchors": [
+        {
+          "literal": "M.vocabEntries",
+          "count": 4,
+          "firstLines": [
+            384,
+            418,
+            443,
+            883
+          ]
+        },
+        {
+          "literal": "vocabulario cambió",
+          "count": 1,
+          "firstLines": [
+            490
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/examinator/js/atl-exam-context-academic.js",
+      "sha256": "c90efe61ae0c71b683ccbb7ef3514f3fe32f5224e306179a59b8f513a781e260",
+      "bytes": 10344,
+      "anchors": [
+        {
+          "literal": "Collatinus",
+          "count": 0,
+          "firstLines": []
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/examinator/js/atl-exam-context.js",
+      "sha256": "b6380da389453ddf8e348f0327061123e87abc879aafd6efac1479e63407753b",
+      "bytes": 17432,
+      "anchors": [
+        {
+          "literal": "Collatinus",
+          "count": 0,
+          "firstLines": []
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/examinator/js/latin-reading-card.js",
+      "sha256": "a6a9fcbf69ddf8c7db18070ef42d0b7f29c7fe87ef6d7efbe74dec50cec3aee0",
+      "bytes": 14720,
+      "anchors": [
+        {
+          "literal": "Collatinus",
+          "count": 5,
+          "firstLines": [
+            199,
+            209,
+            236,
+            264,
+            287
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/examinator/js/pdf-export.js",
+      "sha256": "cc2b39e1c5113fe6cf993f68cea19bd248dc545b43c72f5f53e0ccff49cf781f",
+      "bytes": 4619,
+      "anchors": [
+        {
+          "literal": "export",
+          "count": 1,
+          "firstLines": [
+            27
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/examinator/sw.js",
+      "sha256": "77219c3d6ca5ea28148adfc6b404464015191e281c5be7a4f23ec988bc2c2179",
+      "bytes": 13458,
+      "anchors": [
+        {
+          "literal": "CACHE",
+          "count": 4,
+          "firstLines": [
+            5,
+            52,
+            70,
+            74
+          ]
+        },
+        {
+          "literal": "lexicon",
+          "count": 1,
+          "firstLines": [
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/examinator/lexicon-ensayo-t29/diario.mjs",
+      "sha256": "eeb2c9fce72b65ca07e137a4f7c8c1bf140a4ac2c7364ac7611e50467cb8a037",
+      "bytes": 9088,
+      "anchors": [
+        {
+          "literal": "datasetId",
+          "count": 2,
+          "firstLines": [
+            7,
+            48
+          ]
+        },
+        {
+          "literal": "scope",
+          "count": 2,
+          "firstLines": [
+            33,
+            45
+          ]
+        },
+        {
+          "literal": "origin",
+          "count": 1,
+          "firstLines": [
+            80
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/core/vocabulary-format.js",
+      "sha256": "306f6cda3e488780004b7af9cd91680d4fc9a65bc997cc27107e63bb5b551bdf",
+      "bytes": 1051,
+      "anchors": [
+        {
+          "literal": "formattedVocabularyMeaning",
+          "count": 1,
+          "firstLines": [
+            7
+          ]
+        },
+        {
+          "literal": "quotedMeaning",
+          "count": 3,
+          "firstLines": [
+            9,
+            11,
+            13
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/core/vocabulary-preferences.js",
+      "sha256": "c36f272667456c7ba6178bea8e16795a97057a4761c30b78808304c47b89e32f",
+      "bytes": 6645,
+      "anchors": [
+        {
+          "literal": "notebookCandidateKey",
+          "count": 1,
+          "firstLines": [
+            45
+          ]
+        },
+        {
+          "literal": "notebookVocabularyIndex",
+          "count": 1,
+          "firstLines": [
+            49
+          ]
+        },
+        {
+          "literal": "PREFERRED_VOCABULARY_KEY",
+          "count": 1,
+          "firstLines": [
+            68
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/core/collatinus-grammar.js",
+      "sha256": "7ef7951e701f9ea7ce93988a3f26c8afdd1c76609420ede05b1108772eb9ed66",
+      "bytes": 7790,
+      "anchors": [
+        {
+          "literal": "Collatinus",
+          "count": 1,
+          "firstLines": [
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/core/morph-selection-collatinus.js",
+      "sha256": "0e4d0fe1235310812ef22b6d0a09afa94d37794c283210ffa8284b7ded207411",
+      "bytes": 7393,
+      "anchors": [
+        {
+          "literal": "Collatinus",
+          "count": 1,
+          "firstLines": [
+            90
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/ui/examinator-notebook-app.js",
+      "sha256": "41f552c856263a78a4c4de44fa2bc450431a0cf05f0dd4e4cea1d52cd258b7ef",
+      "bytes": 130501,
+      "anchors": [
+        {
+          "literal": "vocabulary",
+          "count": 4,
+          "firstLines": [
+            26,
+            448,
+            469,
+            1293
+          ]
+        },
+        {
+          "literal": "lexicon",
+          "count": 0,
+          "firstLines": []
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/service-worker.js",
+      "sha256": "0c01ba790578831b1eecff83289fb62db1a22594133f6571392820e1e9c5a189",
+      "bytes": 12449,
+      "anchors": [
+        {
+          "literal": "CACHE",
+          "count": 5,
+          "firstLines": [
+            1,
+            7,
+            18,
+            23,
+            32
+          ]
+        },
+        {
+          "literal": "lexicon",
+          "count": 1,
+          "firstLines": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/cuaderno-integrado/lexicon-ensayo-t29/diario.mjs",
+      "sha256": "eeb2c9fce72b65ca07e137a4f7c8c1bf140a4ac2c7364ac7611e50467cb8a037",
+      "bytes": 9088,
+      "anchors": [
+        {
+          "literal": "datasetId",
+          "count": 2,
+          "firstLines": [
+            7,
+            48
+          ]
+        },
+        {
+          "literal": "scope",
+          "count": 2,
+          "firstLines": [
+            33,
+            45
+          ]
+        },
+        {
+          "literal": "origin",
+          "count": 1,
+          "firstLines": [
+            80
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/index.html",
+      "sha256": "dcc5e3dbf28517b1c07f57978943dfc0a663e1e56b6a94759f4110fafd1c0f97",
+      "bytes": 21110,
+      "anchors": [
+        {
+          "literal": "iframe",
+          "count": 3,
+          "firstLines": [
+            319,
+            352,
+            387
+          ]
+        },
+        {
+          "literal": "examinator",
+          "count": 4,
+          "firstLines": [
+            10,
+            42,
+            51,
+            54
+          ]
+        },
+        {
+          "literal": "cuaderno",
+          "count": 6,
+          "firstLines": [
+            10,
+            40,
+            41,
+            51,
+            89,
+            125
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/navigation.js",
+      "sha256": "41462f08be4f19f2c3e564453941a7e8dc2e05545bf416f8571bec50207552d4",
+      "bytes": 18174,
+      "anchors": [
+        {
+          "literal": "iframe",
+          "count": 9,
+          "firstLines": [
+            54,
+            94,
+            125,
+            151,
+            153,
+            186,
+            245,
+            286
+          ]
+        },
+        {
+          "literal": "examinator",
+          "count": 9,
+          "firstLines": [
+            22,
+            187,
+            193,
+            317,
+            320,
+            330,
+            331,
+            343
+          ]
+        },
+        {
+          "literal": "cuaderno",
+          "count": 8,
+          "firstLines": [
+            76,
+            164,
+            169,
+            180,
+            195,
+            231,
+            317,
+            331
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/sw.js",
+      "sha256": "32b196901cb1762e0788d4d442a8257994a5dd09237b5b92dba68607bede13f9",
+      "bytes": 146663,
+      "anchors": [
+        {
+          "literal": "CACHE",
+          "count": 0,
+          "firstLines": []
+        },
+        {
+          "literal": "lexicon",
+          "count": 2,
+          "firstLines": [
+            2,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/shared/scrinium-lexico/scrinium-bridge.mjs",
+      "sha256": "c9312094eac1304ae2cc148b148cf7dcc3dd25786ce3909513ec19f0cc026810",
+      "bytes": 15939,
+      "anchors": [
+        {
+          "literal": "adaptCollatinus",
+          "count": 3,
+          "firstLines": [
+            50,
+            172,
+            213
+          ]
+        },
+        {
+          "literal": "mapPreviewHit",
+          "count": 2,
+          "firstLines": [
+            30,
+            171
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/shared/scrinium-lexico/vocabulary-projection.mjs",
+      "sha256": "b8f2735093b3a2253eb6a5a2675a01354ae4aa9a6c2cba84d0aaea4993007dd5",
+      "bytes": 6928,
+      "anchors": [
+        {
+          "literal": "function",
+          "count": 12,
+          "firstLines": [
+            15,
+            19,
+            29,
+            36,
+            57,
+            61,
+            88,
+            98
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/shared/scrinium-lexico/vocabulary-format.mjs",
+      "sha256": "b0d8244733ddec0852e9da74da88e81f0e4f54ba98489c10bd491e454d752e7b",
+      "bytes": 2737,
+      "anchors": [
+        {
+          "literal": "formatVocabularyEntry",
+          "count": 1,
+          "firstLines": [
+            37
+          ]
+        }
+      ]
+    },
+    {
+      "pathInT29Zip": "sitio/ThesaurusScriptorumLatinorum/modulos/shared/scrinium-lexico/selection.mjs",
+      "sha256": "dc1bfbaf74b37d8601b0bcda155f3af2279112ce80245c45b760eaf5d5dcb9c1",
+      "bytes": 11427,
+      "anchors": [
+        {
+          "literal": "createSelectionSession",
+          "count": 1,
+          "firstLines": [
+            8
+          ]
+        }
+      ]
+    }
+  ]
+}

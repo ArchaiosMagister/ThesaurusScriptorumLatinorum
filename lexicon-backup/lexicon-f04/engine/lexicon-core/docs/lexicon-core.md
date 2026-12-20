@@ -1,0 +1,26 @@
+# Lexicon Core 0.2.0 — contract v1
+
+The same-origin versioned core is a portable module with no runtime CDN or app-to-app requests. Copy the packaged directory named lexicon-core into each application's own static assets. It uses separate workers, lazy initialization and separate storage namespaces by directory path, preserving MagisterGaffiot's existing root databases. The pinned original Collatinus shim is verified before a single runtime substitution of its IndexedDB name; source remains in vendor and the GPL/attribution stays with it. No calls to the Examinator app. No private corpus or Eulexis data in the code package. Each application installs its own data explicitly, and its own service worker must precache the package shell files (not the 11 MB Collatinus resources, which are verified/cached by the engine).
+
+Import createLexiconCore from './lexicon-core/lexicon-core.mjs'. Methods:
+- status(language): morphology and dictionary installation status separately.
+- installMorphology('la'): prepare and cache same-origin pinned Collatinus; 'grc' requires {file: local Eulexis JSON}.
+- installDictionary(language,{file}): verified local Gaffiot/Bailly; explicit download:true for Gaffiot only.
+- analyze(word,{language:'la'|'grc',notation:'unicode'|'beta-code',resolveDictionary:false}): morphology independently of dictionaries; all candidates and readings, source identity, raw Spanish and structured English machine fields, ambiguity and selected:null. 'unavailable' differs from 'not-found'. Optional dictionary lookup does not select or rewrite a homograph.
+- analyzeMany(words,options): up to 500 words, deduplicated and ordered, worker batches of 64; same response shape for each word.
+- lookup(query,{language}): installed dictionary candidates.
+- entry(ordinal,{language,meanings:false}): source-backed evidence and teacher format. With `meanings:true`, Gaffiot returns French candidates and Bailly returns French source extracts with editorial paths and source spans. `readEntry` returns the complete original record.
+- lookupMany(queries,{language}): up to 128 headword queries in one worker call.
+- close(): terminate workers and reject subsequent operations.
+
+Compound handling: if Eulexis supplies a full lemma, retain it. If it supplies a decomposition, lemma stays null and the preverbs/base are preserved. Optional Bailly lookup tries bounded elision/assimilation candidates, never presents an unattested reconstructed lemma. Multiple matches are retained; identities across engines and dictionaries are not presumed equal. Beta Code must be requested explicitly. Grammar labels that cannot be parsed remain in raw, not invented.
+
+For new installations, the [combined Lexicon Classicum package](lexicon-classicum.md) shares the Latin worker with paradigm generation and includes the separate Morpheus reader. Core 0.1.0 remains available as the original qualification artifact on its original revision.
+
+## Portable build and pilot
+Run node scripts/package-core.mjs build/lexicon-core. Copy the complete resulting folder named lexicon-core to each app's own static files. The explicit allowlist contains workers, verified Collatinus resources, Eulexis code, attribution and optional local acquisition scripts; no dictionaries, PDF, fonts, Eulexis data, private files or application UI. core-assets.json records SHA-256 per file and the exact relative shell paths for the host service worker. Precache those paths under ./lexicon-core/; leave heavy Collatinus assets to the engine installer. Do not copy the core into a shared origin-wide directory; keep each app's own path. Package build fails if the destination exists rather than silently mixing versions. The browser test uses a minimal independent PWA, two separate paths on one origin, real engines and pinned Gaffiot, no Bailly data. No app repository changes in this phase.
+
+## Source morphology and spelling
+The Greek adapter is a precisely bounded GPL modification of the pinned lector-griego source (original retained). It attaches the original Eulexis tag ID and raw tag to every reading. All 10,133 distinct table rows were inspected; parsing only the Spanish presentation loses at least one of the checked traits in 139 rows (65 case/gender omissions, 74 person omissions and two tense/voice omissions, overlapping). The core decodes original tags, preserving all flags, alternatives and unknown tokens. Do not infer a different morphology from a translated display label. Latin source lemmas retain raw quantity marks separately; the machine lemma removes quantity marks only. The real engine returns ādfĭcĭo for afficerentur; Gaffiot's headword is adficio. Do not silently replace it with afficio. The portable qualification tests both spellings and the passive subjunctive.
+
+Latin readings now also retain the original numeric morphology ID, quantity-marked analyzed surface, enclitic, Spanish raw description and English table label. The pinned motor code is verified before a single bounded output-field adaptation at initialization; its upstream source and license remain unchanged. The 0.1.0 package is an internal qualification artifact, not a release or Pages deployment. The verified-package CI job builds it only after successful package and real browser tests, with no private dictionary or Eulexis data.

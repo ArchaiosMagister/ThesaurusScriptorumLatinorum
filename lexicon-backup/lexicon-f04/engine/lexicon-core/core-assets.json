@@ -1,0 +1,390 @@
+{
+  "schema": "lexicon-classicum/1",
+  "version": "1.0.0",
+  "entry": "lexicon-classicum.mjs",
+  "shell": [
+    "bailly-candidates.mjs",
+    "bailly-editorial.mjs",
+    "bailly-install.mjs",
+    "bailly-meanings.mjs",
+    "bailly-store.mjs",
+    "bailly-worker.mjs",
+    "bergamot.mjs",
+    "collatinus-gloss.js",
+    "collatinus-school-glosses.json",
+    "core-assets.json",
+    "core.mjs",
+    "dictionary-worker.mjs",
+    "eulexis-data.mjs",
+    "eulexis-pack-pin.mjs",
+    "eulexis-worker.mjs",
+    "greek-paradigms-worker.mjs",
+    "greek-paradigms.mjs",
+    "latin-enunciation.mjs",
+    "latin-family-candidates.mjs",
+    "latin-paradigms-worker.js",
+    "lexicon-classicum.mjs",
+    "lexicon-compounds-rho.mjs",
+    "lexicon-compounds.mjs",
+    "lexicon-contract.mjs",
+    "lexicon-core.mjs",
+    "lexicon-entry-evidence.mjs",
+    "lexicon-greek-tags.mjs",
+    "lexicon-normalizers.mjs",
+    "lexicon-paradigms.mjs",
+    "lexicon-storage.mjs",
+    "morph-worker.js",
+    "morpheus-pack.mjs",
+    "morpheus-reader.mjs",
+    "morpheus-store.mjs",
+    "morpheus-worker.mjs",
+    "online-translation.mjs",
+    "page-index.mjs",
+    "portable-analysis.mjs",
+    "portable-glosses.mjs",
+    "portable-greek-citation.mjs",
+    "portable-identity.mjs",
+    "reading-tools.mjs",
+    "translation.mjs",
+    "vendor/eulexis/greek-tagged.js",
+    "vendor/eulexis/greek.js"
+  ],
+  "files": [
+    {
+      "path": "bailly-candidates.mjs",
+      "bytes": 11778,
+      "sha256": "d70caa520e6c0793d5508d1d18437632d2d0570b8265b4622e8a9052682b739e"
+    },
+    {
+      "path": "bailly-editorial.mjs",
+      "bytes": 10229,
+      "sha256": "a1126304d9cb36a600c6c3b50c0c85208ba3e93fdaf6ffe49178beb23543bb90"
+    },
+    {
+      "path": "bailly-install.mjs",
+      "bytes": 3504,
+      "sha256": "3f12e0472f935ab44607534d6e25938cda306ecb0481063d54d341b660324232"
+    },
+    {
+      "path": "bailly-meanings.mjs",
+      "bytes": 3879,
+      "sha256": "8c0cf64b9d19aa8ec1d82457362ce212540681e4bb31e76b9f10e38c10b1b37c"
+    },
+    {
+      "path": "bailly-store.mjs",
+      "bytes": 4614,
+      "sha256": "7e749ca0a76051781eb7ea1eb965a3285809405de58e53e189069664dfd48fa8"
+    },
+    {
+      "path": "bailly-worker.mjs",
+      "bytes": 1270,
+      "sha256": "3cf4a391094b638fae0ebf439fd25121205a3b34ea12e177aedd0b3b8f3cd6ea"
+    },
+    {
+      "path": "bergamot.mjs",
+      "bytes": 9544,
+      "sha256": "6be05d30287c2656c27615be181a9da74a9e27e55f89495bfe9034fc731e6f49"
+    },
+    {
+      "path": "collatinus-gloss.js",
+      "bytes": 1911,
+      "sha256": "5ad2e7279efac3e758482998006e196c7d7a7502d911dfed38cac6bb6c7182ad"
+    },
+    {
+      "path": "collatinus-school-glosses.json",
+      "bytes": 1134519,
+      "sha256": "d8f22ad42d404f09bf5e8be2ad608af320747d57371880b7011d54bdb5ec416f"
+    },
+    {
+      "path": "core.mjs",
+      "bytes": 12604,
+      "sha256": "b6b0ab264877da61d242f2cf6f5777ecc2067474983c2c5971da4eeae9b42e52"
+    },
+    {
+      "path": "dictionary-worker.mjs",
+      "bytes": 4439,
+      "sha256": "388fc8fff42b7c54d262f288283bc59b2e76f8c7fa4f8a1bddda5ecc7f1839a2"
+    },
+    {
+      "path": "docs/consumer-compatibility.md",
+      "bytes": 8846,
+      "sha256": "151f4faf458715d6b022756e9e274f96679c58294282a83e9ed679726d71b9d1"
+    },
+    {
+      "path": "docs/lexicon-classicum.md",
+      "bytes": 19687,
+      "sha256": "561e6890ff8017ec4983c01fa03a7f808cf5ee831ec17d9ef6eb4073539fafef"
+    },
+    {
+      "path": "docs/lexicon-core.md",
+      "bytes": 5318,
+      "sha256": "6c1400eedfeac62d581be991cec9582a9186e4fdaafc04349a81d0cc9cb628ee"
+    },
+    {
+      "path": "docs/lexicon-paradigms.md",
+      "bytes": 2811,
+      "sha256": "aecdf5e337d03e8031d9a7ccaae3dba238c8caff3cac72d9c0cfb789b0429d87"
+    },
+    {
+      "path": "docs/morpheus-local.md",
+      "bytes": 1972,
+      "sha256": "2bd87d4343048a538f686f2ac6af030f62060ecdbf69f835533915afc9080a28"
+    },
+    {
+      "path": "eulexis-data.mjs",
+      "bytes": 1843,
+      "sha256": "dbadb3fb4e63addf1073e55a4ef97716f93864c20054254411ce636a923c49ff"
+    },
+    {
+      "path": "eulexis-pack-pin.mjs",
+      "bytes": 545,
+      "sha256": "20274ddfa70a75cf370901dbabe119505dc839d426ba2fec8265d435a96c2750"
+    },
+    {
+      "path": "eulexis-worker.mjs",
+      "bytes": 3365,
+      "sha256": "d787c55cb8304a5dd61dc3ea6e0fd76ccb563d49ab6bcf9abc27b0a90062a35a"
+    },
+    {
+      "path": "experimental/BERGAMOT-LICENSE.txt",
+      "bytes": 16725,
+      "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
+    },
+    {
+      "path": "experimental/BERGAMOT-NOTICE.md",
+      "bytes": 1474,
+      "sha256": "3cc42ac99181b839679c593dc3610520fea41b162419889e317e91ae299ebc08"
+    },
+    {
+      "path": "greek-paradigms-worker.mjs",
+      "bytes": 3723,
+      "sha256": "0fbbf681848f7d4387f04392d87b6d2b46cb0f0a2eed6cb95ca4feba59b6c7ba"
+    },
+    {
+      "path": "greek-paradigms.mjs",
+      "bytes": 7753,
+      "sha256": "6f6a483362a9e1ef7df0296db444e26f7870dbc00fc716abd9ff8fbad23edcc9"
+    },
+    {
+      "path": "latin-enunciation.mjs",
+      "bytes": 7040,
+      "sha256": "1c55237f215fe425edc7a8194e334e8355a9faafc4bdbb05e2016975486dd44e"
+    },
+    {
+      "path": "latin-family-candidates.mjs",
+      "bytes": 7175,
+      "sha256": "807ac1b564f3b5bac85ff14d3f6eb3b1b920e7312e25a4c1ac31b586008c949f"
+    },
+    {
+      "path": "latin-paradigms-worker.js",
+      "bytes": 18397,
+      "sha256": "e2751ebb619f97b2cbd2a0ad3ce5067da3a1b9b96bc46e96659cbc1a15f7743d"
+    },
+    {
+      "path": "lexicon-classicum.mjs",
+      "bytes": 8426,
+      "sha256": "fd7048ad91f64fa90e87f1197e28a53302b9355cff9790f8253fc43f38c0df9a"
+    },
+    {
+      "path": "lexicon-compounds-rho.mjs",
+      "bytes": 2807,
+      "sha256": "7fce44901369a56cdf45f678b730627bd7027f2f26e12abf991d4313c67b02a2"
+    },
+    {
+      "path": "lexicon-compounds.mjs",
+      "bytes": 2572,
+      "sha256": "7572f5b951cd4d6f79c41b4a47f4acd97139d95ff6d38e9bc7476c6052dc6002"
+    },
+    {
+      "path": "lexicon-contract.mjs",
+      "bytes": 130958,
+      "sha256": "aea4bbc50e27f7d90fa275d7bffa9498967b830b7b6381cb90189d5e33feaaae"
+    },
+    {
+      "path": "lexicon-core.mjs",
+      "bytes": 12381,
+      "sha256": "22954f07a8cd7657716ce0221215e45da7c1162d4a73e6c18e88dc1e111a223d"
+    },
+    {
+      "path": "lexicon-entry-evidence.mjs",
+      "bytes": 2020,
+      "sha256": "dd41928570fe3a918f99f62acdd100474511d2a9d462f4647a0104d1e03e3153"
+    },
+    {
+      "path": "lexicon-greek-tags.mjs",
+      "bytes": 1998,
+      "sha256": "8e05b282a927beefb09530a86154a98dd1945f203a69685ba52c7c1072296d73"
+    },
+    {
+      "path": "lexicon-normalizers.mjs",
+      "bytes": 8182,
+      "sha256": "cd1ce490bf0739c9a79ccdda081dee57a0777b9505d027e7aaad42a7141f7be8"
+    },
+    {
+      "path": "lexicon-paradigms.mjs",
+      "bytes": 4424,
+      "sha256": "1fe5616db44dd74fd88e65cbe5e4069e21823e896e3d29c42a8426d95d9361a1"
+    },
+    {
+      "path": "lexicon-storage.mjs",
+      "bytes": 312,
+      "sha256": "d7a2686cf3556e4ca86bbc07448086d9dcefcb5f6fc5dd7b856e209a5a12725c"
+    },
+    {
+      "path": "morph-worker.js",
+      "bytes": 6320,
+      "sha256": "fc98fb802d09eef22122a8f5fac30cd8b799858aedf835a50e170d4ce9fb5f46"
+    },
+    {
+      "path": "morpheus-pack.mjs",
+      "bytes": 7106,
+      "sha256": "929c4e40697f005a601fc72d1b30a3c5af6da05a4ed9a6e566d1f2ebaee72a05"
+    },
+    {
+      "path": "morpheus-reader.mjs",
+      "bytes": 1769,
+      "sha256": "0890293e3913280df9b6286c0e80e4128d2110112c0d7068985bb8d0747edb09"
+    },
+    {
+      "path": "morpheus-store.mjs",
+      "bytes": 3984,
+      "sha256": "53e5550b851a452338e146bcd13dda0cc36da12f7e880ff9d2edcdc14c3bc4af"
+    },
+    {
+      "path": "morpheus-worker.mjs",
+      "bytes": 792,
+      "sha256": "179012c98eea2895996dd2176dd86038c4575b2c284bdf2c83a89f6355c31118"
+    },
+    {
+      "path": "online-translation.mjs",
+      "bytes": 11171,
+      "sha256": "1a146ddcb5f5cd7d19353799ead7163b04d5bf526f06551935fa7a0337735ffb"
+    },
+    {
+      "path": "page-index.mjs",
+      "bytes": 12526,
+      "sha256": "ac1f049ce147206f79efbff8d6432c20c1615e21cbbacafb37a1a89d27406d93"
+    },
+    {
+      "path": "portable-analysis.mjs",
+      "bytes": 1317,
+      "sha256": "476ce8ff732672d0591be2d14e72e3505764de0ef9d79051dbbe891cb683b3a3"
+    },
+    {
+      "path": "portable-glosses.mjs",
+      "bytes": 11264,
+      "sha256": "13626dc18d39f031b116fcd2d7db8e8844ea9905d01a1ee2c035901adeeb9472"
+    },
+    {
+      "path": "portable-greek-citation.mjs",
+      "bytes": 4073,
+      "sha256": "b5093691ef3a9d96e766ac8619c4d86efdfadd29a907156062e79bee84f50d65"
+    },
+    {
+      "path": "portable-identity.mjs",
+      "bytes": 2954,
+      "sha256": "643af060621abe596124bc3306336674d90bcb9a1c678e0641d2565ad532f392"
+    },
+    {
+      "path": "reading-tools.mjs",
+      "bytes": 10918,
+      "sha256": "b6cf92477cb932778a39276c30ba796efdebfeee7844ad6101112f7046dba273"
+    },
+    {
+      "path": "scripts/pack-eulexis.mjs",
+      "bytes": 1858,
+      "sha256": "e88a7cfdab0bd199410bcf352107872f50a270589478925f9d56cf25f5c5c530"
+    },
+    {
+      "path": "scripts/prepare-eulexis.mjs",
+      "bytes": 4363,
+      "sha256": "47f3689128b5a937ee3aead28fc9e236ac37c459974007fe2301ad44e125e366"
+    },
+    {
+      "path": "translation.mjs",
+      "bytes": 8766,
+      "sha256": "a701273bcba386eb63186cd4af8df7f8ff9be1629d7bdab5b251deb368279787"
+    },
+    {
+      "path": "vendor/collatinus/FUENTES.md",
+      "bytes": 2698,
+      "sha256": "69d459fd8ab8096c012641bb322a0905c7c9be1ae2670879dcdb2456d0897d68"
+    },
+    {
+      "path": "vendor/collatinus/GPL-3.txt",
+      "bytes": 35149,
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "path": "vendor/collatinus/datos.js",
+      "bytes": 9206101,
+      "sha256": "e84d35069df0cebbdddf6675c0b910b3219f8ec3c7aea589880f82b56fc73198"
+    },
+    {
+      "path": "vendor/collatinus/incluidos.js",
+      "bytes": 2058669,
+      "sha256": "42b9dc4c01e70586f8d41ccf26c0673e69a35261d1129fd87802cfdf8ab2fe24"
+    },
+    {
+      "path": "vendor/collatinus/motor.js",
+      "bytes": 75456,
+      "sha256": "729eb56d35382168d1f0a81327a6b589adda6baf127fcb98e1a0d2de9625f741"
+    },
+    {
+      "path": "vendor/collatinus/shim.js",
+      "bytes": 7741,
+      "sha256": "7a0017ee4a5101436bef793dec5d46e4e991b663d649d556ba6b5072ddf34922"
+    },
+    {
+      "path": "vendor/eulexis/GPL-3.txt",
+      "bytes": 35141,
+      "sha256": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2"
+    },
+    {
+      "path": "vendor/eulexis/PROVENANCE.md",
+      "bytes": 2446,
+      "sha256": "1c4f9f8900b1ecb9a1a27ab4746ba649db7e18471ae5b4e1cb6432bae6919588"
+    },
+    {
+      "path": "vendor/eulexis/greek-tagged.js",
+      "bytes": 11347,
+      "sha256": "d8edd29c3df73ee205b292b2006e7297eb9391428561a69ba0b5d69beba6b0eb"
+    },
+    {
+      "path": "vendor/eulexis/greek.js",
+      "bytes": 11199,
+      "sha256": "b04a38b700fd1019fc7338c762eda2ac5eb24cf4f21ff5a01207c5a98c30eb93"
+    },
+    {
+      "path": "vendor/eulexis/source-manifest.json",
+      "bytes": 25068,
+      "sha256": "d9ca579de9eafb3bdb5252406a89ce7ed270ff15e29d8eeca63f1cbdc289adc0"
+    },
+    {
+      "path": "vendor/eulexis/worker.js",
+      "bytes": 1428,
+      "sha256": "560bebad9d2e0966ea4f6ff85d79f3ee0069dd3a6cf29cc48c463d444457952c"
+    },
+    {
+      "path": "vendor/morpheus/Alpheios-UPSTREAM-LICENSE",
+      "bytes": 991,
+      "sha256": "f27c9386a3a6dcad6e733e951aadb7dd548fcdde7518de82f60ac6ed5da67951"
+    },
+    {
+      "path": "vendor/morpheus/MORPHEUS-DATA.json",
+      "bytes": 1092,
+      "sha256": "993448ba251804395391c0a605e32bc75d09e0e58e28099afac5b590150e3fe8"
+    },
+    {
+      "path": "vendor/morpheus/libmorpheus-data-LICENSE",
+      "bytes": 34523,
+      "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
+    },
+    {
+      "path": "vendor/morpheus/libmorpheus-data-NOTICE",
+      "bytes": 944,
+      "sha256": "b36234185a0c4052b47b55e0f33ac0556186bb23056041373964a92a3e40473b"
+    }
+  ],
+  "privateDataIncluded": false
+}

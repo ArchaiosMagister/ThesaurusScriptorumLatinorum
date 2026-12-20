@@ -1,0 +1,13 @@
+﻿GLAUX_TEXT_ID,TLG,STARTDATE,ENDDATE,AUTHOR_STANDARD,TITLE_STANDARD,GENRE_STANDARD,DIALECT,SOURCE,SOURCE_LICENSE,SOURCE_FORMAT,TOKENS,TM_TEXT,TREEBANK_ANNOTATIONS,ORIGINAL_TREEBANK_LINK,TREEBANK_ANNOTATORS
+300,0010-007,-500,-301,Isocrates,Ad Demonicum,Oratory,Attic,Perseus,CC BY-SA 4.0,XML,3339,825,NA,NA,NA
+324,0540-001,-500,-301,Lysias,De caede Eratosthenis,Oratory,Attic,Perseus,CC BY-SA 4.0,XML,2829,1326,Vanessa Gorman's Ancient Greek Prose Dependency Treebanks,https://github.com/vgorman1/Greek-Dependency-Trees,Vanessa Gorman
+362,0059-002,-500,-301,Plato,Apologia Socratis,Philosophy,Attic,Perseus,CC BY-SA 4.0,XML,10313,951,Vanessa Gorman's Ancient Greek Prose Dependency Treebanks,https://github.com/vgorman1/Greek-Dependency-Trees,Vanessa Gorman
+363,0059-003,-500,-301,Plato,Crito,Philosophic Dialogue,Attic,Perseus,CC BY-SA 4.0,XML,4977,5715,Pedalion Trees,https://github.com/perseids-publications/pedalion-trees/,"Yoran Joosten, Alek Keersmaekers, Toon Van Hal"
+371,0059-011,-500,-301,Plato,Symposium,Philosophic Dialogue,Attic,Perseus,CC BY-SA 4.0,XML,20519,958,NA,NA,NA
+390,0059-030,-500,-301,Plato,Respublica,Philosophic Dialogue,Attic,Perseus,CC BY-SA 4.0,XML,105851,972,NA,NA,NA
+400,0032-001,-500,-301,Xenophon,Hellenica,History,Attic,Perseus,CC BY-SA 4.0,XML,75656,1052,Vanessa Gorman's Ancient Greek Prose Dependency Treebanks,https://github.com/vgorman1/Greek-Dependency-Trees,Vanessa Gorman
+401,0032-002,-500,-301,Xenophon,Memorabilia,Biography,Attic,Perseus,CC BY-SA 4.0,XML,42236,1045,Pedalion Trees,https://github.com/perseids-publications/pedalion-trees/,"Sanderijn Gijbels, Mathieu Cuijpers, Alek Keersmaekers, Toon Van Hal"
+405,0032-006,-500,-301,Xenophon,Anabasis,History,Attic,Perseus,CC BY-SA 4.0,XML,65201,1199,NA,NA,NA
+406,0032-007,-500,-301,Xenophon,Cyropaedia,Biography,Attic,Perseus,CC BY-SA 4.0,XML,91685,1044,Vanessa Gorman's Ancient Greek Prose Dependency Treebanks,https://github.com/vgorman1/Greek-Dependency-Trees,Vanessa Gorman
+1205,0548-001,1,200,Pseudo-Apollodorus,Bibliotheca,Mythography,,Perseus,CC BY-SA 4.0,XML,31359,5495,Perseus Ancient Greek Dependency Treebank,https://github.com/PerseusDL/treebank_data,"Giuseppe G. A. Celano, Gregory R. Crane, Bridget Almas, Yoana Ivanova, Polina Yordanova"
+1206,0548-002,1,200,Pseudo-Apollodorus,Bibliotheca,Mythography,,Perseus,CC BY-SA 4.0,XML,9037,5496,NA,NA,NA

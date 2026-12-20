@@ -1,0 +1,43 @@
+Lexicon Classicum · Créditos del respaldo de vocabulario
+
+Uso docente no comercial. Las licencias siguientes se aplican por componente y se conservan los derechos y atribuciones de las fuentes originales. Los repertorios se han filtrado, normalizado, indexado y comprimido para consulta local. Los índices de corpus recogen concordancias y frecuencias, sin reproducir los pasajes. No hay aval de los autores originales.
+
+• Eulexis de Philippe Verkerk, Biblissima, y Collatinus de Yves Ouvrard y Philippe Verkerk. GPL v3. Adaptaciones de los lectores de genuensis con autorización del autor, incluida la reutilización de las glosas y notas de Lector Griego, revisión e3ca505b0e028af68a800673f5dc4565b0b05104. Se han añadido abreviaciones y equivalencias valencianas. El lector atribuye su documentación a Perseus, Bailly y LSJ. Análisis griegos procedentes de Diogenes de Peter Heslin y Morpheus de Perseus, Tufts University, CC BY-SA 3.0 US.
+https://github.com/genuensis/lector-griego
+https://github.com/genuensis/lector-latino
+https://github.com/PhVerkerk/Eulexis_off_line
+https://github.com/biblissima/collatinus
+https://github.com/PerseusDL/morpheus
+https://creativecommons.org/licenses/by-sa/3.0/us/
+https://www.gnu.org/licenses/gpl-3.0.html
+
+• UniMorph, Ancient Greek y Latin. Formas y genitivos seleccionados. CC BY-SA 3.0, misma licencia para los índices derivados.
+https://github.com/unimorph/grc
+https://github.com/unimorph/lat
+https://creativecommons.org/licenses/by-sa/3.0/
+
+• Universal Dependencies, particiones de entrenamiento de Perseus (CC BY-NC-SA 2.5) y PROIEL (CC BY-NC-SA 3.0). Concordancias de griego y latín, adaptaciones bajo CC BY-NC-SA 4.0. Créditos de los equipos de anotación y datos originales en los enlaces siguientes.
+https://github.com/UniversalDependencies/UD_Ancient_Greek-Perseus
+https://github.com/UniversalDependencies/UD_Latin-Perseus
+https://github.com/UniversalDependencies/UD_Ancient_Greek-PROIEL
+https://github.com/UniversalDependencies/UD_Latin-PROIEL
+https://creativecommons.org/licenses/by-nc-sa/2.5/
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+• Alek Keersmaekers y colaboradores, GLAUx. Índice grc-glaux bajo CC BY-SA 4.0. Incluye anotaciones automáticas, Pedalion y Perseus Ancient Greek Dependency Treebank. El índice grc-gorman conserva las anotaciones de Vanessa Gorman por separado bajo CC BY-NC-SA 4.0. Los créditos por texto se detallan en glaux-12.csv.
+https://github.com/alekkeersmaekers/glaux
+https://github.com/perseids-publications/pedalion-trees
+https://github.com/PerseusDL/treebank_data
+https://github.com/vgorman1/Greek-Dependency-Trees
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+• Morpheus y Alpheios. Paradigmas generados por libmorpheus. Se conservan los avisos originales de los componentes. Apertium español-catalán se empleó para proponer equivalencias valencianas. Los índices públicos excluyen las glosas automáticas de shortdefs y la tabla de cotejo de Bailly. Agradecemos a Perseus y Logeion su contribución a la consulta lexicográfica.
+https://github.com/Alpheios
+https://github.com/apertium/apertium-spa-cat
+https://github.com/helmadik/shortdefs
+
+Fuentes del respaldo y modificaciones disponibles en los repositorios de las aplicaciones. El archivo comprimido de Generador es un objeto JSON comprimido con gzip que contiene las fuentes y tablas por ruta. Los índices JSON comprimidos se descodifican con base64 y gzip.
+https://github.com/ArchaiosMagister/GeneradorExamenes
+https://github.com/ArchaiosMagister/ThesaurusScriptorumLatinorum/tree/main/lexicon-backup

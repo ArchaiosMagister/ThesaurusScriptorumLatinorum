@@ -1,0 +1,5499 @@
+{
+  "version": 1,
+  "caseOrder": [
+    "nom",
+    "gen",
+    "dat",
+    "acc",
+    "abl",
+    "voc"
+  ],
+  "entries": [
+    {
+      "id": "name:lucius-caesar",
+      "lemma": "Lucius Cæsar",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Cæsar",
+          "headword": "Cæsar, –aris",
+          "spanish": "César",
+          "forms": [
+            "Cæsar",
+            "Cæsaris",
+            "Cæsari",
+            "Cæsarem",
+            "Cæsare",
+            "Cæsar"
+          ]
+        }
+      ],
+      "meaning": "Lucio César",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-iulius-caesar",
+      "lemma": "Gaius Iulius Cæsar",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Iulius",
+          "headword": "Iulius, –i",
+          "spanish": "Julio",
+          "forms": [
+            "Iulius",
+            "Iulii",
+            "Iulio",
+            "Iulium",
+            "Iulio",
+            "Iuli"
+          ]
+        },
+        {
+          "nominative": "Cæsar",
+          "headword": "Cæsar, –aris",
+          "spanish": "César",
+          "forms": [
+            "Cæsar",
+            "Cæsaris",
+            "Cæsari",
+            "Cæsarem",
+            "Cæsare",
+            "Cæsar"
+          ]
+        }
+      ],
+      "meaning": "Cayo Julio César",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-caesar",
+      "lemma": "Gaius Cæsar",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Cæsar",
+          "headword": "Cæsar, –aris",
+          "spanish": "César",
+          "forms": [
+            "Cæsar",
+            "Cæsaris",
+            "Cæsari",
+            "Cæsarem",
+            "Cæsare",
+            "Cæsar"
+          ]
+        }
+      ],
+      "meaning": "Cayo César",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-tullius-cicero",
+      "lemma": "Marcus Tullius Cicero",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Tullius",
+          "headword": "Tullius, –i",
+          "spanish": "Tulio",
+          "forms": [
+            "Tullius",
+            "Tullii",
+            "Tullio",
+            "Tullium",
+            "Tullio",
+            "Tulli"
+          ]
+        },
+        {
+          "nominative": "Cicero",
+          "headword": "Cicero, –onis",
+          "spanish": "Cicerón",
+          "forms": [
+            "Cicero",
+            "Ciceronis",
+            "Ciceroni",
+            "Ciceronem",
+            "Cicerone",
+            "Cicero"
+          ]
+        }
+      ],
+      "meaning": "Marco Tulio Cicerón",
+      "review": "provisional"
+    },
+    {
+      "id": "name:tullius-cicero",
+      "lemma": "Tullius Cicero",
+      "components": [
+        {
+          "nominative": "Tullius",
+          "headword": "Tullius, –i",
+          "spanish": "Tulio",
+          "forms": [
+            "Tullius",
+            "Tullii",
+            "Tullio",
+            "Tullium",
+            "Tullio",
+            "Tulli"
+          ]
+        },
+        {
+          "nominative": "Cicero",
+          "headword": "Cicero, –onis",
+          "spanish": "Cicerón",
+          "forms": [
+            "Cicero",
+            "Ciceronis",
+            "Ciceroni",
+            "Ciceronem",
+            "Cicerone",
+            "Cicero"
+          ]
+        }
+      ],
+      "meaning": "Tulio Cicerón",
+      "review": "provisional"
+    },
+    {
+      "id": "name:cornelius-nepos",
+      "lemma": "Cornelius Nepos",
+      "components": [
+        {
+          "nominative": "Cornelius",
+          "headword": "Cornelius, –i",
+          "spanish": "Cornelio",
+          "forms": [
+            "Cornelius",
+            "Cornelii",
+            "Cornelio",
+            "Cornelium",
+            "Cornelio",
+            "Corneli"
+          ]
+        },
+        {
+          "nominative": "Nepos",
+          "headword": "Nepos, –otis",
+          "spanish": "Nepote",
+          "forms": [
+            "Nepos",
+            "Nepotis",
+            "Nepoti",
+            "Nepotem",
+            "Nepote",
+            "Nepos"
+          ]
+        }
+      ],
+      "meaning": "Cornelio Nepote",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-ualerius-flaccus",
+      "lemma": "Lucius Valerius Flaccus",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Valerius",
+          "headword": "Valerius, –i",
+          "spanish": "Valerio",
+          "forms": [
+            "Valerius",
+            "Valerii",
+            "Valerio",
+            "Valerium",
+            "Valerio",
+            "Valeri"
+          ]
+        },
+        {
+          "nominative": "Flaccus",
+          "headword": "Flaccus, –i",
+          "spanish": "Flaco",
+          "forms": [
+            "Flaccus",
+            "Flacci",
+            "Flacco",
+            "Flaccum",
+            "Flacco",
+            "Flacce"
+          ]
+        }
+      ],
+      "meaning": "Lucio Valerio Flaco",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-scipio-africanus",
+      "lemma": "Publius Scipio Africanus",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Scipio",
+          "headword": "Scipio, –onis",
+          "spanish": "Escipión",
+          "forms": [
+            "Scipio",
+            "Scipionis",
+            "Scipioni",
+            "Scipionem",
+            "Scipione",
+            "Scipio"
+          ]
+        },
+        {
+          "nominative": "Africanus",
+          "headword": "Africanus, –i",
+          "spanish": "Africano",
+          "forms": [
+            "Africanus",
+            "Africani",
+            "Africano",
+            "Africanum",
+            "Africano",
+            "Africane"
+          ]
+        }
+      ],
+      "meaning": "Publio Escipión Africano",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-cornelius-scipio-africanus",
+      "lemma": "Publius Cornelius Scipio Africanus",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Cornelius",
+          "headword": "Cornelius, –i",
+          "spanish": "Cornelio",
+          "forms": [
+            "Cornelius",
+            "Cornelii",
+            "Cornelio",
+            "Cornelium",
+            "Cornelio",
+            "Corneli"
+          ]
+        },
+        {
+          "nominative": "Scipio",
+          "headword": "Scipio, –onis",
+          "spanish": "Escipión",
+          "forms": [
+            "Scipio",
+            "Scipionis",
+            "Scipioni",
+            "Scipionem",
+            "Scipione",
+            "Scipio"
+          ]
+        },
+        {
+          "nominative": "Africanus",
+          "headword": "Africanus, –i",
+          "spanish": "Africano",
+          "forms": [
+            "Africanus",
+            "Africani",
+            "Africano",
+            "Africanum",
+            "Africano",
+            "Africane"
+          ]
+        }
+      ],
+      "meaning": "Publio Cornelio Escipión Africano",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-crassus",
+      "lemma": "Marcus Crassus",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Crassus",
+          "headword": "Crassus, –i",
+          "spanish": "Craso",
+          "forms": [
+            "Crassus",
+            "Crassi",
+            "Crasso",
+            "Crassum",
+            "Crasso",
+            "Crasse"
+          ]
+        }
+      ],
+      "meaning": "Marco Craso",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-licinius-crassus",
+      "lemma": "Marcus Licinius Crassus",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Licinius",
+          "headword": "Licinius, –i",
+          "spanish": "Licinio",
+          "forms": [
+            "Licinius",
+            "Licinii",
+            "Licinio",
+            "Licinium",
+            "Licinio",
+            "Licini"
+          ]
+        },
+        {
+          "nominative": "Crassus",
+          "headword": "Crassus, –i",
+          "spanish": "Craso",
+          "forms": [
+            "Crassus",
+            "Crassi",
+            "Crasso",
+            "Crassum",
+            "Crasso",
+            "Crasse"
+          ]
+        }
+      ],
+      "meaning": "Marco Licinio Craso",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-fabricius",
+      "lemma": "Gaius Fabricius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Fabricius",
+          "headword": "Fabricius, –i",
+          "spanish": "Fabricio",
+          "forms": [
+            "Fabricius",
+            "Fabricii",
+            "Fabricio",
+            "Fabricium",
+            "Fabricio",
+            "Fabrici"
+          ]
+        }
+      ],
+      "meaning": "Cayo Fabricio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-fabius-sanga",
+      "lemma": "Quintus Fabius Sanga",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Fabius",
+          "headword": "Fabius, –i",
+          "spanish": "Fabio",
+          "forms": [
+            "Fabius",
+            "Fabii",
+            "Fabio",
+            "Fabium",
+            "Fabio",
+            "Fabi"
+          ]
+        },
+        {
+          "nominative": "Sanga",
+          "headword": "Sanga, –æ",
+          "spanish": "Sanga",
+          "forms": [
+            "Sanga",
+            "Sangæ",
+            "Sangæ",
+            "Sangam",
+            "Sanga",
+            "Sanga"
+          ]
+        }
+      ],
+      "meaning": "Quinto Fabio Sanga",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-trebonius",
+      "lemma": "Gaius Trebonius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Trebonius",
+          "headword": "Trebonius, –i",
+          "spanish": "Trebonio",
+          "forms": [
+            "Trebonius",
+            "Trebonii",
+            "Trebonio",
+            "Trebonium",
+            "Trebonio",
+            "Treboni"
+          ]
+        }
+      ],
+      "meaning": "Cayo Trebonio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-fabius-maximus",
+      "lemma": "Quintus Fabius Maximus",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Fabius",
+          "headword": "Fabius, –i",
+          "spanish": "Fabio",
+          "forms": [
+            "Fabius",
+            "Fabii",
+            "Fabio",
+            "Fabium",
+            "Fabio",
+            "Fabi"
+          ]
+        },
+        {
+          "nominative": "Maximus",
+          "headword": "Maximus, –i",
+          "spanish": "Máximo",
+          "forms": [
+            "Maximus",
+            "Maximi",
+            "Maximo",
+            "Maximum",
+            "Maximo",
+            "Maxime"
+          ]
+        }
+      ],
+      "meaning": "Quinto Fabio Máximo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-lollius",
+      "lemma": "Marcus Lollius",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Lollius",
+          "headword": "Lollius, –i",
+          "spanish": "Lolio",
+          "forms": [
+            "Lollius",
+            "Lollii",
+            "Lollio",
+            "Lollium",
+            "Lollio",
+            "Lolli"
+          ]
+        }
+      ],
+      "meaning": "Marco Lolio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-lentulus",
+      "lemma": "Lucius Lentulus",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Lentulus",
+          "headword": "Lentulus, –i",
+          "spanish": "Léntulo",
+          "forms": [
+            "Lentulus",
+            "Lentuli",
+            "Lentulo",
+            "Lentulum",
+            "Lentulo",
+            "Lentule"
+          ]
+        }
+      ],
+      "meaning": "Lucio Léntulo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gnaeus-domitius",
+      "lemma": "Gnæus Domitius",
+      "components": [
+        {
+          "nominative": "Gnæus",
+          "headword": "Gnæus, –i",
+          "spanish": "Cneo",
+          "forms": [
+            "Gnæus",
+            "Gnæi",
+            "Gnæo",
+            "Gnæum",
+            "Gnæo",
+            "Gnæe"
+          ],
+          "abbr": "Cn."
+        },
+        {
+          "nominative": "Domitius",
+          "headword": "Domitius, –i",
+          "spanish": "Domicio",
+          "forms": [
+            "Domitius",
+            "Domitii",
+            "Domitio",
+            "Domitium",
+            "Domitio",
+            "Domiti"
+          ]
+        }
+      ],
+      "meaning": "Cneo Domicio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-duilius",
+      "lemma": "Gaius Duilius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Duilius",
+          "headword": "Duilius, –i",
+          "spanish": "Duilio",
+          "forms": [
+            "Duilius",
+            "Duilii",
+            "Duilio",
+            "Duilium",
+            "Duilio",
+            "Duili"
+          ]
+        }
+      ],
+      "meaning": "Cayo Duilio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-duillius",
+      "lemma": "Gaius Duillius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Duillius",
+          "headword": "Duillius, –i",
+          "spanish": "Duilio",
+          "forms": [
+            "Duillius",
+            "Duillii",
+            "Duillio",
+            "Duillium",
+            "Duillio",
+            "Duilli"
+          ]
+        }
+      ],
+      "meaning": "Cayo Duilio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gnaeus-cornelius-asina",
+      "lemma": "Gnæus Cornelius Asina",
+      "components": [
+        {
+          "nominative": "Gnæus",
+          "headword": "Gnæus, –i",
+          "spanish": "Cneo",
+          "forms": [
+            "Gnæus",
+            "Gnæi",
+            "Gnæo",
+            "Gnæum",
+            "Gnæo",
+            "Gnæe"
+          ],
+          "abbr": "Cn."
+        },
+        {
+          "nominative": "Cornelius",
+          "headword": "Cornelius, –i",
+          "spanish": "Cornelio",
+          "forms": [
+            "Cornelius",
+            "Cornelii",
+            "Cornelio",
+            "Cornelium",
+            "Cornelio",
+            "Corneli"
+          ]
+        },
+        {
+          "nominative": "Asina",
+          "headword": "Asina, –æ",
+          "spanish": "Asina",
+          "forms": [
+            "Asina",
+            "Asinæ",
+            "Asinæ",
+            "Asinam",
+            "Asina",
+            "Asina"
+          ]
+        }
+      ],
+      "meaning": "Cneo Cornelio Asina",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-titurius-sabinus",
+      "lemma": "Quintus Titurius Sabinus",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Titurius",
+          "headword": "Titurius, –i",
+          "spanish": "Titurio",
+          "forms": [
+            "Titurius",
+            "Titurii",
+            "Titurio",
+            "Titurium",
+            "Titurio",
+            "Tituri"
+          ]
+        },
+        {
+          "nominative": "Sabinus",
+          "headword": "Sabinus, –i",
+          "spanish": "Sabino",
+          "forms": [
+            "Sabinus",
+            "Sabini",
+            "Sabino",
+            "Sabinum",
+            "Sabino",
+            "Sabine"
+          ]
+        }
+      ],
+      "meaning": "Quinto Titurio Sabino",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-catilina",
+      "lemma": "Lucius Catilina",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Catilina",
+          "headword": "Catilina, –æ",
+          "spanish": "Catilina",
+          "forms": [
+            "Catilina",
+            "Catilinæ",
+            "Catilinæ",
+            "Catilinam",
+            "Catilina",
+            "Catilina"
+          ]
+        }
+      ],
+      "meaning": "Lucio Catilina",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-marcius",
+      "lemma": "Quintus Marcius",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Marcius",
+          "headword": "Marcius, –i",
+          "spanish": "Marcio",
+          "forms": [
+            "Marcius",
+            "Marcii",
+            "Marcio",
+            "Marcium",
+            "Marcio",
+            "Marci"
+          ]
+        }
+      ],
+      "meaning": "Quinto Marcio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-fufius-cita",
+      "lemma": "Gaius Fufius Cita",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Fufius",
+          "headword": "Fufius, –i",
+          "spanish": "Fufio",
+          "forms": [
+            "Fufius",
+            "Fufii",
+            "Fufio",
+            "Fufium",
+            "Fufio",
+            "Fufi"
+          ]
+        },
+        {
+          "nominative": "Cita",
+          "headword": "Cita, –æ",
+          "spanish": "Cita",
+          "forms": [
+            "Cita",
+            "Citæ",
+            "Citæ",
+            "Citam",
+            "Cita",
+            "Cita"
+          ]
+        }
+      ],
+      "meaning": "Cayo Fufio Cita",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-petrosidius",
+      "lemma": "Lucius Petrosidius",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Petrosidius",
+          "headword": "Petrosidius, –i",
+          "spanish": "Petrosidio",
+          "forms": [
+            "Petrosidius",
+            "Petrosidii",
+            "Petrosidio",
+            "Petrosidium",
+            "Petrosidio",
+            "Petrosidi"
+          ]
+        }
+      ],
+      "meaning": "Lucio Petrosidio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-quinctius-cincinnatus",
+      "lemma": "Lucius Quinctius Cincinnatus",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Quinctius",
+          "headword": "Quinctius, –i",
+          "spanish": "Quincio",
+          "forms": [
+            [
+              "Quinctius",
+              "Quintius"
+            ],
+            [
+              "Quinctii",
+              "Quintii"
+            ],
+            [
+              "Quinctio",
+              "Quintio"
+            ],
+            [
+              "Quinctium",
+              "Quintium"
+            ],
+            [
+              "Quinctio",
+              "Quintio"
+            ],
+            [
+              "Quincti",
+              "Quinti"
+            ]
+          ]
+        },
+        {
+          "nominative": "Cincinnatus",
+          "headword": "Cincinnatus, –i",
+          "spanish": "Cincinato",
+          "forms": [
+            "Cincinnatus",
+            "Cincinnati",
+            "Cincinnato",
+            "Cincinnatum",
+            "Cincinnato",
+            "Cincinnate"
+          ]
+        }
+      ],
+      "meaning": "Lucio Quincio Cincinato",
+      "review": "provisional"
+    },
+    {
+      "id": "name:appius-claudius",
+      "lemma": "Appius Claudius",
+      "components": [
+        {
+          "nominative": "Appius",
+          "headword": "Appius, –i",
+          "spanish": "Apio",
+          "forms": [
+            "Appius",
+            "Appii",
+            "Appio",
+            "Appium",
+            "Appio",
+            "Appi"
+          ],
+          "abbr": "Ap."
+        },
+        {
+          "nominative": "Claudius",
+          "headword": "Claudius, –i",
+          "spanish": "Claudio",
+          "forms": [
+            "Claudius",
+            "Claudii",
+            "Claudio",
+            "Claudium",
+            "Claudio",
+            "Claudi"
+          ]
+        }
+      ],
+      "meaning": "Apio Claudio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-opimius",
+      "lemma": "Lucius Opimius",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Opimius",
+          "headword": "Opimius, –i",
+          "spanish": "Opimio",
+          "forms": [
+            "Opimius",
+            "Opimii",
+            "Opimio",
+            "Opimium",
+            "Opimio",
+            "Opimi"
+          ]
+        }
+      ],
+      "meaning": "Lucio Opimio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-gracchus",
+      "lemma": "Gaius Gracchus",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Gracchus",
+          "headword": "Gracchus, –i",
+          "spanish": "Graco",
+          "forms": [
+            "Gracchus",
+            "Gracchi",
+            "Graccho",
+            "Gracchum",
+            "Graccho",
+            "Gracche"
+          ]
+        }
+      ],
+      "meaning": "Cayo Graco",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-fuluius-flaccus",
+      "lemma": "Marcus Fulvius Flaccus",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Fulvius",
+          "headword": "Fulvius, –i",
+          "spanish": "Fulvio",
+          "forms": [
+            "Fulvius",
+            "Fulvii",
+            "Fulvio",
+            "Fulvium",
+            "Fulvio",
+            "Fulvi"
+          ]
+        },
+        {
+          "nominative": "Flaccus",
+          "headword": "Flaccus, –i",
+          "spanish": "Flaco",
+          "forms": [
+            "Flaccus",
+            "Flacci",
+            "Flacco",
+            "Flaccum",
+            "Flacco",
+            "Flacce"
+          ]
+        }
+      ],
+      "meaning": "Marco Fulvio Flaco",
+      "review": "provisional"
+    },
+    {
+      "id": "name:titus-sextius",
+      "lemma": "Titus Sextius",
+      "components": [
+        {
+          "nominative": "Titus",
+          "headword": "Titus, –i",
+          "spanish": "Tito",
+          "forms": [
+            "Titus",
+            "Titi",
+            "Tito",
+            "Titum",
+            "Tito",
+            "Tite"
+          ],
+          "abbr": "T."
+        },
+        {
+          "nominative": "Sextius",
+          "headword": "Sextius, –i",
+          "spanish": "Sextio",
+          "forms": [
+            "Sextius",
+            "Sextii",
+            "Sextio",
+            "Sextium",
+            "Sextio",
+            "Sexti"
+          ]
+        }
+      ],
+      "meaning": "Tito Sextio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-messala",
+      "lemma": "Marcus Messala",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Messala",
+          "headword": "Messala, –æ",
+          "spanish": "Mesala",
+          "forms": [
+            "Messala",
+            "Messalæ",
+            "Messalæ",
+            "Messalam",
+            "Messala",
+            "Messala"
+          ]
+        }
+      ],
+      "meaning": "Marco Mesala",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-piso",
+      "lemma": "Marcus Piso",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Piso",
+          "headword": "Piso, –onis",
+          "spanish": "Pisón",
+          "forms": [
+            "Piso",
+            "Pisonis",
+            "Pisoni",
+            "Pisonem",
+            "Pisone",
+            "Piso"
+          ]
+        }
+      ],
+      "meaning": "Marco Pisón",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-aemilius-paulus",
+      "lemma": "Marcus Æmilius Paulus",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Æmilius",
+          "headword": "Æmilius, –i",
+          "spanish": "Emilio",
+          "forms": [
+            "Æmilius",
+            "Æmilii",
+            "Æmilio",
+            "Æmilium",
+            "Æmilio",
+            "Æmili"
+          ]
+        },
+        {
+          "nominative": "Paulus",
+          "headword": "Paulus, –i",
+          "spanish": "Paulo",
+          "forms": [
+            "Paulus",
+            "Pauli",
+            "Paulo",
+            "Paulum",
+            "Paulo",
+            "Paule"
+          ]
+        }
+      ],
+      "meaning": "Marco Emilio Paulo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:seruius-fuluius-nobilior",
+      "lemma": "Servius Fulvius Nobilior",
+      "components": [
+        {
+          "nominative": "Servius",
+          "headword": "Servius, –i",
+          "spanish": "Servio",
+          "forms": [
+            "Servius",
+            "Servii",
+            "Servio",
+            "Servium",
+            "Servio",
+            "Servi"
+          ],
+          "abbr": "Ser."
+        },
+        {
+          "nominative": "Fulvius",
+          "headword": "Fulvius, –i",
+          "spanish": "Fulvio",
+          "forms": [
+            "Fulvius",
+            "Fulvii",
+            "Fulvio",
+            "Fulvium",
+            "Fulvio",
+            "Fulvi"
+          ]
+        },
+        {
+          "nominative": "Nobilior",
+          "headword": "Nobilior, –oris",
+          "spanish": "Nobilior",
+          "forms": [
+            "Nobilior",
+            "Nobilioris",
+            "Nobiliori",
+            "Nobiliorem",
+            "Nobiliore",
+            "Nobilior"
+          ]
+        }
+      ],
+      "meaning": "Servio Fulvio Nobilior",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-manlius",
+      "lemma": "Marcus Manlius",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Manlius",
+          "headword": "Manlius, –i",
+          "spanish": "Manlio",
+          "forms": [
+            "Manlius",
+            "Manlii",
+            "Manlio",
+            "Manlium",
+            "Manlio",
+            "Manli"
+          ]
+        }
+      ],
+      "meaning": "Marco Manlio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gnaeus-pompeius",
+      "lemma": "Gnæus Pompeius",
+      "components": [
+        {
+          "nominative": "Gnæus",
+          "headword": "Gnæus, –i",
+          "spanish": "Cneo",
+          "forms": [
+            "Gnæus",
+            "Gnæi",
+            "Gnæo",
+            "Gnæum",
+            "Gnæo",
+            "Gnæe"
+          ],
+          "abbr": "Cn."
+        },
+        {
+          "nominative": "Pompeius",
+          "headword": "Pompeius, –i",
+          "spanish": "Pompeyo",
+          "forms": [
+            "Pompeius",
+            "Pompeii",
+            "Pompeio",
+            "Pompeium",
+            "Pompeio",
+            "Pompei"
+          ]
+        }
+      ],
+      "meaning": "Cneo Pompeyo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gnaeus-pompeius-magnus",
+      "lemma": "Gnæus Pompeius Magnus",
+      "components": [
+        {
+          "nominative": "Gnæus",
+          "headword": "Gnæus, –i",
+          "spanish": "Cneo",
+          "forms": [
+            "Gnæus",
+            "Gnæi",
+            "Gnæo",
+            "Gnæum",
+            "Gnæo",
+            "Gnæe"
+          ],
+          "abbr": "Cn."
+        },
+        {
+          "nominative": "Pompeius",
+          "headword": "Pompeius, –i",
+          "spanish": "Pompeyo",
+          "forms": [
+            "Pompeius",
+            "Pompeii",
+            "Pompeio",
+            "Pompeium",
+            "Pompeio",
+            "Pompei"
+          ]
+        },
+        {
+          "nominative": "Magnus",
+          "headword": "Magnus, –i",
+          "spanish": "Magno",
+          "forms": [
+            "Magnus",
+            "Magni",
+            "Magno",
+            "Magnum",
+            "Magno",
+            "Magne"
+          ]
+        }
+      ],
+      "meaning": "Cneo Pompeyo Magno",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-iunius-brutus",
+      "lemma": "Marcus Iunius Brutus",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Iunius",
+          "headword": "Iunius, –i",
+          "spanish": "Junio",
+          "forms": [
+            "Iunius",
+            "Iunii",
+            "Iunio",
+            "Iunium",
+            "Iunio",
+            "Iuni"
+          ]
+        },
+        {
+          "nominative": "Brutus",
+          "headword": "Brutus, –i",
+          "spanish": "Bruto",
+          "forms": [
+            "Brutus",
+            "Bruti",
+            "Bruto",
+            "Brutum",
+            "Bruto",
+            "Brute"
+          ]
+        }
+      ],
+      "meaning": "Marco Junio Bruto",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-cassius-longinus",
+      "lemma": "Gaius Cassius Longinus",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Cassius",
+          "headword": "Cassius, –i",
+          "spanish": "Casio",
+          "forms": [
+            "Cassius",
+            "Cassii",
+            "Cassio",
+            "Cassium",
+            "Cassio",
+            "Cassi"
+          ]
+        },
+        {
+          "nominative": "Longinus",
+          "headword": "Longinus, –i",
+          "spanish": "Longino",
+          "forms": [
+            "Longinus",
+            "Longini",
+            "Longino",
+            "Longinum",
+            "Longino",
+            "Longine"
+          ]
+        }
+      ],
+      "meaning": "Cayo Casio Longino",
+      "review": "provisional"
+    },
+    {
+      "id": "name:titus-labienus",
+      "lemma": "Titus Labienus",
+      "components": [
+        {
+          "nominative": "Titus",
+          "headword": "Titus, –i",
+          "spanish": "Tito",
+          "forms": [
+            "Titus",
+            "Titi",
+            "Tito",
+            "Titum",
+            "Tito",
+            "Tite"
+          ],
+          "abbr": "T."
+        },
+        {
+          "nominative": "Labienus",
+          "headword": "Labienus, –i",
+          "spanish": "Labieno",
+          "forms": [
+            "Labienus",
+            "Labieni",
+            "Labieno",
+            "Labienum",
+            "Labieno",
+            "Labiene"
+          ]
+        }
+      ],
+      "meaning": "Tito Labieno",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-fabius",
+      "lemma": "Gaius Fabius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Fabius",
+          "headword": "Fabius, –i",
+          "spanish": "Fabio",
+          "forms": [
+            "Fabius",
+            "Fabii",
+            "Fabio",
+            "Fabium",
+            "Fabio",
+            "Fabi"
+          ]
+        }
+      ],
+      "meaning": "Cayo Fabio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-flaccus",
+      "lemma": "Lucius Flaccus",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Flaccus",
+          "headword": "Flaccus, –i",
+          "spanish": "Flaco",
+          "forms": [
+            "Flaccus",
+            "Flacci",
+            "Flacco",
+            "Flaccum",
+            "Flacco",
+            "Flacce"
+          ]
+        }
+      ],
+      "meaning": "Lucio Flaco",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-pomptinus",
+      "lemma": "Gaius Pomptinus",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Pomptinus",
+          "headword": "Pomptinus, –i",
+          "spanish": "Pomptino",
+          "forms": [
+            "Pomptinus",
+            "Pomptini",
+            "Pomptino",
+            "Pomptinum",
+            "Pomptino",
+            "Pomptine"
+          ]
+        }
+      ],
+      "meaning": "Cayo Pomptino",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-caepio",
+      "lemma": "Quintus Cæpio",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Cæpio",
+          "headword": "Cæpio, –onis",
+          "spanish": "Cepión",
+          "forms": [
+            "Caepio",
+            "Caepionis",
+            "Caepioni",
+            "Caepionem",
+            "Caepione",
+            "Caepio"
+          ]
+        }
+      ],
+      "meaning": "Quinto Cepión",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-cotta",
+      "lemma": "Lucius Cotta",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Cotta",
+          "headword": "Cotta, –æ",
+          "spanish": "Cota",
+          "forms": [
+            "Cotta",
+            "Cottæ",
+            "Cottæ",
+            "Cottam",
+            "Cotta",
+            "Cotta"
+          ]
+        }
+      ],
+      "meaning": "Lucio Cota",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-tullius",
+      "lemma": "Marcus Tullius",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Tullius",
+          "headword": "Tullius, –i",
+          "spanish": "Tulio",
+          "forms": [
+            "Tullius",
+            "Tullii",
+            "Tullio",
+            "Tullium",
+            "Tullio",
+            "Tulli"
+          ]
+        }
+      ],
+      "meaning": "Marco Tulio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-hortensius",
+      "lemma": "Quintus Hortensius",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Hortensius",
+          "headword": "Hortensius, –i",
+          "spanish": "Hortensio",
+          "forms": [
+            "Hortensius",
+            "Hortensii",
+            "Hortensio",
+            "Hortensium",
+            "Hortensio",
+            "Hortensi"
+          ]
+        }
+      ],
+      "meaning": "Quinto Hortensio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:titus-otacilius",
+      "lemma": "Titus Otacilius",
+      "components": [
+        {
+          "nominative": "Titus",
+          "headword": "Titus, –i",
+          "spanish": "Tito",
+          "forms": [
+            "Titus",
+            "Titi",
+            "Tito",
+            "Titum",
+            "Tito",
+            "Tite"
+          ],
+          "abbr": "T."
+        },
+        {
+          "nominative": "Otacilius",
+          "headword": "Otacilius, –i",
+          "spanish": "Otacilio",
+          "forms": [
+            "Otacilius",
+            "Otacilii",
+            "Otacilio",
+            "Otacilium",
+            "Otacilio",
+            "Otacili"
+          ]
+        }
+      ],
+      "meaning": "Tito Otacilio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-flaminius",
+      "lemma": "Gaius Flaminius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Flaminius",
+          "headword": "Flaminius, –i",
+          "spanish": "Flaminio",
+          "forms": [
+            "Flaminius",
+            "Flaminii",
+            "Flaminio",
+            "Flaminium",
+            "Flaminio",
+            "Flamini"
+          ]
+        }
+      ],
+      "meaning": "Cayo Flaminio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-manlius",
+      "lemma": "Lucius Manlius",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Manlius",
+          "headword": "Manlius, –i",
+          "spanish": "Manlio",
+          "forms": [
+            "Manlius",
+            "Manlii",
+            "Manlio",
+            "Manlium",
+            "Manlio",
+            "Manli"
+          ]
+        }
+      ],
+      "meaning": "Lucio Manlio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-agrippa",
+      "lemma": "Marcus Agrippa",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Agrippa",
+          "headword": "Agrippa, –æ",
+          "spanish": "Agripa",
+          "forms": [
+            "Agrippa",
+            "Agrippæ",
+            "Agrippæ",
+            "Agrippam",
+            "Agrippa",
+            "Agrippa"
+          ]
+        }
+      ],
+      "meaning": "Marco Agripa",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-cato",
+      "lemma": "Marcus Cato",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Cato",
+          "headword": "Cato, –onis",
+          "spanish": "Catón",
+          "forms": [
+            "Cato",
+            "Catonis",
+            "Catoni",
+            "Catonem",
+            "Catone",
+            "Cato"
+          ]
+        }
+      ],
+      "meaning": "Marco Catón",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-laeca",
+      "lemma": "Marcus Læca",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Læca",
+          "headword": "Læca, –æ",
+          "spanish": "Leca",
+          "forms": [
+            "Læca",
+            "Læcæ",
+            "Læcæ",
+            "Læcam",
+            "Læca",
+            "Læca"
+          ]
+        }
+      ],
+      "meaning": "Marco Leca",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-cornelius-scipio",
+      "lemma": "Publius Cornelius Scipio",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Cornelius",
+          "headword": "Cornelius, –i",
+          "spanish": "Cornelio",
+          "forms": [
+            "Cornelius",
+            "Cornelii",
+            "Cornelio",
+            "Cornelium",
+            "Cornelio",
+            "Corneli"
+          ]
+        },
+        {
+          "nominative": "Scipio",
+          "headword": "Scipio, –onis",
+          "spanish": "Escipión",
+          "forms": [
+            "Scipio",
+            "Scipionis",
+            "Scipioni",
+            "Scipionem",
+            "Scipione",
+            "Scipio"
+          ]
+        }
+      ],
+      "meaning": "Publio Cornelio Escipión",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-antoninus",
+      "lemma": "Marcus Antoninus",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Antoninus",
+          "headword": "Antoninus, –i",
+          "spanish": "Antonino",
+          "forms": [
+            "Antoninus",
+            "Antonini",
+            "Antonino",
+            "Antoninum",
+            "Antonino",
+            "Antonine"
+          ]
+        }
+      ],
+      "meaning": "Marco Antonino",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-scribonius-curio",
+      "lemma": "Gaius Scribonius Curio",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Scribonius",
+          "headword": "Scribonius, –i",
+          "spanish": "Escribonio",
+          "forms": [
+            "Scribonius",
+            "Scribonii",
+            "Scribonio",
+            "Scribonium",
+            "Scribonio",
+            "Scriboni"
+          ]
+        },
+        {
+          "nominative": "Curio",
+          "headword": "Curio, –onis",
+          "spanish": "Curión",
+          "forms": [
+            "Curio",
+            "Curionis",
+            "Curioni",
+            "Curionem",
+            "Curione",
+            "Curio"
+          ]
+        }
+      ],
+      "meaning": "Cayo Escribonio Curión",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-cornelius",
+      "lemma": "Gaius Cornelius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Cornelius",
+          "headword": "Cornelius, –i",
+          "spanish": "Cornelio",
+          "forms": [
+            "Cornelius",
+            "Cornelii",
+            "Cornelio",
+            "Cornelium",
+            "Cornelio",
+            "Corneli"
+          ]
+        }
+      ],
+      "meaning": "Cayo Cornelio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-uargunteius",
+      "lemma": "Lucius Vargunteius",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Vargunteius",
+          "headword": "Vargunteius, –i",
+          "spanish": "Vargunteyo",
+          "forms": [
+            "Vargunteius",
+            "Vargunteii",
+            "Vargunteio",
+            "Vargunteium",
+            "Vargunteio",
+            "Varguntei"
+          ]
+        }
+      ],
+      "meaning": "Lucio Vargunteyo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-ualerius-laeuinus",
+      "lemma": "Publius Valerius Lævinus",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Valerius",
+          "headword": "Valerius, –i",
+          "spanish": "Valerio",
+          "forms": [
+            "Valerius",
+            "Valerii",
+            "Valerio",
+            "Valerium",
+            "Valerio",
+            "Valeri"
+          ]
+        },
+        {
+          "nominative": "Lævinus",
+          "headword": "Lævinus, –i",
+          "spanish": "Levino",
+          "forms": [
+            "Lævinus",
+            "Lævini",
+            "Lævino",
+            "Lævinum",
+            "Lævino",
+            "Lævine"
+          ]
+        }
+      ],
+      "meaning": "Publio Valerio Levino",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-crassus",
+      "lemma": "Publius Crassus",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Crassus",
+          "headword": "Crassus, –i",
+          "spanish": "Craso",
+          "forms": [
+            "Crassus",
+            "Crassi",
+            "Crasso",
+            "Crassum",
+            "Crasso",
+            "Crasse"
+          ]
+        }
+      ],
+      "meaning": "Publio Craso",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-titurius",
+      "lemma": "Quintus Titurius",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Titurius",
+          "headword": "Titurius, –i",
+          "spanish": "Titurio",
+          "forms": [
+            "Titurius",
+            "Titurii",
+            "Titurio",
+            "Titurium",
+            "Titurio",
+            "Tituri"
+          ]
+        }
+      ],
+      "meaning": "Quinto Titurio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-lentulus",
+      "lemma": "Publius Lentulus",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Lentulus",
+          "headword": "Lentulus, –i",
+          "spanish": "Léntulo",
+          "forms": [
+            "Lentulus",
+            "Lentuli",
+            "Lentulo",
+            "Lentulum",
+            "Lentulo",
+            "Lentule"
+          ]
+        }
+      ],
+      "meaning": "Publio Léntulo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-metellus",
+      "lemma": "Quintus Metellus",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Metellus",
+          "headword": "Metellus, –i",
+          "spanish": "Metelo",
+          "forms": [
+            "Metellus",
+            "Metelli",
+            "Metello",
+            "Metellum",
+            "Metello",
+            "Metelle"
+          ]
+        }
+      ],
+      "meaning": "Quinto Metelo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:titus-quinctius",
+      "lemma": "Titus Quinctius",
+      "components": [
+        {
+          "nominative": "Titus",
+          "headword": "Titus, –i",
+          "spanish": "Tito",
+          "forms": [
+            "Titus",
+            "Titi",
+            "Tito",
+            "Titum",
+            "Tito",
+            "Tite"
+          ],
+          "abbr": "T."
+        },
+        {
+          "nominative": "Quinctius",
+          "headword": "Quinctius, –i",
+          "spanish": "Quincio",
+          "forms": [
+            "Quinctius",
+            "Quinctii",
+            "Quinctio",
+            "Quinctium",
+            "Quinctio",
+            "Quincti"
+          ]
+        }
+      ],
+      "meaning": "Tito Quincio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:decimus-silanus",
+      "lemma": "Decimus Silanus",
+      "components": [
+        {
+          "nominative": "Decimus",
+          "headword": "Decimus, –i",
+          "spanish": "Décimo",
+          "forms": [
+            "Decimus",
+            "Decimi",
+            "Decimo",
+            "Decimum",
+            "Decimo",
+            "Decime"
+          ],
+          "abbr": "D."
+        },
+        {
+          "nominative": "Silanus",
+          "headword": "Silanus, –i",
+          "spanish": "Silano",
+          "forms": [
+            "Silanus",
+            "Silani",
+            "Silano",
+            "Silanum",
+            "Silano",
+            "Silane"
+          ]
+        }
+      ],
+      "meaning": "Décimo Silano",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gnaeus-octauius",
+      "lemma": "Gnæus Octavius",
+      "components": [
+        {
+          "nominative": "Gnæus",
+          "headword": "Gnæus, –i",
+          "spanish": "Cneo",
+          "forms": [
+            "Gnæus",
+            "Gnæi",
+            "Gnæo",
+            "Gnæum",
+            "Gnæo",
+            "Gnæe"
+          ],
+          "abbr": "Cn."
+        },
+        {
+          "nominative": "Octavius",
+          "headword": "Octavius, –i",
+          "spanish": "Octavio",
+          "forms": [
+            "Octavius",
+            "Octavii",
+            "Octavio",
+            "Octavium",
+            "Octavio",
+            "Octavi"
+          ]
+        }
+      ],
+      "meaning": "Cneo Octavio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-scipio",
+      "lemma": "Publius Scipio",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Scipio",
+          "headword": "Scipio, –onis",
+          "spanish": "Escipión",
+          "forms": [
+            "Scipio",
+            "Scipionis",
+            "Scipioni",
+            "Scipionem",
+            "Scipione",
+            "Scipio"
+          ]
+        }
+      ],
+      "meaning": "Publio Escipión",
+      "review": "provisional"
+    },
+    {
+      "id": "name:tiberius-gracchus",
+      "lemma": "Tiberius Gracchus",
+      "components": [
+        {
+          "nominative": "Tiberius",
+          "headword": "Tiberius, –i",
+          "spanish": "Tiberio",
+          "forms": [
+            "Tiberius",
+            "Tiberii",
+            "Tiberio",
+            "Tiberium",
+            "Tiberio",
+            "Tiberi"
+          ],
+          "abbr": "Ti."
+        },
+        {
+          "nominative": "Gracchus",
+          "headword": "Gracchus, –i",
+          "spanish": "Graco",
+          "forms": [
+            "Gracchus",
+            "Gracchi",
+            "Graccho",
+            "Gracchum",
+            "Graccho",
+            "Gracche"
+          ]
+        }
+      ],
+      "meaning": "Tiberio Graco",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-afranius",
+      "lemma": "Lucius Afranius",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Afranius",
+          "headword": "Afranius, –i",
+          "spanish": "Afranio",
+          "forms": [
+            "Afranius",
+            "Afranii",
+            "Afranio",
+            "Afranium",
+            "Afranio",
+            "Afrani"
+          ]
+        }
+      ],
+      "meaning": "Lucio Afranio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-atrius",
+      "lemma": "Quintus Atrius",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Atrius",
+          "headword": "Atrius, –i",
+          "spanish": "Atrio",
+          "forms": [
+            "Atrius",
+            "Atrii",
+            "Atrio",
+            "Atrium",
+            "Atrio",
+            "Atri"
+          ]
+        }
+      ],
+      "meaning": "Quinto Atrio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-sallustius-crispus",
+      "lemma": "Gaius Sallustius Crispus",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Sallustius",
+          "headword": "Sallustius, –i",
+          "spanish": "Salustio",
+          "forms": [
+            "Sallustius",
+            "Sallustii",
+            "Sallustio",
+            "Sallustium",
+            "Sallustio",
+            "Sallusti"
+          ]
+        },
+        {
+          "nominative": "Crispus",
+          "headword": "Crispus, –i",
+          "spanish": "Crispo",
+          "forms": [
+            "Crispus",
+            "Crispi",
+            "Crispo",
+            "Crispum",
+            "Crispo",
+            "Crispe"
+          ]
+        }
+      ],
+      "meaning": "Cayo Salustio Crispo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-brutus",
+      "lemma": "Marcus Brutus",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Brutus",
+          "headword": "Brutus, –i",
+          "spanish": "Bruto",
+          "forms": [
+            "Brutus",
+            "Bruti",
+            "Bruto",
+            "Brutum",
+            "Bruto",
+            "Brute"
+          ]
+        }
+      ],
+      "meaning": "Marco Bruto",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-metellus-celer",
+      "lemma": "Quintus Metellus Celer",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Metellus",
+          "headword": "Metellus, –i",
+          "spanish": "Metelo",
+          "forms": [
+            "Metellus",
+            "Metelli",
+            "Metello",
+            "Metellum",
+            "Metello",
+            "Metelle"
+          ]
+        },
+        {
+          "nominative": "Celer",
+          "headword": "Celer, –eris",
+          "spanish": "Céler",
+          "forms": [
+            "Celer",
+            "Celeris",
+            "Celeri",
+            "Celerem",
+            "Celere",
+            "Celer"
+          ]
+        }
+      ],
+      "meaning": "Quinto Metelo Céler",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-ualerius",
+      "lemma": "Marcus Valerius",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Valerius",
+          "headword": "Valerius, –i",
+          "spanish": "Valerio",
+          "forms": [
+            "Valerius",
+            "Valerii",
+            "Valerio",
+            "Valerium",
+            "Valerio",
+            "Valeri"
+          ]
+        }
+      ],
+      "meaning": "Marco Valerio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-pedius",
+      "lemma": "Quintus Pedius",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Pedius",
+          "headword": "Pedius, –i",
+          "spanish": "Pedio",
+          "forms": [
+            "Pedius",
+            "Pedii",
+            "Pedio",
+            "Pedium",
+            "Pedio",
+            "Pedi"
+          ]
+        }
+      ],
+      "meaning": "Quinto Pedio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-uolusenus",
+      "lemma": "Gaius Volusenus",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Volusenus",
+          "headword": "Volusenus, –i",
+          "spanish": "Voluseno",
+          "forms": [
+            "Volusenus",
+            "Voluseni",
+            "Voluseno",
+            "Volusenum",
+            "Voluseno",
+            "Volusene"
+          ]
+        }
+      ],
+      "meaning": "Cayo Voluseno",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-antonius",
+      "lemma": "Marcus Antonius",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Antonius",
+          "headword": "Antonius, –i",
+          "spanish": "Antonio",
+          "forms": [
+            "Antonius",
+            "Antonii",
+            "Antonio",
+            "Antonium",
+            "Antonio",
+            "Antoni"
+          ]
+        }
+      ],
+      "meaning": "Marco Antonio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-tarquinius-superbus",
+      "lemma": "Lucius Tarquinius Superbus",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Tarquinius",
+          "headword": "Tarquinius, –i",
+          "spanish": "Tarquinio",
+          "forms": [
+            "Tarquinius",
+            "Tarquinii",
+            "Tarquinio",
+            "Tarquinium",
+            "Tarquinio",
+            "Tarquini"
+          ]
+        },
+        {
+          "nominative": "Superbus",
+          "headword": "Superbus, –i",
+          "spanish": "el Soberbio",
+          "forms": [
+            "Superbus",
+            "Superbi",
+            "Superbo",
+            "Superbum",
+            "Superbo",
+            "Superbe"
+          ]
+        }
+      ],
+      "meaning": "Lucio Tarquinio el Soberbio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:titus-manlius",
+      "lemma": "Titus Manlius",
+      "components": [
+        {
+          "nominative": "Titus",
+          "headword": "Titus, –i",
+          "spanish": "Tito",
+          "forms": [
+            "Titus",
+            "Titi",
+            "Tito",
+            "Titum",
+            "Tito",
+            "Tite"
+          ],
+          "abbr": "T."
+        },
+        {
+          "nominative": "Manlius",
+          "headword": "Manlius, –i",
+          "spanish": "Manlio",
+          "forms": [
+            "Manlius",
+            "Manlii",
+            "Manlio",
+            "Manlium",
+            "Manlio",
+            "Manli"
+          ]
+        }
+      ],
+      "meaning": "Tito Manlio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-petreius",
+      "lemma": "Marcus Petreius",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Petreius",
+          "headword": "Petreius, –i",
+          "spanish": "Petreyo",
+          "forms": [
+            "Petreius",
+            "Petreii",
+            "Petreio",
+            "Petreium",
+            "Petreio",
+            "Petrei"
+          ]
+        }
+      ],
+      "meaning": "Marco Petreyo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-uarro",
+      "lemma": "Marcus Varro",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Varro",
+          "headword": "Varro, –onis",
+          "spanish": "Varrón",
+          "forms": [
+            "Varro",
+            "Varronis",
+            "Varroni",
+            "Varronem",
+            "Varrone",
+            "Varro"
+          ]
+        }
+      ],
+      "meaning": "Marco Varrón",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-claudius-pulcher",
+      "lemma": "Publius Claudius Pulcher",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Claudius",
+          "headword": "Claudius, –i",
+          "spanish": "Claudio",
+          "forms": [
+            "Claudius",
+            "Claudii",
+            "Claudio",
+            "Claudium",
+            "Claudio",
+            "Claudi"
+          ]
+        },
+        {
+          "nominative": "Pulcher",
+          "headword": "Pulcher, –chri",
+          "spanish": "Pulcro",
+          "forms": [
+            "Pulcher",
+            "Pulchri",
+            "Pulchro",
+            "Pulchrum",
+            "Pulchro",
+            "Pulcher"
+          ]
+        }
+      ],
+      "meaning": "Publio Claudio Pulcro",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-iunius",
+      "lemma": "Lucius Iunius",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Iunius",
+          "headword": "Iunius, –i",
+          "spanish": "Junio",
+          "forms": [
+            "Iunius",
+            "Iunii",
+            "Iunio",
+            "Iunium",
+            "Iunio",
+            "Iuni"
+          ]
+        }
+      ],
+      "meaning": "Lucio Junio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-minucius",
+      "lemma": "Quintus Minucius",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Minucius",
+          "headword": "Minucius, –i",
+          "spanish": "Minucio",
+          "forms": [
+            "Minucius",
+            "Minucii",
+            "Minucio",
+            "Minucium",
+            "Minucio",
+            "Minuci"
+          ]
+        }
+      ],
+      "meaning": "Quinto Minucio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-africanus",
+      "lemma": "Publius Africanus",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Africanus",
+          "headword": "Africanus, –i",
+          "spanish": "Africano",
+          "forms": [
+            "Africanus",
+            "Africani",
+            "Africano",
+            "Africanum",
+            "Africano",
+            "Africane"
+          ]
+        }
+      ],
+      "meaning": "Publio Africano",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-curius-dentatus",
+      "lemma": "Marcus Curius Dentatus",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Curius",
+          "headword": "Curius, –i",
+          "spanish": "Curio",
+          "forms": [
+            "Curius",
+            "Curii",
+            "Curio",
+            "Curium",
+            "Curio",
+            "Curi"
+          ]
+        },
+        {
+          "nominative": "Dentatus",
+          "headword": "Dentatus, –i",
+          "spanish": "Dentato",
+          "forms": [
+            "Dentatus",
+            "Dentati",
+            "Dentato",
+            "Dentatum",
+            "Dentato",
+            "Dentate"
+          ]
+        }
+      ],
+      "meaning": "Marco Curio Dentato",
+      "review": "provisional"
+    },
+    {
+      "id": "name:publius-considius",
+      "lemma": "Publius Considius",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Considius",
+          "headword": "Considius, –i",
+          "spanish": "Considio",
+          "forms": [
+            "Considius",
+            "Considii",
+            "Considio",
+            "Considium",
+            "Considio",
+            "Considi"
+          ]
+        }
+      ],
+      "meaning": "Publio Considio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-sulla",
+      "lemma": "Lucius Sulla",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Sulla",
+          "headword": "Sulla, –æ",
+          "spanish": "Sila",
+          "forms": [
+            "Sulla",
+            "Sullæ",
+            "Sullæ",
+            "Sullam",
+            "Sulla",
+            "Sulla"
+          ]
+        }
+      ],
+      "meaning": "Lucio Sila",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-heluius",
+      "lemma": "Gaius Helvius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Helvius",
+          "headword": "Helvius, –i",
+          "spanish": "Helvio",
+          "forms": [
+            "Helvius",
+            "Helvii",
+            "Helvio",
+            "Helvium",
+            "Helvio",
+            "Helvi"
+          ]
+        }
+      ],
+      "meaning": "Cayo Helvio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:quintus-ennius",
+      "lemma": "Quintus Ennius",
+      "components": [
+        {
+          "nominative": "Quintus",
+          "headword": "Quintus, –i",
+          "spanish": "Quinto",
+          "forms": [
+            "Quintus",
+            "Quinti",
+            "Quinto",
+            "Quintum",
+            "Quinto",
+            "Quinte"
+          ],
+          "abbr": "Q."
+        },
+        {
+          "nominative": "Ennius",
+          "headword": "Ennius, –i",
+          "spanish": "Ennio",
+          "forms": [
+            "Ennius",
+            "Ennii",
+            "Ennio",
+            "Ennium",
+            "Ennio",
+            "Enni"
+          ]
+        }
+      ],
+      "meaning": "Quinto Ennio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-antonius",
+      "lemma": "Gaius Antonius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Antonius",
+          "headword": "Antonius, –i",
+          "spanish": "Antonio",
+          "forms": [
+            "Antonius",
+            "Antonii",
+            "Antonio",
+            "Antonium",
+            "Antonio",
+            "Antoni"
+          ]
+        }
+      ],
+      "meaning": "Cayo Antonio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-sergius-catilina",
+      "lemma": "Lucius Sergius Catilina",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Sergius",
+          "headword": "Sergius, –i",
+          "spanish": "Sergio",
+          "forms": [
+            "Sergius",
+            "Sergii",
+            "Sergio",
+            "Sergium",
+            "Sergio",
+            "Sergi"
+          ]
+        },
+        {
+          "nominative": "Catilina",
+          "headword": "Catilina, –æ",
+          "spanish": "Catilina",
+          "forms": [
+            "Catilina",
+            "Catilinæ",
+            "Catilinæ",
+            "Catilinam",
+            "Catilina",
+            "Catilina"
+          ]
+        }
+      ],
+      "meaning": "Lucio Sergio Catilina",
+      "review": "provisional"
+    },
+    {
+      "id": "name:marcus-cispius",
+      "lemma": "Marcus Cispius",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Cispius",
+          "headword": "Cispius, –i",
+          "spanish": "Cispio",
+          "forms": [
+            "Cispius",
+            "Cispii",
+            "Cispio",
+            "Cispium",
+            "Cispio",
+            "Cispi"
+          ]
+        }
+      ],
+      "meaning": "Marco Cispio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:sextus-clodius",
+      "lemma": "Sextus Clodius",
+      "components": [
+        {
+          "nominative": "Sextus",
+          "headword": "Sextus, –i",
+          "spanish": "Sexto",
+          "forms": [
+            "Sextus",
+            "Sexti",
+            "Sexto",
+            "Sextum",
+            "Sexto",
+            "Sexte"
+          ],
+          "abbr": "Sex."
+        },
+        {
+          "nominative": "Clodius",
+          "headword": "Clodius, –i",
+          "spanish": "Clodio",
+          "forms": [
+            "Clodius",
+            "Clodii",
+            "Clodio",
+            "Clodium",
+            "Clodio",
+            "Clodi"
+          ]
+        }
+      ],
+      "meaning": "Sexto Clodio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:lucius-metellus",
+      "lemma": "Lucius Metellus",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Metellus",
+          "headword": "Metellus, –i",
+          "spanish": "Metelo",
+          "forms": [
+            "Metellus",
+            "Metelli",
+            "Metello",
+            "Metellum",
+            "Metello",
+            "Metelle"
+          ]
+        }
+      ],
+      "meaning": "Lucio Metelo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:numa-pompilius",
+      "lemma": "Numa Pompilius",
+      "components": [
+        {
+          "nominative": "Numa",
+          "headword": "Numa, –æ",
+          "spanish": "Numa",
+          "forms": [
+            "Numa",
+            "Numæ",
+            "Numæ",
+            "Numam",
+            "Numa",
+            "Numa"
+          ]
+        },
+        {
+          "nominative": "Pompilius",
+          "headword": "Pompilius, –i",
+          "spanish": "Pompilio",
+          "forms": [
+            "Pompilius",
+            "Pompilii",
+            "Pompilio",
+            "Pompilium",
+            "Pompilio",
+            "Pompili"
+          ]
+        }
+      ],
+      "meaning": "Numa Pompilio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:tullus-hostilius",
+      "lemma": "Tullus Hostilius",
+      "components": [
+        {
+          "nominative": "Tullus",
+          "headword": "Tullus, –i",
+          "spanish": "Tulo",
+          "forms": [
+            "Tullus",
+            "Tulli",
+            "Tullo",
+            "Tullum",
+            "Tullo",
+            "Tulle"
+          ]
+        },
+        {
+          "nominative": "Hostilius",
+          "headword": "Hostilius, –i",
+          "spanish": "Hostilio",
+          "forms": [
+            "Hostilius",
+            "Hostilii",
+            "Hostilio",
+            "Hostilium",
+            "Hostilio",
+            "Hostili"
+          ]
+        }
+      ],
+      "meaning": "Tulo Hostilio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:seruius-tullius",
+      "lemma": "Servius Tullius",
+      "components": [
+        {
+          "nominative": "Servius",
+          "headword": "Servius, –i",
+          "spanish": "Servio",
+          "forms": [
+            "Servius",
+            "Servii",
+            "Servio",
+            "Servium",
+            "Servio",
+            "Servi"
+          ],
+          "abbr": "Ser."
+        },
+        {
+          "nominative": "Tullius",
+          "headword": "Tullius, –i",
+          "spanish": "Tulio",
+          "forms": [
+            "Tullius",
+            "Tullii",
+            "Tullio",
+            "Tullium",
+            "Tullio",
+            "Tulli"
+          ]
+        }
+      ],
+      "meaning": "Servio Tulio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:septimius-seuerus",
+      "lemma": "Septimius Severus",
+      "components": [
+        {
+          "nominative": "Septimius",
+          "headword": "Septimius, –i",
+          "spanish": "Septimio",
+          "forms": [
+            "Septimius",
+            "Septimii",
+            "Septimio",
+            "Septimium",
+            "Septimio",
+            "Septimi"
+          ]
+        },
+        {
+          "nominative": "Severus",
+          "headword": "Severus, –i",
+          "spanish": "Severo",
+          "forms": [
+            "Severus",
+            "Severi",
+            "Severo",
+            "Severum",
+            "Severo",
+            "Severe"
+          ]
+        }
+      ],
+      "meaning": "Septimio Severo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:tarquinius-superbus",
+      "lemma": "Tarquinius Superbus",
+      "components": [
+        {
+          "nominative": "Tarquinius",
+          "headword": "Tarquinius, –i",
+          "spanish": "Tarquinio",
+          "forms": [
+            "Tarquinius",
+            "Tarquinii",
+            "Tarquinio",
+            "Tarquinium",
+            "Tarquinio",
+            "Tarquini"
+          ]
+        },
+        {
+          "nominative": "Superbus",
+          "headword": "Superbus, –i",
+          "spanish": "el Soberbio",
+          "forms": [
+            "Superbus",
+            "Superbi",
+            "Superbo",
+            "Superbum",
+            "Superbo",
+            "Superbe"
+          ]
+        }
+      ],
+      "meaning": "Tarquinio el Soberbio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:tarquinius-priscus",
+      "lemma": "Tarquinius Priscus",
+      "components": [
+        {
+          "nominative": "Tarquinius",
+          "headword": "Tarquinius, –i",
+          "spanish": "Tarquinio",
+          "forms": [
+            "Tarquinius",
+            "Tarquinii",
+            "Tarquinio",
+            "Tarquinium",
+            "Tarquinio",
+            "Tarquini"
+          ]
+        },
+        {
+          "nominative": "Priscus",
+          "headword": "Priscus, –i",
+          "spanish": "Prisco",
+          "forms": [
+            "Priscus",
+            "Prisci",
+            "Prisco",
+            "Priscum",
+            "Prisco",
+            "Prisce"
+          ]
+        }
+      ],
+      "meaning": "Tarquinio Prisco",
+      "review": "provisional",
+      "orders": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "name:tarquinius-collatinus",
+      "lemma": "Tarquinius Collatinus",
+      "components": [
+        {
+          "nominative": "Tarquinius",
+          "headword": "Tarquinius, –i",
+          "spanish": "Tarquinio",
+          "forms": [
+            "Tarquinius",
+            "Tarquinii",
+            "Tarquinio",
+            "Tarquinium",
+            "Tarquinio",
+            "Tarquini"
+          ]
+        },
+        {
+          "nominative": "Collatinus",
+          "headword": "Collatinus, –i",
+          "spanish": "Colatino",
+          "forms": [
+            "Collatinus",
+            "Collatini",
+            "Collatino",
+            "Collatinum",
+            "Collatino",
+            "Collatine"
+          ]
+        }
+      ],
+      "meaning": "Tarquinio Colatino",
+      "review": "provisional"
+    },
+    {
+      "id": "name:licinius-crassus",
+      "lemma": "Licinius Crassus",
+      "components": [
+        {
+          "nominative": "Licinius",
+          "headword": "Licinius, –i",
+          "spanish": "Licinio",
+          "forms": [
+            "Licinius",
+            "Licinii",
+            "Licinio",
+            "Licinium",
+            "Licinio",
+            "Licini"
+          ]
+        },
+        {
+          "nominative": "Crassus",
+          "headword": "Crassus, –i",
+          "spanish": "Craso",
+          "forms": [
+            "Crassus",
+            "Crassi",
+            "Crasso",
+            "Crassum",
+            "Crasso",
+            "Crasse"
+          ]
+        }
+      ],
+      "meaning": "Licinio Craso",
+      "review": "provisional"
+    },
+    {
+      "id": "name:pompeius-magnus",
+      "lemma": "Pompeius Magnus",
+      "components": [
+        {
+          "nominative": "Pompeius",
+          "headword": "Pompeius, –i",
+          "spanish": "Pompeyo",
+          "forms": [
+            "Pompeius",
+            "Pompeii",
+            "Pompeio",
+            "Pompeium",
+            "Pompeio",
+            "Pompei"
+          ]
+        },
+        {
+          "nominative": "Magnus",
+          "headword": "Magnus, –i",
+          "spanish": "Magno",
+          "forms": [
+            "Magnus",
+            "Magni",
+            "Magno",
+            "Magnum",
+            "Magno",
+            "Magne"
+          ]
+        }
+      ],
+      "meaning": "Pompeyo Magno",
+      "review": "provisional"
+    },
+    {
+      "id": "name:fabius-maximus",
+      "lemma": "Fabius Maximus",
+      "components": [
+        {
+          "nominative": "Fabius",
+          "headword": "Fabius, –i",
+          "spanish": "Fabio",
+          "forms": [
+            "Fabius",
+            "Fabii",
+            "Fabio",
+            "Fabium",
+            "Fabio",
+            "Fabi"
+          ]
+        },
+        {
+          "nominative": "Maximus",
+          "headword": "Maximus, –i",
+          "spanish": "Máximo",
+          "forms": [
+            "Maximus",
+            "Maximi",
+            "Maximo",
+            "Maximum",
+            "Maximo",
+            "Maxime"
+          ]
+        }
+      ],
+      "meaning": "Fabio Máximo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:scipio-africanus",
+      "lemma": "Scipio Africanus",
+      "components": [
+        {
+          "nominative": "Scipio",
+          "headword": "Scipio, –onis",
+          "spanish": "Escipión",
+          "forms": [
+            "Scipio",
+            "Scipionis",
+            "Scipioni",
+            "Scipionem",
+            "Scipione",
+            "Scipio"
+          ]
+        },
+        {
+          "nominative": "Africanus",
+          "headword": "Africanus, –i",
+          "spanish": "Africano",
+          "forms": [
+            "Africanus",
+            "Africani",
+            "Africano",
+            "Africanum",
+            "Africano",
+            "Africane"
+          ]
+        }
+      ],
+      "meaning": "Escipión Africano",
+      "review": "provisional"
+    },
+    {
+      "id": "name:ualerius-flaccus",
+      "lemma": "Valerius Flaccus",
+      "components": [
+        {
+          "nominative": "Valerius",
+          "headword": "Valerius, –i",
+          "spanish": "Valerio",
+          "forms": [
+            "Valerius",
+            "Valerii",
+            "Valerio",
+            "Valerium",
+            "Valerio",
+            "Valeri"
+          ]
+        },
+        {
+          "nominative": "Flaccus",
+          "headword": "Flaccus, –i",
+          "spanish": "Flaco",
+          "forms": [
+            "Flaccus",
+            "Flacci",
+            "Flacco",
+            "Flaccum",
+            "Flacco",
+            "Flacce"
+          ]
+        }
+      ],
+      "meaning": "Valerio Flaco",
+      "review": "provisional"
+    },
+    {
+      "id": "name:titurius-sabinus",
+      "lemma": "Titurius Sabinus",
+      "components": [
+        {
+          "nominative": "Titurius",
+          "headword": "Titurius, –i",
+          "spanish": "Titurio",
+          "forms": [
+            "Titurius",
+            "Titurii",
+            "Titurio",
+            "Titurium",
+            "Titurio",
+            "Tituri"
+          ]
+        },
+        {
+          "nominative": "Sabinus",
+          "headword": "Sabinus, –i",
+          "spanish": "Sabino",
+          "forms": [
+            "Sabinus",
+            "Sabini",
+            "Sabino",
+            "Sabinum",
+            "Sabino",
+            "Sabine"
+          ]
+        }
+      ],
+      "meaning": "Titurio Sabino",
+      "review": "provisional"
+    },
+    {
+      "id": "name:cornelius-asina",
+      "lemma": "Cornelius Asina",
+      "components": [
+        {
+          "nominative": "Cornelius",
+          "headword": "Cornelius, –i",
+          "spanish": "Cornelio",
+          "forms": [
+            "Cornelius",
+            "Cornelii",
+            "Cornelio",
+            "Cornelium",
+            "Cornelio",
+            "Corneli"
+          ]
+        },
+        {
+          "nominative": "Asina",
+          "headword": "Asina, –æ",
+          "spanish": "Asina",
+          "forms": [
+            "Asina",
+            "Asinæ",
+            "Asinæ",
+            "Asinam",
+            "Asina",
+            "Asina"
+          ]
+        }
+      ],
+      "meaning": "Cornelio Asina",
+      "review": "provisional"
+    },
+    {
+      "id": "name:aemilius-paulus",
+      "lemma": "Æmilius Paulus",
+      "components": [
+        {
+          "nominative": "Æmilius",
+          "headword": "Æmilius, –i",
+          "spanish": "Emilio",
+          "forms": [
+            "Æmilius",
+            "Æmilii",
+            "Æmilio",
+            "Æmilium",
+            "Æmilio",
+            "Æmili"
+          ]
+        },
+        {
+          "nominative": "Paulus",
+          "headword": "Paulus, –i",
+          "spanish": "Paulo",
+          "forms": [
+            "Paulus",
+            "Pauli",
+            "Paulo",
+            "Paulum",
+            "Paulo",
+            "Paule"
+          ]
+        }
+      ],
+      "meaning": "Emilio Paulo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:fuluius-nobilior",
+      "lemma": "Fulvius Nobilior",
+      "components": [
+        {
+          "nominative": "Fulvius",
+          "headword": "Fulvius, –i",
+          "spanish": "Fulvio",
+          "forms": [
+            "Fulvius",
+            "Fulvii",
+            "Fulvio",
+            "Fulvium",
+            "Fulvio",
+            "Fulvi"
+          ]
+        },
+        {
+          "nominative": "Nobilior",
+          "headword": "Nobilior, –oris",
+          "spanish": "Nobilior",
+          "forms": [
+            "Nobilior",
+            "Nobilioris",
+            "Nobiliori",
+            "Nobiliorem",
+            "Nobiliore",
+            "Nobilior"
+          ]
+        }
+      ],
+      "meaning": "Fulvio Nobilior",
+      "review": "provisional"
+    },
+    {
+      "id": "name:scribonius-curio",
+      "lemma": "Scribonius Curio",
+      "components": [
+        {
+          "nominative": "Scribonius",
+          "headword": "Scribonius, –i",
+          "spanish": "Escribonio",
+          "forms": [
+            "Scribonius",
+            "Scribonii",
+            "Scribonio",
+            "Scribonium",
+            "Scribonio",
+            "Scriboni"
+          ]
+        },
+        {
+          "nominative": "Curio",
+          "headword": "Curio, –onis",
+          "spanish": "Curión",
+          "forms": [
+            "Curio",
+            "Curionis",
+            "Curioni",
+            "Curionem",
+            "Curione",
+            "Curio"
+          ]
+        }
+      ],
+      "meaning": "Escribonio Curión",
+      "review": "provisional"
+    },
+    {
+      "id": "name:seruius-galba",
+      "lemma": "Servius Galba",
+      "components": [
+        {
+          "nominative": "Servius",
+          "headword": "Servius, –i",
+          "spanish": "Servio",
+          "forms": [
+            "Servius",
+            "Servii",
+            "Servio",
+            "Servium",
+            "Servio",
+            "Servi"
+          ],
+          "abbr": "Ser."
+        },
+        {
+          "nominative": "Galba",
+          "headword": "Galba, –æ",
+          "spanish": "Galba",
+          "forms": [
+            "Galba",
+            "Galbæ",
+            "Galbæ",
+            "Galbam",
+            "Galba",
+            "Galba"
+          ]
+        }
+      ],
+      "meaning": "Servio Galba",
+      "review": "provisional"
+    },
+    {
+      "id": "name:alexander-macedo",
+      "lemma": "Alexander Macedo",
+      "components": [
+        {
+          "nominative": "Alexander",
+          "headword": "Alexander, –dri",
+          "spanish": "Alejandro",
+          "forms": [
+            "Alexander",
+            "Alexandri",
+            "Alexandro",
+            "Alexandrum",
+            "Alexandro",
+            "Alexander"
+          ]
+        },
+        {
+          "nominative": "Macedo",
+          "headword": "Macedo, –onis",
+          "spanish": "el Macedonio",
+          "forms": [
+            "Macedo",
+            "Macedonis",
+            "Macedoni",
+            "Macedonem",
+            "Macedone",
+            "Macedo"
+          ]
+        }
+      ],
+      "meaning": "Alejandro el Macedonio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:titus-quintius",
+      "lemma": "Titus Quintius",
+      "components": [
+        {
+          "nominative": "Titus",
+          "headword": "Titus, –i",
+          "spanish": "Tito",
+          "forms": [
+            "Titus",
+            "Titi",
+            "Tito",
+            "Titum",
+            "Tito",
+            "Tite"
+          ],
+          "abbr": "T."
+        },
+        {
+          "nominative": "Quintius",
+          "headword": "Quintius, –i",
+          "spanish": "Quincio",
+          "forms": [
+            "Quintius",
+            "Quintii",
+            "Quintio",
+            "Quintium",
+            "Quintio",
+            "Quinti"
+          ]
+        }
+      ],
+      "meaning": "Tito Quincio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:iunius-brutus",
+      "lemma": "Iunius Brutus",
+      "components": [
+        {
+          "nominative": "Iunius",
+          "headword": "Iunius, –i",
+          "spanish": "Junio",
+          "forms": [
+            "Iunius",
+            "Iunii",
+            "Iunio",
+            "Iunium",
+            "Iunio",
+            "Iuni"
+          ]
+        },
+        {
+          "nominative": "Brutus",
+          "headword": "Brutus, –i",
+          "spanish": "Bruto",
+          "forms": [
+            "Brutus",
+            "Bruti",
+            "Bruto",
+            "Brutum",
+            "Bruto",
+            "Brute"
+          ]
+        }
+      ],
+      "meaning": "Junio Bruto",
+      "review": "provisional"
+    },
+    {
+      "id": "name:cornelius-scipio",
+      "lemma": "Cornelius Scipio",
+      "components": [
+        {
+          "nominative": "Cornelius",
+          "headword": "Cornelius, –i",
+          "spanish": "Cornelio",
+          "forms": [
+            "Cornelius",
+            "Cornelii",
+            "Cornelio",
+            "Cornelium",
+            "Cornelio",
+            "Corneli"
+          ]
+        },
+        {
+          "nominative": "Scipio",
+          "headword": "Scipio, –onis",
+          "spanish": "Escipión",
+          "forms": [
+            "Scipio",
+            "Scipionis",
+            "Scipioni",
+            "Scipionem",
+            "Scipione",
+            "Scipio"
+          ]
+        }
+      ],
+      "meaning": "Cornelio Escipión",
+      "review": "provisional"
+    },
+    {
+      "id": "name:sempronius-gracchus",
+      "lemma": "Sempronius Gracchus",
+      "components": [
+        {
+          "nominative": "Sempronius",
+          "headword": "Sempronius, –i",
+          "spanish": "Sempronio",
+          "forms": [
+            "Sempronius",
+            "Sempronii",
+            "Sempronio",
+            "Sempronium",
+            "Sempronio",
+            "Semproni"
+          ]
+        },
+        {
+          "nominative": "Gracchus",
+          "headword": "Gracchus, –i",
+          "spanish": "Graco",
+          "forms": [
+            "Gracchus",
+            "Gracchi",
+            "Graccho",
+            "Gracchum",
+            "Graccho",
+            "Gracche"
+          ]
+        }
+      ],
+      "meaning": "Sempronio Graco",
+      "review": "provisional"
+    },
+    {
+      "id": "name:curius-dentatus",
+      "lemma": "Curius Dentatus",
+      "components": [
+        {
+          "nominative": "Curius",
+          "headword": "Curius, –i",
+          "spanish": "Curio",
+          "forms": [
+            "Curius",
+            "Curii",
+            "Curio",
+            "Curium",
+            "Curio",
+            "Curi"
+          ]
+        },
+        {
+          "nominative": "Dentatus",
+          "headword": "Dentatus, –i",
+          "spanish": "Dentato",
+          "forms": [
+            "Dentatus",
+            "Dentati",
+            "Dentato",
+            "Dentatum",
+            "Dentato",
+            "Dentate"
+          ]
+        }
+      ],
+      "meaning": "Curio Dentato",
+      "review": "provisional"
+    },
+    {
+      "id": "name:cornelius-lentulus",
+      "lemma": "Cornelius Lentulus",
+      "components": [
+        {
+          "nominative": "Cornelius",
+          "headword": "Cornelius, –i",
+          "spanish": "Cornelio",
+          "forms": [
+            "Cornelius",
+            "Cornelii",
+            "Cornelio",
+            "Cornelium",
+            "Cornelio",
+            "Corneli"
+          ]
+        },
+        {
+          "nominative": "Lentulus",
+          "headword": "Lentulus, –i",
+          "spanish": "Léntulo",
+          "forms": [
+            "Lentulus",
+            "Lentuli",
+            "Lentulo",
+            "Lentulum",
+            "Lentulo",
+            "Lentule"
+          ]
+        }
+      ],
+      "meaning": "Cornelio Léntulo",
+      "review": "provisional"
+    },
+    {
+      "id": "name:seruilius-caepio",
+      "lemma": "Servilius Cæpio",
+      "components": [
+        {
+          "nominative": "Servilius",
+          "headword": "Servilius, –i",
+          "spanish": "Servilio",
+          "forms": [
+            "Servilius",
+            "Servilii",
+            "Servilio",
+            "Servilium",
+            "Servilio",
+            "Servili"
+          ]
+        },
+        {
+          "nominative": "Cæpio",
+          "headword": "Cæpio, –onis",
+          "spanish": "Cepión",
+          "forms": [
+            "Caepio",
+            "Caepionis",
+            "Caepioni",
+            "Caepionem",
+            "Caepione",
+            "Caepio"
+          ]
+        }
+      ],
+      "meaning": "Servilio Cepión",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-sempronius-blaesus",
+      "lemma": "Gaius Sempronius Blæsus",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Sempronius",
+          "headword": "Sempronius, –i",
+          "spanish": "Sempronio",
+          "forms": [
+            "Sempronius",
+            "Sempronii",
+            "Sempronio",
+            "Sempronium",
+            "Sempronio",
+            "Semproni"
+          ]
+        },
+        {
+          "nominative": "Blæsus",
+          "headword": "Blæsus, –i",
+          "spanish": "Bleso",
+          "forms": [
+            "Blæsus",
+            "Blæsi",
+            "Blæso",
+            "Blæsum",
+            "Blæso",
+            "Blæse"
+          ]
+        }
+      ],
+      "meaning": "Cayo Sempronio Bleso",
+      "review": "provisional"
+    },
+    {
+      "id": "name:sempronius-blaesus",
+      "lemma": "Sempronius Blæsus",
+      "components": [
+        {
+          "nominative": "Sempronius",
+          "headword": "Sempronius, –i",
+          "spanish": "Sempronio",
+          "forms": [
+            "Sempronius",
+            "Sempronii",
+            "Sempronio",
+            "Sempronium",
+            "Sempronio",
+            "Semproni"
+          ]
+        },
+        {
+          "nominative": "Blæsus",
+          "headword": "Blæsus, –i",
+          "spanish": "Bleso",
+          "forms": [
+            "Blæsus",
+            "Blæsi",
+            "Blæso",
+            "Blæsum",
+            "Blæso",
+            "Blæse"
+          ]
+        }
+      ],
+      "meaning": "Sempronio Bleso",
+      "review": "provisional"
+    },
+    {
+      "id": "name:cornelius-cinna",
+      "lemma": "Cornelius Cinna",
+      "components": [
+        {
+          "nominative": "Cornelius",
+          "headword": "Cornelius, –i",
+          "spanish": "Cornelio",
+          "forms": [
+            "Cornelius",
+            "Cornelii",
+            "Cornelio",
+            "Cornelium",
+            "Cornelio",
+            "Corneli"
+          ]
+        },
+        {
+          "nominative": "Cinna",
+          "headword": "Cinna, –æ",
+          "spanish": "Cina",
+          "forms": [
+            "Cinna",
+            "Cinnæ",
+            "Cinnæ",
+            "Cinnam",
+            "Cinna",
+            "Cinna"
+          ]
+        }
+      ],
+      "meaning": "Cornelio Cina",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gaius-cassius",
+      "lemma": "Gaius Cassius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Cassius",
+          "headword": "Cassius, –i",
+          "spanish": "Casio",
+          "forms": [
+            "Cassius",
+            "Cassii",
+            "Cassio",
+            "Cassium",
+            "Cassio",
+            "Cassi"
+          ]
+        }
+      ],
+      "meaning": "Cayo Casio",
+      "review": "provisional"
+    },
+    {
+      "id": "name:gnaeus-seruilius-caepio",
+      "lemma": "Gnæus Servilius Cæpio",
+      "components": [
+        {
+          "nominative": "Gnæus",
+          "headword": "Gnæus, –i",
+          "spanish": "Cneo",
+          "forms": [
+            "Gnæus",
+            "Gnæi",
+            "Gnæo",
+            "Gnæum",
+            "Gnæo",
+            "Gnæe"
+          ],
+          "abbr": "Cn."
+        },
+        {
+          "nominative": "Servilius",
+          "headword": "Servilius, –i",
+          "spanish": "Servilio",
+          "forms": [
+            "Servilius",
+            "Servilii",
+            "Servilio",
+            "Servilium",
+            "Servilio",
+            "Servili"
+          ]
+        },
+        {
+          "nominative": "Cæpio",
+          "headword": "Cæpio, –onis",
+          "spanish": "Cepión",
+          "forms": [
+            "Caepio",
+            "Caepionis",
+            "Caepioni",
+            "Caepionem",
+            "Caepione",
+            "Caepio"
+          ]
+        }
+      ],
+      "meaning": "Cneo Servilio Cepión",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.r30.madrid.2012.extraordinaria.a",
+        "pau.national.r30.navarra-2024-extraordinaria.a"
+      ]
+    },
+    {
+      "id": "name:publius-terentius-afer",
+      "lemma": "Publius Terentius Afer",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Terentius",
+          "headword": "Terentius, –ii",
+          "spanish": "Terencio",
+          "forms": [
+            "Terentius",
+            "Terentii",
+            "Terentio",
+            "Terentium",
+            "Terentio",
+            "Terenti"
+          ]
+        },
+        {
+          "nominative": "Afer",
+          "headword": "Afer, –fri",
+          "spanish": "Africano",
+          "forms": [
+            "Afer",
+            "Afri",
+            "Afro",
+            "Afrum",
+            "Afro",
+            "Afer"
+          ]
+        }
+      ],
+      "meaning": "Publio Terencio Afro",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.r30.madrid.2019.extraordinaria.b"
+      ]
+    },
+    {
+      "id": "name:lucius-paulus-aemilius",
+      "lemma": "Lucius Paulus Æmilius",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Paulus",
+          "headword": "Paulus, –i",
+          "spanish": "Paulo",
+          "forms": [
+            "Paulus",
+            "Pauli",
+            "Paulo",
+            "Paulum",
+            "Paulo",
+            "Paule"
+          ]
+        },
+        {
+          "nominative": "Æmilius",
+          "headword": "Æmilius, –ii",
+          "spanish": "Emilio",
+          "forms": [
+            "Æmilius",
+            "Æmilii",
+            "Æmilio",
+            "Æmilium",
+            "Æmilio",
+            "Æmili"
+          ]
+        }
+      ],
+      "meaning": "Lucio Emilio Paulo",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.national.ampliacion.4db1aefcdb2836b6d1d1-p03-l014"
+      ]
+    },
+    {
+      "id": "name:marcus-lepidus",
+      "lemma": "Marcus Lepidus",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Lepidus",
+          "headword": "Lepidus, –i",
+          "spanish": "Lépido",
+          "forms": [
+            "Lepidus",
+            "Lepidi",
+            "Lepido",
+            "Lepidum",
+            "Lepido",
+            "Lepide"
+          ]
+        }
+      ],
+      "meaning": "Marco Lépido",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "R30-doc-00-p03-B"
+      ]
+    },
+    {
+      "id": "name:gaius-manlius",
+      "lemma": "Gaius Manlius",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Manlius",
+          "headword": "Manlius, –ii",
+          "spanish": "Manlio",
+          "forms": [
+            "Manlius",
+            "Manlii",
+            "Manlio",
+            "Manlium",
+            "Manlio",
+            "Manli"
+          ]
+        }
+      ],
+      "meaning": "Cayo Manlio",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "R30-doc-15-p04-B"
+      ]
+    },
+    {
+      "id": "name:publius-uergilius-maro",
+      "lemma": "Publius Vergilius Maro",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Vergilius",
+          "headword": "Vergilius, –ii",
+          "spanish": "Virgilio",
+          "forms": [
+            "Vergilius",
+            "Vergilii",
+            "Vergilio",
+            "Vergilium",
+            "Vergilio",
+            "Vergili"
+          ]
+        },
+        {
+          "nominative": "Maro",
+          "headword": "Maro, –onis",
+          "spanish": "Marón",
+          "forms": [
+            "Maro",
+            "Maronis",
+            "Maroni",
+            "Maronem",
+            "Marone",
+            "Maro"
+          ]
+        }
+      ],
+      "meaning": "Publio Virgilio Marón",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "R30-doc-33-p06-B"
+      ]
+    },
+    {
+      "id": "name:sextus-tarquinius",
+      "lemma": "Sextus Tarquinius",
+      "components": [
+        {
+          "nominative": "Sextus",
+          "headword": "Sextus, –i",
+          "spanish": "Sexto",
+          "forms": [
+            "Sextus",
+            "Sexti",
+            "Sexto",
+            "Sextum",
+            "Sexto",
+            "Sexte"
+          ],
+          "abbr": "Sex."
+        },
+        {
+          "nominative": "Tarquinius",
+          "headword": "Tarquinius, –ii",
+          "spanish": "Tarquinio",
+          "forms": [
+            "Tarquinius",
+            "Tarquinii",
+            "Tarquinio",
+            "Tarquinium",
+            "Tarquinio",
+            "Tarquini"
+          ]
+        }
+      ],
+      "meaning": "Sexto Tarquinio",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.national.ampliacion.bb0f274cf571178db205-p03-l019"
+      ]
+    },
+    {
+      "id": "name:lucius-uentidius-bassus",
+      "lemma": "Lucius Ventidius Bassus",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Ventidius",
+          "headword": "Ventidius, –ii",
+          "spanish": "Ventidio",
+          "forms": [
+            "Ventidius",
+            "Ventidii",
+            "Ventidio",
+            "Ventidium",
+            "Ventidio",
+            "Ventidi"
+          ]
+        },
+        {
+          "nominative": "Bassus",
+          "headword": "Bassus, –i",
+          "spanish": "Baso",
+          "forms": [
+            "Bassus",
+            "Bassi",
+            "Basso",
+            "Bassum",
+            "Basso",
+            "Basse"
+          ]
+        }
+      ],
+      "meaning": "Lucio Ventidio Baso",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.r30.madrid.2016.extraordinaria.a"
+      ]
+    },
+    {
+      "id": "name:marcus-claudius",
+      "lemma": "Marcus Claudius",
+      "components": [
+        {
+          "nominative": "Marcus",
+          "headword": "Marcus, –i",
+          "spanish": "Marco",
+          "forms": [
+            "Marcus",
+            "Marci",
+            "Marco",
+            "Marcum",
+            "Marco",
+            "Marce"
+          ],
+          "abbr": "M."
+        },
+        {
+          "nominative": "Claudius",
+          "headword": "Claudius, –ii",
+          "spanish": "Claudio",
+          "forms": [
+            "Claudius",
+            "Claudii",
+            "Claudio",
+            "Claudium",
+            "Claudio",
+            "Claudi"
+          ]
+        }
+      ],
+      "meaning": "Marco Claudio",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.national.r30.navarra-2006-ordinaria.2"
+      ]
+    },
+    {
+      "id": "name:lucius-lucullus",
+      "lemma": "Lucius Lucullus",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Lucullus",
+          "headword": "Lucullus, –i",
+          "spanish": "Lúculo",
+          "forms": [
+            "Lucullus",
+            "Luculli",
+            "Lucullo",
+            "Lucullum",
+            "Lucullo",
+            "Luculle"
+          ]
+        }
+      ],
+      "meaning": "Lucio Lúculo",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.r30.madrid.2007.ordinaria.a",
+        "pau.r30.madrid.2020.ordinaria.b"
+      ]
+    },
+    {
+      "id": "name:aulus-hirtius",
+      "lemma": "Aulus Hirtius",
+      "components": [
+        {
+          "nominative": "Aulus",
+          "headword": "Aulus, –i",
+          "spanish": "Aulo",
+          "forms": [
+            "Aulus",
+            "Auli",
+            "Aulo",
+            "Aulum",
+            "Aulo",
+            "Aule"
+          ],
+          "abbr": "A."
+        },
+        {
+          "nominative": "Hirtius",
+          "headword": "Hirtius, –ii",
+          "spanish": "Hircio",
+          "forms": [
+            "Hirtius",
+            "Hirtii",
+            "Hirtio",
+            "Hirtium",
+            "Hirtio",
+            "Hirti"
+          ]
+        }
+      ],
+      "meaning": "Aulo Hircio",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.r30.madrid.2015.ordinaria.a"
+      ]
+    },
+    {
+      "id": "name:gaius-pansa",
+      "lemma": "Gaius Pansa",
+      "components": [
+        {
+          "nominative": "Gaius",
+          "headword": "Gaius, –i",
+          "spanish": "Cayo",
+          "forms": [
+            "Gaius",
+            "Gaii",
+            "Gaio",
+            "Gaium",
+            "Gaio",
+            "Gai"
+          ],
+          "abbr": "C."
+        },
+        {
+          "nominative": "Pansa",
+          "headword": "Pansa, –æ",
+          "spanish": "Pansa",
+          "forms": [
+            "Pansa",
+            "Pansæ",
+            "Pansæ",
+            "Pansam",
+            "Pansa",
+            "Pansa"
+          ]
+        }
+      ],
+      "meaning": "Cayo Pansa",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.r30.madrid.2015.ordinaria.a"
+      ]
+    },
+    {
+      "id": "name:lucius-brutus",
+      "lemma": "Lucius Brutus",
+      "components": [
+        {
+          "nominative": "Lucius",
+          "headword": "Lucius, –i",
+          "spanish": "Lucio",
+          "forms": [
+            "Lucius",
+            "Lucii",
+            "Lucio",
+            "Lucium",
+            "Lucio",
+            "Luci"
+          ],
+          "abbr": "L."
+        },
+        {
+          "nominative": "Brutus",
+          "headword": "Brutus, –i",
+          "spanish": "Bruto",
+          "forms": [
+            "Brutus",
+            "Bruti",
+            "Bruto",
+            "Brutum",
+            "Bruto",
+            "Brute"
+          ]
+        }
+      ],
+      "meaning": "Lucio Bruto",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.national.ampliacion.bb0f274cf571178db205-p03-l019"
+      ]
+    },
+    {
+      "id": "name:spurius-caruillius",
+      "lemma": "Spurius Carvilius",
+      "components": [
+        {
+          "nominative": "Spurius",
+          "headword": "Spurius, –ii",
+          "spanish": "Espurio",
+          "forms": [
+            "Spurius",
+            "Spurii",
+            "Spurio",
+            "Spurium",
+            "Spurio",
+            "Spuri"
+          ],
+          "abbr": "Sp."
+        },
+        {
+          "nominative": "Carvilius",
+          "headword": "Carvilius, –ii",
+          "spanish": "Carvilio",
+          "forms": [
+            "Carvilius",
+            "Carvilii",
+            "Carvilio",
+            "Carvilium",
+            "Carvilio",
+            "Carvili"
+          ]
+        }
+      ],
+      "meaning": "Espurio Carvilio",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "pau.national.ampliacion.a168b4a1eb6f690b3f68-p03-l011"
+      ]
+    },
+    {
+      "id": "name:publius-sextius",
+      "lemma": "Publius Sextius",
+      "components": [
+        {
+          "nominative": "Publius",
+          "headword": "Publius, –i",
+          "spanish": "Publio",
+          "forms": [
+            "Publius",
+            "Publii",
+            "Publio",
+            "Publium",
+            "Publio",
+            "Publi"
+          ],
+          "abbr": "P."
+        },
+        {
+          "nominative": "Sextius",
+          "headword": "Sextius, –ii",
+          "spanish": "Sextio",
+          "forms": [
+            "Sextius",
+            "Sextii",
+            "Sextio",
+            "Sextium",
+            "Sextio",
+            "Sexti"
+          ]
+        }
+      ],
+      "meaning": "Publio Sextio",
+      "review": "cotejado-en-contexto",
+      "source": [
+        "R30-doc-20-p02-A.1"
+      ]
+    }
+  ],
+  "rejectedNameContexts": [
+    {
+      "candidate": "A Syracusanis",
+      "continuation": "nihil"
+    },
+    {
+      "candidate": "A Cicerone",
+      "continuation": "urbe"
+    },
+    {
+      "candidate": "Q. Fabius Maximus Tarentum",
+      "continuation": "cepit"
+    },
+    {
+      "candidate": "Q. Fabius Maximus Tarentum",
+      "continuation": "recepit"
+    },
+    {
+      "candidate": "P. Cornelius Scipio Hannibali",
+      "continuation": "primus occurrit"
+    },
+    {
+      "candidate": "Titus Iudaeis",
+      "continuation": "ademit"
+    }
+  ]
+}

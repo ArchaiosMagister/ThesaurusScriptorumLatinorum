@@ -1,3 +1,4 @@
+import {integrateLexicon} from './lexicon-backup.mjs';
 import { packageCertifiedRelease } from './ratified-release.mjs';
 import { packageTeachingBank } from './teaching-bank.mjs';
 import { publishBuild } from './publish-build.mjs';
@@ -113,6 +114,7 @@ if (teaching) await packageTeachingBank(join(root, 'data/pau/bank.json'), join(n
 else if (certifiedSource) await packageCertifiedRelease(certifiedSource, certifiedSeal, join(notebook, 'ui'));
 await adaptModule(exam, 'examinator', [''], academicRevision, false, Boolean(releaseSource) || teaching);
 await integrateVerbHeadwords(root, notebook, exam, lexical);
+await integrateLexicon(root,exam,notebook);
 await buildRootWorker(staging);
 
 // Preserve the last working build if the final filesystem operation fails.

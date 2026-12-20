@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "packageVersion": "0.3.0",
+  "dataset": "alpheios",
+  "languages": [
+    "grc"
+  ],
+  "source": {
+    "repository": "https://github.com/alpheios-project/morpheus",
+    "revision": "4632415fe93c85e9fdca47a0c5a13f31385f0023",
+    "archiveUrl": "https://codeload.github.com/alpheios-project/morpheus/tar.gz/4632415fe93c85e9fdca47a0c5a13f31385f0023"
+  },
+  "files": {
+    "count": 237,
+    "treeSha256": "ab3b52c50a0c970647a81cd2dce56317fd7502eab697caa58da4dd97cec743a0"
+  },
+  "subset": {
+    "name": "full",
+    "count": 238,
+    "treeSha256": "3bc261eb95f8e99dec63be2ef6e0a4c6cc95bd7156fe025c2456bd53e207a44e"
+  },
+  "generation": {
+    "experimental": true,
+    "available": true,
+    "indexSha256": "8ba328ca8429c657aeb53a47a92045ac4bd64cdeab726af01e8afbcfd67d8fc2",
+    "supportSource": {
+      "repository": "https://github.com/perseids-tools/morpheus",
+      "revision": "ab6898ffed335fc6169fa02c9940657a9b5a78e0",
+      "archiveUrl": "https://codeload.github.com/perseids-tools/morpheus/tar.gz/ab6898ffed335fc6169fa02c9940657a9b5a78e0"
+    }
+  },
+  "manifest": null
+}

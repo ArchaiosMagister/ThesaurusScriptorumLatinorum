@@ -1,0 +1,32 @@
+id	app	caso	criterio	estado	evidencia
+G01	Generador	Glosario ordinario: bos, cano, manumissio	Candidatos y glosas nativas fuera del exigible; sin llamadas al lector antiguo	PENDIENTE_CODEX	
+G02	Generador	dulcis, felix, bonus, acer y verbos irregulares	R2, cantidad, ligadura, clase y estilo escolar correctos	PENDIENTE_CODEX	
+G03	Generador	populus, venit; identidad dudosa	Mostrar alternativas y abstención; no elegir por grafía	PENDIENTE_CODEX	
+G04	Generador	Currículo fijado 11/12/2026	416 registros exactos, bloques y perfiles existentes separados, reservas no exigibles	PENDIENTE_CODEX	
+G05	Generador	Edición, bloqueo, menú y vista previa	Actualizar solo la fila exacta; conservar otras preguntas	PENDIENTE_CODEX	
+G06	Generador	HTML autónomo y PWA	Mismo motor y recursos; resultados iguales	PENDIENTE_CODEX	
+S01	Scrinium	Lanzador, iframe, tarjetas y consulta ordinaria	Delegar en editor/diario activo; ninguna segunda autoridad	PENDIENTE_CODEX	
+S02	Scrinium	Banco PAU, historial, restauración ficticia	Texto PAU y archivos históricos intactos	PENDIENTE_CODEX	
+E01	Examinator	Creación y revisión de glosas, menús y tarjetas	Mismo contrato y protección de filas manuales	PENDIENTE_CODEX	
+C01	Cuadernos	Pasaje activo, glosas y preferencias	Identidad persistente y edición aislada	PENDIENTE_CODEX	
+A01	Cuatro aplicaciones	Ausencia real: abavus o caso documentado	Gaffiot real instalado, artículo y acepción exactos; sin fixture	PENDIENTE_CODEX	
+A02	Cuatro aplicaciones	Bailly y Eulexis locales	Acepciones y paradigmas reales; griego sin cursiva	PENDIENTE_CODEX	
+A03	Cuatro aplicaciones	Traducción ES y VA con modelo privado	Propuesta explícita en idioma solicitado; sin sustitución silenciosa	PENDIENTE_CODEX	
+A04	Cuatro aplicaciones	Diccionario/modelo ausente o fallo	Pendiente visible, consulta nativa disponible, sin envío externo	PENDIENTE_CODEX	
+A05	Cuatro aplicaciones	Fraseología latina, griega, elisión y discontinuidad	Mostrar evidencia, agrupación y separación confirmadas; no selección automática	PENDIENTE_CODEX	
+A06	Cuatro aplicaciones	Revisión contextual antigua T29	Recuperación solo con identificador y huella exactos; confirmación expresa	PENDIENTE_CODEX	
+A07	Cuatro aplicaciones	Cambio de texto, idioma, formato o navegación durante consulta	Invalidar respuestas obsoletas; no afectar nuevo documento	PENDIENTE_CODEX	
+A08	Cuatro aplicaciones	Exportación Word y PDF real	Glosas confirmadas iguales a vista previa; pendientes informadas y omisión explícita	PENDIENTE_CODEX	
+A09	Cuatro aplicaciones	Copia, archivo y reapertura de documento	IDs separados; no reescribir glosas antiguas por actualización compartida	PENDIENTE_CODEX	
+A10	Cuatro aplicaciones	114 decisiones, 1580 lecturas, 372 proyecciones	Mantener política original, exclusión y abstenciones	PENDIENTE_CODEX	
+D01	Diario común	Corrección desde Generador, reutilización en otros tres	Mismo protocolo T29 y referencia exacta; selección documental expresa	PENDIENTE_CODEX	
+D02	Diario común	Homógrafos y acepciones distintas	Corrección no se propaga a otra identidad, acepción ni idioma	PENDIENTE_CODEX	
+D03	Diario común	Conflicto concurrente y resolución	Conservar alternativas y exigir decisión expresa	PENDIENTE_CODEX	
+D04	Diario común	Retirada y sincronización tras reconexión	Propagación correcta, historial intacto, documentos archivados sin cambios	PENDIENTE_CODEX	
+D05	Diario común	Ausencia de store, respaldo ficticio, reversión	Degradación visible, no crear dataset; recuperación con procedimiento T29	PENDIENTE_CODEX	
+P01	PWA	Chromium y WebKit, instalación/actualización	Caché atómica de módulos y recursos, sin mezcla de versiones	PENDIENTE_CODEX	
+P02	PWA	Modo offline con caché caliente y reinicio	Consulta y edición local disponibles; sincronización explícita posterior	PENDIENTE_CODEX	
+P03	PWA	Pestañas simultáneas y conflictos	Invalidación/relectura de cabezas sin truncar historial	PENDIENTE_CODEX	
+P04	PWA	Safari Mac e iPad físico	Interfaz, teclado, tiempos y memoria reales; registrar dispositivo	PENDIENTE_CODEX	
+P05	PWA	Volver a versión previa y restaurar respaldo ficticio	Versión separada y datos intactos; no borrar datos docentes	PENDIENTE_CODEX	
+R01	Entrega	Trazas de consumidores, pruebas y revisión Git	Ningún fallback ordinario; cambios privados, cero publicación/fusión	PENDIENTE_CODEX	

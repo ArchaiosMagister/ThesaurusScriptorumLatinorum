@@ -1,0 +1,3279 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "phrase:prima-luce",
+      "lemma": "prima luce",
+      "headword": "prima luce",
+      "meaning": "al amanecer",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "prima luce",
+        "luce prima"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:magnis-itineribus",
+      "lemma": "magnis itineribus",
+      "headword": "magnis itineribus",
+      "meaning": "a marchas forzadas",
+      "mode": "auto",
+      "category": "militar",
+      "patterns": [
+        "magnis itineribus",
+        "itineribus magnis"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:magno-itinere",
+      "lemma": "magno itinere",
+      "headword": "magno itinere",
+      "meaning": "a marchas rápidas, en una larga marcha",
+      "mode": "suggest",
+      "category": "militar",
+      "patterns": [
+        "magno itinere",
+        "itinere magno"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:postero-die",
+      "lemma": "postero die",
+      "headword": "postero die",
+      "meaning": "al día siguiente",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "postero die",
+        "die postero"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:proximo-die",
+      "lemma": "proximo die",
+      "headword": "proximo die",
+      "meaning": "al día siguiente, en el día más próximo",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "proximo die",
+        "die proximo"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:sequenti-die",
+      "lemma": "sequenti die",
+      "headword": "sequenti die",
+      "meaning": "al día siguiente",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "sequenti die",
+        "die sequenti"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:media-nocte",
+      "lemma": "media nocte",
+      "headword": "media nocte",
+      "meaning": "a medianoche",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "media nocte",
+        "nocte media"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ante-lucem",
+      "lemma": "ante lucem",
+      "headword": "ante lucem",
+      "meaning": "antes del amanecer",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "ante lucem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:sub-noctem",
+      "lemma": "sub noctem",
+      "headword": "sub noctem",
+      "meaning": "al caer la noche",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "sub noctem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:sub-uesperum",
+      "lemma": "sub vesperum",
+      "headword": "sub vesperum",
+      "meaning": "al anochecer",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "sub vesperum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ad-uesperum",
+      "lemma": "ad vesperum",
+      "headword": "ad vesperum",
+      "meaning": "hacia el atardecer, hasta el atardecer",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "ad vesperum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:multo-mane",
+      "lemma": "multo mane",
+      "headword": "multo mane",
+      "meaning": "muy de mañana",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "multo mane"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:prima-nocte",
+      "lemma": "prima nocte",
+      "headword": "prima nocte",
+      "meaning": "al comienzo de la noche, la primera noche",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "prima nocte",
+        "nocte prima"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:eodem-die",
+      "lemma": "eodem die",
+      "headword": "eodem die",
+      "meaning": "el mismo día",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "eodem die",
+        "die eodem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:hesterno-die",
+      "lemma": "hesterno die",
+      "headword": "hesterno die",
+      "meaning": "ayer",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "hesterno die",
+        "die hesterno"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:priore-nocte",
+      "lemma": "priore nocte",
+      "headword": "priore nocte",
+      "meaning": "la noche anterior",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "priore nocte",
+        "nocte priore"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:post-paucos-dies",
+      "lemma": "post paucos dies",
+      "headword": "post paucos dies",
+      "meaning": "pocos días después",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "post paucos dies"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:eo-die",
+      "lemma": "eo die",
+      "headword": "eo die",
+      "meaning": "aquel día",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "eo die",
+        "die eo"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:paulo-post",
+      "lemma": "paulo post",
+      "headword": "paulo post",
+      "meaning": "poco después",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "paulo post",
+        "paullo post"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:paulo-ante",
+      "lemma": "paulo ante",
+      "headword": "paulo ante",
+      "meaning": "poco antes",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "paulo ante",
+        "paullo ante"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:non-multo-post",
+      "lemma": "non multo post",
+      "headword": "non multo post",
+      "meaning": "no mucho después",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "non multo post"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:non-multo-ante",
+      "lemma": "non multo ante",
+      "headword": "non multo ante",
+      "meaning": "no mucho antes",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "non multo ante"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:postridie-eius-diei",
+      "lemma": "postridie eius diei",
+      "headword": "postridie eius diei",
+      "meaning": "al día siguiente",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "postridie eius diei"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-dies",
+      "lemma": "in dies",
+      "headword": "in dies",
+      "meaning": "de día en día, cada día más",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "in dies"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-perpetuum",
+      "lemma": "in perpetuum",
+      "headword": "in perpetuum",
+      "meaning": "para siempre",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "in perpetuum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-posterum",
+      "lemma": "in posterum",
+      "headword": "in posterum",
+      "meaning": "en adelante",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "in posterum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ad-extremum",
+      "lemma": "ad extremum",
+      "headword": "ad extremum",
+      "meaning": "finalmente, hasta el final",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "ad extremum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ad-tempus",
+      "lemma": "ad tempus",
+      "headword": "ad tempus",
+      "meaning": "a tiempo, temporalmente",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "ad tempus"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:interea-temporis",
+      "lemma": "interea temporis",
+      "headword": "interea temporis",
+      "meaning": "entretanto",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "interea temporis"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:quam-primum",
+      "lemma": "quam primum",
+      "headword": "quam primum",
+      "meaning": "lo antes posible",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "quam primum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:quam-celerrime",
+      "lemma": "quam celerrime",
+      "headword": "quam celerrime",
+      "meaning": "lo más rápidamente posible",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "quam celerrime"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:quam-maxime",
+      "lemma": "quam maxime",
+      "headword": "quam maxime",
+      "meaning": "en la mayor medida posible",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "quam maxime"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:quam-plurimi",
+      "lemma": "quam plurimi",
+      "headword": "quam plurimi",
+      "meaning": "el mayor número posible",
+      "mode": "suggest",
+      "category": "cuantitativa",
+      "patterns": [
+        "quam plurimi"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:quam-plurimum",
+      "lemma": "quam plurimum",
+      "headword": "quam plurimum",
+      "meaning": "lo más posible",
+      "mode": "suggest",
+      "category": "cuantitativa",
+      "patterns": [
+        "quam plurimum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:sua-sponte",
+      "lemma": "sua sponte",
+      "headword": "sua sponte",
+      "meaning": "por propia voluntad, espontáneamente",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "sua sponte",
+        "sponte sua"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:mea-sponte",
+      "lemma": "mea sponte",
+      "headword": "mea sponte",
+      "meaning": "por mi propia voluntad",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "mea sponte",
+        "sponte mea"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:tua-sponte",
+      "lemma": "tua sponte",
+      "headword": "tua sponte",
+      "meaning": "por tu propia voluntad",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "tua sponte",
+        "sponte tua"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:magna-ex-parte",
+      "lemma": "magna ex parte",
+      "headword": "magna ex parte",
+      "meaning": "en gran parte",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "magna ex parte",
+        "ex magna parte"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:maxima-ex-parte",
+      "lemma": "maxima ex parte",
+      "headword": "maxima ex parte",
+      "meaning": "en su mayor parte",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "maxima ex parte",
+        "ex maxima parte"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ex-parte",
+      "lemma": "ex parte",
+      "headword": "ex parte",
+      "meaning": "en parte, por parte de",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "ex parte"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:inter-se",
+      "lemma": "inter se",
+      "headword": "inter se",
+      "meaning": "entre sí, unos con otros",
+      "mode": "auto",
+      "category": "recíproca",
+      "patterns": [
+        "inter se"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:per-se",
+      "lemma": "per se",
+      "headword": "per se",
+      "meaning": "por sí mismo, de por sí",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "per se"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:per-uim",
+      "lemma": "per vim",
+      "headword": "per vim",
+      "meaning": "por la fuerza",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "per vim"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:per-dolum",
+      "lemma": "per dolum",
+      "headword": "per dolum",
+      "meaning": "mediante engaño",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "per dolum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ex-improuiso",
+      "lemma": "ex improviso",
+      "headword": "ex improviso",
+      "meaning": "de improviso",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "ex improviso"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:de-integro",
+      "lemma": "de integro",
+      "headword": "de integro",
+      "meaning": "de nuevo, desde el principio",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "de integro"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-primis",
+      "lemma": "in primis",
+      "headword": "in primis",
+      "meaning": "ante todo, especialmente",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "in primis"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-summa",
+      "lemma": "in summa",
+      "headword": "in summa",
+      "meaning": "en suma, en definitiva",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "in summa"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU",
+      "context": {
+        "blockFollowing": [
+          "omnium"
+        ]
+      }
+    },
+    {
+      "id": "phrase:ad-summam",
+      "lemma": "ad summam",
+      "headword": "ad summam",
+      "meaning": "en resumen",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "ad summam"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU",
+      "context": {
+        "blockFollowing": [
+          "rei",
+          "desperationem"
+        ]
+      }
+    },
+    {
+      "id": "phrase:id-est",
+      "lemma": "id est",
+      "headword": "id est",
+      "meaning": "esto es, es decir",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "id est"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU",
+      "context": {
+        "blockFollowing": [
+          "oppidum",
+          "verum"
+        ]
+      }
+    },
+    {
+      "id": "phrase:hoc-est",
+      "lemma": "hoc est",
+      "headword": "hoc est",
+      "meaning": "esto es, es decir",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "hoc est"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ut-ita-dicam",
+      "lemma": "ut ita dicam",
+      "headword": "ut ita dicam",
+      "meaning": "por así decirlo",
+      "mode": "auto",
+      "category": "discurso",
+      "patterns": [
+        "ut ita dicam"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ut-supra-diximus",
+      "lemma": "ut supra diximus",
+      "headword": "ut supra diximus",
+      "meaning": "como hemos dicho antes",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "ut supra diximus"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:sine-dubio",
+      "lemma": "sine dubio",
+      "headword": "sine dubio",
+      "meaning": "sin duda",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "sine dubio"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:procul-dubio",
+      "lemma": "procul dubio",
+      "headword": "procul dubio",
+      "meaning": "sin duda",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "procul dubio"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:pro-certo",
+      "lemma": "pro certo",
+      "headword": "pro certo",
+      "meaning": "como seguro, con certeza",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "pro certo"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:praeter-spem",
+      "lemma": "praeter spem",
+      "headword": "praeter spem",
+      "meaning": "contra lo esperado",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "praeter spem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:contra-spem",
+      "lemma": "contra spem",
+      "headword": "contra spem",
+      "meaning": "contra toda esperanza",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "contra spem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:praeter-opinionem",
+      "lemma": "praeter opinionem",
+      "headword": "praeter opinionem",
+      "meaning": "contra lo esperado",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "praeter opinionem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:contra-opinionem",
+      "lemma": "contra opinionem",
+      "headword": "contra opinionem",
+      "meaning": "contra lo esperado",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "contra opinionem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:more-maiorum",
+      "lemma": "more maiorum",
+      "headword": "more maiorum",
+      "meaning": "según la costumbre de los antepasados",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "more maiorum",
+        "maiorum more"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:pro-uiribus",
+      "lemma": "pro viribus",
+      "headword": "pro viribus",
+      "meaning": "en la medida de las propias fuerzas",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "pro viribus"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ex-more",
+      "lemma": "ex more",
+      "headword": "ex more",
+      "meaning": "según la costumbre",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "ex more"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ex-sententia",
+      "lemma": "ex sententia",
+      "headword": "ex sententia",
+      "meaning": "según el deseo, según la opinión",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "ex sententia"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:haud-procul",
+      "lemma": "haud procul",
+      "headword": "haud procul",
+      "meaning": "no lejos",
+      "mode": "auto",
+      "category": "espacial",
+      "patterns": [
+        "haud procul"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:non-procul",
+      "lemma": "non procul",
+      "headword": "non procul",
+      "meaning": "no lejos",
+      "mode": "auto",
+      "category": "espacial",
+      "patterns": [
+        "non procul"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:post-tergum",
+      "lemma": "post tergum",
+      "headword": "post tergum",
+      "meaning": "a la espalda, detrás",
+      "mode": "auto",
+      "category": "espacial",
+      "patterns": [
+        "post tergum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:a-tergo",
+      "lemma": "a tergo",
+      "headword": "a tergo",
+      "meaning": "por la retaguardia, por detrás",
+      "mode": "auto",
+      "category": "espacial",
+      "patterns": [
+        "a tergo"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:a-fronte",
+      "lemma": "a fronte",
+      "headword": "a fronte",
+      "meaning": "por el frente, de frente",
+      "mode": "auto",
+      "category": "espacial",
+      "patterns": [
+        "a fronte"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-conspectu",
+      "lemma": "in conspectu",
+      "headword": "in conspectu",
+      "meaning": "a la vista, en presencia de",
+      "mode": "suggest",
+      "category": "espacial",
+      "patterns": [
+        "in conspectu"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:obuiam-ire",
+      "lemma": "obviam ire",
+      "headword": "obviam ire",
+      "meaning": "salir al encuentro",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "obviam ire",
+        "obviam it",
+        "obviam iit",
+        "obviam ibat",
+        "obviam ierunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:qua-de-causa",
+      "lemma": "qua de causa",
+      "headword": "qua de causa",
+      "meaning": "por este motivo, por qué motivo",
+      "mode": "suggest",
+      "category": "causal",
+      "patterns": [
+        "qua de causa"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:quam-ob-rem",
+      "lemma": "quam ob rem",
+      "headword": "quam ob rem",
+      "meaning": "por ello, por qué motivo",
+      "mode": "suggest",
+      "category": "causal",
+      "patterns": [
+        "quam ob rem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ob-eam-causam",
+      "lemma": "ob eam causam",
+      "headword": "ob eam causam",
+      "meaning": "por esa razón",
+      "mode": "auto",
+      "category": "causal",
+      "patterns": [
+        "ob eam causam"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:hac-de-causa",
+      "lemma": "hac de causa",
+      "headword": "hac de causa",
+      "meaning": "por esta razón",
+      "mode": "auto",
+      "category": "causal",
+      "patterns": [
+        "hac de causa"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:eadem-de-causa",
+      "lemma": "eadem de causa",
+      "headword": "eadem de causa",
+      "meaning": "por la misma razón",
+      "mode": "auto",
+      "category": "causal",
+      "patterns": [
+        "eadem de causa"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:hac-re",
+      "lemma": "hac re",
+      "headword": "hac re",
+      "meaning": "por esto, mediante esto",
+      "mode": "suggest",
+      "category": "causal",
+      "patterns": [
+        "hac re"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:qua-re",
+      "lemma": "qua re",
+      "headword": "qua re",
+      "meaning": "por ello, por qué cosa",
+      "mode": "suggest",
+      "category": "causal",
+      "patterns": [
+        "qua re"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU; v0.5: exclusión contextual del relativo con participio concordado",
+      "context": {
+        "blockFollowing": [
+          "audita",
+          "nuntiata",
+          "cognita",
+          "comperta",
+          "accepta",
+          "intellecta",
+          "facta",
+          "percepta",
+          "explorata"
+        ]
+      }
+    },
+    {
+      "id": "phrase:quo-facto",
+      "lemma": "quo facto",
+      "headword": "quo facto",
+      "meaning": "hecho esto",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "quo facto"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:quibus-rebus-cognitis",
+      "lemma": "quibus rebus cognitis",
+      "headword": "quibus rebus cognitis",
+      "meaning": "enterado de estos hechos, conocidas estas circunstancias",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "quibus rebus cognitis",
+        "his rebus cognitis"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:re-bene-gesta",
+      "lemma": "re bene gesta",
+      "headword": "re bene gesta",
+      "meaning": "realizada con éxito la empresa",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "re bene gesta",
+        "rebus bene gestis"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:si-quidem",
+      "lemma": "si quidem",
+      "headword": "si quidem",
+      "meaning": "si es que, puesto que",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "si quidem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:quo-minus",
+      "lemma": "quo minus",
+      "headword": "quo minus",
+      "meaning": "que, de que (tras impedimento)",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "quo minus"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:non-solum",
+      "lemma": "non solum",
+      "headword": "non solum",
+      "meaning": "no solo",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "non solum",
+        "non modo"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:simul-atque",
+      "lemma": "simul atque",
+      "headword": "simul atque",
+      "meaning": "tan pronto como",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "simul atque",
+        "simul ac"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU",
+      "context": {
+        "blockBetween": [
+          "puluere sudore"
+        ]
+      }
+    },
+    {
+      "id": "phrase:ubi-primum",
+      "lemma": "ubi primum",
+      "headword": "ubi primum",
+      "meaning": "tan pronto como",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "ubi primum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ut-primum",
+      "lemma": "ut primum",
+      "headword": "ut primum",
+      "meaning": "tan pronto como",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "ut primum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-fugam",
+      "lemma": "in fugam",
+      "headword": "in fugam",
+      "meaning": "a la fuga",
+      "mode": "suggest",
+      "category": "militar",
+      "patterns": [
+        "in fugam"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-acie",
+      "lemma": "in acie",
+      "headword": "in acie",
+      "meaning": "en línea de combate",
+      "mode": "suggest",
+      "category": "militar",
+      "patterns": [
+        "in acie"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ad-arma",
+      "lemma": "ad arma",
+      "headword": "ad arma",
+      "meaning": "a las armas",
+      "mode": "suggest",
+      "category": "militar",
+      "patterns": [
+        "ad arma"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:pro-castris",
+      "lemma": "pro castris",
+      "headword": "pro castris",
+      "meaning": "delante del campamento",
+      "mode": "suggest",
+      "category": "militar",
+      "patterns": [
+        "pro castris"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ex-itinere",
+      "lemma": "ex itinere",
+      "headword": "ex itinere",
+      "meaning": "durante la marcha, directamente desde la marcha",
+      "mode": "suggest",
+      "category": "militar",
+      "patterns": [
+        "ex itinere"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-potestatem",
+      "lemma": "in potestatem",
+      "headword": "in potestatem",
+      "meaning": "bajo el poder de",
+      "mode": "suggest",
+      "category": "política",
+      "patterns": [
+        "in potestatem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-fidem",
+      "lemma": "in fidem",
+      "headword": "in fidem",
+      "meaning": "bajo la protección de",
+      "mode": "suggest",
+      "category": "política",
+      "patterns": [
+        "in fidem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-medium",
+      "lemma": "in medium",
+      "headword": "in medium",
+      "meaning": "al centro, públicamente",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "in medium"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-utramque-partem",
+      "lemma": "in utramque partem",
+      "headword": "in utramque partem",
+      "meaning": "en ambos sentidos, en ambos bandos",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "in utramque partem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ultro-citroque",
+      "lemma": "ultro citroque",
+      "headword": "ultro citroque",
+      "meaning": "de una parte y de otra, recíprocamente",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "ultro citroque"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:longe-lateque",
+      "lemma": "longe lateque",
+      "headword": "longe lateque",
+      "meaning": "a lo largo y a lo ancho",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "longe lateque",
+        "late longeque"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:huc-et-illuc",
+      "lemma": "huc et illuc",
+      "headword": "huc et illuc",
+      "meaning": "de aquí para allá",
+      "mode": "auto",
+      "category": "espacial",
+      "patterns": [
+        "huc et illuc",
+        "huc illuc"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:plus-minus",
+      "lemma": "plus minus",
+      "headword": "plus minus",
+      "meaning": "más o menos",
+      "mode": "suggest",
+      "category": "cuantitativa",
+      "patterns": [
+        "plus minus"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:paene-ad-unum",
+      "lemma": "paene ad unum",
+      "headword": "paene ad unum",
+      "meaning": "casi hasta el último",
+      "mode": "suggest",
+      "category": "cuantitativa",
+      "patterns": [
+        "paene ad unum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:nihil-aliud",
+      "lemma": "nihil aliud",
+      "headword": "nihil aliud",
+      "meaning": "nada más, ninguna otra cosa",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "nihil aliud"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:minime-uero",
+      "lemma": "minime vero",
+      "headword": "minime vero",
+      "meaning": "de ningún modo",
+      "mode": "auto",
+      "category": "discurso",
+      "patterns": [
+        "minime vero"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:bona-fide",
+      "lemma": "bona fide",
+      "headword": "bona fide",
+      "meaning": "de buena fe",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "bona fide",
+        "fide bona"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:mala-fide",
+      "lemma": "mala fide",
+      "headword": "mala fide",
+      "meaning": "de mala fe",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "mala fide",
+        "fide mala"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:magno-opere",
+      "lemma": "magno opere",
+      "headword": "magno opere",
+      "meaning": "en gran medida, mucho",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "magno opere"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:summo-opere",
+      "lemma": "summo opere",
+      "headword": "summo opere",
+      "meaning": "con el mayor empeño",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "summo opere"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ex-animi-sententia",
+      "lemma": "ex animi sententia",
+      "headword": "ex animi sententia",
+      "meaning": "según la propia convicción",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "ex animi sententia"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:res-publica",
+      "lemma": "res publica",
+      "headword": "res publica",
+      "meaning": "Estado, república, asuntos públicos",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "res publica",
+        "rei publicæ",
+        "rem publicam",
+        "re publica",
+        "rerum publicarum",
+        "rebus publicis",
+        "res publicas",
+        "publica res",
+        "publicæ rei",
+        "publicam rem",
+        "publica re"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:res-militaris",
+      "lemma": "res militaris",
+      "headword": "res militaris",
+      "meaning": "arte militar, asuntos militares",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "res militaris",
+        "rei militaris",
+        "rem militarem",
+        "re militari",
+        "rerum militarium",
+        "rebus militaribus",
+        "res militares",
+        "militaris res",
+        "militarem rem",
+        "militari re"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:res-familiaris",
+      "lemma": "res familiaris",
+      "headword": "res familiaris",
+      "meaning": "patrimonio, hacienda familiar",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "res familiaris",
+        "rei familiaris",
+        "rem familiarem",
+        "re familiari",
+        "familiaris res"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:res-frumentaria",
+      "lemma": "res frumentaria",
+      "headword": "res frumentaria",
+      "meaning": "abastecimiento de trigo",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "res frumentaria",
+        "rei frumentariæ",
+        "rem frumentariam",
+        "re frumentaria"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:res-nouae",
+      "lemma": "res novæ",
+      "headword": "res novæ",
+      "meaning": "cambios políticos, revolución",
+      "mode": "suggest",
+      "category": "nominal",
+      "patterns": [
+        "res novæ",
+        "rerum novarum",
+        "rebus novis",
+        "res novas",
+        "novas res",
+        "novarum rerum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:res-gestae",
+      "lemma": "res gestæ",
+      "headword": "res gestæ",
+      "meaning": "hechos, hazañas",
+      "mode": "suggest",
+      "category": "nominal",
+      "patterns": [
+        "res gestæ",
+        "rerum gestarum",
+        "res gestas",
+        "rebus gestis",
+        "gestas res"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ius-ciuile",
+      "lemma": "ius civile",
+      "headword": "ius civile",
+      "meaning": "derecho civil",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "ius civile",
+        "iuris civilis",
+        "iuri civili",
+        "iure civili",
+        "civile ius"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ius-gentium",
+      "lemma": "ius gentium",
+      "headword": "ius gentium",
+      "meaning": "derecho de gentes",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "ius gentium",
+        "iuris gentium",
+        "iuri gentium",
+        "iure gentium"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:senatus-consultum",
+      "lemma": "senatus consultum",
+      "headword": "senatus consultum",
+      "meaning": "senadoconsulto, decreto del Senado",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "senatus consultum",
+        "senatus consulti",
+        "senatus consulto",
+        "senatus consulta",
+        "senatus consultorum",
+        "senatus consultis"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:tribunus-plebis",
+      "lemma": "tribunus plebis",
+      "headword": "tribunus plebis",
+      "meaning": "tribuno de la plebe",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "tribunus plebis",
+        "tribuni plebis",
+        "tribuno plebis",
+        "tribunum plebis",
+        "tribunorum plebis",
+        "tribunis plebis",
+        "tribunos plebis"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:tribunus-militum",
+      "lemma": "tribunus militum",
+      "headword": "tribunus militum",
+      "meaning": "tribuno militar",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "tribunus militum",
+        "tribuni militum",
+        "tribuno militum",
+        "tribunum militum",
+        "tribunorum militum",
+        "tribunis militum",
+        "tribunos militum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:magister-equitum",
+      "lemma": "magister equitum",
+      "headword": "magister equitum",
+      "meaning": "jefe de la caballería (magistratura)",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "magister equitum",
+        "magistri equitum",
+        "magistro equitum",
+        "magistrum equitum"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:pontifex-maximus",
+      "lemma": "pontifex maximus",
+      "headword": "pontifex maximus",
+      "meaning": "pontífice máximo",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "pontifex maximus",
+        "pontificis maximi",
+        "pontifici maximo",
+        "pontificem maximum",
+        "pontifice maximo"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:pater-familias",
+      "lemma": "pater familias",
+      "headword": "pater familias",
+      "meaning": "padre de familia, cabeza de familia",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "pater familias",
+        "patris familias",
+        "patri familias",
+        "patrem familias",
+        "patre familias"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:populus-romanus",
+      "lemma": "populus Romanus",
+      "headword": "populus Romanus",
+      "meaning": "pueblo romano",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "populus Romanus",
+        "populi Romani",
+        "populo Romano",
+        "populum Romanum",
+        "popule Romane"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:gratias-agere",
+      "lemma": "gratias agere",
+      "headword": "gratias agere",
+      "meaning": "dar las gracias",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "gratias agere",
+        "gratias agit",
+        "gratias agunt",
+        "gratias egit",
+        "gratias egerunt",
+        "gratias agebat",
+        "gratias agebant",
+        "gratias agat",
+        "gratias ageret",
+        "gratias egisset",
+        "gratias egerat",
+        "gratias agent",
+        "agit gratias",
+        "egit gratias"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:iter-facere",
+      "lemma": "iter facere",
+      "headword": "iter facere",
+      "meaning": "marchar, hacer camino",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "iter facere",
+        "iter facit",
+        "iter faciunt",
+        "iter fecit",
+        "iter fecerunt",
+        "iter faciebat",
+        "iter faciebant",
+        "iter faceret",
+        "iter fecisset",
+        "iter fecerat",
+        "fecit iter"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:castra-ponere",
+      "lemma": "castra ponere",
+      "headword": "castra ponere",
+      "meaning": "acampar",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "castra ponere",
+        "castra ponit",
+        "castra ponunt",
+        "castra posuit",
+        "castra posuerunt",
+        "castra ponebat",
+        "castra poneret",
+        "castra posuisset",
+        "castra posuerat",
+        "posuit castra"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:castra-mouere",
+      "lemma": "castra movere",
+      "headword": "castra movere",
+      "meaning": "levantar el campamento",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "castra movere",
+        "castra movet",
+        "castra movent",
+        "castra movit",
+        "castra moverunt",
+        "castra movebat",
+        "castra moveret",
+        "castra moverat",
+        "movit castra"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:consilium-capere",
+      "lemma": "consilium capere",
+      "headword": "consilium capere",
+      "meaning": "tomar una decisión",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "consilium capere",
+        "consilium capit",
+        "consilium capiunt",
+        "consilium cepit",
+        "consilium ceperunt",
+        "consilium capiebat",
+        "consilium caperet",
+        "consilium cepisset",
+        "consilium ceperat",
+        "cepit consilium"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:consilium-inire",
+      "lemma": "consilium inire",
+      "headword": "consilium inire",
+      "meaning": "adoptar un plan, tomar una decisión",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "consilium inire",
+        "consilium init",
+        "consilium ineunt",
+        "consilium iniit",
+        "consilium inierunt",
+        "consilium iniret",
+        "consilium inierat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-animo-habere",
+      "lemma": "in animo habere",
+      "headword": "in animo habere",
+      "meaning": "tener intención de",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "in animo habere",
+        "in animo habet",
+        "in animo habent",
+        "in animo habuit",
+        "in animo habuerunt",
+        "in animo habebat",
+        "in animo habebant",
+        "in animo haberet",
+        "in animo habuerat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:fidem-dare",
+      "lemma": "fidem dare",
+      "headword": "fidem dare",
+      "meaning": "dar su palabra, garantizar",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "fidem dare",
+        "fidem dat",
+        "fidem dant",
+        "fidem dedit",
+        "fidem dederunt",
+        "fidem dabat",
+        "fidem daret",
+        "fidem dederat",
+        "dedit fidem"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:fidem-seruare",
+      "lemma": "fidem servare",
+      "headword": "fidem servare",
+      "meaning": "cumplir la palabra dada, guardar fidelidad",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "fidem servare",
+        "fidem servat",
+        "fidem servant",
+        "fidem servavit",
+        "fidem servaverunt",
+        "fidem servabat",
+        "fidem servaret"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:fugam-capere",
+      "lemma": "fugam capere",
+      "headword": "fugam capere",
+      "meaning": "huir, emprender la fuga",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "fugam capere",
+        "fugam capit",
+        "fugam capiunt",
+        "fugam cepit",
+        "fugam ceperunt",
+        "fugam ceperat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-fugam-uertere",
+      "lemma": "in fugam vertere",
+      "headword": "in fugam vertere",
+      "meaning": "poner en fuga",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "in fugam vertere",
+        "in fugam vertit",
+        "in fugam vertunt",
+        "in fugam verterunt",
+        "in fugam vertebat",
+        "in fugam verterat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-fugam-dare",
+      "lemma": "in fugam dare",
+      "headword": "in fugam dare",
+      "meaning": "poner en fuga",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "in fugam dare",
+        "in fugam dat",
+        "in fugam dant",
+        "in fugam dedit",
+        "in fugam dederunt",
+        "in fugam dederat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-fugam-se-dare",
+      "lemma": "in fugam se dare",
+      "headword": "in fugam se dare",
+      "meaning": "darse a la fuga",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "in fugam se dare",
+        "in fugam se dedit",
+        "in fugam se dederunt",
+        "se in fugam dedit",
+        "se in fugam dederunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:signum-dare",
+      "lemma": "signum dare",
+      "headword": "signum dare",
+      "meaning": "dar la señal",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "signum dare",
+        "signum dat",
+        "signum dant",
+        "signum dedit",
+        "signum dederunt",
+        "signum dabat",
+        "signum daret",
+        "signum dederat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:aciem-instruere",
+      "lemma": "aciem instruere",
+      "headword": "aciem instruere",
+      "meaning": "formar la línea de combate",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "aciem instruere",
+        "aciem instruit",
+        "aciem instruunt",
+        "aciem instruxit",
+        "aciem instruxerunt",
+        "aciem instruebat",
+        "aciem instrueret"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:proelium-committere",
+      "lemma": "prœlium committere",
+      "headword": "prœlium committere",
+      "meaning": "entablar combate",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "prœlium committere",
+        "prœlium committit",
+        "prœlium committunt",
+        "prœlium commisit",
+        "prœlium commiserunt",
+        "prœlium committeret",
+        "prœlium commiserat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:proelium-facere",
+      "lemma": "prœlium facere",
+      "headword": "prœlium facere",
+      "meaning": "librar combate",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "prœlium facere",
+        "prœlium facit",
+        "prœlium faciunt",
+        "prœlium fecit",
+        "prœlium fecerunt",
+        "prœlium faciebat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:bellum-gerere",
+      "lemma": "bellum gerere",
+      "headword": "bellum gerere",
+      "meaning": "hacer la guerra",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "bellum gerere",
+        "bellum gerit",
+        "bellum gerunt",
+        "bellum gessit",
+        "bellum gesserunt",
+        "bellum gerebat",
+        "bellum gereret",
+        "bellum gesserat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:bellum-inferre",
+      "lemma": "bellum inferre",
+      "headword": "bellum inferre",
+      "meaning": "hacer la guerra a, llevar la guerra contra",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "bellum inferre",
+        "bellum infert",
+        "bellum inferunt",
+        "bellum intulit",
+        "bellum intulerunt",
+        "bellum inferebat",
+        "bellum inferret",
+        "bellum intulerat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:pacem-petere",
+      "lemma": "pacem petere",
+      "headword": "pacem petere",
+      "meaning": "pedir la paz",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "pacem petere",
+        "pacem petit",
+        "pacem petunt",
+        "pacem petivit",
+        "pacem petierunt",
+        "pacem petiverunt",
+        "pacem petebat",
+        "pacem peteret"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:auxilium-ferre",
+      "lemma": "auxilium ferre",
+      "headword": "auxilium ferre",
+      "meaning": "prestar ayuda",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "auxilium ferre",
+        "auxilium fert",
+        "auxilium ferunt",
+        "auxilium tulit",
+        "auxilium tulerunt",
+        "auxilium ferebat",
+        "auxilium ferret"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:auxilio-uenire",
+      "lemma": "auxilio venire",
+      "headword": "auxilio venire",
+      "meaning": "acudir en ayuda",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "auxilio venire",
+        "auxilio venit",
+        "auxilio veniunt",
+        "auxilio venerunt",
+        "auxilio veniebat",
+        "auxilio veniret"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:operam-dare",
+      "lemma": "operam dare",
+      "headword": "operam dare",
+      "meaning": "dedicarse a, procurar",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "operam dare",
+        "operam dat",
+        "operam dant",
+        "operam dedit",
+        "operam dederunt",
+        "operam dabat",
+        "operam daret"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:manum-conserere",
+      "lemma": "manum conserere",
+      "headword": "manum conserere",
+      "meaning": "trabar combate cuerpo a cuerpo",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "manum conserere",
+        "manum conserit",
+        "manum conserunt",
+        "manum conseruit",
+        "manum conseruerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:manus-dare",
+      "lemma": "manus dare",
+      "headword": "manus dare",
+      "meaning": "rendirse, darse por vencido",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "manus dare",
+        "manus dat",
+        "manus dant",
+        "manus dedit",
+        "manus dederunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:certiorem-facere",
+      "lemma": "certiorem facere",
+      "headword": "certiorem facere",
+      "meaning": "informar, hacer saber",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "certiorem facere",
+        "certiorem facit",
+        "certiorem faciunt",
+        "certiorem fecit",
+        "certiorem fecerunt",
+        "certiores facere",
+        "certiores facit",
+        "certiores fecit"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:certior-fieri",
+      "lemma": "certior fieri",
+      "headword": "certior fieri",
+      "meaning": "ser informado, enterarse",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "certior fieri",
+        "certior fit",
+        "certior factus est",
+        "certior facta est",
+        "certiores facti sunt",
+        "certiores factæ sunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:rationem-habere",
+      "lemma": "rationem habere",
+      "headword": "rationem habere",
+      "meaning": "tener en cuenta",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "rationem habere",
+        "rationem habet",
+        "rationem habent",
+        "rationem habuit",
+        "rationem habuerunt",
+        "rationem habebat"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:mentionem-facere",
+      "lemma": "mentionem facere",
+      "headword": "mentionem facere",
+      "meaning": "hacer mención de",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "mentionem facere",
+        "mentionem facit",
+        "mentionem fecit",
+        "mentionem fecerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:memoriam-tenere",
+      "lemma": "memoriam tenere",
+      "headword": "memoriam tenere",
+      "meaning": "recordar, conservar el recuerdo",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "memoriam tenere",
+        "memoriam tenet",
+        "memoriam tenuit",
+        "memoriam tenuerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:magni-aestimare",
+      "lemma": "magni æstimare",
+      "headword": "magni æstimare",
+      "meaning": "tener en gran estima, valorar mucho",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "magni æstimare",
+        "magni æstimat",
+        "magni æstimavit",
+        "magni æstimaverunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:nihili-facere",
+      "lemma": "nihili facere",
+      "headword": "nihili facere",
+      "meaning": "no apreciar en nada",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "nihili facere",
+        "nihili facit",
+        "nihili fecit",
+        "nihili fecerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:uerba-facere",
+      "lemma": "verba facere",
+      "headword": "verba facere",
+      "meaning": "hablar, pronunciar un discurso",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "verba facere",
+        "verba facit",
+        "verba fecit",
+        "verba fecerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:ludos-facere",
+      "lemma": "ludos facere",
+      "headword": "ludos facere",
+      "meaning": "celebrar juegos",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "ludos facere",
+        "ludos facit",
+        "ludos fecit",
+        "ludos fecerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:consulatum-gerere",
+      "lemma": "consulatum gerere",
+      "headword": "consulatum gerere",
+      "meaning": "ejercer el consulado",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "consulatum gerere",
+        "consulatum gerit",
+        "consulatum gessit",
+        "consulatum gesserunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:triumphum-deportare",
+      "lemma": "triumphum deportare",
+      "headword": "triumphum deportare",
+      "meaning": "obtener un triunfo",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "triumphum deportare",
+        "triumphum deportat",
+        "triumphum deportavit",
+        "triumphum deportaverunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:triumphum-agere",
+      "lemma": "triumphum agere",
+      "headword": "triumphum agere",
+      "meaning": "celebrar un triunfo",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "triumphum agere",
+        "triumphum agit",
+        "triumphum egit",
+        "triumphum egerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:in-matrimonium-ducere",
+      "lemma": "in matrimonium ducere",
+      "headword": "in matrimonium ducere",
+      "meaning": "tomar por esposa, casarse con",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "in matrimonium ducere",
+        "in matrimonium ducit",
+        "in matrimonium duxit",
+        "in matrimonium duxerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:mortem-obire",
+      "lemma": "mortem obire",
+      "headword": "mortem obire",
+      "meaning": "morir",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "mortem obire",
+        "mortem obiit",
+        "mortem obierunt",
+        "mortem obit"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:uitam-agere",
+      "lemma": "vitam agere",
+      "headword": "vitam agere",
+      "meaning": "pasar la vida",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "vitam agere",
+        "vitam agit",
+        "vitam egit",
+        "vitam egerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:poenas-dare",
+      "lemma": "pœnas dare",
+      "headword": "pœnas dare",
+      "meaning": "pagar una pena, sufrir castigo",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "pœnas dare",
+        "pœnas dat",
+        "pœnas dant",
+        "pœnas dedit",
+        "pœnas dederunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:supplicium-sumere",
+      "lemma": "supplicium sumere",
+      "headword": "supplicium sumere",
+      "meaning": "castigar, aplicar el suplicio",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "supplicium sumere",
+        "supplicium sumit",
+        "supplicium sumpsit",
+        "supplicium sumpserunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:legem-ferre",
+      "lemma": "legem ferre",
+      "headword": "legem ferre",
+      "meaning": "proponer una ley, aprobar una ley",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "legem ferre",
+        "legem fert",
+        "legem tulit",
+        "legem tulerunt"
+      ],
+      "review": "provisional",
+      "source": "glosa didáctica original; repertorio inicial orientado al corpus PAU"
+    },
+    {
+      "id": "phrase:eodem-tempore",
+      "lemma": "eodem tempore",
+      "headword": "eodem tempore",
+      "meaning": "al mismo tiempo",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "eodem tempore",
+        "tempore eodem"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:uno-die",
+      "lemma": "uno die",
+      "headword": "uno die",
+      "meaning": "en un solo día",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "uno die",
+        "die uno"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:superiore-anno",
+      "lemma": "superiore anno",
+      "headword": "superiore anno",
+      "meaning": "el año anterior",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "superiore anno",
+        "anno superiore"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:superiore-tempore",
+      "lemma": "superiore tempore",
+      "headword": "superiore tempore",
+      "meaning": "en una época anterior, anteriormente",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "superiore tempore"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:circa-eadem-tempora",
+      "lemma": "circa eadem tempora",
+      "headword": "circa eadem tempora",
+      "meaning": "por aquella misma época",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "circa eadem tempora"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:usque-ad",
+      "lemma": "usque ad",
+      "headword": "usque ad",
+      "meaning": "hasta",
+      "mode": "auto",
+      "category": "espacial",
+      "patterns": [
+        "usque ad"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:non-modo",
+      "lemma": "non modo",
+      "headword": "non modo",
+      "meaning": "no solo",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "non modo"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:sed-etiam",
+      "lemma": "sed etiam",
+      "headword": "sed etiam",
+      "meaning": "sino también, pero también",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "sed etiam"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:non-minus",
+      "lemma": "non minus",
+      "headword": "non minus",
+      "meaning": "no menos",
+      "mode": "suggest",
+      "category": "cuantitativa",
+      "patterns": [
+        "non minus"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:in-dies-singulos",
+      "lemma": "in dies singulos",
+      "headword": "in dies singulos",
+      "meaning": "día a día",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "in dies singulos"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:milia-passuum",
+      "lemma": "milia passuum",
+      "headword": "milia passuum",
+      "meaning": "millas romanas",
+      "mode": "suggest",
+      "category": "cuantitativa",
+      "patterns": [
+        "milia passuum"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:terga-uertere",
+      "lemma": "terga vertere",
+      "headword": "terga vertere",
+      "meaning": "dar la espalda, huir",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "terga vertere",
+        "terga vertit",
+        "terga vertunt",
+        "terga verterunt",
+        "terga uerterunt",
+        "terga vertebant"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:impetum-facere",
+      "lemma": "impetum facere",
+      "headword": "impetum facere",
+      "meaning": "atacar, lanzar un ataque",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "impetum facere",
+        "impetum facit",
+        "impetum faciunt",
+        "impetum fecit",
+        "impetum fecerunt"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:impetum-sustinere",
+      "lemma": "impetum sustinere",
+      "headword": "impetum sustinere",
+      "meaning": "resistir un ataque",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "impetum sustinere",
+        "impetum sustinet",
+        "impetum sustinent",
+        "impetum sustinuit",
+        "impetum sustinuerunt"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:in-custodiam-tradere",
+      "lemma": "in custodiam tradere",
+      "headword": "in custodiam tradere",
+      "meaning": "poner bajo custodia",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "in custodiam tradere",
+        "in custodiam tradit",
+        "in custodiam tradidit",
+        "in custodiam traderetur",
+        "in custodiam traditus est"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:in-uincula-conicere",
+      "lemma": "in vincula conicere",
+      "headword": "in vincula conicere",
+      "meaning": "encarcelar",
+      "mode": "auto",
+      "category": "verbal",
+      "patterns": [
+        "in vincula conicere",
+        "in vincula conicit",
+        "in vincula coniecit",
+        "in vincula coniecerat",
+        "in vincula coniecerunt"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:nauali-certamine",
+      "lemma": "navali certamine",
+      "headword": "navali certamine",
+      "meaning": "en un combate naval",
+      "mode": "suggest",
+      "category": "militar",
+      "patterns": [
+        "nauali certamine",
+        "navali certamine",
+        "certamine navali"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:nauale-proelium",
+      "lemma": "navale prœlium",
+      "headword": "navale prœlium",
+      "meaning": "combate naval",
+      "mode": "suggest",
+      "category": "nominal",
+      "patterns": [
+        "navali proelio",
+        "navale proelium",
+        "navalis proelii",
+        "navali prœlio",
+        "prœlio navali"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:bellum-punicum",
+      "lemma": "bellum Punicum",
+      "headword": "bellum Punicum",
+      "meaning": "guerra púnica",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "bellum Punicum",
+        "belli Punici",
+        "bello Punico",
+        "Punicum bellum",
+        "Punici belli",
+        "Punico bello"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:orbis-romanus",
+      "lemma": "orbis Romanus",
+      "headword": "orbis Romanus",
+      "meaning": "mundo romano",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "orbis Romanus",
+        "orbis Romani",
+        "orbem Romanum",
+        "orbe Romano"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:castra-hiberna",
+      "lemma": "castra hiberna",
+      "headword": "castra hiberna",
+      "meaning": "cuarteles de invierno",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "castra hiberna",
+        "castris hibernis",
+        "hiberna castra",
+        "hibernis castris"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:in-hiberna",
+      "lemma": "in hiberna",
+      "headword": "in hiberna",
+      "meaning": "a los cuarteles de invierno",
+      "mode": "suggest",
+      "category": "militar",
+      "patterns": [
+        "in hiberna"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:ex-uoluntate",
+      "lemma": "ex voluntate",
+      "headword": "ex voluntate",
+      "meaning": "según la voluntad, de acuerdo con el deseo",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "ex voluntate"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:singulare-certamen",
+      "lemma": "singulare certamen",
+      "headword": "singulare certamen",
+      "meaning": "combate singular",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "singulare certamen",
+        "singularis certaminis",
+        "singulari certamine"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:pater-patriae",
+      "lemma": "pater patriæ",
+      "headword": "pater patriæ",
+      "meaning": "padre de la patria",
+      "mode": "auto",
+      "category": "nominal",
+      "patterns": [
+        "pater patriæ",
+        "patris patriæ",
+        "patri patriæ",
+        "patrem patriæ",
+        "patre patriæ"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:circus-maximus",
+      "lemma": "Circus Maximus",
+      "headword": "Circus Maximus",
+      "meaning": "Circo Máximo",
+      "mode": "auto",
+      "category": "toponimo",
+      "patterns": [
+        "Circus Maximus",
+        "Circi Maximi",
+        "Circo Maximo",
+        "Circum Maximum"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:campus-martius",
+      "lemma": "Campus Martius",
+      "headword": "Campus Martius",
+      "meaning": "Campo de Marte",
+      "mode": "auto",
+      "category": "toponimo",
+      "patterns": [
+        "Campus Martius",
+        "Campi Martii",
+        "Campo Martio",
+        "Campum Martium"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:gallia-citerior",
+      "lemma": "Gallia citerior",
+      "headword": "Gallia citerior",
+      "meaning": "Galia Citerior",
+      "mode": "auto",
+      "category": "toponimo",
+      "patterns": [
+        "Gallia citerior",
+        "Galliæ citerioris",
+        "Galliæ citeriori",
+        "Galliam citeriorem",
+        "Gallia citeriore",
+        "citerior Gallia",
+        "citerioris Galliæ",
+        "citeriori Galliæ",
+        "citeriorem Galliam",
+        "citeriore Gallia"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:gallia-ulterior",
+      "lemma": "Gallia ulterior",
+      "headword": "Gallia ulterior",
+      "meaning": "Galia Ulterior",
+      "mode": "auto",
+      "category": "toponimo",
+      "patterns": [
+        "Gallia ulterior",
+        "Galliæ ulterioris",
+        "Galliæ ulteriori",
+        "Galliam ulteriorem",
+        "Gallia ulteriore",
+        "ulterior Gallia",
+        "ulterioris Galliæ",
+        "ulteriori Galliæ",
+        "ulteriorem Galliam",
+        "ulteriore Gallia"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:hispania-citerior",
+      "lemma": "Hispania citerior",
+      "headword": "Hispania citerior",
+      "meaning": "Hispania Citerior",
+      "mode": "auto",
+      "category": "toponimo",
+      "patterns": [
+        "Hispania citerior",
+        "Hispaniæ citerioris",
+        "Hispaniæ citeriori",
+        "Hispaniam citeriorem",
+        "Hispania citeriore",
+        "citerior Hispania",
+        "citerioris Hispaniæ",
+        "citeriori Hispaniæ",
+        "citeriorem Hispaniam",
+        "citeriore Hispania"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:hispania-ulterior",
+      "lemma": "Hispania ulterior",
+      "headword": "Hispania ulterior",
+      "meaning": "Hispania Ulterior",
+      "mode": "auto",
+      "category": "toponimo",
+      "patterns": [
+        "Hispania ulterior",
+        "Hispaniæ ulterioris",
+        "Hispaniæ ulteriori",
+        "Hispaniam ulteriorem",
+        "Hispania ulteriore",
+        "ulterior Hispania",
+        "ulterioris Hispaniæ",
+        "ulteriori Hispaniæ",
+        "ulteriorem Hispaniam",
+        "ulteriore Hispania"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.3: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:per-insidias",
+      "lemma": "per insidias",
+      "headword": "per insidias",
+      "meaning": "mediante una emboscada, a traición",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "per insidias"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.5: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:de-improuiso",
+      "lemma": "de improviso",
+      "headword": "de improviso",
+      "meaning": "de improviso, inesperadamente",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "de improviso"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.5: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:ad-unum",
+      "lemma": "ad unum",
+      "headword": "ad unum",
+      "meaning": "hasta el último, sin excepción",
+      "mode": "suggest",
+      "category": "cuantitativa",
+      "patterns": [
+        "ad unum"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.5: concordancias del banco PAU y glosas didácticas originales; no certificación contextual",
+      "context": {
+        "requireFollowing": [
+          "omnes",
+          "omnis",
+          "cuncti",
+          "cunctos",
+          "universi",
+          "universos"
+        ],
+        "orBetween": [
+          "omnes idem",
+          "omnis idem"
+        ]
+      }
+    },
+    {
+      "id": "phrase:ad-hunc-modum",
+      "lemma": "ad hunc modum",
+      "headword": "ad hunc modum",
+      "meaning": "de este modo",
+      "mode": "auto",
+      "category": "modal",
+      "patterns": [
+        "ad hunc modum"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.5: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:eius-modi",
+      "lemma": "eius modi",
+      "headword": "eius modi",
+      "meaning": "de esa clase, de tal naturaleza",
+      "mode": "suggest",
+      "category": "nominal",
+      "patterns": [
+        "eius modi",
+        "ejus modi"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.5: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:sine-mora",
+      "lemma": "sine mora",
+      "headword": "sine mora",
+      "meaning": "sin demora",
+      "mode": "auto",
+      "category": "temporal",
+      "patterns": [
+        "sine mora"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.5: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:nihilo-minus",
+      "lemma": "nihilo minus",
+      "headword": "nihilo minus",
+      "meaning": "no obstante, sin embargo",
+      "mode": "suggest",
+      "category": "discurso",
+      "patterns": [
+        "nihilo minus"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.5: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:in-animo-esse",
+      "lemma": "in animo esse",
+      "headword": "in animo esse",
+      "meaning": "tener intención de, estar en el ánimo",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "in animo esse",
+        "in animo est",
+        "in animo erat",
+        "in animo fuit",
+        "in animo fuerat",
+        "in animo sit",
+        "in animo esset",
+        "esse in animo",
+        "est in animo",
+        "erat in animo",
+        "fuit in animo",
+        "fuerat in animo",
+        "sit in animo",
+        "esset in animo"
+      ],
+      "review": "provisional",
+      "source": "ampliación v0.5: concordancias del banco PAU y glosas didácticas originales; no certificación contextual"
+    },
+    {
+      "id": "phrase:a-condita-urbe",
+      "lemma": "a condita urbe",
+      "headword": "a condita urbe",
+      "meaning": "desde la fundación de Roma",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "a condita urbe"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.a168b4a1eb6f690b3f68-p03-l011"
+    },
+    {
+      "id": "phrase:eo-ipso-die",
+      "lemma": "eo ipso die",
+      "headword": "eo ipso die",
+      "meaning": "ese mismo día",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "eo ipso die"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.r30.madrid.2016.extraordinaria.a"
+    },
+    {
+      "id": "phrase:in-fidem-atque-in-potestatem",
+      "lemma": "in fidem atque in potestatem",
+      "headword": "in fidem atque in potestatem",
+      "meaning": "bajo la protección y la autoridad de",
+      "mode": "suggest",
+      "category": "politica",
+      "patterns": [
+        "in fidem atque in potestatem"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "R30-doc-28-p02-A.1"
+    },
+    {
+      "id": "phrase:una-ex-parte",
+      "lemma": "una ex parte",
+      "headword": "una ex parte",
+      "meaning": "por un lado",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "una ex parte"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.68676d83585c03de1203-p01-l017"
+    },
+    {
+      "id": "phrase:aliqua-ex-parte",
+      "lemma": "aliqua ex parte",
+      "headword": "aliqua ex parte",
+      "meaning": "en cierta medida",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "aliqua ex parte"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "r30.candidate.la-rioja-2011-extraordinaria.b"
+    },
+    {
+      "id": "phrase:alia-ex-parte",
+      "lemma": "alia ex parte",
+      "headword": "alia ex parte",
+      "meaning": "por otro lado",
+      "mode": "suggest",
+      "category": "modal",
+      "patterns": [
+        "alia ex parte"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.3e7748eae2d18d086e2a-p01-l037"
+    },
+    {
+      "id": "phrase:in-fugam-conicere",
+      "lemma": "in fugam conicere",
+      "headword": "in fugam conicere",
+      "meaning": "poner en fuga",
+      "mode": "suggest",
+      "category": "verbal",
+      "patterns": [
+        "in fugam conicere",
+        "in fugam coniciunt",
+        "in fugam coniectis",
+        "in fugam coniecti",
+        "in fugam coiciunt",
+        "in fugam coiectis"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.6dea4d03ae82511fa433-p01-l019; pau.national.ampliacion.7d579808210c78506bdd-p01-l039; pau.national.ampliacion.8eab9172ee9556e76338-p01-l022; pau.national.ampliacion.a6c72333e65d66dd5fac-p01-l016; pau.national.ampliacion.d79836cb6661222c9b33-p01-l015; pau.national.ampliacion.fd9c4f00c1051dab9c49-p01-l012; pau.national.r30.navarra-2022-ordinaria.a"
+    },
+    {
+      "id": "phrase:hac-re-cognita",
+      "lemma": "hac re cognita",
+      "headword": "hac re cognita",
+      "meaning": "conocido esto, al enterarse de esto",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "hac re cognita"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.836504401f1a3320de78-p10-l013; pau.national.seed.madrid-2026-ordinaria.b"
+    },
+    {
+      "id": "phrase:hac-re-nuntiata",
+      "lemma": "hac re nuntiata",
+      "headword": "hac re nuntiata",
+      "meaning": "comunicado esto, al recibir la noticia",
+      "mode": "suggest",
+      "category": "temporal",
+      "patterns": [
+        "hac re nuntiata"
+      ],
+      "review": "cotejado-en-contexto",
+      "source": "pau.national.ampliacion.d9b76ce148f82927d2fd-p01-l038; pau.national.ampliacion.fafce433e56670eac86c-p03-l012; pau.national.archive.baleares-2014-extraordinaria.a; pau.national.seed.baleares-2026-ordinaria.a"
+    }
+  ]
+}

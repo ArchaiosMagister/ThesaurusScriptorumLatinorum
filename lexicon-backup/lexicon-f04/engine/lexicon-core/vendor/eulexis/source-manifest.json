@@ -1,0 +1,984 @@
+{
+  "source": "https://github.com/genuensis/lector-griego",
+  "commit": "e3ca505b0e028af68a800673f5dc4565b0b05104",
+  "files": [
+    {
+      "path": "data/f/0.txt",
+      "size": 182353,
+      "gitSha": "97902a7c91d68f5752b11391abc1f80be5e01b67",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/1.txt",
+      "size": 185567,
+      "gitSha": "af0edd831b3ea04f4a93380e384ba925a502b9f5",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/10.txt",
+      "size": 183557,
+      "gitSha": "f276d35c22d2fc0e9482f20926517cde5740a027",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/100.txt",
+      "size": 183460,
+      "gitSha": "02c458073e1c1c5638332aa1caf8d9fd000de11e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/101.txt",
+      "size": 184498,
+      "gitSha": "b1e40b3cc0db5db3cda512472c361083919ab596",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/102.txt",
+      "size": 186301,
+      "gitSha": "d38dcbd2021b67449c8713913cdf1e199607b78a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/103.txt",
+      "size": 186495,
+      "gitSha": "35a915ee97cc0349cd4267c11f9f58079d7c0f9f",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/104.txt",
+      "size": 186419,
+      "gitSha": "1130bf51f3cfc5cfb19a9d070b3e4a27d1f66f81",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/105.txt",
+      "size": 183910,
+      "gitSha": "7a13961bf3765d000993531b4a089bb9db497022",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/106.txt",
+      "size": 183402,
+      "gitSha": "46463da2276a262f850d6d8c1b16cdd1ca94eb3a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/107.txt",
+      "size": 183177,
+      "gitSha": "9a44549a049281222853fbb0710b9e0b2504898b",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/108.txt",
+      "size": 185224,
+      "gitSha": "19c8566647ec562c513ea3e100d7198a6b834727",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/109.txt",
+      "size": 183387,
+      "gitSha": "38e9bbc7c27dcadba8aa8487dfd47a95872cbcda",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/11.txt",
+      "size": 188690,
+      "gitSha": "e4f46e72063e35b4b86ea3fe075ddcb2e81b4d77",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/110.txt",
+      "size": 184306,
+      "gitSha": "1017aa3d26c5bf59076301e75084d9195de7e941",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/111.txt",
+      "size": 187281,
+      "gitSha": "bad96f2478872a05c58817f0d3a8c4955ed8696d",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/112.txt",
+      "size": 183429,
+      "gitSha": "a6641981f4fba1ebf70066a26ff6d28f15d0ba8e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/113.txt",
+      "size": 186735,
+      "gitSha": "e110153de71b78a0ed047acd3944c4bf9c43ad78",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/114.txt",
+      "size": 189395,
+      "gitSha": "78f59c412be45d6ea356d27e926952c013a29fe7",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/115.txt",
+      "size": 181831,
+      "gitSha": "a7a4c50145d8707bd78d6e348fe380dcde219ba7",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/116.txt",
+      "size": 180590,
+      "gitSha": "dbacad8972e3fd039f2211584a85f6ee9b4bcc3e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/117.txt",
+      "size": 187909,
+      "gitSha": "2cad1f8617e768605242596751a9b51fc3b6d8dd",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/118.txt",
+      "size": 185273,
+      "gitSha": "a03753969a1e8f442ef56d359c8c6b710865842b",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/119.txt",
+      "size": 183160,
+      "gitSha": "b94bfde09d3dc48e69171267814395b5a8467b0e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/12.txt",
+      "size": 182583,
+      "gitSha": "c13167b64939c22cacab045ca7a7af6d8c9d6c9b",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/120.txt",
+      "size": 185750,
+      "gitSha": "2b8832973fdccdef1c9b001a6236f5df90776d06",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/121.txt",
+      "size": 186195,
+      "gitSha": "eacfc4d24ba3a7cb6c8a66613aad8d3d256f6546",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/122.txt",
+      "size": 185535,
+      "gitSha": "7e97d9afb6eb620f241202d99fc89640f6c6a57e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/123.txt",
+      "size": 188462,
+      "gitSha": "9f3a13f698b83ef800809af0eed5ab6b9cba2015",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/124.txt",
+      "size": 187589,
+      "gitSha": "1bc52da165492756152cf83e4e128d62d6d22310",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/125.txt",
+      "size": 184314,
+      "gitSha": "593cc80f73345763aacb00b44447079b61f7976e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/126.txt",
+      "size": 181933,
+      "gitSha": "0664e87781757b153959c81a8dea7fd7705d4825",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/127.txt",
+      "size": 183226,
+      "gitSha": "2500d8586ec956cc39367406cc0f84b70c8fc749",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/13.txt",
+      "size": 183308,
+      "gitSha": "7f80a132eefe8cc11bd20bba96dbbae9cff01828",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/14.txt",
+      "size": 189477,
+      "gitSha": "01a260fdebec878a776510dbb58cab91b9d2d48a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/15.txt",
+      "size": 188235,
+      "gitSha": "45656551ecd921b1f34bf8c29ed5eca256cf7127",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/16.txt",
+      "size": 182239,
+      "gitSha": "6a83ff96f1b1775a31d2fb49cfb2ef712965a5d2",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/17.txt",
+      "size": 184972,
+      "gitSha": "124ea62eb6340ec9ac2bf4321ba9a26899a5ea21",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/18.txt",
+      "size": 187338,
+      "gitSha": "75383068019d6371eee173ffc7c551e47687dcc9",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/19.txt",
+      "size": 184912,
+      "gitSha": "291d651a4c198e4f3cea65f15786ae6e53814e2a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/2.txt",
+      "size": 188785,
+      "gitSha": "b9310513dc7cfc5d5af5216f41f7666e62c38529",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/20.txt",
+      "size": 188706,
+      "gitSha": "629b5720af5ae24a992965ead27b4c2341af2298",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/21.txt",
+      "size": 186185,
+      "gitSha": "c3dba1adc4955315d63b3cf70488bc8bcb27ced3",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/22.txt",
+      "size": 185071,
+      "gitSha": "7706d79f608faf98826119be7159d3efb8ee6a46",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/23.txt",
+      "size": 186475,
+      "gitSha": "8b0c14bd1348045a76417a646c7a96efea2489f4",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/24.txt",
+      "size": 186887,
+      "gitSha": "1f61a15c57ef321da9473544c453f894a89ea9d0",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/25.txt",
+      "size": 185923,
+      "gitSha": "6be3365742169d88e59826d2cb1a9160f4d7010a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/26.txt",
+      "size": 187779,
+      "gitSha": "4500e01f64f1c0c0dfe31152884f3045815a774d",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/27.txt",
+      "size": 185902,
+      "gitSha": "c39737e92eba0e3910add7a4664fee77195be413",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/28.txt",
+      "size": 186573,
+      "gitSha": "5cfaf76e3d901e613767525a6a919fee8d15f53e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/29.txt",
+      "size": 182216,
+      "gitSha": "3ce3f7fd26773ec303b9c804ab600830c65cc602",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/3.txt",
+      "size": 185364,
+      "gitSha": "ce084d3f77186a9cd51b15f7f441b6e3e8cd01b9",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/30.txt",
+      "size": 187607,
+      "gitSha": "a395f2b2c4e9c6e5b05b7c2f2e11cd76bf5161d2",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/31.txt",
+      "size": 183833,
+      "gitSha": "1a63b28da56d5b51bbba21dfae420aca656e1ac8",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/32.txt",
+      "size": 188444,
+      "gitSha": "b47cf528d3650115c87d5845b4849e1af1144b1a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/33.txt",
+      "size": 185130,
+      "gitSha": "1e8ea459cbee27cb29e691d006d422386c79fcf5",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/34.txt",
+      "size": 185659,
+      "gitSha": "1278bffd038c96b20c14468b51910a3553e61d2a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/35.txt",
+      "size": 181000,
+      "gitSha": "d37b883090ab085a748b7017daf4146e4a54d2db",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/36.txt",
+      "size": 184633,
+      "gitSha": "aa93478224f6782e848af08d5f1102d9c3a99a55",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/37.txt",
+      "size": 179896,
+      "gitSha": "28781874b8bab8b5be3f8b698e4fdfeae1f1c830",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/38.txt",
+      "size": 181141,
+      "gitSha": "e6cd0b55a7fdd8bb329754e1ce3040540593d868",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/39.txt",
+      "size": 187525,
+      "gitSha": "e1b2163697edbd9d759c0dd4c46db9e0f64af4b1",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/4.txt",
+      "size": 181887,
+      "gitSha": "b0155f6a011d1d71dc37e8091fca01b1862cec47",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/40.txt",
+      "size": 184713,
+      "gitSha": "c744f9e2303dbb04b0029eea5deb333eb53b4ddc",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/41.txt",
+      "size": 186280,
+      "gitSha": "18258f79fc1c90650a672302d1a16e503045521d",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/42.txt",
+      "size": 181389,
+      "gitSha": "9e0428b9327dd461a917549ac16b9d022e15a2ec",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/43.txt",
+      "size": 185365,
+      "gitSha": "21e43af4c08e960c66801d5feb205e5bd951c9a2",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/44.txt",
+      "size": 180739,
+      "gitSha": "e18065b193df1c194f2b73245e99c6ad59bdfc4b",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/45.txt",
+      "size": 182847,
+      "gitSha": "f106beff1638676d9eb8c339b5aeb471290fd806",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/46.txt",
+      "size": 185487,
+      "gitSha": "f3687ba859840e12e4ddf9d574ebd3542884fdca",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/47.txt",
+      "size": 186328,
+      "gitSha": "4a7030c4493a25a1e065979692303f3c967edffd",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/48.txt",
+      "size": 184112,
+      "gitSha": "0f80b210d917b24d7d29128324edbab6d0ba7cde",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/49.txt",
+      "size": 181628,
+      "gitSha": "46d82b780020b3cc1d2df9b19be3e3c04e5ed0f1",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/5.txt",
+      "size": 183079,
+      "gitSha": "4f6a2b46098581c75b1d2e2edadce81b558ee211",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/50.txt",
+      "size": 179272,
+      "gitSha": "0313b567678652a02599be3f86fda729746bc089",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/51.txt",
+      "size": 185601,
+      "gitSha": "6f634624d3864163e3b8fa8f8f902dfe2a8d831c",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/52.txt",
+      "size": 185596,
+      "gitSha": "4f59599e7d3de56aeddfe2c4219a6249f7432a13",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/53.txt",
+      "size": 183786,
+      "gitSha": "abe84ad9740975be54d3cf3f629abd4ee86c6098",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/54.txt",
+      "size": 182668,
+      "gitSha": "38d35c85f10315d94db971b4166d89e4916e17f4",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/55.txt",
+      "size": 180214,
+      "gitSha": "01a553359062ac2a28f3c832cebd1754c588341e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/56.txt",
+      "size": 180694,
+      "gitSha": "8dcd1e266d14ec9b07868882e67376d55442e6f1",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/57.txt",
+      "size": 180814,
+      "gitSha": "1f419d0e7cf5b82e4f20cefe013657e362a751f4",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/58.txt",
+      "size": 188118,
+      "gitSha": "001766b688b8c27186b7a519682fefcc071cdf47",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/59.txt",
+      "size": 184336,
+      "gitSha": "0c42c54d0bc61427e76ff8cf52d25838b6b8c620",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/6.txt",
+      "size": 184407,
+      "gitSha": "03ddf2c1a963b69afc5c19ca34e1e45c11b12353",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/60.txt",
+      "size": 187843,
+      "gitSha": "e5555b32d4e88bdc1a8410d0d6b7356da0e7265f",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/61.txt",
+      "size": 182728,
+      "gitSha": "feae55881e1786f54ccc3bc1d3d67c8b6930400a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/62.txt",
+      "size": 183698,
+      "gitSha": "fd961a05dfcaa2218576e57e13e01c897b127a11",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/63.txt",
+      "size": 184999,
+      "gitSha": "9a1060fa050754be5ef67c7876376db8614e8496",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/64.txt",
+      "size": 185643,
+      "gitSha": "26301ab901e0cf2c1c543196582161e9031f5361",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/65.txt",
+      "size": 189850,
+      "gitSha": "0e3c6a7c139b412ab2d68e92aa535d90d3305dc4",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/66.txt",
+      "size": 185982,
+      "gitSha": "bf2839ad0349c91187ef65b367fd83d354db8d01",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/67.txt",
+      "size": 186127,
+      "gitSha": "8bf6aa9bc0508c25ff967eb8162cbeef5959763f",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/68.txt",
+      "size": 180781,
+      "gitSha": "89f6b543bd7f6c4f18bc8708016568e494cdcafb",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/69.txt",
+      "size": 185057,
+      "gitSha": "be351386a776a80ccfff702a813db91dbac5daf0",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/7.txt",
+      "size": 180549,
+      "gitSha": "a8e8693a31868ad7555fbafd80c4212bd8636d9f",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/70.txt",
+      "size": 189464,
+      "gitSha": "0129360aa6ef939fb94e0581dcdf3a241331e78b",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/71.txt",
+      "size": 184845,
+      "gitSha": "ffe83b9e134798d2ca48796ba6cbb633c2d0ad85",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/72.txt",
+      "size": 184172,
+      "gitSha": "c4a634df1f3ae3ca4d4d68f5691b3e6a1fa3d15e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/73.txt",
+      "size": 182512,
+      "gitSha": "4d028b18a419bad3f02410cd4536e97c95825c2b",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/74.txt",
+      "size": 184062,
+      "gitSha": "202ac915383e664a0d4aa52276bd986f842f793a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/75.txt",
+      "size": 184926,
+      "gitSha": "795e804f2080a4d2083b6d9a496303c9f627f25e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/76.txt",
+      "size": 185032,
+      "gitSha": "c2a52b7215870f43e8004e5366b7eab809e080cc",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/77.txt",
+      "size": 185479,
+      "gitSha": "fa1b4fc51d3f44fbbbc79bbe49131848b9649a03",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/78.txt",
+      "size": 181952,
+      "gitSha": "390437961682c2268479675ecf5a6b65d7e8c1de",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/79.txt",
+      "size": 183225,
+      "gitSha": "583a934c6b68d1444384b1b475a2aecdd48496f3",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/8.txt",
+      "size": 187722,
+      "gitSha": "ce9c2f0832ed9d0b16a2abcfd7d086afc0bacfa3",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/80.txt",
+      "size": 184109,
+      "gitSha": "3448286f65acb3c72ff8849b73744fe83112e773",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/81.txt",
+      "size": 186900,
+      "gitSha": "f7078a53fd8aeee11a206035c61c863df158fbb6",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/82.txt",
+      "size": 182818,
+      "gitSha": "1f9f70f9486fed8a689931f13ce9b9d34615887b",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/83.txt",
+      "size": 184495,
+      "gitSha": "d1853fee324ec43e36916d76ad3d899b96831b86",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/84.txt",
+      "size": 186374,
+      "gitSha": "9f08e7d3d6f04c165e8354f9aabc8240c074c7ad",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/85.txt",
+      "size": 181737,
+      "gitSha": "16220243ff1a66178f9fcac213e8b952dff17b07",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/86.txt",
+      "size": 182601,
+      "gitSha": "6dd18082b981f98a81fc0db3c667e4e0db81c95f",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/87.txt",
+      "size": 186572,
+      "gitSha": "dd909da16d6605c8dbda77f6fc4daf54f01fcdfb",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/88.txt",
+      "size": 186224,
+      "gitSha": "e180e6b322f0d93a1cc2cc4ab7f4bfbc20d54071",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/89.txt",
+      "size": 185747,
+      "gitSha": "8565873c095a3f0a823b9c1000795960d7f9d45e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/9.txt",
+      "size": 185905,
+      "gitSha": "272bc4cb6d6edfd2fedc9da3aa5bc545b094e96a",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/90.txt",
+      "size": 184583,
+      "gitSha": "8e6942c7d871391d67252c206b9ca288f3dd066d",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/91.txt",
+      "size": 186702,
+      "gitSha": "738db01675bd6db8fd1af61448e8e43d7bcaa7d7",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/92.txt",
+      "size": 185527,
+      "gitSha": "328cc5823e26e85debab36cbfc2f9281ba125e09",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/93.txt",
+      "size": 183697,
+      "gitSha": "b7a16218e9fff982230cdf566feabd23f71d5dd1",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/94.txt",
+      "size": 181674,
+      "gitSha": "6676866c442402830d0328d007d7b0a705d52c39",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/95.txt",
+      "size": 185160,
+      "gitSha": "0737a56b5126ea46af0903e92104b781f71b0503",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/96.txt",
+      "size": 183579,
+      "gitSha": "b6f3e1dc066a28caa68355a502831ab8d5a9988d",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/97.txt",
+      "size": 184520,
+      "gitSha": "da49740270b9f5b66678b8e8003d99c015df26bf",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/98.txt",
+      "size": 187794,
+      "gitSha": "e50c41020af84d683c2f78889bdf74ceac3d673e",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/f/99.txt",
+      "size": 188873,
+      "gitSha": "1501620812e3de23cca171532d2cb3cef9750229",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/l/0.txt",
+      "size": 203764,
+      "gitSha": "11501ae85bdf9e5914282e1120547a000695f6b6",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/1.txt",
+      "size": 205036,
+      "gitSha": "f74689d4a3f58cefb684590bc4fee491c5b49e0b",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/10.txt",
+      "size": 204611,
+      "gitSha": "2ec9f6389fcb846fed57ffb831b49f71174344c2",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/11.txt",
+      "size": 204871,
+      "gitSha": "2748be59bfd3e3a08639ea4d2bd70d72613ae6bc",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/12.txt",
+      "size": 203658,
+      "gitSha": "43e4f0d42f4af1e726058d858b942c4575a83cfb",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/13.txt",
+      "size": 201874,
+      "gitSha": "d10294d261f9585ad431f57b8a72cae9ec5f6aa2",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/14.txt",
+      "size": 204021,
+      "gitSha": "d937fd7f7f3af68a220c4baf794b6ce41e1e4078",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/15.txt",
+      "size": 203857,
+      "gitSha": "ff4e08bb0e049ec40c93dbd97d1c768fbff8935f",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/16.txt",
+      "size": 204130,
+      "gitSha": "254e3ee5ad8aba38afb6da3861409274155ae787",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/17.txt",
+      "size": 202003,
+      "gitSha": "351032ddcc2b58063befebf8330c4930e5431fad",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/18.txt",
+      "size": 203765,
+      "gitSha": "8302f8151aa97b6cb4ece6edd78bb1bb9e6dd594",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/19.txt",
+      "size": 203860,
+      "gitSha": "434cb4a587d3d5e1d9b8ea2b0bd4735e85c50959",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/2.txt",
+      "size": 203736,
+      "gitSha": "f3d1c975f1c442e2a41bd3be278ef39b8ccb2e20",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/20.txt",
+      "size": 202430,
+      "gitSha": "156365a1cbb62f3373f627fcd8cdb654a0c834da",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/21.txt",
+      "size": 202744,
+      "gitSha": "65efbaefd425402609f4d10dcd5270ed29f8592d",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/22.txt",
+      "size": 205005,
+      "gitSha": "bea226c7ddf93b94931cf6c2a3ed4636d5bc6d07",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/23.txt",
+      "size": 205464,
+      "gitSha": "d13d1bc4e2cac11ec674509cbb9de16c30c8add2",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/24.txt",
+      "size": 204756,
+      "gitSha": "8491608a9a09674b229a45a359abe8da35fa79ef",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/25.txt",
+      "size": 205122,
+      "gitSha": "48352caf29d5160477fa771fc3a117bf6766beae",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/26.txt",
+      "size": 204358,
+      "gitSha": "9425fa6778eea0ac5a28bb9ad757b2e492da1cbf",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/27.txt",
+      "size": 205490,
+      "gitSha": "83fe2e05ad4110ff5cc4c7c1ea6b40b0a7a9e441",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/28.txt",
+      "size": 202276,
+      "gitSha": "7f73af7c9cd7544ad73553143dbe65b339898213",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/29.txt",
+      "size": 204373,
+      "gitSha": "b40448d11611887deb48421ff2e3a098ce8da224",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/3.txt",
+      "size": 205580,
+      "gitSha": "aa731a9f51f2805b5490e98ae9ef869d2298dd3e",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/30.txt",
+      "size": 202931,
+      "gitSha": "fb9dd7ef251c830e2cdea0ea7fdb89ffc85b7edc",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/31.txt",
+      "size": 207902,
+      "gitSha": "d5262db199ad8ca0d06c6106f4e48e02c8e42c51",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/4.txt",
+      "size": 203374,
+      "gitSha": "c97a26ed53615ff755af3d38d66d06bcb4207934",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/5.txt",
+      "size": 205453,
+      "gitSha": "5891e47cf1bcc7c2834871104c3c6f8ec6044cca",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/6.txt",
+      "size": 205274,
+      "gitSha": "084de0664d37e7d78e91041dd05b1c19f6f31acb",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/7.txt",
+      "size": 203457,
+      "gitSha": "169f0eea5b90d25db43f5937d89287c308330f4d",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/8.txt",
+      "size": 201726,
+      "gitSha": "7eb97121c8a62a2e24c0999a152aaf07af588694",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/l/9.txt",
+      "size": 206739,
+      "gitSha": "a6b7c46611ce0cd779a177088e35c4e429756510",
+      "mode": "lemma-id-beta-only"
+    },
+    {
+      "path": "data/meta.json",
+      "size": 12,
+      "gitSha": "2760f2a63d84636557ef6dcd1723660b17190b35",
+      "mode": "verbatim"
+    },
+    {
+      "path": "data/morph.json",
+      "size": 407266,
+      "gitSha": "c3ffe0f71c7c717d4a9de5e60ae5a985a9c6e39c",
+      "mode": "verbatim"
+    },
+    {
+      "path": "greek.js",
+      "size": 11199,
+      "gitSha": "b65fe31b067da210e12d9c74dbe2ba227c2dc522",
+      "mode": "verbatim"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+import {sourceIdentity} from './lexicon-core/greek-paradigms.mjs';
+export function createGreekBatchReader({workerFactory=(url,options)=>new Worker(url,options),timeoutMs=180000}={}){
+ let worker=null,closed=false,seq=0;const pending=new Map();let stats=null;
+ function stop(reason){const w=worker;worker=null;w?.terminate();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(reason));}pending.clear();}
+ function start(){if(closed)throw Error('Greek reader closed');if(worker)return;const w=workerFactory(new URL('./greek-batch-worker.mjs',import.meta.url),{type:'module'});worker=w;w.addEventListener('message',({data})=>{if(worker!==w)return;const p=pending.get(data?.id);if(!p)return;pending.delete(data.id);clearTimeout(p.timer);if(data.error)p.reject(Error(data.error));else p.resolve(data.result);});for(const event of ['error','messageerror'])w.addEventListener(event,()=>{if(worker===w)stop('Greek batch worker failed');});}
+ function rpc(ids){start();return new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>stop('Greek batch timed out'),timeoutMs);pending.set(id,{resolve,reject,timer});try{worker.postMessage({id,method:'batch',args:{ids}});}catch(e){clearTimeout(timer);pending.delete(id);reject(e);}});}
+ async function batch(ids){if(!Array.isArray(ids))throw TypeError('Expected identities');const keys=ids.map(k=>sourceIdentity(k).key),unique=[...new Set(keys)],map=new Map();for(let i=0;i<unique.length;i+=256){const part=unique.slice(i,i+256),r=await rpc(part);if(!Array.isArray(r?.items)||r.items.length!==part.length||r.items.some((p,j)=>p.sourceId!==part[j]))throw Error('Native Greek batch identity mismatch');stats=r.stats;part.forEach((k,j)=>map.set(k,r.items[j]));}return keys.map(k=>map.get(k));}
+ return {batch,stats:()=>stats?{...stats}:null,reset(){stop('Greek source changed');stats=null;},close(){closed=true;stop('Greek reader closed');}};
+}
