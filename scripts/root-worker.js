@@ -40,19 +40,44 @@ async function addVerified(cache, paths) {
  */
 async function previousPack() {
   const names = (await caches.keys()).filter(name => name.startsWith(prefix) && name !== cacheName).reverse();
+  let partial;
   for (const name of names) {
     const cache = await caches.open(name);
     const ready = await cache.match(marker);
-    if (!ready) continue;
+    if (!ready) {
+      partial ??= cache;
+      continue;
+    }
     let hashes = null;
     try {
       const stored = await ready.json();
       if (stored && stored.digests && typeof stored.digests === 'object' &&
           !Array.isArray(stored.digests)) hashes = stored.digests;
     } catch { /* Las versiones anteriores guardaban 'ready' sin huellas. */ }
-    return { cache, hashes };
+    return { cache, hashes, complete: true };
   }
-  return null;
+  return partial && { cache: partial, complete: false };
+}
+
+// Most installations only cache the sections they actually use. Carry those
+// resources over too, without claiming that the offline pack is complete.
+async function installShell(cache, previous) {
+  const warm = new Set(previous && !previous.complete
+    ? (await previous.cache.keys()).map(request => request.url) : []);
+  const needed = [...shell, ...files.filter(path => warm.has(assetUrl(path)))];
+  for (let offset = 0; offset < needed.length; offset += 6) {
+    await Promise.all(needed.slice(offset, offset + 6).map(async path => {
+      const url = assetUrl(path);
+      const old = previous && await previous.cache.match(url);
+      const reusable = old && await matchesDigest(old, path).catch(() => false);
+      if (shell.includes(path)) {
+        await cache.put(url, reusable ? old : await verifiedFetch(path));
+        return;
+      }
+      // Optional runtime entries must never prevent an update on a full disk.
+      if (reusable) await cache.put(url, old).catch(() => {});
+    }));
+  }
 }
 
 async function downloadPack(previous = null) {
@@ -101,18 +126,18 @@ async function downloadPack(previous = null) {
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await addVerified(cache, shell);
     const previous = await previousPack();
-    if (previous) await downloadPack(previous);
+    await installShell(cache, previous);
+    if (previous?.complete) await downloadPack(previous);
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
+    await self.clients.claim();
     for (const name of await caches.keys()) {
       if (name.startsWith(prefix) && name !== cacheName) await caches.delete(name);
     }
-    await self.clients.claim();
   })());
 });
 
@@ -199,6 +224,16 @@ self.addEventListener('fetch', event => {
     const saved = await cache.match(url.href);
     if (saved) return saved;
     const path = paths.get(url.href);
+    // Both readers ship the same Collatinus data. Only reuse verified bytes
+    // when the release manifest confirms the two files are identical.
+    const shared = path.match(/\/vendor\/collatinus\/(datos|incluidos)\.js$/u);
+    if (shared) {
+      const source = './modulos/examinator/js/' + shared[1] + '.js';
+      if (digests[source] === digests[path]) {
+        const duplicate = await cache.match(assetUrl(source));
+        if (duplicate) return duplicate;
+      }
+    }
     const root = path === './' || path === './index.html';
     if (root) {
       // Both URLs are built from the same signed document. A browser can

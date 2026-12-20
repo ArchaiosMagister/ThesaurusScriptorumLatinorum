@@ -448,6 +448,9 @@ window.addEventListener('atl-view', () => {
         scheduleBankAnalysis(corpus.texts.filter(text => latinById.get(text.id) !== text.latin &&
             !isPristineNationalSeed(text, nationalSeedSignatures)));
     }`);
+  replace("            target.textContent = 'No se ha podido iniciar el cuaderno: ' + String(e);",
+    `            target.textContent = 'No se ha podido iniciar el cuaderno: ' + String(e);
+        if (target) target.dataset.atlStartFailed = 'true';`);
   replace('    left.replaceChildren();', `    if (bankView?.isConnected && !bankView.hidden) bankScroll.set(bankSection, captureBankScroll());
     left.replaceChildren();
     left.dataset.atlReady = 'true';

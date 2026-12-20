@@ -10,6 +10,7 @@
   const sw = navigator.serviceWorker;
   const startupControls = [...document.querySelectorAll('[data-startup-control]')];
   let busy = false;
+  let reopening = false;
   const bootController = sw?.controller;
   sw?.addEventListener('controllerchange', () => {
     const state = root.dataset.scriniumStartup;
@@ -109,8 +110,12 @@
       catch { finish(false); }
     });
     if (!compatible) return { ok:false, message:'Actualización pendiente. Cierra todas las ventanas de Scrinium y vuelve a abrir la aplicación.' };
-    const activateExclusively = () => requestActivation(item, worker);
-    return navigator.locks?.request('atl-v1:dropbox', activateExclusively) ?? activateExclusively();
+    // Another window can hold the lock for an entire cloud transfer. Never
+    // queue a late activation after this window has started editing.
+    if (!navigator.locks) return requestActivation(item, worker);
+    return navigator.locks.request('atl-v1:dropbox', { ifAvailable: true }, lock =>
+      lock ? requestActivation(item, worker) :
+        { ok: false, message: 'Hay un guardado en curso. Vuelve a pulsar Actualizar cuando termine.' });
   }
 
   function requestActivation(item, worker) {
@@ -150,6 +155,10 @@
   }
 
   function openApplication() {
+    // controllerchange and the activation reply can arrive in either order.
+    if (reopening) return;
+    reopening = true;
+    root.dataset.scriniumStartup = 'recovering';
     try { sessionStorage.setItem('atl-v1:app-updated', '1'); } catch { /* Optional display state. */ }
     if (recovery) location.replace(base.href);
     else location.reload();
@@ -203,9 +212,12 @@
     let item = null;
     try { item = await registration(); }
     catch { /* The current application may still work without SW support. */ }
-    if (item?.active) {
+    let updated = false;
+    try { updated = sessionStorage.getItem('atl-v1:app-updated') === '1'; } catch { /* Optional. */ }
+    if (item?.active && (!updated || item.waiting)) {
       show('Comprobando actualizaciones…', false, true);
       const waiting = await check(item, false);
+      if (reopening) return;
       if (waiting) {
         show('Aplicando actualización…', false, true);
         try {
@@ -213,6 +225,7 @@
           if (result.ok) { openApplication(); return; }
           // An already-open editor refused activation: keep this revision.
         } catch (error) {
+          if (reopening) return;
           root.dataset.scriniumStartup = 'recovering';
           show(error.message, true);
           busy = false;
@@ -232,12 +245,24 @@
       await import('./navigation.js');
       if (root.dataset.scriniumStartup === 'recovering') return;
       root.dataset.scriniumStartup = 'ready';
+      try { sessionStorage.removeItem('atl-v1:boot-retry'); } catch { /* Optional. */ }
       for (const control of startupControls) control.disabled = false;
       document.querySelector('header')?.removeAttribute('aria-busy');
       if (status.textContent === 'Abriendo Scrinium…') show('');
       if (help) help.hidden = true;
     } catch (error) {
       if (root.dataset.scriniumStartup !== 'recovering') {
+        // A failed module import remains rejected for the document's lifetime.
+        // Retry the new revision once, before there can be an editor or edits.
+        if (updated && !document.querySelector('iframe')) {
+          try {
+            if (!sessionStorage.getItem('atl-v1:boot-retry')) {
+              sessionStorage.setItem('atl-v1:boot-retry', '1');
+              openApplication();
+              return;
+            }
+          } catch { /* Without a persistent guard only offer manual recovery. */ }
+        }
         root.dataset.scriniumStartup = 'failed';
         show('No se pudo iniciar Scrinium. Pulsa Actualizar o recupera el arranque.', true);
         console.error('Scrinium: error de arranque', error);

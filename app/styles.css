@@ -175,7 +175,19 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 /* Reserve only two compact lines for the update action and its revision. */
 #app-update { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .1rem; white-space: nowrap; }
 #app-version:not([hidden]) { display: block; max-inline-size: 100%; font-size: .625rem; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#panel-cuaderno { position: relative; }
+#panel-cuaderno, #panel-examinator { position: relative; }
+.editor-start {
+  position: absolute;
+  z-index: 1;
+  inset: 40% 1rem auto;
+  justify-self: center;
+  padding: .8rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--atl-control-radius);
+  background: var(--panel);
+  text-align: center;
+}
+.editor-start button { min-height: 44px; margin-inline-start: .5rem; }
 #app-bank-status:not([hidden]) {
   position: absolute;
   z-index: 1;

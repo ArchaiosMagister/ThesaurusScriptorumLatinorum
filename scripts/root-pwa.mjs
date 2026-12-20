@@ -75,6 +75,19 @@ export async function buildRootWorker(root) {
   let files = await list(root, 'modulos/');
   const shell = ['./', './index.html', './manifest.webmanifest', './navigation.js', './shell-ui.js', './styles.css', './ui-tokens.css', './pwa.js',
     './backup-ui.js', './maintenance.js', './recovery-history.js', './backup-store.js', './workspace-restore-journal.js', './exam-file-validation.js', './exam-draft-lock.js', './ratified-journal.js', './dropbox-sync.js', './dropbox-plan.js', './dropbox-recovery-copy.js', './curriculum-templates.js', './partial-backup.js', './pau-progress.js', './pau-corpus-policy.js', './pau-storage.js', './teacher-records.js', './exam-format-model.js', './bank-collections-model.js', './exam-variants.js', './exam-versions-model.js', './passage-comparison.js', './global-search.js', './global-search-model.js', './usage-history.js', './usage-history-model.js', './lexical-history-model.js', './lexical-history.js', './lexical-history.css'];
+  // The navigation shell is unusable without the editor entry documents.
+  // Their small bootstrap scripts must be available in the same revision.
+  const entries = new Set([
+    './modulos/cuaderno-integrado/examinator-cuadernos/atl-repertorios.html',
+    './modulos/cuaderno-integrado/examinator-cuadernos/js/util.js',
+    './modulos/cuaderno-integrado/examinator-cuadernos/js/library.js',
+    './modulos/cuaderno-integrado/ui/atl-repertorios.js',
+    './modulos/examinator/index.html',
+    './modulos/examinator/js/atl-exam-start.js',
+    './modulos/examinator/js/atl-exam-editor.js',
+    './modulos/examinator/atl-exam-bank.js'
+  ]);
+  shell.push(...files.filter(path => entries.has(path)));
   files = await includeStaticImports(root, shell, files);
   const template = await readFile(new URL('./root-worker.js', import.meta.url), 'utf8');
   const digests = {};

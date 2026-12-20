@@ -181,6 +181,13 @@ async function confirmPublishedRevision() {
   return 'Scrinium actualizado · versión ' + localRevision.slice(0, 10) + '.';
 }
 
+// A manual update should never reload unexpectedly after a long cloud sync.
+function withUpdateLock(work) {
+  if (!navigator.locks) return withWorkspaceLock(work);
+  return navigator.locks.request('atl-v1:dropbox', { ifAvailable: true }, lock =>
+    lock ? work() : 'Hay un guardado en curso. Vuelve a pulsar Actualizar cuando termine.');
+}
+
 export async function updateApplication(prepareReload, report = () => {}) {
   const initialController = navigator.serviceWorker?.controller;
   if (navigator.onLine === false) throw Error('Conéctate a internet para comprobar la actualización.');
@@ -205,7 +212,7 @@ export async function updateApplication(prepareReload, report = () => {}) {
   if (!registration.waiting) {
     // Another client can activate the new worker while this action waits.
     if (initialController && navigator.serviceWorker.controller !== initialController)
-      return withWorkspaceLock(async () => {
+      return withUpdateLock(async () => {
         await prepareReload();
         reloadUpdatedApplication();
         return 'Recargando Scrinium…';
@@ -260,5 +267,5 @@ export async function updateApplication(prepareReload, report = () => {}) {
       for (const [root, previous] of states) root.inert = previous;
     }
   };
-  return withWorkspaceLock(activate);
+  return withUpdateLock(activate);
 }

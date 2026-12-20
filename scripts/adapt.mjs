@@ -988,6 +988,11 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     document.querySelector('header')?.removeAttribute('aria-busy');
   }
   window.addEventListener('DOMContentLoaded', () => {
+    document.documentElement.dataset.atlExamReady = 'loading';
+    if (!window.atlUseBankText || !window.M?.atlStartAutosave) {
+      document.documentElement.dataset.atlExamReady = 'failed';
+      return;
+    }
     void init().catch(error => {
       document.documentElement.dataset.atlExamReady = 'failed';
       document.querySelector('header')?.removeAttribute('aria-busy');

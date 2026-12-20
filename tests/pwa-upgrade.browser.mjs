@@ -12,17 +12,22 @@ import { buildRootWorker } from '../scripts/root-pwa.mjs';
 const test = base.extend({
   page: async ({ browserName }, use) => {
     const profile = await mkdtemp(join(tmpdir(), 'scrinium-pwa-profile-'));
-    let context;
+    let context, macWebKit;
     try {
       const { defaultBrowserType, ...device } = devices['iPhone 13'];
-      context = await (browserName === 'webkit' ? webkit : chromium).launchPersistentContext(profile, {
+      // Playwright's macOS WebKit build has no default persistent context.
+      // Keep the installed-profile exercise on Linux and in Chromium.
+      if (browserName === 'webkit' && process.platform === 'darwin') {
+        macWebKit = await webkit.launch();
+        context = await macWebKit.newContext(device);
+      } else context = await (browserName === 'webkit' ? webkit : chromium).launchPersistentContext(profile, {
         ...(browserName === 'webkit' ? device : { viewport: { width: 1440, height: 900 } }),
         headless: true
       });
       const page = context.pages()[0] ?? await context.newPage();
       await use(page);
     } finally {
-      try { await context?.close(); }
+      try { await context?.close(); await macWebKit?.close(); }
       finally { await rm(profile, { recursive: true, force: true }); }
     }
   }
@@ -48,6 +53,7 @@ async function build(root, version) {
     "import { updateApplication } from './pwa.js';",
     "document.getElementById('app-update').addEventListener('click', async () => { const status = document.getElementById('app-status'); const show = message => { status.hidden = false; status.textContent = message; }; try { show(await updateApplication(async () => {}, show)); } catch (error) { show(error.message); } });",
     "if (document.documentElement.dataset.scriniumStartup === 'recovering') throw Error('recovery');",
+    "if (sessionStorage.getItem('fail-boot-once')) { sessionStorage.removeItem('fail-boot-once'); throw Error('interrupción'); }",
     "document.documentElement.dataset.testVersion = version;",
     "document.getElementById('tab-banco').addEventListener('click', () => { document.documentElement.dataset.clicked = 'yes'; });",
     "document.getElementById('app-status').hidden = true;"
@@ -173,6 +179,44 @@ test('al reabrir tras un despliegue, activa la versión completa antes de inicia
     await page.getByRole('tab', { name: 'Banco de textos' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-clicked', 'yes');
     await assertPreserved(page, browserName);
+  });
+});
+
+test('un fallo transitorio justo después de activar se recupera sin cerrar la ventana', async ({ page, browserName }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url, browserName);
+    await page.evaluate(() => sessionStorage.setItem('fail-boot-once', '1'));
+    server.deploy();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-test-version', 'two', { timeout: 35000 });
+    expect(await page.evaluate(() => sessionStorage.getItem('atl-v1:boot-retry'))).toBeNull();
+    await assertPreserved(page, browserName);
+  });
+});
+
+test('una sincronización en otra ventana no deja el arranque en espera ni activa la actualización tarde', async ({ page, browserName }) => {
+  await fixture(async (url, server) => {
+    await firstVisit(page, url, browserName);
+    const other = await page.context().newPage();
+    try {
+      await other.goto(url);
+      await other.evaluate(() => new Promise(resolve => {
+        void navigator.locks.request('atl-v1:dropbox', () => new Promise(release => {
+          window.releaseSync = release;
+          resolve();
+        }));
+      }));
+      server.deploy();
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('data-test-version', 'one', { timeout: 15000 });
+      page.once('dialog', dialog => dialog.accept());
+      await page.locator('#app-update').click();
+      await expect(page.locator('#app-status')).toContainText('Hay un guardado en curso');
+      await other.evaluate(() => window.releaseSync());
+      await page.locator('#tab-banco').click();
+      await expect(page.locator('html')).toHaveAttribute('data-clicked', 'yes');
+      await assertPreserved(page, browserName);
+    } finally { await other.close(); }
   });
 });
 

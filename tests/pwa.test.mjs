@@ -172,6 +172,21 @@ test('la PWA reanuda un paquete incompleto y migra solo recursos con igual SHA-2
     const newSource = await readFile(join(root, 'sw.js'), 'utf8');
     assert.notEqual(oldSource, newSource, 'cambiar un recurso cambia la revisión');
     deny = unchanged; // La migración debe funcionar sin acceder al servidor para este archivo.
+    // Another device has only opened the editor, without preparing offline mode.
+    const partial = memoryCaches(network);
+    const warm = await partial.open('atl-app:' + scope + ':partial');
+    const url = path => new URL(path, scope).href;
+    for (const path of [unchanged, assets[0]]) await warm.put(url(path), await oldCache.match(url(path)));
+    await warm.put(url(assets[1]), new Response('datos dañados'));
+    const update = simulatedWorker(newSource, partial, scope, network);
+    await update('install');
+    await update('activate');
+    const updated = await partial.open((await partial.keys())[0]);
+    assert.equal((await update('message', 'cache-status')).marker, false);
+    assert.equal(await (await update('fetch', url(unchanged))).text(), 'contenido de ' + unchanged);
+    assert.equal(await updated.match(url(assets[0])), undefined);
+    assert.equal(await updated.match(url(assets[1])), undefined);
+
     const next = simulatedWorker(newSource, caches, scope, network);
     await next('install');
     assert.equal(requests.filter(path => path === unchanged).length, originalRequests);

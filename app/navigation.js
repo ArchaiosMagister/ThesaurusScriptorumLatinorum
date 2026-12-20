@@ -86,7 +86,7 @@ function initialTheme() {
 }
 
 function syncTheme(frame) {
-  const child = frame.contentWindow;
+  const child = frame.contentDocument?.defaultView;
   const theme = themeControl.value;
   child?.atlSetTheme?.(theme);
   if (child?.EXTheme && child.EXTheme.current() !== theme) child.EXTheme.set(theme);
@@ -154,7 +154,7 @@ function openSection(section) {
     if (previous?.dataset.section === 'historial')
       document.getElementById('panel-historial').dispatchEvent(new Event('atl-history-leave'));
     if (previous?.dataset.section === 'banco')
-      document.querySelector('#panel-cuaderno iframe')?.contentWindow?.dispatchEvent(new Event('atl-bank-suspend'));
+      document.querySelector('#panel-cuaderno iframe')?.contentDocument?.defaultView?.dispatchEvent(new Event('atl-bank-suspend'));
   }
   for (const candidate of new Set(panels)) candidate.hidden = candidate !== panel;
   tabs.forEach((tab, index) => {
@@ -178,7 +178,9 @@ function ensureEditorFrame(panel, title) {
   let frame = panel.querySelector('iframe');
   if (!frame) {
     frame = document.createElement('iframe');
+    const checkEditor = watchEditorStartup(panel, frame);
     frame.addEventListener('load', () => {
+      if (!checkEditor()) return;
       syncTheme(frame);
       syncView(panel, frame);
       frame.contentDocument?.addEventListener('focusin', scheduleKeyboardSize);
@@ -202,6 +204,67 @@ function ensureEditorFrame(panel, title) {
   return frame;
 }
 
+// A frame fires load even for an error document or a failed module graph.
+// Only retry an unopened editor. Never reload another tab or an active draft.
+function watchEditorStartup(panel, frame) {
+  const exam = panel.id === 'panel-examinator';
+  const notice = document.createElement('div');
+  notice.className = 'editor-start';
+  notice.setAttribute('role', 'status');
+  panel.append(notice);
+  let attempts = 0, timer, observer;
+  const started = () => exam ? frame.contentDocument?.documentElement.dataset.atlExamReady === 'true' :
+    frame.contentDocument?.getElementById('editor')?.dataset.atlReady === 'true';
+  function loading() {
+    notice.textContent = 'Abriendo ' + (exam ? 'Examinator' : 'el banco y los cuadernos') + '…';
+    timer = setTimeout(() => failed(false), 15000);
+  }
+  function retry() {
+    if (started()) return;
+    observer?.disconnect();
+    clearTimeout(timer);
+    loading();
+    // Changing only the fragment can leave the failed document in place.
+    const url = new URL(panel.dataset.src, location.href);
+    url.searchParams.set('retry', ++attempts);
+    if (!exam) url.hash = panel.dataset.view;
+    frame.contentWindow.location.replace(url.href);
+  }
+  function failed(automatic) {
+    clearTimeout(timer);
+    if (started()) { notice.remove(); return; }
+    if (automatic && !attempts && navigator.onLine !== false) { retry(); return; }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Reintentar';
+    button.onclick = retry;
+    notice.replaceChildren('No se ha podido abrir esta sección. ', button);
+  }
+  loading();
+  return () => {
+    const doc = frame.contentDocument;
+    const child = frame.contentWindow;
+    if (!doc?.getElementById('editor') || !(exam ? doc.documentElement.dataset.atlExamReady : child.atlNotebookFlush)) {
+      failed(true);
+      return false;
+    }
+    const target = exam ? doc.documentElement : doc.getElementById('editor');
+    function check() {
+      const state = exam ? target.dataset.atlExamReady :
+        target.dataset.atlStartFailed ? 'failed' : target.dataset.atlReady;
+      if (!state || state === 'loading') return;
+      observer.disconnect();
+      clearTimeout(timer);
+      if (state === 'true') notice.remove();
+      else failed(true);
+    }
+    observer = new MutationObserver(check);
+    observer.observe(target, { attributeFilter: exam ? ['data-atl-exam-ready'] : ['data-atl-ready', 'data-atl-start-failed'] });
+    check();
+    return true;
+  };
+}
+
 async function flushEditor(runtime) {
   if (runtime?.atlNotebookFlush && !await runtime.atlNotebookFlush()) throw new Error('El cuaderno tiene cambios pendientes.');
   if (runtime?.M?.S && !await runtime.M.persistNow()) throw new Error('El examen tiene cambios pendientes.');
@@ -210,6 +273,7 @@ async function flushEditor(runtime) {
 async function prepareReload() {
   if (document.querySelector('#history-edit[open], .history-delivery-dialog[open]')) throw Error('Cierra la ventana abierta en Historial antes de continuar.');
   for (const frame of editorFrames()) {
+    if (!frame.contentDocument) continue;
     const runtime = frame.parentElement.id === 'panel-examinator'
       ? await waitForRuntime(frame, child => ['true', 'failed'].includes(child?.document.documentElement?.dataset.atlExamReady),
         'Examinator está terminando de abrirse. Vuelve a intentarlo.')
@@ -268,7 +332,7 @@ async function navigate(tab, push = true) {
   const request = ++navigationRequest;
   const previous = tabs.find(item => item.getAttribute('aria-selected') === 'true');
   if (previous !== tab) {
-    const runtime = activePanel().querySelector('iframe')?.contentWindow;
+    const runtime = activePanel().querySelector('iframe')?.contentDocument?.defaultView;
     try {
       if (activePanel().id === 'panel-historial' && document.querySelector('#history-edit[open], .history-delivery-dialog[open]'))
         throw Error('Cierra la ventana de Historial antes de cambiar de sección.');
@@ -314,8 +378,8 @@ async function openRuntime(section, ready) {
 
 async function waitForRuntime(frame, ready, message) {
   for (let attempt = 0; attempt < 120; attempt++) {
-    const runtime = frame.contentWindow;
-    if (ready(runtime)) return runtime;
+    const runtime = frame.contentDocument?.defaultView;
+    if (runtime && ready(runtime)) return runtime;
     await new Promise(resolve => setTimeout(resolve, 50));
   }
   throw new Error(message);
@@ -438,7 +502,10 @@ if (location.hostname === '127.0.0.1' && location.pathname.startsWith('/Thesauru
   // Only the newly loaded document consumes the result. The old document can
   // still receive controllerchange just before its reload.
   let showUpdateResult = false;
-  try { showUpdateResult = sessionStorage.getItem('atl-v1:app-updated') === '1'; }
+  try {
+    showUpdateResult = sessionStorage.getItem('atl-v1:app-updated') === '1';
+    sessionStorage.removeItem('atl-v1:app-updated');
+  }
   catch { /* Version information is independent of sessionStorage. */ }
   async function showVersion() {
     const controller = navigator.serviceWorker?.controller;
@@ -450,14 +517,13 @@ if (location.hostname === '127.0.0.1' && location.pathname.startsWith('/Thesauru
     version.hidden = false;
     if (!showUpdateResult) return;
     showUpdateResult = false;
-    try { sessionStorage.removeItem('atl-v1:app-updated'); } catch { /* The result stays visible. */ }
     setStatus('Scrinium actualizado · versión ' + revision.slice(0, 10) + '.');
   }
   void showVersion();
   navigator.serviceWorker?.addEventListener('controllerchange', showVersion);
 }
 function pauseAutosave(paused) {
-  const exam = document.querySelector('#panel-examinator iframe')?.contentWindow.M;
+  const exam = document.querySelector('#panel-examinator iframe')?.contentDocument?.defaultView?.M;
   if (exam) exam.atlPauseAutosave = paused;
 }
 
