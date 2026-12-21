@@ -206,6 +206,8 @@ test('una sincronización en otra ventana no deja el arranque en espera ni activ
           resolve();
         }));
       }));
+      // Keep the lock in the other tab while reloading the foreground client.
+      await page.bringToFront();
       server.deploy();
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-test-version', 'one', { timeout: 15000 });
