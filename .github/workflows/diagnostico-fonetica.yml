@@ -20,4 +20,5 @@ jobs:
           sed -i '/await page.bringToFront()/a\      await page.addInitScript(()=>setInterval(()=>console.log(JSON.stringify([document.documentElement.dataset,document.querySelector("#app-status")?.textContent,document.visibilityState])),2000));' tests/pwa-upgrade.browser.mjs
           sed -i '/await other.goto(url);/a\      await expect(other.locator("html")).toHaveAttribute("data-test-version","one");' tests/pwa-upgrade.browser.mjs
           sed -i '/await page.bringToFront()/a\      await page.addInitScript(()=>setInterval(async()=>{for(const n of await caches.keys()){const c=await caches.open(n);const keys=await c.keys();console.log("CACHE",n,keys.length,keys.some(x=>x.url.includes("boot-dependency")));}},1500));' tests/pwa-upgrade.browser.mjs
+          sed -i "s/process.platform === 'darwin'/true/" tests/pwa-upgrade.browser.mjs
           npx playwright test --config playwright.pwa.config.mjs -g 'una sincronización en otra ventana' --workers=2
