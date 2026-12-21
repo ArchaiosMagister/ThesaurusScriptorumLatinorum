@@ -1,3 +1,4 @@
+import { phoneticProfile } from './phonetic-profile.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -40,8 +41,6 @@ export async function prepareSharedAcademic(notebook, exam, shared) {
     exam: { origen, phoneticsMetadata, latinismMetadata, preverbMetadata, prefixMetadata, lexicalOrigin: lexical.origen }
   };
   await mkdir(shared, { recursive: true });
-  await writeFile(join(shared, 'teacher-bank.js'), 'globalThis.ATLTeacherBank = ' + JSON.stringify(data) + ';\n');
-
   const source = `import '../../academic/teacher-bank.js';
 const { schemaVersion, repo, sources, morphology, preverbs, prefixes, latinisms, phonetics } = globalThis.ATLTeacherBank;
 const fields = (row, keys) => Object.fromEntries(keys.map(key => [key, row[key]]));
@@ -63,6 +62,13 @@ export const TEACHER_ACADEMIC_SOURCE_SNAPSHOT_V1 = {
       source.replace("import '../../academic/teacher-bank.js';\n", '').replace('globalThis.ATLTeacherBank', 'bank')));
   assert.deepEqual({ ...projected, phonetics: [...projected.phonetics].sort(byId) },
     { ...snapshot, phonetics: [...snapshot.phonetics].sort(byId) });
+  // Validate the unmodified upstream snapshot first. Project the PAU rules for both engines.
+  data.phonetics = basePhonetics.map(phoneticProfile());
+  const rules = phoneticsMetadata.normas;
+  assert.equal(rules.length, 20);
+  rules[19] = { id:'N20', codigo:'CUL J', nombre:'-cul- > -j-', descripcion:'Oculum > ojo' };
+  rules.push({ id:'N21', codigo:'CUL G', nombre:'-cul- > -g-', descripcion:'Miraculum > milagro' });
+  await writeFile(join(shared, 'teacher-bank.js'), 'globalThis.ATLTeacherBank = ' + JSON.stringify(data) + ';\n');
   await writeFile(snapshotPath, source);
 
   const examAdapter = `(() => {

@@ -10,16 +10,18 @@ import { buildRootWorker } from '../scripts/root-pwa.mjs';
 // ephemeral WebKit test contexts differ from installed applications:
 // https://github.com/microsoft/playwright/issues/41618
 const test = base.extend({
-  page: async ({ browserName }, use) => {
+  requireReadableCache: [false, { option: true }],
+  page: async ({ browserName, requireReadableCache }, use) => {
     const profile = await mkdtemp(join(tmpdir(), 'scrinium-pwa-profile-'));
-    let context, macWebKit;
+    let context, webKitBrowser;
     try {
       const { defaultBrowserType, ...device } = devices['iPhone 13'];
       // Playwright's macOS WebKit build has no default persistent context.
-      // Keep the installed-profile exercise on Linux and in Chromium.
-      if (browserName === 'webkit' && process.platform === 'darwin') {
-        macWebKit = await webkit.launch();
-        context = await macWebKit.newContext(device);
+      // Linux WebKit persistent profiles may expose cache names with zero entries.
+      // Use the in-memory store only for the two-window test requiring old bytes.
+      if (browserName === 'webkit' && (process.platform === 'darwin' || requireReadableCache)) {
+        webKitBrowser = await webkit.launch();
+        context = await webKitBrowser.newContext(device);
       } else context = await (browserName === 'webkit' ? webkit : chromium).launchPersistentContext(profile, {
         ...(browserName === 'webkit' ? device : { viewport: { width: 1440, height: 900 } }),
         headless: true
@@ -27,7 +29,7 @@ const test = base.extend({
       const page = context.pages()[0] ?? await context.newPage();
       await use(page);
     } finally {
-      try { await context?.close(); await macWebKit?.close(); }
+      try { await context?.close(); await webKitBrowser?.close(); }
       finally { await rm(profile, { recursive: true, force: true }); }
     }
   }
@@ -194,18 +196,27 @@ test('un fallo transitorio justo después de activar se recupera sin cerrar la v
   });
 });
 
+test.describe('Actualización con otra ventana activa', () => {
+  test.use({ requireReadableCache: true });
 test('una sincronización en otra ventana no deja el arranque en espera ni activa la actualización tarde', async ({ page, browserName }) => {
   await fixture(async (url, server) => {
     await firstVisit(page, url, browserName);
     const other = await page.context().newPage();
     try {
       await other.goto(url);
+      await expect(other.locator('html')).toHaveAttribute('data-test-version', 'one');
+      await expect.poll(() => page.evaluate(async path => {
+        const response = await caches.match(new URL(path, location.href).href);
+        return response?.text();
+      }, dependency)).toBe('export const version = "one";');
       await other.evaluate(() => new Promise(resolve => {
         void navigator.locks.request('atl-v1:dropbox', () => new Promise(release => {
           window.releaseSync = release;
           resolve();
         }));
       }));
+      // Keep the lock in the other tab while reloading the foreground client.
+      await page.bringToFront();
       server.deploy();
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-test-version', 'one', { timeout: 15000 });
@@ -218,6 +229,7 @@ test('una sincronización en otra ventana no deja el arranque en espera ni activ
       await assertPreserved(page, browserName);
     } finally { await other.close(); }
   });
+});
 });
 
 test('la actualización sigue disponible si falla una importación de la cabecera', async ({ page, browserName }) => {
