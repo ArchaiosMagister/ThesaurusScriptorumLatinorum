@@ -18,4 +18,6 @@ jobs:
       - run: |
           sed -i '/^test(.una sincronización en otra ventana/a\  page.on("pageerror", e=>console.log("DIAG",e.stack,e.message)); page.on("console",m=>console.log("DIAG",m.text().slice(0,200))); page.on("requestfailed",r=>console.log("DIAG",r.url(),r.failure()));' tests/pwa-upgrade.browser.mjs
           sed -i '/await page.bringToFront()/a\      await page.addInitScript(()=>setInterval(()=>console.log(JSON.stringify([document.documentElement.dataset,document.querySelector("#app-status")?.textContent,document.visibilityState])),2000));' tests/pwa-upgrade.browser.mjs
+          sed -i '/await other.goto(url);/a\      await expect(other.locator("html")).toHaveAttribute("data-test-version","one");' tests/pwa-upgrade.browser.mjs
+          sed -i '/await page.bringToFront()/a\      await page.addInitScript(()=>setInterval(async()=>{for(const n of await caches.keys()){const c=await caches.open(n);const keys=await c.keys();console.log("CACHE",n,keys.length,keys.some(x=>x.url.includes("boot-dependency")));}},1500));' tests/pwa-upgrade.browser.mjs
           npx playwright test --config playwright.pwa.config.mjs -g 'una sincronización en otra ventana' --workers=2
