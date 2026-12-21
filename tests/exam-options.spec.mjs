@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { test, expect } from './isolated-bank.mjs';
 import { expectSavedExamRevision } from './exam-save-assertions.mjs';
 
@@ -1219,4 +1220,46 @@ test('Guardar en escritorio solicita una descarga .examen real sin confirmar el 
   expect(snapshot.titulo).toBe('Guardado escritorio');
   await expectSavedExamRevision(frame.locator('html'),snapshot);
   await expect(frame.getByText('Examen descargado (archivo .examen).',{exact:true})).toHaveCount(0);
+});
+
+test('El PDF contiene dentro de la hoja números de dos cifras y letras de subapartado', async ({page}, testInfo) => {
+  await page.goto('/ThesaurusScriptorumLatinorum/#examinator');
+  const root = page.frameLocator('#panel-examinator iframe').locator('html');
+  await expect(root).toHaveAttribute('data-atl-exam-ready', 'true');
+  const result = await root.evaluate(async () => {
+    await window.atlLoadPdfExporter();
+    const doc = new DOMParser().parseFromString(M.Exam.printDoc(M.S), 'text/html');
+    const list = doc.querySelector('ol.q');
+    list.replaceChildren();
+    for (let n = 1; n <= 12; n++) {
+      const row = list.appendChild(doc.createElement('li'));
+      row.textContent = 'Analiza las palabras subrayadas en el texto.';
+      if (n === 10) row.insertAdjacentHTML('beforeend', '<ol class="s"><li>Indica el caso.</li><li>Indica el número.</li></ol>');
+    }
+    const html = doc.documentElement.outerHTML;
+    const pending = window.EXPdf.generate(html);
+    // El exportador monta una copia temporal antes de esperar a las fuentes.
+    const host = document.querySelector('[data-pdf-export="host"]');
+    const paper = host.getBoundingClientRect();
+    const markers = [...host.querySelectorAll('ol > li')].map(li => {
+      const marker = li.firstElementChild;
+      const rect = marker?.getBoundingClientRect();
+      const bounds = li.getBoundingClientRect();
+      return rect && rect.left >= paper.left && rect.width > 0 &&
+        rect.right <= bounds.left + parseFloat(getComputedStyle(li).paddingLeft) + 1 &&
+        getComputedStyle(li).listStyleType === 'none' ? marker.textContent : null;
+    });
+    const blob = await pending;
+    const url = await new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(blob);
+    });
+    return { markers, pdf: url.split(',')[1], removed: !host.isConnected };
+  });
+  expect(result.markers).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.', '9.', '10.', 'a.', 'b.', '11.', '12.']);
+  expect(result.removed).toBe(true);
+  const bytes = Buffer.from(result.pdf, 'base64');
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  await writeFile(testInfo.outputPath('numeracion.pdf'), bytes);
 });
