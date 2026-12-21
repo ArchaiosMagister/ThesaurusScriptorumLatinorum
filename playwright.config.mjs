@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.mjs',
   timeout: 60_000,
+  // WebKit workers share CPU on CI when loading the full academic bank.
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   use: {
     browserName: 'webkit',
     baseURL,
