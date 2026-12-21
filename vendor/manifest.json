@@ -1116,7 +1116,7 @@
       },
       {
         "path": "js/pdf-export.js",
-        "sha256": "cc2b39e1c5113fe6cf993f68cea19bd248dc545b43c72f5f53e0ccff49cf781f"
+        "sha256": "8aa037c175dd295c55f3f592bba730906d4b44b51268a9edfe995f270a98ce40"
       },
       {
         "path": "js/propose.js",
@@ -1128,7 +1128,7 @@
       },
       {
         "path": "js/render.js",
-        "sha256": "905c46440d4da45d0180bd66a1330813a66f255bbdd68b683395e3cdbf86ba5c"
+        "sha256": "3b441c59058e9f025762a21a30be68b04044ae4d88b1a74915a018b9d19c972b"
       },
       {
         "path": "js/shim.js",

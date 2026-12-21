@@ -262,7 +262,7 @@ ${litQuestionHtml}
       .map(([w, s, f]) => `@font-face{font-family:'Gentium Book Plus';font-weight:${w};font-style:${s};src:url(${font(f + '.woff2')}) format('woff2');}`).join('\n');
     return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Examen</title><style>
 ${faces}
-@page { size: A4; margin: 2cm 2.2cm 2cm 2.2cm; }
+@page { size: A4; margin: 25mm 25mm 25mm 30mm; }
 html, body { margin: 0; padding: 0; background: #fff; }
 ${E.pageCss(S)}
 </style></head><body>${E.html(S)}</body></html>`;

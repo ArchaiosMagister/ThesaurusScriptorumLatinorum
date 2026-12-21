@@ -32,17 +32,33 @@
     document.head.appendChild(css);
     const host = document.createElement('div');
     host.dataset.pdfExport = 'host';
-    // La hoja A4 tiene 210mm de ancho; dejamos 22mm a cada lado.
+    // La hoja A4 tiene 210mm de ancho; dejamos 30mm a la izquierda y 25mm a la derecha.
     // Se utiliza el contenido ya generado, sin regenerar preguntas.
-    host.style.cssText = 'position:absolute;left:-12000px;top:0;width:166mm;pointer-events:none;';
+    host.style.cssText = 'position:absolute;left:-12000px;top:0;width:155mm;pointer-events:none;';
     const content = document.importNode(source, true);
-    content.style.cssText = 'box-sizing:border-box;width:166mm;max-width:166mm;margin:0;transform:none;zoom:1;';
+    // html2canvas puede recortar los marcadores exteriores de las listas.
+    // En la copia para PDF reservamos la sangría dentro de cada elemento.
+    for (const list of content.querySelectorAll('ol.q, ol.s')) {
+      const alpha = list.classList.contains('s');
+      const indent = alpha ? '2em' : '2.5em';
+      list.style.paddingLeft = '0';
+      Array.from(list.children).forEach((li, index) => {
+        li.style.listStyle = 'none';
+        li.style.paddingLeft = indent;
+        li.style.position = 'relative';
+        const marker = document.createElement('span');
+        marker.style.cssText = 'position:absolute;left:0;top:0;width:' + indent + ';text-align:center';
+        marker.textContent = (alpha ? String.fromCharCode(97 + index) : index + 1) + '.';
+        li.prepend(marker);
+      });
+    }
+    content.style.cssText = 'box-sizing:border-box;width:155mm;max-width:155mm;margin:0;transform:none;zoom:1;';
     host.appendChild(content);
     document.body.appendChild(host);
     try {
       await document.fonts.ready;
       const pdf = await window.html2pdf().set({
-        margin: [20, 22, 20, 22],
+        margin: [25, 30, 25, 25],
         filename: 'examen.pdf',
         image: { type:'jpeg', quality:0.97 },
         html2canvas: {
