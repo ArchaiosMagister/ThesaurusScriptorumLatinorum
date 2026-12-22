@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {examVocabularyRows,notebookVocabularyRows,rememberSchoolTokens,registerSchoolUnits} from '../scripts/scrinium-lexico/vocabulary-projection.mjs';
+import {examVocabularyRows,notebookVocabularyRows,rememberSchoolTokens,registerSchoolUnits} from '../../scripts/scrinium-lexico/vocabulary-projection.mjs';
 const text='L. Cæsar venit. Cæsaris erat legatus. Tribunos plebis convenit.';
 const tokens=[...text.matchAll(/\p{L}+/gu)].map(({0:w,index:s},i)=>({w,s,e:s+w.length,sel:{lid:[1,2,3,2,4,5,6,7,8][i]}}));
 const hits=[
