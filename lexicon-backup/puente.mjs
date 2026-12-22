@@ -436,7 +436,9 @@ export async function analyzeCombined(raw,text,native,exam=false,locale='es',sug
    if(info)Object.assign(t,info);
   }catch{t.lig=t.w}
  }
- return joinReadings(resolved,extra,{includeGreek:exam,allowNew:exam});
+ const combined=joinReadings(resolved,extra,{includeGreek:exam,allowNew:exam});
+ if(!exam)schoolProjection?.rememberSchoolTokens?.(text,combined);
+ return combined;
 }
 
 export async function hybrid(method,args={},native){
@@ -467,7 +469,7 @@ window.addEventListener('pagehide',e=>{if(!e.persisted)integration?.close()});
 
 // Adaptador de Lexicon Classicum. Solo admite el motor del mismo origen.
 // Una revisión por sesión, incluso si se publica otra con un examen abierto.
-let lexiconSession;
+let lexiconSession,schoolProjection;
 async function lexiconSchool(){
   if(!globalThis.location||!/^https?:$/u.test(location.protocol)||navigator.onLine===false)return null;
   if(!lexiconSession){
@@ -481,6 +483,10 @@ async function lexiconSchool(){
       if(schema!=='lexicon-school/1'||!/^[a-f0-9]{64}$/u.test(revision))throw Error('Revisión de Lexicon incompatible');
       const api=await import(new URL('engine-v1/'+revision+'/school-engine.mjs',base).href);
       if(api.schema!==schema)throw Error('Contrato de Lexicon incompatible');
+      if(typeof api.identifyUnits==='function'){
+        schoolProjection=await import('../../shared/scrinium-lexico/vocabulary-projection.mjs').catch(()=>null);
+        schoolProjection?.registerSchoolUnits?.(api.identifyUnits);
+      }
       return api;
     })().catch(()=>null);
   }
