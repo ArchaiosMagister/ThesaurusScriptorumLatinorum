@@ -39,7 +39,7 @@ export function createSelectionSession(engine,latin,{protectedRanges=[],morpholo
     for(const id of [...excluded]){const parts=id.split('@').at(-1)?.split(',')??[];if(hit.members.some(m=>parts.includes(`${m.start}-${m.end}`)))excluded.delete(id);}
   }
   function plan(options={}){
-    const result=current(),base=vocabularyPlan(result,options);
+    const result=current(),base=(engine.vocabularyPlan??vocabularyPlan)(result,options);
     const groups=[...accepted,...base.groups.filter(g=>!accepted.some(h=>overlap(h,g)))].sort((a,b)=>a.start-b.start);
     const grouped=new Set(groups.flatMap(g=>g.members.map(t=>t.index)));
     const selected=result.tokens.filter(t=>options.mode==='all'||(options.selectedOffsets??[]).some(x=>t.start<=x&&x<t.end));
@@ -80,7 +80,7 @@ export function createSelectionSession(engine,latin,{protectedRanges=[],morpholo
   /** Menu state is based on the tapped occurrence, including confirmed decisions.
    * Opening the menu never reads a dictionary or calls a morphology service. */
   function contextAt(offset){
-    const result=selectionAt(current(),offset);
+    const result=(engine.selectionAt??selectionAt)(current(),offset);
     if(!result.token)return {...result,confirmed:null};
     const confirmed=accepted.find(a=>a.members.some(m=>m.index===result.token.index))??null;
     const free=h=>h&&!accepted.some(a=>overlap(a,h));
