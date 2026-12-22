@@ -97,7 +97,7 @@ export function inheritPreparedNotebookAnalysis(source, validated) {
 
 export function notebookVocabularyRows(placement) {
   const snapshot = readLexicalRevision(placement, placement.text.latin);
-  if (!snapshot) return placement.vocabulary;
+  if (!snapshot) return placement.grammarReview?.length ? placement.vocabulary : schoolRows(placement.text.latin,readingsByText.get(placement.text.latin),placement.vocabulary,placement.vocabulary,true);
   try {
     const { plan, legacy } = project(snapshot, {
       documentId: notebookLexicalId, latin: placement.text.latin, rows: placement.vocabulary,
@@ -118,7 +118,7 @@ export function notebookVocabularyRows(placement) {
 export function examVocabularyRows(exam, rows) {
   const latin = exam.texto;
   const snapshot = readLexicalRevision(exam, latin);
-  if (!snapshot) return rows;
+  if (!snapshot) return exam.textAnalyzed===latin ? schoolRows(latin,exam.tokens,exam.vocabItems,rows,false) : rows;
   try {
     const { plan, legacy } = project(snapshot, {
       documentId: examLexicalId, latin, rows,
@@ -141,4 +141,44 @@ export function lexicalGloss(row, legacyFormatter) {
       glossesSeparated: row.glossesSeparated ?? row.glosasSeparadas,
     })
     : legacyFormatter();
+}
+
+// Separate the identity of a vocabulary entry from the morphological lemma.
+// Both the preview and the Word export consume these temporary rows.
+let identifyUnits;
+const readingsByText=new Map();
+export function registerSchoolUnits(identify){
+ if(typeof identify==='function')identifyUnits=identify;
+}
+export function rememberSchoolTokens(text,tokens){
+ if(!identifyUnits||typeof text!=='string'||!tokens?.length)return;
+ readingsByText.delete(text);
+ readingsByText.set(text,tokens);
+ if(readingsByText.size>24)readingsByText.delete(readingsByText.keys().next().value);
+}
+function schoolRows(text,tokens,all,rows,book){
+ if(!identifyUnits||!tokens?.length||!all?.length||all.some(r=>r.atlOfficialVocabulary))return rows;
+ const id=r=>book?r.collatinusLid:r.lid;
+ const protectedRow=r=>book?notebookLegacyProtected(r)||r.collatinusPreferred||r.collatinusHeadEdited:examLegacyProtected(r);
+ const byId=new Map(all.map(r=>[id(r),r]));
+ const included=r=>book?r.included:r.on;
+ const used=new Set(),groups=new Map();
+ try{
+  for(const hit of identifyUnits(text)){
+   const members=tokens.filter(t=>t.s>=hit.start&&t.e<=hit.end);
+   if(!members.length||members[0].s!==hit.start||members.at(-1).e!==hit.end)continue;
+   if(members.some(t=>t.w!==text.slice(t.s,t.e)||!t.sel||t.atlManualReading||t.teacherEdited||t.manual||t.locked||t.lexLocked||used.has(t)))continue;
+   const source=members.map(t=>byId.get(t.sel.lid));
+   if(source.some(r=>!r||protectedRow(r)||r.explicitSelection))continue;
+   if(!source.some(included)&&!(hit.kind==='phrase'&&source.every(r=>r.explicitSelection===false)))continue;
+   for(const t of members)used.add(t);
+   const item={lexicalKind:hit.kind,note:hit.description||''};
+   groups.set(hit.id,book?{...item,headword:hit.head,meaning:hit.name,included:true,order:source[0].order}
+     :{...item,head:hit.head,trad:hit.name});
+  }
+ }catch{return rows;}
+ if(!groups.size)return rows;
+ const hidden=new Set([...used].map(t=>t.sel.lid));
+ for(const t of tokens)if(t.sel&&!used.has(t))hidden.delete(t.sel.lid);
+ return [...rows.filter(r=>!hidden.has(id(r))),...groups.values()];
 }
