@@ -5,6 +5,7 @@ try{
  const page=await browser.newPage({serviceWorkers:'block'});
  page.on('pageerror',e=>console.log('ERR',e.message));
  page.on('requestfailed',r=>console.log('ERR',r.url(),r.failure()));
+ await page.route('**/lexicon-backup/contexto-latino.mjs',r=>r.fulfill({path:'lexicon-backup/contexto-latino.mjs',contentType:'text/javascript'}));
  await page.route('**/lexicon-backup/puente.mjs',r=>r.fulfill({path:'lexicon-backup/puente.mjs',contentType:'text/javascript'}));
  await page.route('**/scrinium-lexico/vocabulary-projection.mjs',r=>r.fulfill({path:'scripts/scrinium-lexico/vocabulary-projection.mjs',contentType:'text/javascript'}));
  await page.goto('https://archaiosmagister.github.io/ThesaurusScriptorumLatinorum/modulos/examinator/index.html');
@@ -16,13 +17,14 @@ try{
    const entries=await M.vocabEntries({lids,mode:'ninguna'},tokens);
    const exam={tokens,texto:text,textAnalyzed:text,vocMode:'elegir',vocabItems:entries.map(e=>({...e,on:!!e.proper,explicitSelection:false}))};
    const visible=M.Exam.vocabList(exam);
-   return {selected:tokens.filter(t=>/^(?:L|C|trib|pleb|mag|fab)/i.test(t.w)).map(t=>[t.w,t.s,t.e,t.sel?.lid,t.lemma]),visible:visible.map(v=>[v.head,M.Exam.vocabGlosses(v),v.note])};
+   exam.vocMode='todo';for(const v of exam.vocabItems)v.on=true;
+   return {all:M.Exam.vocabList(exam).map(r=>r.head),last:tokens.at(-1).cands.map(c=>[c.lemma,c.pos,c.morphos]),selected:tokens.filter(t=>/^(?:L|C|trib|pleb|mag|fab)/i.test(t.w)).map(t=>[t.w,t.s,t.e,t.sel?.lid,t.lemma]),visible:visible.map(v=>[v.head,M.Exam.vocabGlosses(v),v.note])};
   },text);
-  console.log('ROWS',JSON.stringify(info));
+  console.log('ROWS',JSON.stringify(info.selected.at(-1)),JSON.stringify(info.last).slice(0,320),JSON.stringify(info.visible));
   if(text.startsWith('Cognita')){
    const rows=JSON.stringify(info.visible);
    for(const name of ['Lucio César','Julio César','tribuno de la plebe'])assert.ok(rows.includes(name),name);
    assert.ok(!rows.includes('emperador')&&!rows.includes('prenombre romano'));
-  }else assert.ok(JSON.stringify(info.visible).includes('jefe de los artesanos'));
+  }else {assert.ok(JSON.stringify(info.visible).includes('jefe de los artesanos'));assert.equal(info.all.filter(h=>h.normalize('NFD').replace(/\p{M}/gu,'').startsWith('magister')).length,2);}
  }
 }finally{await browser.close()}

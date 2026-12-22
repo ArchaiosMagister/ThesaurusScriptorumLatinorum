@@ -116,6 +116,13 @@ function pick(ts,i,text,alt){
  const lc=chosen(alt), match=lc && t.cands.find(x=>x.lid===lc.lid && lemma(x)===lemma(lc));
  const suggestion=match?.morphos.includes(alt?.sel?.morpho) && alt.sel.morpho;
  const w=word(t);
+ // A title with a personal genitive after the copula (BC 1.8).
+ if(w==='legatus' && i>=3 && !ts.slice(i-3,i).some(locked) &&
+    /^pater\s+caesaris\s+erat\s+legatus$/u.test(normal(text.slice(ts[i-3].s,t.e)))){
+  const noun=one(t.cands.filter(x=>lemma(x)==='legatus'&&x.pos==='n'));
+  const nom=one(noun?.morphos.filter(x=>/^nominativo.*singular$/u.test(x))??[]);
+  if(nom)return select(t,noun,nom,'cargo con genitivo de persona');
+ }
  // Abreviaturas y secuencias de nombres. Una mayúscula aislada no basta.
  const prefix=praenomen.test(prev?.w) && /^\.\s*$/u.test(before);
  if(praenomen.test(t.w) && /^\.\s*$/u.test(after) && upper(next)){
