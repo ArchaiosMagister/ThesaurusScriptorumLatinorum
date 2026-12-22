@@ -17,12 +17,30 @@ const sharedDictionary = dictionaryHost[dictionaryClientKey] ??= {
 const dictionary = sharedDictionary.client;
 const mutationLock = 'atl-v1:gaffiot';
 
+async function connectedRecognizer(){
+ if(!globalThis.location||!/^https?:$/.test(location.protocol)||navigator.onLine===false)return null;
+ try{
+  const {withLexiconSchool}=await import('/LexiconClassicum/client-v1.mjs');
+  return await withLexiconSchool(null,api=>typeof api.recognizeUnits==='function'?api:null);
+ }catch{return null}
+}
 export function lexicalEngine() {
-  enginePromise ??= Promise.all(['phrases.json', 'names.json'].map(async name => {
+  enginePromise ??= Promise.all([
+    Promise.race([connectedRecognizer(),new Promise(resolve=>setTimeout(resolve,3000,null))]),
+    Promise.all(['phrases.json', 'names.json'].map(async name => {
     const response = await fetch(new URL(name, import.meta.url));
     if (!response.ok) throw new Error('No se pudo cargar el repertorio léxico.');
     return response.json();
-  })).then(data => makeRecognizer(...data)).catch(error => {
+  })).then(data=>makeRecognizer(...data)).catch(()=>null)
+  ]).then(([api,local])=>{
+    if(!api&&!local)throw Error('No se pudo cargar el repertorio léxico.');
+    if(!api)return local;
+    return {selectionAt:api.selectionAt,vocabularyPlan:api.vocabularyPlan,
+      detect(text,options){
+        try{return api.recognizeUnits(text,options)}
+        catch(error){if(!local)throw error;return local.detect(text,options)}
+      }};
+  }).catch(error => {
     enginePromise = undefined;
     throw error;
   });
@@ -295,6 +313,7 @@ export async function fillLexicalCard(card, hit, {
       const label = element('i', group.headword ?? group.exact, row);
       label.lang = 'la';
       if (group.meaning) row.append(' · ' + group.meaning);
+      if (group.contextNote) element('p', 'Contexto PAU · ' + group.contextNote, row);
       if (group.status !== 'confirmed') row.append(' · Sugerencia');
       action(row, 'Consultar expresión en Gaffiot', () => consult(group));
       if (!save) continue;

@@ -189,7 +189,7 @@ async function inspectPart(masked,language,locale){
   return t;
  });
  {
-   const resolved=language==='la'?infinitivosPosteriores(infinitivosLatinos(tokens,masked),masked):contextoGriego(tokens,masked);
+   const resolved=language==='la'?sharedInfinitives(tokens,masked):sharedRule(contextoGriego,tokens,masked);
    resolved.forEach((t,i)=>{
     if(t===tokens[i])return;
     if(!tokens[i].sel)Object.assign(t,info(t.cands.find(c=>c.lid===t.sel.lid)));
@@ -208,6 +208,7 @@ function info(c){
 }
 export function query(text,locale='es'){
  const pending=queue.then(async()=>{
+   await withLexiconSchool(null,api=>api);
    const original=await analyze(text,locale);
    if(locale!=='es')return original;
    return withLexiconSchool(original,api=>api.complete(original,text,locale));
@@ -363,10 +364,20 @@ function schoolGlosses(entries,tokens){
 }
 function supplement(entries,lids,tokens,mode,notebook=false){
  const active=new Map(entries.map(e=>[e.lid,e]));
+ // Un identificador numérico no debe unir identidades léxicas distintas.
+ const identities=new Map();
+ try{
+  for(const item of schoolApi?.buildVocabulary?.({tokens})?.entries??[]){
+   for(const {choice} of item.occurrences){
+    if(!identities.has(choice.lid))identities.set(choice.lid,new Set());
+    identities.get(choice.lid).add(item);
+   }
+  }
+ }catch{identities.clear();}
  for(const lid of lids){
   if(!Number.isSafeInteger(lid))continue;
   const old=active.get(lid);
-  if(fixed(old))continue;
+  if(fixed(old)||identities.get(lid)?.size>1)continue;
   const group=tokens.filter(t=>t.sel?.lid===lid);
   if(group.some(t=>t.teacherEdited||t.locked||t.manual||t.lexLocked))continue;
   // Al reabrir, los tokens griegos mantienen su propia entrada serializada.
@@ -403,7 +414,7 @@ function supplement(entries,lids,tokens,mode,notebook=false){
 }
 export async function notebookEntries({text,tokens,entries,lids,mode}){
  // Nunca modificar el análisis ni los objetos almacenados por Cuadernos.
- entries=schoolGlosses(includeNumerals(entries,tokens,lids),tokens);
+ entries=sharedRule(schoolGlosses,includeNumerals(entries,tokens,lids),tokens);
  if(!lids.some(id=>!entries.some(e=>e.lid===id&&!empty(e.trad)&&e.head)))return entries;
  if(tokens.every(t=>!t.sel || proposals.has(t)))return supplement(entries.map(e=>({...e})),lids,tokens,mode,true);
  const {tokens:extra}=await query(text).catch(()=>({tokens:[]}));
@@ -422,11 +433,12 @@ export async function latinSuggestions(text,locale='es'){
  }
 }
 export async function analyzeCombined(raw,text,native,exam=false,locale='es',suggestions){
- const primary=infinitivosPosteriores(infinitivosLatinos(identifyNumerals(raw),text),text);
+ await withLexiconSchool(null,api=>api);
+ const primary=sharedInfinitives(sharedRule(identifyNumerals,raw),text);
  const [extra,recovered]=await Promise.all([
-  suggestions??latinSuggestions(text,locale),recoverNames(primary,native).catch(()=>primary)
+  suggestions??latinSuggestions(text,locale),(schoolApi?.contextRules?.recoverNames||recoverNames)(primary,native).catch(()=>recoverNames(primary,native).catch(()=>primary))
  ]);
- const resolved=markPraenomina(combineLatin(recovered,extra,text),text);
+ const resolved=sharedRule(markPraenomina,sharedRule(combineLatin,recovered,extra,text),text);
  for(let i=0;i<resolved.length;i++){
   const t=resolved[i], old=primary[i];
   if(t.sel?.lid===old.sel?.lid)continue;
@@ -449,7 +461,7 @@ export async function hybrid(method,args={},native){
  }
  if(method==='vocabEntries'){
   const entries=await native(method,{...args,lids:args.lids.filter(l=>l<greekBase)});
-  return supplement(schoolGlosses(includeNumerals(entries,args.tokens||[],args.lids),args.tokens||[]),args.lids,args.tokens||[],args.mode);
+  return supplement(sharedRule(schoolGlosses,includeNumerals(entries,args.tokens||[],args.lids),args.tokens||[]),args.lids,args.tokens||[],args.mode);
  }
  if(method==='tokenInfo'){
   if(args.lid!=null&&args.lid===romanKey(args.word))return {cat:'num',rows:[],sum:false,proper:false,lemma:args.word,lplain:args.word.toLowerCase(),lig:args.word};
@@ -469,7 +481,17 @@ window.addEventListener('pagehide',e=>{if(!e.persisted)integration?.close()});
 
 // Adaptador de Lexicon Classicum. Solo admite el motor del mismo origen.
 // Una revisión por sesión, incluso si se publica otra con un examen abierto.
-let lexiconSession,schoolProjection;
+let lexiconSession,schoolProjection,schoolApi;
+function sharedRule(local,...args){
+ try{
+  const rule=schoolApi?.contextRules?.[local.name];
+  if(typeof rule==='function')return rule(...args);
+ }catch{/* El lector instalado sigue disponible. */}
+ return local(...args);
+}
+function sharedInfinitives(tokens,text){
+ return sharedRule(infinitivosPosteriores,sharedRule(infinitivosLatinos,tokens,text),text);
+}
 async function lexiconSchool(){
   if(!globalThis.location||!/^https?:$/u.test(location.protocol)||navigator.onLine===false)return null;
   if(!lexiconSession){
@@ -483,6 +505,7 @@ async function lexiconSchool(){
       if(schema!=='lexicon-school/1'||!/^[a-f0-9]{64}$/u.test(revision))throw Error('Revisión de Lexicon incompatible');
       const api=await import(new URL('engine-v1/'+revision+'/school-engine.mjs',base).href);
       if(api.schema!==schema)throw Error('Contrato de Lexicon incompatible');
+      schoolApi=api;
       if(typeof api.identifyUnits==='function'){
         schoolProjection=await import('../../shared/scrinium-lexico/vocabulary-projection.mjs').catch(()=>null);
         schoolProjection?.registerSchoolUnits?.(api.identifyUnits);
