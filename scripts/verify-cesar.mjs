@@ -5,9 +5,6 @@ try{
  const page=await browser.newPage({serviceWorkers:'block'});
  page.on('pageerror',e=>console.log('ERR',e.message));
  page.on('requestfailed',r=>console.log('ERR',r.url(),r.failure()));
- await page.route('**/lexicon-backup/contexto-latino.mjs',r=>r.fulfill({path:'lexicon-backup/contexto-latino.mjs',contentType:'text/javascript'}));
- await page.route('**/lexicon-backup/puente.mjs',r=>r.fulfill({path:'lexicon-backup/puente.mjs',contentType:'text/javascript'}));
- await page.route('**/scrinium-lexico/vocabulary-projection.mjs',r=>r.fulfill({path:'scripts/scrinium-lexico/vocabulary-projection.mjs',contentType:'text/javascript'}));
  await page.goto('https://archaiosmagister.github.io/ThesaurusScriptorumLatinorum/modulos/examinator/index.html');
  await page.waitForFunction(()=>window.M?.lists?.preverbios?.length);
  for(const text of ["Cognita militum voluntate Ariminum cum ea legione proficiscitur ibique tribunos plebis, qui ad eum profugerant, convenit; reliquas legiones ex hibernis evocat et [eas] subsequi iubet. Eo L. Cæsar adulescens venit, cuius pater Cæsaris erat legatus.","Cognita militum voluntate Ariminum cum ea legione proficiscitur ibique tribunos plebis, qui ad eum profugerant, convenit; reliquas legiones ex hibernis evocat et [eas] subsequi iubet. Eo L. Caesar adulescens venit, cuius pater Caesaris erat legatus.",'Magister fabrum venit. Magister discipulos docet.']){
@@ -22,7 +19,7 @@ try{
   },text);
   console.log('ROWS',JSON.stringify(info.selected.at(-1)),JSON.stringify(info.last).slice(0,320),JSON.stringify(info.visible));
   if(text.startsWith('Cognita')){
-   const rows=JSON.stringify(info.visible);
+   assert.equal(info.selected.at(-1)[3],12329);const rows=JSON.stringify(info.visible);
    for(const name of ['Lucio César','Julio César','tribuno de la plebe'])assert.ok(rows.includes(name),name);
    assert.ok(!rows.includes('emperador')&&!rows.includes('prenombre romano'));
   }else {assert.ok(JSON.stringify(info.visible).includes('jefe de los artesanos'));assert.equal(info.all.filter(h=>h.normalize('NFD').replace(/\p{M}/gu,'').startsWith('magister')).length,2);}
