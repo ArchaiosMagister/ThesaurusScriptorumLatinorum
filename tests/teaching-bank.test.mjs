@@ -24,7 +24,28 @@ test('la fuente PAU versionada proporciona toda la gramática sin archivos exter
   assert.deepEqual(bundle.exchange.bank.payload.corpus,old.exchange.bank.payload.corpus);
   assert.deepEqual(bundle.matrix.program,old.program);
   const seed=prepareLocalSeed(data,bundle.exchange);
-  assert.equal(seed.texts.filter(t=>!t.source.reference).length,114);
+  const originals = old.exchange.bank.payload.corpus.texts;
+  const byId = new Map(seed.texts.map(t=>[t.id,t]));
+  const headings = originals.filter(t=>t.title.startsWith(t.selectividad.community+' · '+t.selectividad.year));
+  assert.equal(headings.length,241);
+  for (const original of headings) {
+    const text=byId.get(original.id);
+    assert.ok(text.title.trim() && !text.title.endsWith('…'),text.id);
+    assert.ok(!text.latin.startsWith(text.title),text.id);
+    if(text.teacherDocx) assert.equal(text.teacherDocx.title,text.title);
+  }
+  for(const text of seed.texts) assert.ok(text.source.reference?.trim(),text.id);
+  const partial=originals.filter(t=>/^(?:César(?:, (?:La guerra de las Galias|De bello Gallico))?|Cicerón(?:, In Catilinam)?|Salustio|Valerio Máximo|Suetonio|Séneca|Eutropio|Nepote|Tito Livio)$/.test(t.source.reference));
+  assert.equal(partial.length,56);
+  for (const t of partial) assert.match(byId.get(t.id).source.reference,/\d/);
+  const papers=seed.texts.filter(t=>t.source.work?.startsWith('PAU de Canarias '));
+  assert.equal(papers.length,21);
+  for(const text of papers){
+    assert.equal(text.source.author,null);
+    assert.ok(text.source.reference.includes('opción '+text.selectividad.option+', p. '));
+    assert.equal(text.teacherDocx.reference,text.source.reference);
+  }
+  assert.equal(papers.filter(t=>t.source.reference.includes('(cf.')).length,16);
   assert.ok(seed.texts.every(t=>!t.title.startsWith(t.selectividad.community+' · '+t.selectividad.year)));
   assert.deepEqual(bundle.exchange.bank.payload.corpus,old.exchange.bank.payload.corpus);
   const filterOptions = grammarFilterOptions(seed.tags).options;

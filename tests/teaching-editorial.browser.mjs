@@ -805,3 +805,22 @@ test('la biblioteca conserva altura útil del catálogo y separa las referencias
   expect(fits).toBe(true);
   await lib.getByRole('button', { name: 'Volver al banco', exact: true }).click();
 });
+
+test('el lector muestra títulos descriptivos y distingue una cita literaria de una cita de examen', async ({page})=>{
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const frame = page.frameLocator('#panel-cuaderno iframe');
+  const bank = frame.getByRole('region',{name:'Banco de textos propios'});
+  for (const [title, citation] of [
+    ['Aníbal cruza el Ebro', 'XXI, 23'],
+    ['La vara mágica.', 'ordinaria, opción B, p. 3'],
+    ['Júpiter salva a Dánae y a Perseo', 'Perseus, 2 (adaptación)'],
+    ['Los espectáculos ofrecidos por Nerón', 'Suetonio']
+  ]) {
+    await bank.getByRole('searchbox').fill(title);
+    await bank.getByRole('button',{name:'Abrir ficha de «'+title+'»',exact:true}).click();
+    const reader=frame.locator('.atl-bank-reader:visible');
+    await expect(reader).toContainText(citation);
+    const back=frame.getByRole('button',{name:'Volver al listado',exact:true});
+    if (await back.isVisible()) await back.click();
+  }
+});
