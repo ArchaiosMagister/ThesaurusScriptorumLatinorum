@@ -1,3 +1,4 @@
+import { latinPreview } from './latin-preview.js';
 import { setupDropbox, describeDropboxDevice } from './dropbox-sync.js';
 import { createTransientStatus, bindShellSettings, findBlockingEditorDialog } from './shell-ui.js';
 import { withWorkspaceLock } from './dropbox-plan.js';
@@ -562,7 +563,7 @@ window.scriniumPassage=(latin,id)=>{
   dialog.className='passage-tools';
   dialog.setAttribute('aria-label','Acciones del pasaje');
   const passage=document.createElement('p');
-  passage.lang='la';passage.textContent=latin;
+  passage.lang='la';passage.textContent=latinPreview(latin);
   dialog.append(passage);
   function add(label,callback){
     const button=document.createElement('button');

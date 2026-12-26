@@ -15,7 +15,10 @@ test('lectura en paralelo y recientes',async({page},info)=>{
   if(info.project.name==='iPad')await page.setViewportSize({width:1180,height:820});
   await page.goto(path);
   const frame=page.frameLocator('#panel-cuaderno iframe');
-  await frame.locator('.study-toggle').click();
+  const split = frame.locator('.study-toggle');
+  const select = frame.getByRole('button',{name:'Seleccionar',exact:true}).first();
+  expect((await split.boundingBox()).height).toBe((await select.boundingBox()).height);
+  await split.click();
   const pane=frame.locator('.study-pane');
   await expect(pane).toBeVisible();
   const latin=pane.locator('.atl-reader-latin');
@@ -26,8 +29,12 @@ test('lectura en paralelo y recientes',async({page},info)=>{
   await expect(pane.locator('.atl-reader-tags').first()).toBeVisible();
   const toggle=pane.getByRole('button',{name:'Ligaduras æ/œ'});
   await toggle.click();
+  const previews = frame.locator('.cuaderno-home-text-snippet');
+  await expect(previews.filter({hasText:/ae|oe/i}).first()).toBeAttached();
   const original=await latin.textContent();
   await toggle.click();
+  await expect(previews.filter({hasText:/ae|Ae|AE|oe|Oe|OE/})).toHaveCount(0);
+  await expect(previews.filter({hasText:/[æœ]/i}).first()).toBeAttached();
   const display=await latin.textContent();
   expect(display.replaceAll('æ','ae').replaceAll('œ','oe')).toEqual(original.replaceAll('æ','ae').replaceAll('œ','oe'));
   if(info.project.name==='escritorio'){

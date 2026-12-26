@@ -1,3 +1,4 @@
+import { latinPreview } from '../../../latin-preview.js';
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { sha256, stagedBankSha256, validateRatifiedPackage } from './ratified-data.js';
 import { guideMarkdown, placementTargets, ratifiedGuide, selectionConflict, summarizePlan } from './ratified-plan.js';
@@ -287,7 +288,7 @@ export function showRatifiedPlanner({ modal, create, returnFocus, initialData })
           ...(text.facsimileBold ?? []).map(mark => ({ ...mark, kind: 'facsimile-bold' }))
         ];
         for (const run of markedLatinRuns(text.latin, marks)) {
-          const word = run.bold ? element('strong', run.text) : run.text;
+          const word = run.bold ? element('strong', latinPreview(run.text)) : latinPreview(run.text);
           if (!run.underline) latin.append(word);
           else {
             const underlined = element('u');

@@ -1,3 +1,4 @@
+import { latinPreview } from '../../latin-preview.js';
 import { annotateExamLexical, orderExamLexical } from '../../lexical-history.js';
 import { extractExamLexicalUses, portableLexicalUses } from '../../lexical-history-model.js';
 import { authorityOfText, bibliographyLabel, bibliographySearch, exportBibliography } from '../cuaderno-integrado/core/bibliographic-authority.js';
@@ -829,7 +830,7 @@ document.addEventListener('click', async event => {
         const reference = document.createElement('span');
         reference.textContent = bibliographyLabel(text);
         const excerpt = document.createElement('i');
-        excerpt.textContent = text.latin.length > 160 ? text.latin.slice(0, 160) + '…' : text.latin;
+        excerpt.textContent = latinPreview(text.latin.length > 160 ? text.latin.slice(0, 160) + '…' : text.latin);
         row.append(title);
         if (reference.textContent) row.append(reference);
         if (selectividadMetadata(witness)) {
@@ -870,7 +871,7 @@ document.addEventListener('click', async event => {
         const summary = document.createElement('summary');
         summary.textContent = 'Previsualizar texto completo';
         const full = document.createElement('i');
-        full.textContent = text.latin;
+        full.textContent = latinPreview(text.latin);
         full.style.cssText = 'display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--text-font,inherit)';
         preview.append(summary, full);
         card.append(row);

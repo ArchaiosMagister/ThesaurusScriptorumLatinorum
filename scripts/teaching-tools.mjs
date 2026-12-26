@@ -13,7 +13,14 @@ export function bankReader(bank, listing, toolbar, button, el) {
   toolbar.append(toggle);
   bank.append(panel);
   let current;
-  const preference = { ligatures: true };
+  const preference = {
+    ligatures: true,
+    toggle() {
+      this.ligatures = !this.ligatures;
+      bank.dataset.ligatures = String(this.ligatures);
+      listing.querySelectorAll('.cuaderno-home-text-snippet').forEach(node => node.refreshPreview());
+    }
+  };
   const heading = el('h4','','Ficha de lectura');
   const body = el('div','study-body');
   panel.append(heading,body);

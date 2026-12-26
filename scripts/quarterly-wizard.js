@@ -1,3 +1,4 @@
+import { latinPreview } from '../../../latin-preview.js';
 import { difficultyText } from './bank-difficulty.js';
 import { authorityOfText, bibliographySearch } from './bibliographic-authority.js';
 import { quarterlyAuthors, quarterlyAuthor, legacyQuarterlyAuthor, validateQuarterlyReadingPreferences } from './quarterly-readings.js';
@@ -1004,7 +1005,7 @@ export function showQuarterlyWizard({ initialData, grammarIds, modal, create, re
         const marks = [...(text.teacherDocx?.underlines ?? text.editorialUnderlines ?? []).map(mark => ({ ...mark, kind: 'morph-underline' })),
           ...(text.facsimileBold ?? []).map(mark => ({ ...mark, kind: 'facsimile-bold' }))];
         for (const run of markedLatinRuns(text.latin, marks)) {
-          const node = run.bold ? element('strong', run.text) : run.text;
+          const node = run.bold ? element('strong', latinPreview(run.text)) : latinPreview(run.text);
           if (run.underline) {
             const underline = element('u');
             underline.append(node);
@@ -1102,7 +1103,7 @@ export function showQuarterlyWizard({ initialData, grammarIds, modal, create, re
     const source = [bib.author.label, bib.work, origin].filter(Boolean).join(' · ');
     const level = data.readingDifficulty.get(item.id)?.level;
     label.append(element('strong', text.title), element('span', source + (level ? ' · Dificultad ' + level + '/5' : ''), 'quarterly-muted'));
-    const latin = element('p', text.latin, 'quarterly-latin');
+    const latin = element('p', latinPreview(text.latin), 'quarterly-latin');
     latin.lang = 'la';
     detail.append(label, latin, element('p', readingDifficulty(data, item.id)));
     const block = data.program.find(b => String(b.position) === String(item.position));

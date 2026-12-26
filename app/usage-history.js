@@ -1,3 +1,4 @@
+import { latinPreview } from './latin-preview.js';
 import { installLexicalHistoryPanel } from './lexical-history.js';
 import { extractExamLexicalUses, portableLexicalUses } from './lexical-history-model.js';
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
@@ -51,8 +52,8 @@ function displayMonth(month) {
 const notebookMatches = (row, edition) => documentPassageSignature(row.passages) ===
   documentPassageSignature(notebookPassages(edition));
 const positionLabel = (position, index) => typeof position === 'number' ? 'Texto ' + position : position || 'Texto ' + (index + 1);
-const excerptOf = (latin, length) => latin.length > length
-  ? latin.slice(0, length).replace(/\s+\S*$/u, '').trimEnd() + '…' : latin;
+const excerptOf = (latin, length) => latinPreview(latin.length > length
+  ? latin.slice(0, length).replace(/\s+\S*$/u, '').trimEnd() + '…' : latin);
 
 function notebookAcademicContent(placement) {
   const content = node('div');

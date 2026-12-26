@@ -532,7 +532,11 @@ function renderBank() {`);
                 text.origin?.kind === 'own' ? 'Texto propio' : 'Procedencia sin registrar';
             if (!label) titleGroup.append(el('span', 'atl-card-provenance', origin));
             if (excerpt) {
-                const snippet = el('span', 'cuaderno-home-text-snippet', excerpt);
+                const snippet = el('span', 'cuaderno-home-text-snippet');
+                snippet.refreshPreview = () => {
+                    snippet.textContent = bank.dataset.ligatures === 'false' ? excerpt : latinPreview(excerpt);
+                };
+                snippet.refreshPreview();
                 snippet.lang = 'la';
                 titleGroup.append(snippet);
             }`);

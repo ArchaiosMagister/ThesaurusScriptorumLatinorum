@@ -62,7 +62,7 @@ async function notebookVersionDialog() {
         for(const placement of entry.edition.placements){
             const item=node('li');
             const title=node('strong','',placement.text.title);
-            const latin=node('p','edition-latin',placement.text.latin);latin.lang='la';
+            const latin=node('p','edition-latin',latinPreview(placement.text.latin));latin.lang='la';
             item.append(title,latin);list.append(item);
         }
         preview.append(list);
@@ -146,5 +146,5 @@ export function integrateNotebookHistoryControls(source){
     "        const versions=action('Versiones…',openNotebookVersions,'btn btn-outline');\n"+
     "        versions.disabled=!current||!draft;historyControls.append(versions);\n"+
     "        workbar.append(navMenus,historyControls);");
-  return source;
+  return "import { latinPreview } from '../../../latin-preview.js';\n" + source;
 }

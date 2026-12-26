@@ -8,6 +8,11 @@ export function integrateNotebook(source) {
   };
 
 
+  replace(" 'original-bank-excerpt', t.latin.slice(0, 160)", " 'original-bank-excerpt', latinPreview(t.latin.slice(0, 160))");
+  for (const fragment of ['text.latin.slice(0, 650)', 'text.latin.slice(start, at)', 'text.latin.slice(at + excerpt.length, end)'])
+    replace(fragment, 'latinPreview(' + fragment + ')');
+  replace("line.append(el('mark', '', excerpt));", "line.append(el('mark', '', latinPreview(excerpt)));");
+
   replace('        reviewWordImport(documents, failures, editionId);',
     `        if (editionId && documents.length) prepareCollatinusForReview();
         reviewWordImport(documents, failures, editionId);`);
@@ -151,7 +156,7 @@ function renderHome() {`);
   source = "import { bankTagAssignable, bankTagVisible, isGrammarGrouping, isRetiredTag, compactGrammarTags, matchesGrammarCriteria, infinitiveId, isInfinitiveTag, matchesInfinitive, matchesPauFilters, selectividadLabel, selectividadMetadata, selectividadSession, compareSelectividadYear } from './atl-bank-curriculum.js';\n" + source;
   source = "import { selectividadEditor } from './atl-bank-pau-editor.js';\nimport { showBankPlanner } from './atl-bank-planner.js';\n" + source;
   source = "import { assessBankDifficulty, difficultyEvidence, difficultyText } from './atl-bank-difficulty.js';\n" + source;
-  source = "import { appendDuplicateCards, bankGrammarChip, createBankFilters, createInfinitiveAssignment, matchesBankGrammarTag, openBankReader, pauSessionsDisclosure } from './atl-bank-catalog.js';\n" + source;
+  source = "import { latinPreview, appendDuplicateCards, bankGrammarChip, createBankFilters, createInfinitiveAssignment, matchesBankGrammarTag, openBankReader, pauSessionsDisclosure } from './atl-bank-catalog.js';\n" + source;
   source = "import { contextualBankAnalysis, rulesVersion } from './atl-bank-context.js';\n" + source;
   source = "import { analyzeBankText, bankAnalysisIndex, bankReviewKey, carryBankReview, readBankReview, visibleBankAnalysis } from './atl-bank-review.js';\n" + source;
   source = "import { vocabularyEditor } from './atl-bank-vocabulary.js';\n" + source;
@@ -246,7 +251,7 @@ window.atlOpenRelated = async (id, placementId, kind) => {
             const passage = el('details');
             passage.open = placementId === index + 1;
             passage.append(el('summary', '', (index + 1) + '. ' + text.title),
-                el('p', 'atl-reader-latin', text.latin));
+                el('p', 'atl-reader-latin', latinPreview(text.latin)));
             section.append(passage);
         }
         M.modal('Cuaderno histórico · ' + book.title, section, [{label: 'Cerrar'}]);
@@ -964,7 +969,7 @@ window.addEventListener('atl-view', () => {
                 card.append(button('Abrir ficha «' + existing.title + '»', () => {
                     const preview = el('div');
                     preview.append(el('p', 'muted', [existing.source.author, existing.source.work, existing.source.reference]
-                        .filter(Boolean).join(' · ')), el('p', 'atl-reader-latin', existing.latin));
+                        .filter(Boolean).join(' · ')), el('p', 'atl-reader-latin', latinPreview(existing.latin)));
                     M.modal(existing.title, preview, [{label: 'Volver a la importación'}]);
                 }, 'tbtn'));
             }

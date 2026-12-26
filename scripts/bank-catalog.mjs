@@ -1,4 +1,5 @@
-import { editorialChange } from '../../shared/latin-context-edit.js';
+import { latinPreview } from '../../../latin-preview.js';
+export { latinPreview };
 import { authorityOfText, bibliographyLabel } from '../core/bibliographic-authority.js';
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { bankTagIds } from './atl-bank-review.js';
@@ -527,7 +528,7 @@ export function appendDuplicateCards(target, pairs, sources, { kindLabel, source
       const card = element('article', { className: 'atl-duplicate-card' });
       const details = element('details');
       const heading = element('summary');
-      const excerpt = text.latin.replace(/\s+/gu, ' ').trim();
+      const excerpt = latinPreview(text.latin).replace(/\s+/gu, ' ').trim();
       heading.append(
         element('strong', { textContent: text.title }),
         element('span', { className: 'muted', textContent: sourceReference(text) }),
@@ -547,7 +548,7 @@ export function appendDuplicateCards(target, pairs, sources, { kindLabel, source
         navigation.append(next);
       }
       const opened = element('div', { className: 'atl-duplicate-opened' });
-      opened.append(element('p', { className: 'cuaderno-duplicate-latin', lang: 'la', textContent: text.latin }), navigation);
+      opened.append(element('p', { className: 'cuaderno-duplicate-latin', lang: 'la', textContent: latinPreview(text.latin) }), navigation);
       details.append(opened);
       const comparisons = element('div', { className: 'atl-duplicate-comparisons' });
       for (const { other, pair } of related) {
@@ -664,7 +665,7 @@ export function openBankReader(options) {
   let ligatures, wordCount;
   if (inline) {
     ligatures = makeButton('Ligaduras æ/œ', () => {
-      inline.preference.ligatures = !inline.preference.ligatures;
+      inline.preference.toggle();
       render(true);
     });
     wordCount = element('span', {className:'study-count'});
@@ -738,7 +739,7 @@ export function openBankReader(options) {
     latin.replaceChildren(...markedLatinRuns(text.latin, marks).map(run => {
       // Apply typography after resolving source offsets. The bank and exports retain the original.
       const display = inline?.preference.ligatures ?
-        editorialChange(run.text,{start:0,end:run.text.length},'ligate')?.latin ?? run.text : run.text;
+        latinPreview(run.text) : run.text;
       if (!run.highlight && !run.underline && !run.roman && !run.bold) return document.createTextNode(display);
       const part = element(run.highlight ? 'mark' : run.bold ? 'strong' : run.underline ? 'u' : 'span', { textContent: display });
       if (run.roman) part.classList.add('edition-roman');

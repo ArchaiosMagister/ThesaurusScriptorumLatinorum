@@ -1,3 +1,4 @@
+import { latinPreview } from './latin-preview.js';
 import { createGlobalSearch, projectNotebookSearchRows, projectHistorySearchRows, matchingExcerpt, searchKinds } from './global-search-model.js';
 import { inspectTeacherRecords } from './teacher-records.js';
 import { assertNoPendingRestore } from './workspace-restore-journal.js';
@@ -86,7 +87,7 @@ export function setupGlobalSearch(dialog,{readBank,openResult,report,recentItems
         article.dataset.searchKind=kind;article.dataset.searchId=row.id;
         const heading=node('h4',row.title);
         const meta=node('p',row.meta);meta.className='global-search-meta';
-        const excerpt=node('p',matchingExcerpt(row,query.value));excerpt.lang='la';excerpt.className='global-search-latin';
+        const excerpt=node('p',latinPreview(matchingExcerpt(row,query.value)));excerpt.lang='la';excerpt.className='global-search-latin';
         const action=node('button',kind==='bank'?'Abrir ficha':kind==='notebook'?'Abrir cuaderno':'Ver registro');
         action.type='button';
         action.setAttribute('aria-label',action.textContent+' «'+row.title+'»');

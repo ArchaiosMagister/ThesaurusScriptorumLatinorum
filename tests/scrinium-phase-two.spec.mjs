@@ -733,10 +733,11 @@ test('Examinator previsualiza el pasaje completo y registra A y B por separado s
   await exam.getByRole('button', { name: 'Texto del banco' }).click();
   const row = exam.locator('.atl-exam-bank-result[data-source-id="' + sourceId + '"]');
   await exam.getByRole('searchbox', { name: 'Buscar en el banco de textos' }).fill(title);
+  await expect(row.locator('.atl-exam-bank-text i')).toContainText('Cæsar milites');
   await expect(row.locator('.atl-exam-bank-text i')).not.toHaveText(full);
   await row.getByText('Previsualizar texto completo', { exact: true }).click();
   await expect(row.locator('.atl-exam-bank-preview i')).toBeVisible();
-  expect(await row.locator('.atl-exam-bank-preview i').textContent()).toBe(full);
+  expect(await row.locator('.atl-exam-bank-preview i').textContent()).toBe(full.replace('Caesar', 'Cæsar').replace('profectae', 'profectæ'));
   await expect(field).toHaveValue('');
   await row.locator('.atl-exam-bank-text').click();
   await expect(field).toHaveValue(full);
