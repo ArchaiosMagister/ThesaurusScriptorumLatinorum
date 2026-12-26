@@ -268,11 +268,16 @@ const bankStates = {
 let bankSection = 'general';
 const bankScroll = new Map();
 function captureBankScroll() {
-    return { page: window.scrollY, editor: document.getElementById('editor').scrollTop };
+    const editor = document.getElementById('editor');
+    const list = editor.querySelector('.study-split > .atl-bank-list');
+    return { page: window.scrollY, editor: editor.scrollTop, ...(list && {list:list.scrollTop}) };
 }
 function restoreBankScroll(position) {
     if (!position) return;
-    document.getElementById('editor').scrollTop = position.editor;
+    const editor = document.getElementById('editor');
+    const list = editor.querySelector('.study-split > .atl-bank-list');
+    if (list) list.scrollTop = position.list ?? 0;
+    editor.scrollTop = list ? 0 : position.editor;
     window.scrollTo(0, position.page);
 }
 let refreshBankProposals = () => {};
@@ -1338,6 +1343,8 @@ window.addEventListener('atl-view', () => {
     bank.append(listing);`);
   replace("    search.addEventListener('input', populate);", `    let searchFrame;
     search.addEventListener('input', () => {
+        listing.scrollTop = 0;
+        if (!administration) document.getElementById('editor').scrollTop = 0;
         bankState.query = search.value;
         if (searchFrame !== undefined) cancelAnimationFrame(searchFrame);
         searchFrame = requestAnimationFrame(() => {

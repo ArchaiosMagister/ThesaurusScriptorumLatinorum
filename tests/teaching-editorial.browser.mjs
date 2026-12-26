@@ -221,7 +221,7 @@ test('la cabecera del banco docente no solapa el título, sus acciones ni el bus
       const failures = () => bank.evaluate(el => {
         const heading = el.querySelector(':scope > .cuaderno-home-bank-heading h4');
         const actions = el.querySelector(':scope > .cuaderno-bank-main-actions');
-        const search = el.querySelector(':scope > .atl-bank-search-panel');
+        const search = el.querySelector(':scope > .atl-search-toolbar');
         const controls = [...actions.querySelectorAll(':scope > button, :scope > .atl-bank-action-group > details > summary')];
         const range = document.createRange();
         range.selectNodeContents(heading);

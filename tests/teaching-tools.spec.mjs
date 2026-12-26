@@ -102,3 +102,31 @@ test('grupo y calendario del historial',async({page})=>{
   await page.locator('.history-calendar button').click();
   await expect(page.locator('#history-list')).toContainText('Prueba');
 });
+
+test('la búsqueda permanece visible y la lista se desplaza sin mover la ficha', {tag:'@banco-docente'}, async({page},info)=>{
+  await page.goto(path);
+  const frame=page.frameLocator('#panel-cuaderno iframe');
+  await frame.locator('.atl-bank-card').first().waitFor();
+  const search=frame.locator('.atl-search-toolbar .cuaderno-bank-search input');
+  const editor=frame.locator('#editor');
+  await editor.evaluate(el=>el.scrollTop=900);
+  expect(await editor.evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
+  await expect(search).toBeInViewport({ratio:0.99});
+  if(info.project.name==='iPhone')return;
+  await editor.evaluate(el=>el.scrollTop=0);
+  if(info.project.name==='iPad')await page.setViewportSize({width:1180,height:820});
+  await frame.locator('.study-toggle').click();
+  const pane=frame.locator('.study-body');
+  await expect(pane).toBeInViewport({ratio:0.99});
+  const initial=await pane.boundingBox();
+  const text=await pane.innerText();
+  const list=frame.locator('.atl-bank-list');
+  await list.evaluate(el=>el.scrollTop=900);
+  expect(await list.evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
+  await expect(search).toBeInViewport({ratio:0.99});
+  expect(await pane.boundingBox()).toEqual(initial);
+  expect(await pane.innerText()).toBe(text);
+  expect(await pane.evaluate(el=>el.scrollTop)).toBe(0);
+  await search.fill('Caesar');
+  await expect.poll(()=>list.evaluate(el=>el.scrollTop)).toBe(0);
+});

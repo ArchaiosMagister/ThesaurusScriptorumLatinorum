@@ -131,7 +131,7 @@ export function modernizeBank(source) {
     const searchField = bankField(dedicated ? 'Buscar en Selectividad' : 'Buscar en el banco', search, 'cuaderno-bank-search');
     if (dedicated) search.setAttribute('aria-label', 'Buscar en Selectividad');
     search.placeholder = 'Título, texto latino, autor, obra o referencia…';
-    const searchClear = button('×', () => { search.value = ''; populate(); search.focus(); }, 'atl-search-clear');
+    const searchClear = button('×', () => { search.value = ''; search.dispatchEvent(new Event('input')); search.focus(); }, 'atl-search-clear');
     searchClear.setAttribute('aria-label', 'Borrar búsqueda');
     searchClear.hidden = !search.value;
     searchField.append(searchClear);
@@ -251,8 +251,7 @@ export function modernizeBank(source) {
     filterFooter.append(resetBankFilters, showResults);
     moreFilters.append(filterFooter);
     const searchPanel = el('div', 'atl-bank-search-panel');
-    searchPanel.append(bankToolbar);
-    bank.append(searchPanel, moreFilters);`);
+    bank.append(bankToolbar, searchPanel, moreFilters);`);
   replace('    bank.append(bankResultCount);', `    const resultsHeader = el('div', 'atl-bank-results-header');
     const filterCount = el('span', 'atl-filter-count');
     filterCount.setAttribute('aria-hidden', 'true');

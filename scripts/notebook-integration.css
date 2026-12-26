@@ -2635,3 +2635,46 @@ body[data-atl-bank=true] #editor:has(.study-split) {width:min(100%,108rem);margi
 #editor .atl-bank .study-split .atl-card-word-count {display:none}
 #editor .atl-bank .study-split .atl-bank-card-footer::before {content:attr(data-count);color:var(--muted);font-size:.84rem}
 #editor .atl-bank .study-split .atl-bank-card-footer:has(.atl-usage-indicator)::before {display:none}
+
+/* Keep just the search row pinned in the scrolling single-column workspace. */
+#editor .atl-bank [data-phase-one] > .atl-search-toolbar {
+  grid-column:1/-1; grid-template-columns:minmax(0,1fr) max-content;
+  position:sticky; top:0; z-index:3; margin:0;
+  background:var(--panel); padding-block:.4rem;
+  box-shadow:0 1px var(--rule);
+}
+#editor .atl-bank [data-phase-one] > .atl-search-toolbar:has(details[open]) {z-index:6}
+body[data-atl-bank=true] #editor:has(.atl-bank) {height:100dvh;min-height:0;box-sizing:border-box;overflow-y:auto;
+  padding-top:0;scroll-padding-top:6rem}
+#editor .atl-bank {padding-top:.75rem}
+#editor .atl-bank .cuaderno-home-bank.study-split {
+  grid-template-rows:auto auto minmax(0,1fr);
+  min-height:0; height:100%; box-sizing:border-box;
+}
+body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block:.5rem;scroll-padding:0}
+#editor .atl-bank:has(.study-split) {
+  grid-template-rows:minmax(0,1fr);height:100%;min-height:0;
+  padding-block:0;box-sizing:border-box;
+}
+#editor .atl-bank .study-split[data-phase-one] > .atl-search-toolbar {
+  grid-area:2/1; position:static;align-self:start;padding:0;box-shadow:none;
+}
+#editor .atl-bank .study-split[data-phase-one] > .atl-bank-search-panel {
+  grid-area:2/2;display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;
+  min-width:0;
+}
+#editor .atl-bank .study-split .atl-filter-tools {margin:0;gap:.45rem}
+#editor .atl-bank .study-split .atl-bank-results-header {flex:1 1 19rem;gap:.35rem}
+#editor .atl-bank .study-split .atl-bank-active-tags {
+  order:1;flex:1 0 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;padding:.2rem;
+}
+#editor .atl-bank .study-split .atl-bank-active-tags > button {flex:none}
+#editor .atl-bank .study-split[data-phase-one] > .atl-bank-list {
+  min-height:0;overflow:auto;overscroll-behavior:contain;align-content:start;
+  grid-auto-rows:max-content;scrollbar-gutter:stable;padding-inline-end:.25rem;
+}
+#editor .study-pane:not([hidden]) {
+  position:static;align-self:stretch;min-height:0;display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+}
+#editor .study-body {max-height:none;min-height:0;overscroll-behavior:contain}

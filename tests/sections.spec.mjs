@@ -279,7 +279,7 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   await expect(notebook.locator('.atl-teacher-history')).toContainText('En preparación');
 });
 
-async function seedBank(page) {
+async function seedBank(page, {personalOnly=false}={}) {
   const frame = page.frameLocator('#panel-cuaderno iframe');
   await frame.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
   await frame.locator('html').evaluate(async () => {
@@ -312,6 +312,11 @@ async function seedBank(page) {
     await workspace.saveCorpus(editorial, workspaceBefore.revision);
   });
   await page.reload();
+  if (personalOnly) {
+    await frame.getByRole('button', {name:'No PAU',exact:true}).click();
+    await expect(frame.locator('.atl-bank-card')).toHaveCount(4);
+    return frame;
+  }
   await frame.getByText('Mostrando 4 de 4 textos', { exact: true }).waitFor();
   return frame;
 }
@@ -2818,7 +2823,7 @@ test('el mensaje de Dropbox completado se oculta sin borrar otras notificaciones
 
 test('el buscador conserva los filtros en el panel y permite limpiar la búsqueda en móvil', async ({ page }) => {
   await page.goto(path);
-  const frame = await seedBank(page);
+  const frame = await seedBank(page, {personalOnly:true});
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   for (const width of [390, 820, 1440]) {
     await page.setViewportSize({ width, height: 900 });
