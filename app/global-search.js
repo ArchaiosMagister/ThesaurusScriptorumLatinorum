@@ -24,9 +24,11 @@ async function loadSnapshot(readBank) {
   const n=books.status==='fulfilled'?books.value:[];
   const h=uses.status==='fulfilled'?uses.value:{records:[],documents:[]};
   if(h.warning)warnings.push(h.warning);
-  return {rows:[...b.rows,...projectNotebookSearchRows(n,b.historical),...projectHistorySearchRows(h.records,h.documents,b.sources)],warnings};
+  return {rows:[...b.rows,...projectNotebookSearchRows(n,b.historical),...projectHistorySearchRows(h.records,h.documents,b.sources)],warnings,exams:h.documents.filter(d=>d.related).map(d=>({
+    kind:'exam',id:d.archive.id,title:d.archive.title,reference:d.related
+  }))};
 }
-export function setupGlobalSearch(dialog,{readBank,openResult,report}) {
+export function setupGlobalSearch(dialog,{readBank,openResult,report,recentItems,forgetRecent}) {
   const query=dialog.querySelector('#global-query'),scope=dialog.querySelector('#global-scope'),
     status=dialog.querySelector('#global-status'),results=dialog.querySelector('#global-results'),
     refresh=dialog.querySelector('#global-refresh'),close=dialog.querySelector('#global-close');
@@ -39,7 +41,26 @@ export function setupGlobalSearch(dialog,{readBank,openResult,report}) {
     renderedSearch=search;renderedKey=key;
     results.replaceChildren();
     if(query.value.trim().length<2){
-      status.textContent='Escribe al menos dos caracteres.';return;
+      status.textContent=loading?'Consultando recientes…':'Escribe al menos dos caracteres.';
+      if(!query.value && loaded){
+        const section=node('section');section.className='recent-list';
+        for(const ref of recentItems()){
+          const row=(ref.kind==='exam'?loaded.exams:loaded.rows).find(r=>r.kind===ref.kind&&r.id===ref.id);
+          if(!row)continue;
+          const label={bank:'Texto',notebook:'Cuaderno',exam:'Examen'}[ref.kind];
+          const open=node('button',label+' · '+row.title);
+          open.type='button';
+          open.onclick=()=>{dialog.close();openResult(row).catch(e=>report(e.message));};
+          section.append(open);
+        }
+        if(!section.childElementCount)status.textContent='No hay documentos recientes disponibles. Escribe al menos dos caracteres para buscar.';
+        if(section.childElementCount){
+          const clear=node('button','Borrar recientes');
+          clear.type='button';clear.onclick=()=>{forgetRecent();section.remove();};
+          section.prepend(node('h3','Recientes'));section.append(clear);results.append(section);
+        }
+      }
+      return;
     }
     if(!search){
       status.textContent=loading?'Consultando los datos locales…':'Actualiza los resultados para volver a consultar.';
@@ -88,7 +109,7 @@ export function setupGlobalSearch(dialog,{readBank,openResult,report}) {
     }
   }
   async function load(){
-    if(!dialog.open||loading||query.value.trim().length<2)return;
+    if(!dialog.open||loading)return;
     clearTimeout(timer);
     const token=++generation;
     loading=true;refresh.disabled=true;loaded=search=null;render();
@@ -111,6 +132,11 @@ export function setupGlobalSearch(dialog,{readBank,openResult,report}) {
   }
   query.addEventListener('input',changed);
   scope.addEventListener('change',()=>{limits.clear();search?render():void load();});
+  dialog.querySelector('#global-recent').onclick=()=>{
+    query.value='';scope.value='all';limits.clear();
+    if(loaded)render();else void load();
+    query.focus();
+  };
   refresh.addEventListener('click',()=>{limits.clear();void load();});
   close.addEventListener('click',()=>dialog.close());
   function reset(){
@@ -124,6 +150,6 @@ export function setupGlobalSearch(dialog,{readBank,openResult,report}) {
     reset();
     dialog.showModal();
     query.focus({preventScroll:true});
-    render();if(query.value.trim().length>=2)void load();
+    render();if(query.value.trim().length>=2||recentItems().length)void load();
   };
 }

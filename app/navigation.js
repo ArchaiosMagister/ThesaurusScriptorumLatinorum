@@ -457,6 +457,8 @@ document.getElementById('app-search').addEventListener('click', async () => {
   try {
     globalSearchModule??=import('./global-search.js').then(({setupGlobalSearch})=>setupGlobalSearch(
       document.getElementById('global-search-dialog'),{
+        recentItems,
+        forgetRecent:()=>localStorage.removeItem(recentKey),
         readBank:async()=>{
           const frame=document.querySelector('#panel-cuaderno iframe')?.contentWindow;
           const bankState=frame?.document.body?.dataset.scriniumBank;
@@ -465,6 +467,7 @@ document.getElementById('app-search').addEventListener('click', async () => {
           return (await import('./modulos/cuaderno-integrado/ui/atl-global-search-bank.js')).loadBankSearchSnapshot();
         },
         openResult:async row=>{
+          if(row.kind==='exam')return window.atlOpenRelated(row.reference);
           if(row.kind==='notebook')return window.atlOpenRelated(row.reference);
           if(row.kind==='bank'){
             const runtime=await openRuntime('banco',child=>child.atlOpenSearchBankText&&child.document.getElementById('editor')?.dataset.atlReady);
@@ -537,3 +540,64 @@ function pauseAutosave(paused) {
 
 setupBackup(prepareReload, setStatus, pauseAutosave, describeDropboxDevice);
 void setupDropbox(prepareReload, setStatus, pauseAutosave).catch(error => setStatus(error.message));
+
+// Device-local shortcuts. Resolve current records on demand, never keep copies of passages.
+const recentKey='scrinium.recent.v1';
+function recentItems(){
+  try{
+    const rows=JSON.parse(localStorage.getItem(recentKey)||'[]');
+    return rows.filter(r=>r && ['bank','notebook','exam'].includes(r.kind)&&typeof r.id==='string').slice(0,10);
+  }catch{return [];}
+}
+window.scriniumRecent=(kind,id)=>{
+  if(!id)return;
+  try{
+    const others=recentItems().filter(r=>r.kind!==kind||r.id!==id);
+    localStorage.setItem(recentKey,JSON.stringify([{kind,id},...others].slice(0,10)));
+  }catch{/* Optional navigation hints. */}
+};
+window.scriniumPassage=(latin,id)=>{
+  if(!latin?.trim())return;
+  const dialog=document.createElement('dialog');
+  dialog.className='passage-tools';
+  dialog.setAttribute('aria-label','Acciones del pasaje');
+  const passage=document.createElement('p');
+  passage.lang='la';passage.textContent=latin;
+  dialog.append(passage);
+  function add(label,callback){
+    const button=document.createElement('button');
+    button.type='button';button.textContent=label;
+    button.onclick=async()=>{
+      try{await callback();dialog.close();}
+      catch(error){setStatus(error.message);dialog.close();}
+    };
+    dialog.append(button);
+  }
+  add('Copiar latín',async()=>{
+    await navigator.clipboard.writeText(latin);
+    setStatus('Latín copiado.');
+  });
+  add('Buscar en el historial',()=>{
+    document.getElementById('global-query').value=latin.trim().slice(0,100);
+    document.getElementById('global-scope').value='history';
+    document.getElementById('app-search').click();
+  });
+  if(id)add('Abrir ficha del banco',async()=>{
+    dialog.close();
+    const runtime=await openRuntime('banco',child=>child.atlOpenSearchBankText&&child.document.getElementById('editor')?.dataset.atlReady);
+    await runtime.atlOpenSearchBankText({id,latin});
+  });
+  add('Cerrar',()=>{});
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);dialog.showModal();
+};
+function searchShortcut(event){
+  if(!(event.metaKey||event.ctrlKey)||event.key.toLowerCase()!=='k'||event.altKey||
+    document.querySelector('dialog[open]')||event.target.ownerDocument?.querySelector('dialog[open],.modal-bg'))return;
+  event.preventDefault();
+  document.getElementById('app-search').click();
+}
+document.addEventListener('keydown',searchShortcut);
+document.addEventListener('load',event=>{
+  if(event.target.tagName==='IFRAME')event.target.contentDocument?.addEventListener('keydown',searchShortcut);
+},true);

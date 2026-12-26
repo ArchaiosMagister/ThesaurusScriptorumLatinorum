@@ -749,6 +749,12 @@ export async function setupDropbox(prepareReload, setStatus, pauseAutosave) {
     const currentConnection = read(localStorage, 'connection');
     const connected = Boolean(currentConnection);
     diagnosticRuntime = {id:currentConnection?.id,busy,review:autoPaused || Boolean(comparison),failed:diagnosticFailure};
+    const info=describeDropboxDevice();
+    const stamp=info.lastSync && new Date(info.lastSync).toLocaleString('es-ES',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+    const indicator=document.getElementById('sync-indicator');
+    if(indicator)indicator.textContent=!connected?'Sin vincular':busy?'En curso…':autoPaused||comparison?'Revisar':diagnosticFailure?'Incidencia':!navigator.onLine?'Sin conexión':stamp||'Sin confirmar';
+    quickSync.title=info.state+(stamp?' · Última sincronización '+stamp:'');
+    quickSync.setAttribute('aria-description',quickSync.title);
     autoSettings.hidden = !connected;
     autoToggle.checked = autoEnabled();
     autoToggle.disabled = busy || !connected;

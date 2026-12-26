@@ -19,11 +19,11 @@
       <button type="button" id="app-update" aria-label="Actualizar" aria-describedby="app-version">
         Actualizar <small id="app-version" hidden></small>
       </button>
-      <button type="button" id="app-dropbox-sync" data-startup-control disabled class="dropbox-primary">
+      <button type="button" id="app-dropbox-sync" aria-label="Sincronizar ahora" data-startup-control disabled class="dropbox-primary">
         <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
           <path d="M6 1.8 0 5.6l6 3.8 6-3.8-6-3.8Zm12 0-6 3.8 6 3.8 6-3.8-6-3.8ZM0 13.2 6 17l6-3.8-6-3.8-6 3.8Zm18-3.8-6 3.8 6 3.8 6-3.8-6-3.8ZM6 18.5l6 3.8 6-3.8-6-3.8-6 3.8Z"/>
         </svg>
-        <span>Sincronizar ahora</span>
+        <span>Sincronizar<small aria-hidden="true" id="sync-indicator"></small></span>
       </button>
       <button type="button" id="app-settings-toggle" data-startup-control disabled aria-expanded="false" aria-controls="app-theme-label app-search app-academic app-backup app-offline app-install">Ajustes</button>
       <label data-shell-setting id="app-theme-label" class="app-theme" for="app-theme">Tema
@@ -33,7 +33,7 @@
           <option value="oled">OLED</option>
         </select>
       </label>
-      <button data-shell-setting type="button" id="app-search" data-startup-control disabled aria-haspopup="dialog">Buscar en Scrinium</button>
+      <button data-shell-setting type="button" id="app-search" data-startup-control disabled aria-haspopup="dialog" title="Buscar y abrir recientes (⌘ K / Ctrl K)">Buscar y recientes</button>
       <button data-shell-setting type="button" id="app-academic" data-startup-control disabled>Listas académicas</button>
       <button data-shell-setting type="button" id="app-backup" data-startup-control disabled>Copias de seguridad</button>
       <button data-shell-setting type="button" id="app-offline" data-startup-control disabled>Preparar sin conexión</button>
@@ -87,6 +87,7 @@
     <p id="global-status" role="status" aria-live="polite"></p>
     <div id="global-results"></div>
     <div class="global-search-footer">
+      <button type="button" id="global-recent">Recientes</button>
       <button type="button" id="global-refresh">Actualizar resultados</button>
       <button type="button" id="global-close">Cerrar</button>
     </div>
