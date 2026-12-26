@@ -1,5 +1,9 @@
 import { withWorkspaceLock } from './dropbox-plan.js';
 
+// Public release label only. Worker, cache and update checks use the build revision.
+export const releaseVersion = '1.5';
+export const updatedMessage = 'Scrinium actualizado · versión ' + releaseVersion + '.';
+
 const base = new URL('./', import.meta.url);
 let installation;
 let registration;
@@ -175,10 +179,8 @@ async function confirmPublishedRevision() {
   if (!/^[a-f0-9]{20}$/.test(onlineRevision ?? ''))
     return 'No se ha podido comprobar la versión publicada. Tus datos se conservan.';
   if (localRevision !== onlineRevision)
-    return 'La versión publicada (' + onlineRevision.slice(0, 10) + ') aún no está activa en esta ventana' +
-      (localRevision ? ' (' + localRevision.slice(0, 10) + ')' : '') +
-      '. Cierra las demás ventanas de Scrinium y vuelve a comprobar la actualización.';
-  return 'Scrinium actualizado · versión ' + localRevision.slice(0, 10) + '.';
+    return 'La versión publicada aún no está activa en esta ventana. Cierra las demás ventanas de Scrinium y vuelve a comprobar la actualización.';
+  return updatedMessage;
 }
 
 // A manual update should never reload unexpectedly after a long cloud sync.

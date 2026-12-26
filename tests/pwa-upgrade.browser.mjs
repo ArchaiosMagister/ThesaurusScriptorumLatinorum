@@ -286,7 +286,8 @@ test('un solo clic actualiza una ventana abierta y confirma la revisión publica
     await firstVisit(page, url, browserName);
     const old = await page.evaluate(async () => (await (await fetch('./version.json', {cache:'no-store'})).json()).revision);
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
-    await expect(page.locator('#app-status')).toContainText('versión ' + old.slice(0,10));
+    const release = await page.evaluate(async () => (await import('./pwa.js')).releaseVersion);
+    await expect(page.locator('#app-status')).toContainText('versión ' + release);
     server.deploy();
     page.on('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
@@ -294,7 +295,7 @@ test('un solo clic actualiza una ventana abierta y confirma la revisión publica
     const current = await page.evaluate(async () => (await (await fetch('./version.json', {cache:'no-store'})).json()).revision);
     expect(current).not.toBe(old);
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
-    await expect(page.locator('#app-status')).toContainText('versión ' + current.slice(0,10));
+    await expect(page.locator('#app-status')).toContainText('versión ' + release);
     await assertPreserved(page, browserName);
   });
 });

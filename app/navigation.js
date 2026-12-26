@@ -6,7 +6,7 @@ import { withWorkspaceLock } from './dropbox-plan.js';
 window.atlWithWorkspaceLock = work => withWorkspaceLock(work);
 import { setupBackup } from './backup-ui.js';
 import { recoverPendingWorkspaceRestore } from './backup-store.js';
-import { installApplication, prepareOffline, runningRevision, startApplicationWorker, updateApplication } from './pwa.js';
+import { releaseVersion, updatedMessage, installApplication, prepareOffline, runningRevision, startApplicationWorker, updateApplication } from './pwa.js';
 
 // A slow module graph can finish after the independent recovery action began.
 // Do not create an editing runtime in that case.
@@ -518,17 +518,17 @@ if (location.hostname === '127.0.0.1' && location.pathname.startsWith('/Thesauru
     sessionStorage.removeItem('atl-v1:app-updated');
   }
   catch { /* Version information is independent of sessionStorage. */ }
+  const version = document.getElementById('app-version');
+  version.textContent = 'Versión ' + releaseVersion;
+  version.hidden = false;
   async function showVersion() {
     const controller = navigator.serviceWorker?.controller;
     const revision = await runningRevision(controller);
     if (!revision || controller !== navigator.serviceWorker?.controller) return;
-    const version = document.getElementById('app-version');
-    version.textContent = 'Versión ' + revision.slice(0, 10);
-    version.title = 'Versión ' + revision;
-    version.hidden = false;
+    update.title = 'Scrinium ' + releaseVersion + ' · Revisión técnica ' + revision;
     if (!showUpdateResult) return;
     showUpdateResult = false;
-    setStatus('Scrinium actualizado · versión ' + revision.slice(0, 10) + '.');
+    setStatus(updatedMessage);
   }
   void showVersion();
   navigator.serviceWorker?.addEventListener('controllerchange', showVersion);

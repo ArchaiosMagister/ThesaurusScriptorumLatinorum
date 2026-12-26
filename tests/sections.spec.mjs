@@ -1302,12 +1302,15 @@ test('la PWA prepara las cuatro pestañas y vuelve a abrir la portada sin red', 
     await expect(restoredTitle).toHaveValue('Conservado al actualizar');
     expect(expensiveRequests).toBe(firstDownload);
     const deployed = await page.evaluate(async () => (await (await fetch('./version.json', { cache: 'no-store' })).json()).revision);
-    const confirmation = 'Scrinium actualizado · versión ' + deployed.slice(0, 10) + '.';
-    await expect(page.locator('#app-version')).toHaveText('Versión ' + deployed.slice(0, 10));
+    const release = await page.evaluate(async () => (await import('./pwa.js')).releaseVersion);
+    expect(release).toMatch(/^\d+\.\d+(?:\.\d+)?$/);
+    const confirmation = 'Scrinium actualizado · versión ' + release + '.';
+    await expect(page.locator('#app-update')).toHaveAttribute('title',new RegExp(deployed+'$'));
+    await expect(page.locator('#app-version')).toHaveText('Versión ' + release);
     await expect(page.locator('#app-status')).toHaveText(confirmation);
     await page.getByRole('tab', { name: 'Cuadernos' }).click();
     // The revision itself remains visible; its notice is deliberately transient.
-    await expect(page.locator('#app-version')).toHaveText('Versión ' + deployed.slice(0, 10));
+    await expect(page.locator('#app-version')).toHaveText('Versión ' + release);
     await expect(page.locator('#app-status')).toBeHidden({ timeout: 15000 });
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
     await expect(page.locator('#app-status')).toHaveText(confirmation);
