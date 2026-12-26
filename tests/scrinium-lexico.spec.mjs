@@ -61,7 +61,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   const card = frame.locator('.ex-latin-card');
   await expect(card).toHaveCount(1);
   await expect(card.locator('.ex-latin-lemma')).not.toHaveCount(0);
-  await expect(card.locator('.scrinium-collatinus-title')).toHaveText('Collatinus');
+  await expect(card.locator('.scrinium-collatinus-title')).toHaveText('Lexicon Classicum');
   await expect(card).toHaveCSS('font-family', /Gentium Book Plus/);
   await expect(card.getByText('postero die', { exact: true })).toBeVisible();
   expect(started).toHaveLength(0);
@@ -83,7 +83,8 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   expect(exports[1]).toContain('"al día siguiente"');
   expect(exports.slice(2)).toEqual([true, true]);
   await page.reload();
-  await openContext(frame, field, 'posterō', 'Consultar Gaffiot');
+  await openContext(frame, field, 'posterō', 'Abrir Lexicon Classicum');
+  await card.getByText('Diccionario Gaffiot', {exact:true}).click();
   await expect(card.locator('.scrinium-lexical-status')).toHaveText('Importe primero el Gaffiot original.');
   // No network access before an explicit download, and manual import stays
   // available when the original publisher cannot be reached.
@@ -112,14 +113,14 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
       rect.bottom <= view.innerHeight + 1 && rect.right <= view.innerWidth + 1;
   })).toBe(true);
   await card.getByRole('button', { name: 'Importar JSON' }).click();
-  await expect(card.locator('.scrinium-lexical-status')).toHaveText('Gaffiot importado en este dispositivo.');
+  await expect(card.locator('.scrinium-gaffiot-definition').first()).toBeVisible();
   await expect(card.getByText('Instalado en este dispositivo. Disponible sin conexión.')).toBeVisible();
   const confirmation = page.waitForEvent('dialog').then(async dialog => {
     expect(dialog.message()).toContain('¿Borrar la copia local de Gaffiot?');
     await dialog.dismiss();
   });
   await Promise.all([confirmation, card.getByRole('button', { name: 'Borrar diccionario local' }).click()]);
-  await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
+  await expect(card.locator('.scrinium-dictionary')).toHaveJSProperty('open', true);
   await expect(card.locator('.scrinium-gaffiot-definition')).toHaveText(['suivant posterus Cic. 1', 'qui vient après']);
   await expect(card.locator('.scrinium-gaffiot-headword')).toHaveText(['1 postĕrus,', '2 postĕrus,']);
   await expect(card.locator('.scrinium-gaffiot-definition strong')).toHaveText('suivant');
@@ -147,7 +148,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
   await expect(card.locator('.scrinium-lexical-status')).toContainText('No se pudo descargar Gaffiot');
   expect(await downloadRequests()).toEqual([sourceUrl, sourceUrl]);
   await expect(download).toBeEnabled();
-  await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
+  await expect(card.locator('.scrinium-dictionary')).toHaveJSProperty('open', true);
   await expect(card.locator('.scrinium-gaffiot-definition')).toHaveText(['suivant posterus Cic. 1', 'qui vient après']);
   const copy = await body.evaluate(async () => {
     const id = 'lexical-browser-test';
@@ -164,7 +165,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
     expect(payload).not.toContain('scrinium-lexico-gaffiot-v1');
   }
   await page.context().setOffline(true);
-  await card.getByRole('button', { name: 'Consultar Gaffiot', exact: true }).click();
+  await expect(card.locator('.scrinium-dictionary')).toHaveJSProperty('open', true);
   await expect(card.locator('.scrinium-gaffiot-definition')).toHaveText(['suivant posterus Cic. 1', 'qui vient après']);
   await page.context().setOffline(false);
   await card.getByRole('button', { name: 'Separar del vocabulario' }).click();
@@ -195,7 +196,7 @@ test('Cuaderno conserva la expresión confirmada al recargar la vista del pasaje
   await openContext(frame, field, 'diē', 'Reconocer expresiones y nombres');
   const lexical = frame.locator('.edition-lexical-card');
   await expect(lexical.locator('.edition-lexical-lemma')).not.toHaveCount(0);
-  await expect(lexical.locator('.scrinium-collatinus-title')).toHaveText('Collatinus');
+  await expect(lexical.locator('.scrinium-collatinus-title')).toHaveText('Lexicon Classicum');
   await expect(lexical).toHaveCSS('font-family', /Gentium Book Plus/);
   await lexical.getByRole('button', { name: 'Confirmar en vocabulario' }).click();
   await expect(frame.locator('.edition-vocabulary')).toContainText('"al día siguiente"');

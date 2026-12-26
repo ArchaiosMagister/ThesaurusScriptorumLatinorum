@@ -359,3 +359,20 @@
   html:root :is(.edition-lexical-card,.ex-latin-card) :is(button,summary) { min-height: 44px; box-sizing: border-box; }
   html:root :is(.edition-lexical-card,.ex-latin-card) .scrinium-gaffiot-settings > summary { padding-block: .5rem; }
 }
+
+.scrinium-construction {
+  display: grid;
+  gap: .22rem;
+  margin-block: .6rem .15rem;
+  padding: .5rem .75rem;
+  border-inline-start: .2rem solid var(--accent, currentColor);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  overflow-wrap: anywhere;
+}
+.scrinium-construction strong { font: 600 .85rem/1.4 var(--atl-ui-font, system-ui, sans-serif); }
+:is(.scrinium-readings,.scrinium-dictionary) > summary {
+  cursor: pointer;
+  padding: .7rem 0;
+  color: var(--accent, currentColor);
+  font: 600 .92rem/1.35 var(--atl-ui-font, system-ui, sans-serif);
+}

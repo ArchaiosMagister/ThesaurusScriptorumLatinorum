@@ -27,6 +27,7 @@ export function attachLatinReadingCards(root, analyze, underline = null, interac
       `    function fill(card, token, rect, append = false, saveReading) {
         if (!append) card.querySelector('.edition-lexical-card-body')?.remove();`],
     ["        const body = el('div', 'edition-lexical-card-body');", `        const body = el('div', 'edition-lexical-card-body');
+        body.lexicalEvidence = token?.manualReading ? null : token?.latinEvidence;
         if (append && token) body.append(el('strong', 'edition-lexical-card-form', token.w));`],
     ["'Más probable según el contexto · '", "token.manualReading ? 'Lectura elegida · ' : 'Más probable según el contexto · '"],
     ["        card.append(body);", `        if (saveReading && token) {
@@ -167,7 +168,7 @@ export function integrateExamContextCard(source) {
     ["  function render(card, token, hit) {\n    card.querySelector('.ex-latin-card-body')?.remove();",
       "  function render(card, token, hit, append) {\n    if (!append) card.querySelector('.ex-latin-card-body')?.remove();"],
     ["    const body = node('div', 'ex-latin-card-body');",
-      "    const body = node('div', 'ex-latin-card-body');\n    if (append && token) body.append(node('strong', '', token.w));"],
+      "    const body = node('div', 'ex-latin-card-body');\n    body.lexicalEvidence = token?.manualReading ? null : token?.latinEvidence;\n    if (append && token) body.append(node('strong', '', token.w));"],
     ["    const source = hit.literature ? exam.literatura?.texto : exam.texto;",
       "    const passage = passageFor(hit.paragraph);\n    const source = hit.literature ? exam.literatura?.texto : passage?.texto;"],
     ["      if (current !== request || M.S !== exam ||\n          !sheet.contains(hit.paragraph) || hit.paragraph.textContent !== hit.latin ||\n          source !== (hit.literature ? exam.literatura?.texto : exam.texto)) return;",

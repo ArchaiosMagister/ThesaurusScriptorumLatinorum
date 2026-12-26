@@ -111,7 +111,7 @@ test('Cuadernos conserva lecturas, vocabulario manual y anclajes al editar y cam
   await expect(words.locator('button.u').filter({ hasText: /^Cum$/ })).toHaveCount(1);
 
   const word = await openWord(frame, 'Cum', 0, info);
-  await frame.getByRole('menuitem', { name: 'Consultar Collatinus' }).click();
+  await frame.getByRole('menuitem', { name: 'Abrir Lexicon Classicum' }).click();
   const reading = frame.getByRole('dialog', { name: 'Lematización de Cum' });
   const choices = reading.getByRole('combobox', { name: 'Lectura de esta palabra' });
   await expect(choices).toBeVisible();
@@ -132,7 +132,7 @@ test('Cuadernos conserva lecturas, vocabulario manual y anclajes al editar y cam
   await expect(word).toHaveAccessibleName(/etiqueta gramatical/);
 
   await openWord(frame, 'Zorvalix', 0, info);
-  await frame.getByRole('menuitem', { name: 'Consultar Collatinus' }).click();
+  await frame.getByRole('menuitem', { name: 'Abrir Lexicon Classicum' }).click();
   const unknown = frame.getByRole('dialog', { name: 'Lematización de Zorvalix' });
   await expect(unknown).toContainText('No hay análisis');
   await unknown.getByRole('button', { name: 'Cerrar ficha' }).click();

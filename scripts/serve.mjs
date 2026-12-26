@@ -40,6 +40,15 @@ async function handle(request, response) {
   }
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
+    // Simula los dos sitios de Pages solo en las pruebas locales.
+    const engine = !lan && process.env.LEXICON_ENGINE_DIR;
+    if (engine && /^\/LexiconClassicum\/engine-v1(?:\.json|\/[a-f0-9]{64}\/[\w/-]+\.m?js)$/u.test(pathname)) {
+      const file = resolve(engine, pathname.slice('/LexiconClassicum/'.length));
+      if (!file.startsWith(resolve(engine) + sep)) throw new Error('Ruta desconocida');
+      const body = await readFile(file);
+      response.writeHead(200, { 'Content-Type': mime[extname(file)] });
+      return response.end(body);
+    }
     if (!pathname.startsWith(base)) throw new Error('Ruta desconocida');
     const relative = pathname.slice(base.length) + (pathname.endsWith('/') ? 'index.html' : '');
     const filename = resolve(root, relative);

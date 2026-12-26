@@ -203,7 +203,7 @@ test('botón táctil y teclado respetan el iframe, la selección y los tres tema
 
 test('Banco consulta Collatinus, guarda vocabulario revisado y filtra una etiqueta anclada', async ({ page }) => {
   const { frame, card, dialog, field, bank } = await bankFixture(page);
-  await action(frame, field, 'cognito consilio', 'Consultar Collatinus');
+  await action(frame, field, 'cognito consilio', 'Abrir Lexicon Classicum');
   const reading = frame.getByRole('dialog', { name: 'Lematización de cognito consilio' });
   await expect(reading.locator('.edition-lexical-lemma-name').first()).toBeVisible({ timeout: 15_000 });
   await reading.getByRole('button', { name: 'Cerrar ficha' }).click();
@@ -246,7 +246,7 @@ test('Banco consulta Collatinus, guarda vocabulario revisado y filtra una etique
     window.getSelection().addRange(range);
   });
   await readOnly.press('Shift+F10');
-  await expect(frame.getByRole('menuitem')).toHaveText(['Consultar Collatinus', 'Reconocer expresiones y nombres', 'Consultar Gaffiot']);
+  await expect(frame.getByRole('menuitem')).toHaveText(['Abrir Lexicon Classicum', 'Reconocer expresiones y nombres']);
   await readOnly.press('Escape');
 });
 
@@ -261,7 +261,7 @@ test('Examinator conserva el vocabulario docente e invalida sólo el étimo sele
   const latin = `Cæsar ${sample} ${sample} hostium copias in castra reduxit.`;
   await field.fill(latin);
   await expect.poll(() => body.evaluate(() => window.M.S.textAnalyzed), { timeout: 20_000 }).toBe(latin);
-  await action(frame, field, 'hostium', 'Consultar Collatinus');
+  await action(frame, field, 'hostium', 'Abrir Lexicon Classicum');
   const card = frame.getByRole('dialog', { name: 'Análisis morfológico de hostium' });
   await expect(card.locator('.ex-latin-lemma-title').first()).toBeVisible();
   // A debounced preview render or viewport change must not dismiss a
@@ -461,4 +461,47 @@ test('la vista previa comparte el menú y conserva la edición independiente de 
   await expect(field).toHaveValue(sourceA.replace('  Caesar', '  [Caesar]'));
   expect(await body.evaluate(() => [M.S.textoB.texto, M.S.textoB.atlSyntax.exact, M.S.textoB.subr.find(mark => mark.anchor).anchor.exact]))
     .toEqual([sourceB, 'copias', 'Hannibal']);
+});
+test('Lexicon explica el doble dativo en Examinator', async ({page}) => {
+  const engine=process.env.LEXICON_ENGINE_DIR;
+  const {frame,field,body}=await openExam(page);
+  const latin='Caesar duas cohortes castris praesidio reliquit.';
+  await field.fill(latin);
+  await field.blur();
+  await expect.poll(()=>body.evaluate(()=>M.S.textAnalyzed),{timeout:20000}).toBe(latin);
+  const pair=await body.evaluate(()=>M.S.tokens.filter(t=>['castris','praesidio'].includes(t.w)));
+  if(engine) expect(pair.map(t=>t.sel.morpho),JSON.stringify(pair)).toEqual(['dativo plural','dativo singular']);
+  const preview=frame.locator('[data-view="preview"]');
+  if(await preview.isVisible())await preview.click();
+  const paragraph=frame.locator('#sheet [data-text-option="A"]').first();
+  await expect(paragraph).toContainText('castris');
+  await body.evaluate(()=>new Promise(resolve=>{
+    const observer=new MutationObserver(()=>{observer.disconnect();resolve()});
+    observer.observe(document.querySelector('#sheet'),{childList:true});
+    M.preview();
+  }));
+  await paragraph.scrollIntoViewIfNeeded();
+  const position=await paragraph.evaluate(el=>{
+    const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()){
+      const node=walker.currentNode, i=node.data.indexOf('castris');
+      if(i<0)continue;
+      const range=document.createRange();
+      range.setStart(node,i);
+      range.setEnd(node,i+7);
+      const rect=range.getBoundingClientRect(), box=el.getBoundingClientRect();
+      return {x:rect.left+rect.width/2-box.left,y:rect.top+rect.height/2-box.top};
+    }
+    throw Error('Falta castris en la vista previa');
+  });
+  await paragraph.click({position});
+  const card=frame.locator('.ex-latin-card');
+  await expect(card.getByText('Lexicon Classicum',{exact:true})).toBeVisible();
+  if(engine){
+    await expect(card.locator('.scrinium-construction')).toContainText('Doble dativo · Dativo de interés');
+    await expect(card.locator('.ex-latin-selected')).toHaveText('dativo plural');
+  }
+  await card.getByText('Otras interpretaciones',{exact:true}).click();
+  await expect(card.locator('.scrinium-readings li').first()).toBeVisible();
+  await expect(card.getByText('Diccionario Gaffiot',{exact:true})).toBeVisible();
 });

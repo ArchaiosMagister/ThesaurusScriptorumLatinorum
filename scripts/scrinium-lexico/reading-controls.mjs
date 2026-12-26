@@ -71,8 +71,7 @@ function link(parent, label, url) {
 
 function renderDictionary(parent, response) {
   parent.replaceChildren();
-  const title = element('h3', 'Gaffiot', parent);
-  title.className = 'scrinium-consultation-title';
+
   const lists = [response.group, ...response.components].filter(Boolean);
   for (const list of lists) {
     const section = element('section', '', parent);
@@ -110,10 +109,10 @@ function attributionNotice(parent) {
   link(line, 'CC BY-NC-ND 4.0', attribution.licenseUrl);
 }
 
-function dictionarySettings(parent, status, current, layout) {
+function dictionarySettings(parent, status, current, layout, reload) {
   const controls = element('details', '', parent);
   controls.className = 'scrinium-gaffiot-settings';
-  element('summary', 'Diccionario Gaffiot local', controls);
+  element('summary', 'Instalación y ajustes', controls);
   const installation = element('p', 'Comprobando si Gaffiot está instalado…', controls);
   installation.setAttribute('role', 'status');
   attributionNotice(controls);
@@ -153,7 +152,7 @@ function dictionarySettings(parent, status, current, layout) {
       layout();
     }
   }
-  function run(operation, start, done) {
+  function run(operation, start, done, installedAfter = true) {
     return async () => {
       if (busy) return;
       busy = true;
@@ -173,6 +172,7 @@ function dictionarySettings(parent, status, current, layout) {
           return proceed();
         });
         else await proceed();
+        if (current()) reload(installedAfter);
       } catch (error) {
         report(error.message);
       } finally {
@@ -195,7 +195,7 @@ function dictionarySettings(parent, status, current, layout) {
     input.value = '';
   }, 'Importando Gaffiot…', imported);
   const removeDictionary = run(() => dictionary.remove({ requested: true }),
-    'Procesando Gaffiot…', 'Gaffiot borrado de este dispositivo.');
+    'Procesando Gaffiot…', 'Gaffiot borrado de este dispositivo.', false);
   remove.onclick = () => {
     if (window.confirm('¿Borrar la copia local de Gaffiot? Podrás volver a instalarla.')) void removeDictionary();
   };
@@ -212,6 +212,36 @@ function exactMembers(text, hit) {
   return members;
 }
 
+// Las dos vistas conservan sus controles docentes y sus propios anclajes.
+function organizeReadings(body, layout) {
+  const preferred = body.querySelector('.edition-lexical-preferred, .ex-latin-selected');
+  const main = preferred?.closest('.edition-lexical-lemma, .ex-latin-lemma');
+  const caveat = body.querySelector('.edition-lexical-caveat, .ex-latin-caveat');
+  if (caveat) caveat.textContent = 'Morfología · Collatinus';
+  if (!main) return;
+  const label = main.querySelector('.edition-lexical-preferred-label, .ex-latin-preferred');
+  if (label && !label.textContent.includes('elegida')) label.textContent =
+    label.matches('span') ? 'Análisis contextual · ' : 'Análisis contextual';
+  const evidence = body.lexicalEvidence;
+  if (evidence?.construction) {
+    const note = element('aside', '', main);
+    note.className = 'scrinium-construction';
+    element('strong', evidence.construction + ' · ' + evidence.reason, note);
+    element('i', evidence.phrase, note).lang = 'la';
+    if (evidence.gloss) element('span', evidence.gloss, note);
+  }
+  const others = [...body.querySelectorAll('.edition-lexical-lemma, .ex-latin-lemma')].filter(el => el !== main);
+  const variants = [...preferred.parentElement.children].filter(el => el !== preferred);
+  if (!others.length && !variants.length) return;
+  const details = element('details', '');
+  details.className = 'scrinium-readings';
+  element('summary', 'Otras interpretaciones', details);
+  if (variants.length) element('ul', '', details).append(...variants);
+  details.append(...others);
+  main.after(details);
+  details.addEventListener('toggle', layout);
+}
+
 /** Adds controls to the card owned by the caller and uses its revision guard. */
 export async function fillLexicalCard(card, hit, {
   latin, analysisLatin = latin, tokens = [], documentId = 'lector',
@@ -222,20 +252,23 @@ export async function fillLexicalCard(card, hit, {
   const active = () => card.isConnected && hit.paragraph.isConnected && current();
   const firstBody = card.querySelector('.edition-lexical-card-body, .ex-latin-card-body');
   if (firstBody && !card.querySelector('.scrinium-collatinus-title')) {
-    const title = element('h3', 'Collatinus');
+    const title = element('h3', 'Lexicon Classicum');
     title.className = 'scrinium-consultation-title scrinium-collatinus-title';
     firstBody.before(title);
+    for (const body of card.querySelectorAll('.edition-lexical-card-body, .ex-latin-card-body')) organizeReadings(body, layout);
   }
   const area = element('section', '', card);
   area.className = 'scrinium-lexical-extension';
-  const actions = element('div', '', area);
-  actions.className = 'scrinium-lexical-actions';
+  const dictionaryPanel = element('details', '', area);
+  dictionaryPanel.className = 'scrinium-dictionary';
+  element('summary', 'Diccionario Gaffiot', dictionaryPanel);
   const status = element('p', '', area);
   status.className = 'scrinium-lexical-status';
   status.setAttribute('aria-live', 'polite');
-  const results = element('div', '', area);
+  const results = element('div', '', dictionaryPanel);
   results.className = 'scrinium-gaffiot-results';
   const matches = element('div', '', area);
+  area.append(dictionaryPanel);
   matches.className = 'scrinium-lexical-matches';
   const selected = exactMembers(shown, hit);
   const clicked = selected[0];
@@ -245,7 +278,7 @@ export async function fillLexicalCard(card, hit, {
   if (hasOtherRevisions && !saved) status.textContent = 'Hay decisiones léxicas guardadas para otra revisión del texto.';
   let previous = saved;
   let latest = 0;
-  let dictionaryControls;
+  let dictionaryControls, pendingLookup;
   let stateChangePending = false;
   function open() {
     bridge?.dispose();
@@ -255,8 +288,10 @@ export async function fillLexicalCard(card, hit, {
     context = bridge.open(bridgeHit, { analysisLatin, tokens, groupIndexContract, previewSource: anchorText });
   }
   async function consult(group) {
+    if (group) dictionaryPanel.open = true;
     if (!active()) return;
     const request = ++latest;
+    pendingLookup = request;
     results.replaceChildren();
     status.textContent = 'Consultando Gaffiot…';
     try {
@@ -273,10 +308,16 @@ export async function fillLexicalCard(card, hit, {
       if (!active() || request !== latest || error.code === 'STALE_LEXICAL_REQUEST') return;
       status.textContent = error.message;
       if (error.message === 'Importe primero el Gaffiot original.') dictionaryControls.open = true;
+    } finally {
+      if (pendingLookup === request) pendingLookup = undefined;
     }
     if (active()) layout();
   }
-  dictionaryControls = dictionarySettings(area, status, active, layout);
+  dictionaryControls = dictionarySettings(dictionaryPanel, status, active, layout, installed => {
+    latest++;
+    results.replaceChildren();
+    if (installed && dictionaryPanel.open && selected.length) void consult();
+  });
   try {
     engine = await lexicalEngine();
     if (!active()) return;
@@ -287,9 +328,15 @@ export async function fillLexicalCard(card, hit, {
     context = undefined;
   }
   if (!active()) return;
-  if (selected.length) action(actions, 'Consultar Gaffiot', () => consult());
+  dictionaryPanel.hidden = !selected.length;
+  dictionaryPanel.addEventListener('toggle', () => {
+    if (!active()) return;
+    if (dictionaryPanel.open && !results.childElementCount && !dictionaryControls.open && !pendingLookup) void consult();
+    layout();
+  });
   layout();
-  if (requested && selected.length) await consult();
+  if (requested && selected.length) dictionaryPanel.open = true;
+  else if (dictionaryPanel.open && selected.length && !pendingLookup) void consult();
 
   function lookupSelection() {
     try {
@@ -357,6 +404,7 @@ export async function fillLexicalCard(card, hit, {
     if (!active() || stateChangePending) return;
     stateChangePending = true;
     ++latest;
+    dictionaryPanel.open = false;
     results.replaceChildren();
     try {
       const menuId = context.menuId;
