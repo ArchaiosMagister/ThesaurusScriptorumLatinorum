@@ -24,6 +24,9 @@ test('la fuente PAU versionada proporciona toda la gramática sin archivos exter
   assert.deepEqual(bundle.exchange.bank.payload.corpus,old.exchange.bank.payload.corpus);
   assert.deepEqual(bundle.matrix.program,old.program);
   const seed=prepareLocalSeed(data,bundle.exchange);
+  assert.equal(seed.texts.filter(t=>!t.source.reference).length,114);
+  assert.ok(seed.texts.every(t=>!t.title.startsWith(t.selectividad.community+' · '+t.selectividad.year)));
+  assert.deepEqual(bundle.exchange.bank.payload.corpus,old.exchange.bank.payload.corpus);
   const filterOptions = grammarFilterOptions(seed.tags).options;
   assert.equal(filterOptions.length,89);
   assert.equal(new Set(filterOptions.map(t=>t.id)).size,89);

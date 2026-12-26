@@ -62,7 +62,8 @@ export function displayBibliography(source) {
 
 export function exportBibliography(source) {
   const { author, work, reference } = resolveBibliography(source);
-  return { ...source, author: author.kind === 'uncredited' ? null : author.label, work, reference };
+  const name = author.id === 'julio cesar' ? 'Julio César' : author.label;
+  return { ...source, author: author.kind === 'uncredited' ? null : name, work, reference };
 }
 
 export const bibliographyLabel = text => displayBibliography(bibliographyOfText(text));

@@ -1,3 +1,4 @@
+import { completePauMetadata } from './pau-metadata.js';
 import { pauPronounSpans } from './pau-pronouns.js';
 import { quarterlyAuthor, legacyQuarterlyAuthor } from './quarterly-readings.js';
 import { present, sha256 } from './ratified-data.js';
@@ -15,7 +16,7 @@ export const ratifiedTag = id => 'gram.ratified.' + id;
 
 export function prepareLocalSeed(data, exchange) {
   assertR29DocumentaryCoverage(data);
-  return {
+  const seed = {
     schemaVersion: exchange.bank.payload.corpus.schemaVersion,
     notebooks: [],
     tags: [...data.concepts.values()].map(concept => ({
@@ -39,6 +40,8 @@ export function prepareLocalSeed(data, exchange) {
         tagIds: data.annotations.get(text.id).candidateTagIds.map(ratifiedTag) };
     })
   };
+  if (data.teachingBank) completePauMetadata(seed.texts, exchange.bank.payload.latinHashes);
+  return seed;
 }
 
 // The frozen audit decides eligibility; matching live rows supply the editorial content.
@@ -214,6 +217,7 @@ export async function projectR29OfficialWitness(text,canonical) {
       ...(canonical.editorialUnderlines&&{editorialUnderlines:structuredClone(canonical.editorialUnderlines)}),
       ...(canonical.teacherDocx&&{teacherDocx:{...(text.teacherDocx??canonical.teacherDocx),
         underlines:structuredClone(canonical.teacherDocx.underlines??[]),
+        title:canonical.teacherDocx.title, author:canonical.teacherDocx.author, work:canonical.teacherDocx.work,
         reference:canonical.teacherDocx.reference,
         warnings:[...new Set([...(text.teacherDocx?.warnings??[]),...(canonical.teacherDocx.warnings??[])])]}})};
   }

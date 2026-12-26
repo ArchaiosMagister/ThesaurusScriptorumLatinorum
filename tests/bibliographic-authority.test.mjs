@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorityOfText, bibliographySearch, resolveBibliography } from '../scripts/bibliographic-authority.js';
+import { exportBibliography, authorityOfText, bibliographySearch, resolveBibliography } from '../scripts/bibliographic-authority.js';
 import { legacyQuarterlyAuthor, quarterlyAuthor, quarterlyAuthorAllowed } from '../scripts/quarterly-readings.js';
 
 test('variants share an authority and Latin work title without changing the source', () => {
@@ -11,6 +11,7 @@ test('variants share an authority and Latin work title without changing the sour
     assert.equal(catalogue.author.label, 'César');
     assert.equal(catalogue.work, 'De bello Gallico');
     assert.equal(catalogue.reference, 'I, 1');
+    assert.equal(exportBibliography(source).author, 'Julio César');
     assert.equal(source.author, author);
     assert.match(bibliographySearch({ source }), /Caes\./);
   }

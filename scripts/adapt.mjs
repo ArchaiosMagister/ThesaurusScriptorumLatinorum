@@ -134,7 +134,7 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
     await readFile(new URL('./common-ui.css', import.meta.url), 'utf8') + '\n' +
     await readFile(new URL('./latin-context.css', import.meta.url), 'utf8');
   const pauProjectionRevision = createHash('sha256');
-  for (const file of ['pau-national-storage.js', 'r30-common-options.js', 'pau-pronouns.js', 'ratified-bank.js', 'bank-context.js', 'bank-catalog.mjs', 'bank-curriculum.js'])
+  for (const file of ['pau-national-storage.js', 'r30-common-options.js', 'pau-pronouns.js', 'pau-metadata.js', 'ratified-bank.js', 'bank-context.js', 'bank-catalog.mjs', 'bank-curriculum.js'])
     pauProjectionRevision.update(await readFile(new URL('./' + file, import.meta.url)));
   pauProjectionRevision.update(await readFile(new URL('../app/pau-corpus-policy.js', import.meta.url)));
   pauProjectionRevision.update(await readFile(new URL('./pau-canonical.js', import.meta.url)));
@@ -296,7 +296,7 @@ export function lexicalValuesForDocument(option) {
     if (!ratifiedRelease) await cp(new URL('./bank-planner.js', import.meta.url), join(directory, 'ui', 'atl-bank-planner.js'));
     if (ratifiedTest || ratifiedRelease) {
       const ui = join(directory, 'ui');
-      for (const name of ['ratified-data.js', 'ratified-plan.js', 'ratified-plan-worker.js', 'ratified-bank.js', 'pau-pronouns.js', 'r29-documentary.js', 'quarterly-program.js', 'quarterly-selection.js'])
+      for (const name of ['ratified-data.js', 'ratified-plan.js', 'ratified-plan-worker.js', 'ratified-bank.js', 'pau-pronouns.js', 'pau-metadata.js', 'r29-documentary.js', 'quarterly-program.js', 'quarterly-selection.js'])
         await cp(new URL('./' + name, import.meta.url), join(ui, name));
       if (!ratifiedRelease) await cp(new URL('./ratified-planner-ui.js', import.meta.url), join(ui, 'ratified-planner-ui.js'));
       if (ratifiedRelease) for (const name of ['ratified-install.js', 'quarterly-wizard.js', 'quarterly-edition.js', 'quarterly-portability.js', 'r30-common-options.js'])
