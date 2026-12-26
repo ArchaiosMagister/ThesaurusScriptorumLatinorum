@@ -1,4 +1,4 @@
-import { academicYear, levels, localDate, assertTeacherRecord, putTeacherRecord, readTeacherRecord,
+import { academicYear, examTypes, levels, localDate, assertTeacherRecord, putTeacherRecord, readTeacherRecord,
   sameCohort, searchCriteria, searchFields, teacherKey, teacherRecordsOf, withdrawTeacherRecord } from '../../../teacher-records.js';
 import { collectionAvailability, collectionTitleKey, changeCollectionMembership, hasCollectionText,
   normalizeCollectionTitle, readBankCollections, validateBankCollection } from '../../../bank-collections-model.js';
@@ -303,17 +303,34 @@ export function changeReservation(text, reservations) {
   if (row && !row.endedAt) putTeacherRecord(key, { ...row, endedAt: new Date().toISOString() });
 }
 
+const trimesters = new Map([['1', 'Primer trimestre'], ['2', 'Segundo trimestre'], ['3', 'Tercer trimestre']]);
+
+function usageSummary(matches) {
+  const rows = new Map();
+  for (const match of matches) {
+    if (match.possible || !(isNotebookUse(match) || effectiveUsage(match))) continue;
+    const doc = match.document;
+    const title = doc.title || 'Sin título';
+    const examType = examTypes.find(([id]) => id === doc.typeOfExam)?.[1];
+    const kind = doc.type === 'examen' ? (examType ? 'Examen ' + examType.toLowerCase() : 'Examen')
+      : doc.purpose === 'repaso' ? 'Repaso' : 'Cuaderno';
+    const level = levels.find(([id]) => id === doc.level)?.[1];
+    const detail = [kind, trimesters.get(doc.evaluation), level, doc.group, doc.year].filter(Boolean).join(' · ');
+    rows.set(JSON.stringify([title, detail]), { title, detail });
+  }
+  return [...rows.values()];
+}
+
 export function usageIndicators(text, matches, reservations, open, summary) {
-  const titles = [...new Set(matches.filter(match => !match.possible &&
-    (isNotebookUse(match) || effectiveUsage(match))).map(({document}) => document.title || 'Sin título'))];
+  const rows = usageSummary(matches);
   const favorite = profileFor(text).favorite;
   return [
     favorite && ['★', 'Favorito'],
     reservations.length > 0 && ['⚑', 'Reserva activa'],
-    titles.length && ['Usado', titles.join(' · ')]
+    rows.length && ['Usado', rows.map(row => row.title + ' — ' + row.detail).join('\n')]
   ].filter(Boolean).map(([compact, label]) => {
     const used = compact === 'Usado';
-    const indicator = button(compact, used ? () => summary(titles) : open);
+    const indicator = button(compact, used ? () => summary(rows) : open);
     if (used) indicator.dataset.used = 'true';
     indicator.className = 'tbtn sm atl-usage-indicator';
     indicator.title = label;

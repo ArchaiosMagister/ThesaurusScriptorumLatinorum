@@ -276,7 +276,7 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   const historyBadge = bank.getByRole('button', { name: 'Usado · Lecturas de latín' });
   await expect(historyBadge).toBeVisible();
   await historyBadge.click();
-  await expect(notebook.locator('.modal li')).toHaveText(['Lecturas de latín']);
+  await expect(notebook.locator('.atl-usage-summary strong')).toHaveText(['Lecturas de latín']);
 });
 
 async function seedBank(page, {personalOnly=false}={}) {

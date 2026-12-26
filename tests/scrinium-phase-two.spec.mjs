@@ -386,7 +386,10 @@ test('el filtro de usos del banco se actualiza al confirmar una realización, no
     notifyUsageChange();
   },{id,latin});
   await expect(card(bank, 'Pasaje PAU')).toBeVisible();
-  await expect(article(bank,'Pasaje PAU').getByRole('button',{name:'Usado · Examen realizado'})).toBeAttached();
+  const indicator = article(bank,'Pasaje PAU').getByRole('button',{name:'Usado · Examen realizado'});
+  await expect(indicator).toHaveAttribute('title','Examen realizado — Examen parcial · Primer trimestre · Latín II · 2026-2027');
+  await indicator.click();
+  await expect(frames(page).notebook.locator('.atl-usage-summary li > div')).toHaveText(['Examen parcial · Primer trimestre · Latín II · 2026-2027']);
 });
 
 test('los registros viajan por Dropbox entre dos perfiles y se restauran desde una copia integral', async ({ context, page, browser }) => {
@@ -659,7 +662,8 @@ test('una corrección de entrega conserva la instantánea y una nueva entrega co
   await page.reload();
   const indicator = article(bank, 'Pasaje PAU').getByRole('button', { name: 'Usado · Cuaderno de otoño' });
   await indicator.click();
-  await expect(notebook.locator('.modal li')).toHaveText(['Cuaderno de otoño']);
+  await expect(notebook.locator('.atl-usage-summary strong')).toHaveText(['Cuaderno de otoño']);
+  await expect(notebook.locator('.atl-usage-summary li > div')).toHaveText(['Cuaderno · Segundo trimestre · Latín I · 2025-2026']);
   await notebook.locator('.modal').getByRole('button',{name:'Cerrar',exact:true}).last().click();
   await cardAction(bank, 'Pasaje PAU', 'atl-card-more', 'Ver usos anteriores');
   const history = notebook.locator('.atl-teacher-history');
@@ -866,6 +870,10 @@ test('la ficha de repaso registra sus dos versiones con fecha y no se confunde c
   expect(result.usage).toEqual([['Texto A', latin, 'repaso', true], ['Texto B', other, 'repaso', true]]);
   expect(result.syncReview).toEqual(result.reviews[0]);
   expect(result.archiveMode).toBe('repaso');
+  await page.getByRole('tab', {name:'Banco de textos'}).click();
+  const {bank, notebook} = frames(page);
+  await article(bank, 'Pasaje PAU').getByRole('button',{name:/^Usado ·/}).click();
+  await expect(notebook.locator('.atl-usage-summary li > div')).toContainText(['Repaso · Segundo trimestre · Latín II']);
 });
 
 

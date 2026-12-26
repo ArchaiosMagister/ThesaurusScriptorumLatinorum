@@ -2684,3 +2684,8 @@ body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block
 .atl-active-grammar .hbtn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .atl-grammar-section-picker { grid-column: 1 / -1; width: 100%; min-width: 0; max-width: 100%; min-height: 44px; margin-block: .25rem; }
 #editor .atl-bank .atl-usage-indicator[data-used] { background:#a63812; color:white; border-color:#a63812; font-weight:750; }
+
+.atl-usage-summary {list-style:none;margin:0;padding:0;overflow-wrap:anywhere}
+.atl-usage-summary li {padding-block:.65rem;line-height:1.45}
+.atl-usage-summary li + li {border-top:1px solid var(--rule)}
+.atl-usage-summary li > div {margin-top:.18rem}
