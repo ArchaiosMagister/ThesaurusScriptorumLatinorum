@@ -377,7 +377,7 @@ watchUsageChanges(refreshTeacherUses);
                 button('Comparar con otro texto…', () => { more.menu.open = false; openComparison(text); }, 'tbtn sm'), reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
                 button('Registrar uso en examen', () => registerTextExam(text), 'tbtn sm'));`);
   patch('                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,', `                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,
-                constructions: bankState.highlight ? { tags: bankState.tags, time: bankState.infTime, voice: bankState.infVoice } : null,
+                constructions: bankState.highlight ? { tags: bankState.tags, mode: bankState.mode, infTime: bankState.infTime, infVoice: bankState.infVoice } : null,
                 teacherNote: item => profileFor(item).note,
                 ${ratifiedRelease ? 'verifiedSpans: item => auditedReadingSpans(ratifiedRelease?.data, item),' : ''}`);
   patch("    return window.parent.atlUseBankText(destination, text).catch",

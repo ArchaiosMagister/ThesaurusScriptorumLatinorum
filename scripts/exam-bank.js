@@ -9,7 +9,7 @@ import { WorkspaceRepository } from '../cuaderno-integrado/storage/workspace-rep
 import { combineNotebookCorpora } from '../cuaderno-integrado/storage/workspace-backup.js';
 import { validateCorpus } from '../cuaderno-integrado/core/validation.js';
 import { allGrammarTags } from '../cuaderno-integrado/core/grammar-tags.js';
-import { compareSelectividadYear, infinitiveId, matchesInfinitive, matchesPauFilters,
+import { compareSelectividadYear, matchesGrammarCriteria, matchesPauFilters,
   selectividadLabel, selectividadMetadata } from '../cuaderno-integrado/ui/atl-bank-curriculum.js';
 import { createBankFilters, matchesBankGrammarTag, pauSessionsDisclosure } from '../cuaderno-integrado/ui/atl-bank-catalog.js';
 import { bankTagIds } from '../cuaderno-integrado/ui/atl-bank-review.js';
@@ -791,18 +791,18 @@ document.addEventListener('click', async event => {
           (matchesPauFilters(entry.text, criteria) ? members[0] : undefined);
         return witness ? [{ ...entry, witness }] : [];
       });
-      const matching = available.filter(({text}) => {
+      const eligible = available.filter(({text}) => {
         if (year.value || previous.value) {
           if (!usageLookup) return false;
           const inYear = usesOf(text).filter(doc => academic.includes(doc) && (!year.value || doc.year === year.value));
           if (previous.value === 'unused' ? inYear.length :
               !inYear.some(doc => !previous.value || previous.value === 'used' || kindOf(doc) === previous.value)) return false;
         }
+        return true;
+      });
+      const matching = eligible.filter(({text}) => {
         if (!criteria.tags.length) return true;
-        const ids = tagsFor(text);
-        const matches = id => id === infinitiveId ? matchesInfinitive(ids, criteria.infTime, criteria.infVoice)
-          : ids.some(tag => matchesCached(tag, id));
-        return criteria.mode === 'any' ? criteria.tags.some(matches) : criteria.tags.every(matches);
+        return matchesGrammarCriteria(text, tagsFor(text), criteria, matchesCached, corpus.verifiedGrammarSpans);
       });
       const byTitle = (a, b) => compare(a.text.title, b.text.title);
       const byAuthor = (a, b) => compare(a.author, b.author) || byTitle(a, b);
@@ -813,7 +813,7 @@ document.addEventListener('click', async event => {
         used: (a, b) => lastUse(b.text).localeCompare(lastUse(a.text)) || byAuthor(a, b)
       };
       matching.sort(sort[order.value]);
-      if (grammar.open) filters.refresh(available.map(entry => entry.text), tagsFor);
+      if (grammar.open) filters.refresh(eligible.map(entry => entry.text), tagsFor, corpus.verifiedGrammarSpans);
       grammarTitle.textContent = criteria.tags.length ? 'Gramática (' + criteria.tags.length + ')' : 'Gramática';
       status.textContent = (previous.value || year.value) && !usageLookup ?
         usageFailed ? 'Historial no disponible. Revisa los registros del Historial.' : 'Consultando el historial…' :

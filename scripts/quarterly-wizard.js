@@ -6,18 +6,13 @@ import { guideMarkdown, ratifiedGuide } from './ratified-plan.js';
 import { compileQuarterlyProgram, excludeQuarterlyReservations, defaultQuarterlyProgram, loadQuarterlyPrograms,
   maxBlocks, maxTexts, maxQuarterlyFileBytes, serializeQuarterlyProgram, checkQuarterlyProgram, permittedRoles, quarterlyGuide, quarterlyPositions, relativeSubjunctive } from './quarterly-program.js';
 import { quarterlyAuthorAvailability, quarterlyAvailability, quarterlySelectionConflict, manualQuarterlyConflict, summarizeQuarterly, quarterlyRescueReasons, recoverQuarterlyNotebook, quarterlySolverInput, validatedQuarterlyReply, preserveManualQuarterlyChoices, introduces } from './quarterly-selection.js';
-import { selectividadLabel } from './atl-bank-curriculum.js';
+import { conceptFamilies, grammarFacets, grammarSectionPicker, selectividadLabel } from './atl-bank-curriculum.js';
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 
 const steps = ['Configuración', 'Selección y creación'];
 const lastConfigurationKey = 'atl-v1:quarterly-last-configuration';
 const roleLabels = { fondo: 'Fondo', progresivo: 'Progresivo', excluido: 'Excluido', interno: 'Sin programar' };
 const originLabels = { personal: 'Textos personales', supplement: 'Suplementos didácticos', library: 'Biblioteca', selectividad: 'Selectividad' };
-const dimensionLabels = { morfologia: 'Morfología', sintaxis: 'Sintaxis', mixta: 'Otros contenidos' };
-const familyLabels = {
-  verb: 'Verbo', morph: 'Formas verbales', irr: 'Verbos irregulares', sub: 'Subordinación',
-  rel: 'Oraciones de relativo', acc: 'Acusativo', dat: 'Dativo', inf: 'Infinitivo', part: 'Participio', ex: 'Exclusiones ratificadas'
-};
 const textCount = count => count + (count === 1 ? ' texto' : ' textos');
 const fold = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
 
@@ -119,13 +114,17 @@ function downloadGuide(data, selection) {
   download(markdown.slice(0, headingEnd + 1) + notice + markdown.slice(headingEnd + 1), 'text/markdown;charset=utf-8', 'guia-del-alumnado.md');
 }
 
-export function showQuarterlyWizard({ initialData, modal, create, returnFocus, savedNotebooks = [], reserved = () => false,
+export function showQuarterlyWizard({ initialData, grammarIds, modal, create, returnFocus, savedNotebooks = [], reserved = () => false,
   used = () => false, refreshUsage = async () => {} }) {
   const withReservations = excludeQuarterlyReservations(initialData, reserved);
   const reservedCount = withReservations.reservedIds.size;
+  let useGrammar = false;
   function compileProgram(data, configuration) {
     const pool = configuration.excludeReservations === false ? data : withReservations;
-    return compileQuarterlyProgram(pool, configuration);
+    if (!useGrammar) return compileQuarterlyProgram(pool, configuration);
+    const unavailable = new Set(pool.unavailable);
+    for (const id of pool.texts.keys()) if (!grammarIds.has(id)) unavailable.add(id);
+    return compileQuarterlyProgram({ ...pool, unavailable }, configuration);
   }
   const catalogue = initialData.concepts;
   const authors = quarterlyAuthors(initialData);
@@ -446,6 +445,15 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         changed();
       })));
     }
+    if (grammarIds) {
+      const restriction = field('Aplicar los filtros gramaticales del banco a este cuaderno', checkbox(useGrammar, value => {
+        useGrammar = value;
+        resetResult(true);
+        render();
+      }));
+      restriction.append(element('small', 'Solo para esta selección, con las etiquetas del banco y sin propuestas pendientes. Se mantienen las cuotas de la plantilla.'));
+      top.append(restriction);
+    }
     screen.append(top, authorPicker(), field('Dificultad progresiva', checkbox(program.difficultyProgression === true, value => {
       program.difficultyProgression = value; changed();
     })), preferences);
@@ -652,24 +660,40 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
     screen.append(field('Buscar concepto gramatical', search), list);
     function paint() {
       list.replaceChildren();
-      const groups = new Map();
       const query = fold(catalogueSearch.trim());
-      for (const concept of catalogue.values()) {
-        if (!fold(concept.label + ' ' + concept.id + ' ' + concept.definition).includes(query)) continue;
-        const family = familyLabels[concept.id.split('.')[0]] ?? 'Otros';
-        if (!groups.has(concept.dimension)) groups.set(concept.dimension, new Map());
-        const families = groups.get(concept.dimension);
-        if (!families.has(family)) families.set(family, []);
-        families.get(family).push(concept);
-      }
-      for (const [dimension, families] of groups) {
+      const groups = conceptFamilies(catalogue.values());
+      for (const { id, label, sections } of groups) {
         const group = element('details', '', 'quarterly-card');
         group.open = Boolean(query) || list.childElementCount === 0;
-        group.append(element('summary', dimensionLabels[dimension] ?? dimension));
-        for (const [family, concepts] of families) {
+        group.append(element('summary', label));
+        const branches = new Map();
+        const axes = !query && grammarFacets(id, sections.flatMap(([,items]) => items), [], () => {
+          for (const branch of branches.values()) {
+            const rows = [...branch.querySelectorAll('.quarterly-concept')];
+            for (const row of rows) row.hidden = !axes.visible(row.dataset.concept);
+            const total = rows.filter(row => !row.hidden).length;
+            branch.hidden = !total;
+            branch.firstElementChild.textContent = branch.dataset.caption + ' · ' + total;
+            if (total && axes.value() && rows.some(row => !row.hidden && row.dataset.form)) branch.open = true;
+          }
+        });
+        if (axes) group.append(axes.panel);
+        const picker = !query && !axes && grammarSectionPicker(sections, label, () => {
+          for (const [title, branch] of branches) {
+            branch.hidden = Boolean(picker.value && title !== 'Construcción' && picker.value !== title);
+            if (picker.value && picker.value === title) branch.open = true;
+          }
+        });
+        if (picker) group.append(picker);
+        for (const [title, members] of sections) {
+          const concepts = members.filter(concept =>
+            fold([label, title, concept.label, concept.id, concept.definition].join(' ')).includes(query));
+          if (!concepts.length) continue;
           const branch = element('details', '', 'quarterly-subgroup');
-          branch.open = Boolean(query) || group.childElementCount === 1;
-          branch.append(element('summary', family + ' · ' + concepts.length));
+          branch.open = Boolean(query) || !branches.size;
+          branches.set(title, branch);
+          branch.dataset.caption = title || 'Conceptos';
+          branch.append(element('summary', (title || 'Conceptos') + ' · ' + concepts.length));
           for (const concept of concepts) {
             const allowed = permittedRoles(concept);
             const role = select(allowed.map(id => [id, roleLabels[id]]), program.roles[concept.id], value => {
@@ -682,6 +706,8 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
             role.disabled = allowed.length === 1;
             const row = field(concept.label, role);
             row.classList.add('quarterly-concept');
+            row.dataset.concept = concept.id;
+            if (title !== 'Construcción') row.dataset.form = 'true';
             if (allowed.length === 1 || relativeSubjunctive.has(concept.id)) {
               row.append(element('small', relativeSubjunctive.has(concept.id) ? 'Introducción en la tercera evaluación' : 'Veto ratificado'));
             }
@@ -690,11 +716,23 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
           }
           group.append(branch);
         }
-        list.append(group);
+        if (group.childElementCount > 1) list.append(group);
       }
-      if (!groups.size) list.append(element('p', 'No hay conceptos con esa búsqueda.'));
+      if (!list.childElementCount) list.append(element('p', 'No hay conceptos con esa búsqueda.'));
     }
     paint();
+  }
+
+  function conceptPicker(prompt, concepts) {
+    const control = select([['', prompt]], '', () => {});
+    for (const { label, sections } of conceptFamilies(concepts)) {
+      const group = element('optgroup');
+      group.label = label;
+      for (const [, members] of sections)
+        for (const concept of members) group.append(new Option(concept.label, concept.id));
+      control.append(group);
+    }
+    return control;
   }
 
   function blocks() {
@@ -763,7 +801,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
         ], joint.mode, mode => { block.joint = { ...(block.joint ?? joint), mode }; changed(); })));
       }
       if (assignable.length) {
-        const picker = select([['', 'Elige un concepto'], ...assignable.map(([id, concept]) => [id, concept.label])], '', () => {});
+        const picker = conceptPicker('Elige un concepto', assignable.map(([, concept]) => concept));
         group.append(field('Concepto para el bloque ' + (index + 1), picker), button('Añadir concepto', () => {
           if (!picker.value) return;
           block.goals.push({ id: picker.value, quota: 1 });
@@ -784,7 +822,7 @@ export function showQuarterlyWizard({ initialData, modal, create, returnFocus, s
       }
       const options = earlier.filter(id => !existing.some(goal => goal.id === id));
       if (options.length) {
-        const control = select([['', 'Elige un concepto ya introducido'], ...options.map(id => [id, catalogue.get(id).label])], '', () => {});
+        const control = conceptPicker('Elige un concepto ya introducido', options.map(id => catalogue.get(id)));
         review.append(field('Concepto de repaso', control), button('Añadir cuota de repaso', () => {
           if (!control.value) return;
           term.reviews = [...existing, { id: control.value, quota: 1 }];

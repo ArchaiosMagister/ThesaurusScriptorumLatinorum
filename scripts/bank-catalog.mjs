@@ -3,7 +3,7 @@ import { authorityOfText, bibliographyLabel } from '../core/bibliographic-author
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { bankTagIds } from './atl-bank-review.js';
 import { bindLatinContext } from '../../shared/latin-context-menu.js';
-import { bankTagAssignable, bankTagVisible, filterGrammarFamilies, grammarFilterOptions, grammarSearchTerms, grammarSearchMatches, matchesRatifiedGrammarTag, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, matchesInfinitive, selectividadLabel, selectividadMetadata, unedSelectividad, unknownSelectividad } from './atl-bank-curriculum.js';
+import { bankTagAssignable, bankTagVisible, filterGrammarFamilies, grammarFacets, matchesFacet, facetCaption, matchesGrammarCriteria, grammarEvidence, linkedGrammarGroups, grammarSections, grammarSectionPicker, grammarFilterOptions, grammarSearchTerms, grammarSearchMatches, matchesRatifiedGrammarTag, infinitiveId, infinitiveTenses, infinitiveVoices, isInfinitiveTag, matchesInfinitive, selectividadLabel, selectividadMetadata, unedSelectividad, unknownSelectividad } from './atl-bank-curriculum.js';
 import { communitySelect } from './atl-bank-pau-editor.js';
 import { GRAMMAR_GROUP_IDS, matchesGrammarTag as matchesLegacyGrammarTag } from '../core/grammar-tags.js';
 import { foldLatin } from '../core/library.js';
@@ -12,6 +12,7 @@ import { sourceVocabulary } from './atl-bank-vocabulary.js';
 
 // The list, facet counts and highlighted reading evidence use the same matcher.
 export function matchesBankGrammarTag(tagId, filterId, catalogue) {
+  if (filterId.startsWith('facet:')) return matchesFacet(tagId, filterId);
   return matchesRatifiedGrammarTag(tagId, filterId) || matchesLegacyGrammarTag(tagId, filterId, catalogue);
 }
 const matchesGrammarTag = matchesBankGrammarTag;
@@ -148,7 +149,7 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
 
   const panel = element('section', { className: 'atl-grammar-filters' });
   const mode = element('select', { id: 'atl-grammar-match' });
-  mode.append(new Option('Todas las etiquetas', 'all'), new Option('Alguna etiqueta', 'any'));
+  mode.append(new Option('Todas las etiquetas', 'all'), new Option('Todas en el texto', 'text'), new Option('Alguna etiqueta', 'any'));
   mode.value = state.mode;
   mode.addEventListener('change', onChange);
   const modeLabel = element('label', { htmlFor: mode.id, textContent: 'Coincidencia gramatical ' });
@@ -163,6 +164,8 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   list.setAttribute('aria-label', 'Etiquetas gramaticales');
   const selections = new Map();
   const groups = new Map();
+  const facets = new Map();
+  const excluded = new Set(state.tags.filter(id => id.startsWith('exclude:')).map(id => id.slice(8)));
   state.grammarOpen ??= {};
   let beforeSearch = null;
   const { options: filterOptions, preferred: preferredFilterId } = grammarFilterOptions(catalogue);
@@ -178,7 +181,8 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     heading.append(name, counter);
     const options = element('div', { className: 'atl-filter-family-options' });
     section.append(heading, options);
-    const active = byFamily.get(id).some(tag => state.tags.some(old => preferredFilterId(old) === tag.id)) ||
+    const active = state.tags.some(tag => tag.startsWith('facet:' + id + ':')) ||
+      byFamily.get(id).some(tag => excluded.has(tag.id) || state.tags.some(old => preferredFilterId(old) === tag.id)) ||
       id === 'infinitive' && state.tags.some(isInfinitiveTag);
     section.open = state.grammarOpen[id] ?? (!collapseFamilies && !matchMedia('(max-width: 550px)').matches || active);
     section.addEventListener('toggle', () => {
@@ -188,29 +192,53 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     list.append(section);
   }
   const countTargets = new Map();
-  function countTags(available, tagsFor) {
+  function countTags(available, tagsFor, verifiedSpans) {
+    const criteria = read();
+    const cache = new Map();
+    function matches(tag, filter) {
+      if (!cache.has(filter)) cache.set(filter, new Map());
+      const memo = cache.get(filter);
+      if (!memo.has(tag)) memo.set(tag, matchesGrammarTag(tag, filter, catalogue));
+      return memo.get(tag);
+    }
+    const active = criteria.tags.filter(id => !id.startsWith('exclude:'));
+    const restrictions = criteria.mode === 'any' ? criteria.tags.filter(id => id.startsWith('exclude:')) : criteria.tags;
+    const base = { ...criteria, tags: restrictions };
+    const probes = new Map();
     const taggedTexts = new Map();
     const filters = [...selections.keys()];
     for (const text of available) {
       const ids = tagsFor(text);
+      let evidence;
+      const spans = () => evidence ??= verifiedSpans?.(text) ?? [];
+      if (restrictions.length && !matchesGrammarCriteria(text, ids, base, matches, spans)) continue;
+      const candidates = new Set();
       for (const id of ids) {
         let targets = countTargets.get(id);
         if (!targets) {
           targets = filters.filter(filter => matchesGrammarTag(id, filter, catalogue));
           countTargets.set(id, targets);
         }
-        for (const target of targets) {
-          if (!taggedTexts.has(target)) taggedTexts.set(target, new Set());
-          taggedTexts.get(target).add(text.id);
-        }
+        for (const target of targets) candidates.add(target);
       }
-      if (matchesInfinitive(ids, '', '')) {
-        if (!taggedTexts.has(infinitiveId)) taggedTexts.set(infinitiveId, new Set());
-        taggedTexts.get(infinitiveId).add(text.id);
+      if (matchesInfinitive(ids, criteria.infTime, criteria.infVoice)) candidates.add(infinitiveId);
+      for (const target of candidates) {
+        if (active.length && criteria.mode === 'all' && !active.includes(target)) {
+          if (!probes.has(target)) {
+            const probe = { ...criteria, tags: [...active, target] };
+            probes.set(target, linkedGrammarGroups(probe).some(group =>
+              [...group.values()].some(options => options.includes(target))) ? probe : null);
+          }
+          const probe = probes.get(target);
+          if (probe && !matchesGrammarCriteria(text, ids, probe, matches, spans)) continue;
+        }
+        if (!taggedTexts.has(target)) taggedTexts.set(target, new Set());
+        taggedTexts.get(target).add(text.id);
       }
     }
     return taggedTexts;
   }
+  const subgroups = [];
   for (const [family, tags] of byFamily) {
     if (!groups.has(family)) continue;
     const finiteRank = id => {
@@ -220,17 +248,50 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
       return Number(theme === 'perfectum') * 4 + Number(mood === 'subjuntivo') * 2 + Number(voice === 'pasiva');
     };
     tags.sort((a,b) => (family === 'finite' ? finiteRank(a.id) - finiteRank(b.id) : 0) || compare(a.label,b.label));
-    for (const tag of tags) {
-      const check = element('input', { type: 'checkbox', value: tag.id, checked: state.tags.some(id => preferredFilterId(id) === tag.id) });
-      const row = element('label', { className: 'atl-tag-option' });
-      const tally = element('span', { className: 'atl-tag-text-count' });
-      tally.id = 'atl-tag-count-' + tag.id;
-      check.setAttribute('aria-describedby', tally.id);
-      check.setAttribute('aria-label', tag.label);
-      row.append(check, element('span', { textContent: tag.label }), tally);
-      selections.set(tag.id, { check, row, tally, family, terms: grammarSearchTerms([tag.label, ...tag.aliases].join(' ')) });
-      check.addEventListener('change', onChange);
-      groups.get(family).options.append(row);
+    const sections = grammarSections(tags, family);
+    const target = groups.get(family).options;
+    const axes = grammarFacets(family, tags, state.tags, () => { findTags(); onChange(); });
+    if (axes) {
+      facets.set(family, axes);
+      target.append(axes.panel);
+    }
+    const picker = !axes && grammarSectionPicker(sections, filterGrammarFamilies.find(([id]) => id === family)[1], () => findTags());
+    if (picker && sections[0][0] !== 'Construcción') target.append(picker);
+    for (const [title, members] of sections) {
+      if (title) {
+        const heading = element('strong', { textContent: title, className: 'atl-grammar-heading' });
+        heading.style.gridColumn = '1 / -1';
+        target.append(heading);
+        subgroups.push({ heading, members });
+      }
+      for (const tag of members) {
+        const check = element('input', { type: 'checkbox', value: tag.id, checked: state.tags.some(id => preferredFilterId(id) === tag.id) });
+        const row = element('div', { className: 'atl-tag-option atl-filter-choice' });
+        const exclude = element('button', { type: 'button', textContent: '−', className: 'atl-exclude-tag' });
+        exclude.setAttribute('aria-label', 'Excluir ' + tag.label);
+        exclude.title = 'Excluir ' + tag.label;
+        function syncExclusion() {
+          exclude.setAttribute('aria-pressed', String(excluded.has(tag.id)));
+          row.dataset.excluded = String(excluded.has(tag.id));
+        }
+        syncExclusion();
+        exclude.addEventListener('click', () => {
+          check.checked = false;
+          if (!excluded.delete(tag.id)) excluded.add(tag.id);
+          syncExclusion();
+          onChange();
+        });
+        const tally = element('span', { className: 'atl-tag-text-count' });
+        tally.id = 'atl-tag-count-' + tag.id;
+        check.setAttribute('aria-describedby', tally.id);
+        check.setAttribute('aria-label', tag.label);
+        check.id = 'atl-choose-' + tag.id;
+        row.append(check, element('label', { htmlFor: check.id, textContent: tag.label }), tally, exclude);
+        selections.set(tag.id, { check, row, tally, family, picker, title, axes, syncExclusion, terms: grammarSearchTerms([family === 'nominal' ? '' : title, tag.label, ...tag.aliases].join(' ')) });
+        check.addEventListener('change', () => { excluded.delete(tag.id); syncExclusion(); onChange(); });
+        target.append(row);
+      }
+      if (picker && title === 'Construcción') target.append(picker);
     }
   }
   const infinitive = element('input', { type: 'checkbox', checked: state.tags.includes(infinitiveId) });
@@ -274,10 +335,14 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     const direct = [...selections.values()].some(({terms}) => grammarSearchMatches(query, terms));
     const matchedFamilies = new Set(!query || direct || !infGroup.hidden ? [] :
       filterGrammarFamilies.filter(([,label]) => grammarSearchMatches(query, grammarSearchTerms(label))).map(([id])=>id));
-    for (const { row, terms, family } of selections.values()) {
-      row.hidden = !grammarSearchMatches(query, terms) && !matchedFamilies.has(family);
+    for (const axes of facets.values()) axes.panel.hidden = Boolean(query);
+    for (const { check, row, terms, family, picker, title, axes } of selections.values()) {
+      if (picker) picker.hidden = Boolean(query);
+      row.hidden = query ? !grammarSearchMatches(query, terms) && !matchedFamilies.has(family) : axes ? !axes.visible(check.value) : Boolean(picker?.value && title !== 'Construcción' && picker.value !== title);
       found ||= !row.hidden;
     }
+    for (const { heading, members } of subgroups)
+      heading.hidden = members.every(tag => selections.get(tag.id).row.hidden);
     for (const section of disclosures) {
       section.hidden = ![...section.querySelectorAll('.atl-filter-family-options > .atl-tag-option, .atl-infinitive-filters')].some(item => !item.hidden);
       if (query && !section.hidden) section.open = true;
@@ -298,24 +363,50 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   expand.addEventListener('click', () => { for (const section of disclosures) if (!section.hidden) section.open = true; });
   collapse.addEventListener('click', () => { for (const section of disclosures) section.open = false; });
   clear.addEventListener('click', () => {
-    for (const {check} of selections.values()) check.checked = false;
+    clearGrammar();
+    findTags();
     infinitive.checked = false;
     updateInfinitive();
     onChange();
   });
-  function refresh(available = texts, tagsFor = bankTagIds) {
-    const taggedTexts = countTags(available, tagsFor);
+  const activeTags = element('div', { className: 'atl-active-grammar' });
+  const evidenceNote = element('p', { className: 'small muted', textContent:
+    'Los rasgos combinados deben aparecer en la misma construcción verificada. Para incluir coincidencias separadas o sin fragmento confirmado, elige «Todas en el texto».' });
+  function clearGrammar() {
+    excluded.clear();
+    for (const axes of facets.values()) axes.reset();
+    for (const {check, syncExclusion} of selections.values()) { check.checked = false; syncExclusion(); }
+  }
+  function filterLabel(id) {
+    if (id.startsWith('facet:')) return facetCaption(id);
+    if (id.startsWith('exclude:')) return 'Sin ' + filterLabel(id.slice(8));
+    if (id === infinitiveId) return ['Infinitivo', infTime.value, infVoice.value].filter(Boolean).join(' · ');
+    return selections.get(id)?.check.getAttribute('aria-label') ?? id;
+  }
+  function refresh(available = texts, tagsFor = bankTagIds, verifiedSpans) {
+    const taggedTexts = countTags(available, tagsFor, verifiedSpans);
     for (const [id, { tally }] of selections) {
       const count = taggedTexts.get(id)?.size ?? 0;
-      tally.textContent = String(count);
+      tally.textContent = excluded.has(id) ? 'Sin' : String(count);
       tally.setAttribute('aria-label', count + ' textos disponibles');
     }
-    const selected = [...selections.values()].filter(({check}) => check.checked).length + Number(infinitive.checked);
+    const selected = read().tags.length;
     selectedCount.textContent = selected ? selected + (selected === 1 ? ' etiqueta activa' : ' etiquetas activas') : 'Ninguna etiqueta activa';
+    evidenceNote.hidden = !linkedGrammarGroups(read()).length;
     clear.disabled = !selected;
+    activeTags.replaceChildren();
+    activeTags.hidden = !selected;
+    for (const id of read().tags) {
+      const label = filterLabel(id);
+      const remove = element('button', { type: 'button', className: 'hbtn', textContent: label + ' ×' });
+      remove.setAttribute('aria-label', 'Quitar filtro ' + label);
+      remove.addEventListener('click', () => toggleTag(id));
+      activeTags.append(remove);
+    }
     for (const [id, {section, options, counter}] of groups) {
       const controls = [...options.querySelectorAll('input[type="checkbox"]')];
-      const count = controls.filter(check => check.checked).length;
+      const count = controls.filter(check => check.checked || excluded.has(check.value)).length +
+        Number(Boolean(facets.get(id)?.value()));
       const availableIds = new Set();
       for (const [tag, option] of selections) if (option.family === id)
         for (const textId of taggedTexts.get(tag) ?? []) availableIds.add(textId);
@@ -329,12 +420,16 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
   grammarActions.append(selectedCount, expand, collapse, clear);
   toolbar.append(tagQuery, modeLabel);
   if (showPending) toolbar.append(pendingLabel);
-  panel.append(toolbar, grammarActions, list);
+  const hint = element('p', { className: 'small muted', textContent:
+    'Usa − para excluir textos con esa etiqueta. Los recuentos se ajustan a los filtros activos.' });
+  panel.append(toolbar, grammarActions, activeTags, evidenceNote, hint, list);
   refresh();
   findTags();
   function read() {
     const tags = [...selections.values()].flatMap(({ check }) => check.checked ? [check.value] : []);
     if (infinitive.checked) tags.push(infinitiveId);
+    for (const axes of facets.values()) if (axes.value()) tags.push(axes.value());
+    for (const id of excluded) tags.push('exclude:' + id);
     return { infTime: infTime.value, infVoice: infVoice.value, work: work.value, reference: reference.value, origin: origin.value,
       course: course.value, usage: usage.value, exam: exam.checked, excludeExam: excludeExam.checked, examYear: examYear.value, examCommunity: examCommunity.value, examProgress: examProgress.value, examSession: examSession.value, examModel: examModel.value, examOption: examOption.value, mode: mode.value, tags, includePending: pending.checked };
   }
@@ -354,10 +449,24 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     infinitive.checked = false;
     updateInfinitive();
     tagQuery.value = '';
+    clearGrammar();
+    for (const picker of list.querySelectorAll('.atl-grammar-section-picker')) picker.value = '';
     findTags();
-    for (const { check } of selections.values()) check.checked = false;
+
   }
   function toggleTag(id) {
+    if (id.startsWith('facet:')) {
+      facets.get(id.split(':')[1])?.reset();
+      findTags();
+      onChange();
+      return;
+    }
+    if (id.startsWith('exclude:')) {
+      excluded.delete(id.slice(8));
+      selections.get(id.slice(8))?.syncExclusion();
+      onChange();
+      return;
+    }
     if (isInfinitiveTag(id)) {
       const [, , first, second] = id.split('.');
       const tense = infinitiveTenses.includes(first) ? first : '';
@@ -372,6 +481,7 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     }
     const control = selections.get(preferredFilterId(id))?.check;
     if (!control) return;
+    if (excluded.delete(control.value)) selections.get(control.value).syncExclusion();
     control.checked = !control.checked;
     onChange();
   }
@@ -382,7 +492,7 @@ export function createBankFilters(texts, catalogue, state, onChange, { showPendi
     const voice = second || (infinitiveVoices.includes(first) ? first : '');
     return infinitive.checked && infTime.value === tense && infVoice.value === voice;
   }
-  return { panel, work, reference, origin, course, usage, examLabel, excludeExamLabel, examYear, examCommunity, examProgress, examSession, examModel, examOption, setExamMode, read, reset, toggleTag, isActive, refresh };
+  return { panel, work, reference, origin, course, usage, examLabel, excludeExamLabel, examYear, examCommunity, examProgress, examSession, examModel, examOption, setExamMode, read, reset, toggleTag, filterLabel, isActive, refresh };
 }
 
 export function appendDuplicateCards(target, pairs, sources, { kindLabel, sourceReference, referencedIn, passage, edit,
@@ -618,13 +728,13 @@ export function openBankReader(options) {
         .map(mark => ({ ...mark, kind: 'morph-underline' })),
       ...(text.facsimileBold ?? []).map(mark => ({ ...mark, kind: 'facsimile-bold' }))
     ];
-    const evidence = constructions?.tags?.length ? [...(text.grammaticalSpans ?? []), ...(verifiedSpans?.(text) ?? [])].filter(span =>
-      !span.reviewRequired && text.latin.slice(span.startUtf16, span.endUtf16) === span.exact &&
-      constructions.tags.some(id => id === infinitiveId ? matchesInfinitive(span.tagIds, constructions.time, constructions.voice) :
-        span.tagIds.some(tag => matchesGrammarTag(tag, id, catalogue)))) : [];
+    const evidence = constructions?.tags?.length ? grammarEvidence(text, constructions,
+      (tag, id) => matchesGrammarTag(tag, id, catalogue), verifiedSpans).spans : [];
     marks.push(...evidence.map(span => ({ ...span, kind: 'verified-highlight' })));
     evidenceStatus.hidden = !constructions?.tags?.length;
-    evidenceStatus.textContent = evidence.length ? 'Fragmentos verificados resaltados.' : 'La ficha carece de fragmentos verificados para estas construcciones.';
+    evidenceStatus.textContent = evidence.some(span => span.inferredPronoun)
+      ? 'El resaltado incluye formas pronominales identificadas por reglas de forma y contexto.'
+      : evidence.length ? 'Fragmentos verificados resaltados.' : 'La ficha carece de fragmentos verificados para estas construcciones.';
     latin.replaceChildren(...markedLatinRuns(text.latin, marks).map(run => {
       // Apply typography after resolving source offsets. The bank and exports retain the original.
       const display = inline?.preference.ligatures ?

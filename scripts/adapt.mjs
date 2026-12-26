@@ -134,7 +134,7 @@ export async function adaptModule(directory, module, pages, academicRevision, ra
     await readFile(new URL('./common-ui.css', import.meta.url), 'utf8') + '\n' +
     await readFile(new URL('./latin-context.css', import.meta.url), 'utf8');
   const pauProjectionRevision = createHash('sha256');
-  for (const file of ['pau-national-storage.js', 'r30-common-options.js', 'bank-catalog.mjs', 'bank-curriculum.js'])
+  for (const file of ['pau-national-storage.js', 'r30-common-options.js', 'pau-pronouns.js', 'ratified-bank.js', 'bank-context.js', 'bank-catalog.mjs', 'bank-curriculum.js'])
     pauProjectionRevision.update(await readFile(new URL('./' + file, import.meta.url)));
   pauProjectionRevision.update(await readFile(new URL('../app/pau-corpus-policy.js', import.meta.url)));
   pauProjectionRevision.update(await readFile(new URL('./pau-canonical.js', import.meta.url)));
@@ -296,7 +296,7 @@ export function lexicalValuesForDocument(option) {
     if (!ratifiedRelease) await cp(new URL('./bank-planner.js', import.meta.url), join(directory, 'ui', 'atl-bank-planner.js'));
     if (ratifiedTest || ratifiedRelease) {
       const ui = join(directory, 'ui');
-      for (const name of ['ratified-data.js', 'ratified-plan.js', 'ratified-plan-worker.js', 'ratified-bank.js', 'r29-documentary.js', 'quarterly-program.js', 'quarterly-selection.js'])
+      for (const name of ['ratified-data.js', 'ratified-plan.js', 'ratified-plan-worker.js', 'ratified-bank.js', 'pau-pronouns.js', 'r29-documentary.js', 'quarterly-program.js', 'quarterly-selection.js'])
         await cp(new URL('./' + name, import.meta.url), join(ui, name));
       if (!ratifiedRelease) await cp(new URL('./ratified-planner-ui.js', import.meta.url), join(ui, 'ratified-planner-ui.js'));
       if (ratifiedRelease) for (const name of ['ratified-install.js', 'quarterly-wizard.js', 'quarterly-edition.js', 'quarterly-portability.js', 'r30-common-options.js'])
@@ -441,7 +441,8 @@ function groupRatifiedPau(texts) {
 window.atlReadExamBank = async () => {
     if (!immutablePublicBank || !ratifiedJournal?.active) return null;
     const latest = await loadCombinedCorpus();
-    return { ...latest, groups: groupRatifiedPau(latest.texts) };
+    const data = ratifiedRelease.data;
+    return { ...latest, groups: groupRatifiedPau(latest.texts), verifiedGrammarSpans: item => auditedReadingSpans(data, item) };
 };
 async function activateRatified(reactivate = false, staged) {
     let nextRelease;
@@ -534,6 +535,9 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         M.toast('No se pudo incorporar el banco ratificado: ' + error.message, 7000);
     }
 ` + integrated.slice(seedEnd);
+      integrated = requiredPatch(integrated, 'const verifiedGrammarSpans = undefined;',
+        'const verifiedGrammarSpans = item => auditedReadingSpans(ratifiedJournal?.active ? ratifiedRelease?.data : undefined, item);',
+        'Evidencias del buscador');
       const isAudited = 'isExactAuditedWitness(ratifiedJournal?.active ? ratifiedRelease?.data : undefined, text)';
       integrated = integrated.replaceAll('!isPristineNationalSeed(text, nationalSeedSignatures)',
         '!' + isAudited + ' && !isPristineNationalSeed(text, nationalSeedSignatures)');
@@ -789,7 +793,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await writeFile(join(directory, 'atl-exam-bank.js'), ratifiedRelease ?
       "import { loadRatifiedRelease, installRatifiedSeed, immutablePublicBank } from '../cuaderno-integrado/ui/ratified-install.js';\n" +
       "import { prepareCommonOptions } from '../cuaderno-integrado/ui/r30-common-options.js';\n" +
-      "import { projectActiveBankTexts } from '../cuaderno-integrado/ui/ratified-bank.js';\n" +
+      "import { projectActiveBankTexts, auditedReadingSpans } from '../cuaderno-integrado/ui/ratified-bank.js';\n" +
       bankScript.replace('  for (const install of', `  if (immutablePublicBank) {
     const shared = await window.parent.atlReadExamBank?.();
     if (shared) return shared;
@@ -798,7 +802,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     await installRatifiedSeed(workspace, historical, release.seed, true, { release, protect: options.protect });
     const combined = await loadCombinedCorpus();
     const texts = await projectActiveBankTexts(combined.texts, release);
-    return { ...combined, texts, groups: groupPauPassages(texts, pauCvIdentity, project) };
+    return { ...combined, texts, groups: groupPauPassages(texts, pauCvIdentity, project), verifiedGrammarSpans: item => auditedReadingSpans(release.data, item) };
   }
   for (const install of`) : bankScript);
     const mainFile = join(directory, 'js', 'exam.js');

@@ -377,7 +377,7 @@ export function modernizeBank(source) {
             if (!bank.isConnected || !moreFilters.open) return;
             const criteria = filters.read();
             filters.refresh(criteria.usage && (!usesReady || usesUnavailable) ? [] : currentResults({ ignoreGrammar: true }),
-                text => [...bankTagIds(text), ...automaticFor(text.id), ...pendingFor(text.id)]);
+                text => [...bankTagIds(text), ...automaticFor(text.id), ...pendingFor(text.id)], verifiedGrammarSpans);
         });
     }
     function currentResults({ ignoreGrammar = false } = {}) {`);
@@ -429,11 +429,10 @@ export function modernizeBank(source) {
             chip.setAttribute('aria-label', 'Quitar filtro «Propuestas pendientes»');
             filterChips.append(chip);
         }
-        if (criteria.mode !== 'all') clearFacet('Coincidencia: alguna etiqueta', filters.panel.querySelector('#atl-grammar-match'), 'all');
+        if (criteria.mode !== 'all') clearFacet(criteria.mode === 'text' ? 'Coincidencia: todas en el texto' : 'Coincidencia: alguna etiqueta', filters.panel.querySelector('#atl-grammar-match'), 'all');
         for (const id of criteria.tags) {
             const item = catalogue.find(tag => tag.id === id);
-            if (!item) continue;
-            const label = id === infinitiveId ? ['Forma de infinitivo', criteria.infTime, criteria.infVoice].filter(Boolean).join(' ') : item.label;
+            const label = id === infinitiveId ? ['Forma de infinitivo', criteria.infTime, criteria.infVoice].filter(Boolean).join(' ') : item?.label ?? filters.filterLabel(id);
             const chip = button(label + ' ×', () => filters.toggleTag(id), 'grammar-chip atl-bank-tag-chip atl-facet-chip');
             chip.dataset.group = GRAMMAR_GROUP_IDS.find(group => matchesBankGrammarTag(id, group, catalogue)) ?? 'custom';
             chip.setAttribute('aria-label', 'Quitar filtro «' + label + '»');

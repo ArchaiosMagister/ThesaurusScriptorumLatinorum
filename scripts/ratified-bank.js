@@ -1,3 +1,4 @@
+import { pauPronounSpans } from './pau-pronouns.js';
 import { quarterlyAuthor, legacyQuarterlyAuthor } from './quarterly-readings.js';
 import { present, sha256 } from './ratified-data.js';
 import { applyR29DocumentaryCorrection, assertR29DocumentaryCoverage } from './r29-documentary.js';
@@ -67,11 +68,11 @@ export function isExactAuditedWitness(data,text) {
   const canonical=data?.texts.get(text.id);
   return Boolean(canonical && canonical.latin===text.latin);
 }
-// Reader-only projection of the anchors the audit confirmed on this exact witness.
+// Search and reading use the same exact witness, without altering the audit.
 export function auditedReadingSpans(data, text) {
   if (!isExactAuditedWitness(data, text)) return [];
   const annotation = data.annotations.get(text.id);
-  return Object.entries(annotation?.featureStates ?? {}).flatMap(([concept, feature]) => {
+  const audited = Object.entries(annotation?.featureStates ?? {}).flatMap(([concept, feature]) => {
     if (feature.state !== present) return [];
     return (feature.evidence?.[feature.state] ?? []).flatMap(id => {
       const row = data.records.get(id);
@@ -81,6 +82,7 @@ export function auditedReadingSpans(data, text) {
       return [{ startUtf16, endUtf16, exact, tagIds: [ratifiedTag(concept)] }];
     });
   });
+  return audited.concat(pauPronounSpans(data, text));
 }
 
 export function projectAuditedTags(text, canonical) {
@@ -105,7 +107,9 @@ export async function projectActiveBankTexts(texts, release) {
         const text = (release.data.r30Scope || release.data.r29Scope) ? await projectR29OfficialWitness(stored,canonical) : stored;
         const audited = (release.data.r30Scope || release.data.r29Scope) ? projectAuditedTags(text, canonical) : text;
         if (canonical.latin !== text.latin) return { ...audited, bankProvenance: canonical.bankProvenance };
+        const pronouns = pauPronounSpans(release.data, text);
         return { ...audited, bankProvenance: canonical.bankProvenance,
+            ...(pronouns.length ? { tagIds: [...new Set([...audited.tagIds, ...pronouns.flatMap(span => span.tagIds)])] } : {}),
             literaryForm: (release.data.r30Scope || release.data.r29Scope) ? canonical.literaryForm : text.literaryForm ?? canonical.literaryForm,
             ...(canonical.facsimileBold && !text.facsimileBold ? { facsimileBold: canonical.facsimileBold } : {}) };
     }));

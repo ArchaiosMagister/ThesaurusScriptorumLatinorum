@@ -2678,3 +2678,7 @@ body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block
   grid-template-rows:auto minmax(0,1fr);
 }
 #editor .study-body {max-height:none;min-height:0;overscroll-behavior:contain}
+.atl-grammar-heading { margin-top: .45rem; font-size: .85rem; }
+.atl-active-grammar:not([hidden]) { display: flex; flex-wrap: wrap; gap: .35rem; padding-block: .4rem; }
+.atl-active-grammar .hbtn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.atl-grammar-section-picker { grid-column: 1 / -1; width: 100%; min-width: 0; max-width: 100%; min-height: 44px; margin-block: .25rem; }

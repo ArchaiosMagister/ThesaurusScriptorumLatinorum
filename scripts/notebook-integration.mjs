@@ -148,7 +148,7 @@ function renderHome() {`);
     });
 }
 `;
-  source = "import { bankTagAssignable, bankTagVisible, isGrammarGrouping, isRetiredTag, compactGrammarTags, infinitiveId, isInfinitiveTag, matchesInfinitive, matchesPauFilters, selectividadLabel, selectividadMetadata, selectividadSession, compareSelectividadYear } from './atl-bank-curriculum.js';\n" + source;
+  source = "import { bankTagAssignable, bankTagVisible, isGrammarGrouping, isRetiredTag, compactGrammarTags, matchesGrammarCriteria, infinitiveId, isInfinitiveTag, matchesInfinitive, matchesPauFilters, selectividadLabel, selectividadMetadata, selectividadSession, compareSelectividadYear } from './atl-bank-curriculum.js';\n" + source;
   source = "import { selectividadEditor } from './atl-bank-pau-editor.js';\nimport { showBankPlanner } from './atl-bank-planner.js';\n" + source;
   source = "import { assessBankDifficulty, difficultyEvidence, difficultyText } from './atl-bank-difficulty.js';\n" + source;
   source = "import { appendDuplicateCards, bankGrammarChip, createBankFilters, createInfinitiveAssignment, matchesBankGrammarTag, openBankReader, pauSessionsDisclosure } from './atl-bank-catalog.js';\n" + source;
@@ -993,6 +993,7 @@ window.addEventListener('atl-view', () => {
     // One catalogue per bank view. Cache the existing matcher, including
     // historical groupings and descendants, rather than duplicating its rules.
     const grammarMatches = new Map();
+    const verifiedGrammarSpans = undefined;
     function matchesCached(tag, filter) {
         let cache = grammarMatches.get(filter);
         if (!cache) grammarMatches.set(filter, cache = new Map());
@@ -1164,9 +1165,7 @@ window.addEventListener('atl-view', () => {
             if (usage && usedSourceIds.has(t.id) !== (usage === 'used')) return false;
             if (tags.length) {
                 const effectiveTags = [...t.tagIds, ...automaticFor(t.id), ...pendingFor(t.id)];
-                const matches = id => id === infinitiveId ? matchesInfinitive(effectiveTags, infTime, infVoice) :
-                    effectiveTags.some(tag => matchesCached(tag, id));
-                if (!(mode === 'any' ? tags.some(matches) : tags.every(matches))) return false;
+                if (!matchesGrammarCriteria(t, effectiveTags, filterCriteria, matchesCached, verifiedGrammarSpans)) return false;
             }`);
   replace("            if (sortSelect.value === 'work-asc')\n                return workOrder || authorOrder || titleOrder || compare(a.id, b.id);",
     "            if (sortSelect.value === 'work-asc')\n                return workOrder || authorOrder || compareFilled(a.source.reference ?? '', b.source.reference ?? '') || titleOrder || compare(a.id, b.id);");

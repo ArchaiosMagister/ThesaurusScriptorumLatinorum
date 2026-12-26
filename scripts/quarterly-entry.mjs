@@ -29,7 +29,20 @@ export function integrateQuarterlyEntry(source) {
                 usageLookup = teacherUsageIndex(await loadUsageIndex());
             };
             const reserved = reservationMatcher();
-            showRatifiedPlanner({`);
+            const grammar = bankStates[bankSection];
+            const catalogue = allGrammarTags(corpus);
+            const memo = new Map();
+            function matches(tag, filter) {
+                if (!memo.has(filter)) memo.set(filter, new Map());
+                const results = memo.get(filter);
+                if (!results.has(tag)) results.set(tag, matchesBankGrammarTag(tag, filter, catalogue));
+                return results.get(tag);
+            }
+            const grammarIds = grammar.tags.length ? new Set(corpus.texts.filter(text =>
+                matchesGrammarCriteria(text, bankTagIds(text), grammar, matches,
+                    item => auditedReadingSpans(ratifiedRelease.data, item))).map(text => text.id)) : null;
+            showRatifiedPlanner({
+            grammarIds,`);
   shared = requiredPatch(shared, 'returnFocus: () => ratifiedButton.focus({ preventScroll: true }),', `returnFocus: () => {
                 if (ratifiedButton.isConnected && !ratifiedButton.closest('[hidden]')) ratifiedButton.focus({ preventScroll: true });
                 else document.getElementById('btnNew')?.focus({ preventScroll: true });

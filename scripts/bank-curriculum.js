@@ -206,6 +206,17 @@ export function filterGrammarFamily(tag, byId = new Map(), visited = new Set()) 
 
 // Treat only known exact equivalences as aliases. Infinitive facets are a
 // separate aggregate, and canonical infinitive forms remain selectable.
+const pronounSearchTerms = new Map([
+  ['gram.pron.reflexivo', 'sui sibi se sese secum seque seseque reflexivos'],
+  ['gram.pron.personal.primera', 'mihi me mecum nobis nobiscum'],
+  ['gram.pron.personal.segunda', 'tibi te tecum vobis vobiscum'],
+  ['gram.pron.anaforico', 'eum eam eius ei eo eos eas eorum earum eis iis'],
+  ['gram.pron.posesivo.suus', 'suus sua suum sui suo suis suos suas'],
+  ['gram.pron.posesivo.otros', 'meus tuus noster vester'],
+  ['gram.pron.interrogativo', 'quis quid quem cui cuius quidnam pronombre interrogativo'],
+  ['gram.pron.indefinido', 'quis quid aliquis quidam quisque quisquam nemo nihil nullus ullus pronombre indefinido']
+]);
+
 export function grammarFilterOptions(catalogue) {
   const byId = new Map(catalogue.map(tag => [tag.id, tag]));
   const preferred = id => {
@@ -218,6 +229,7 @@ export function grammarFilterOptions(catalogue) {
     if (!labels.has(id)) labels.set(id, []);
     labels.get(id).push(tag.label);
   }
+  for (const [id, terms] of pronounSearchTerms) labels.get(id)?.push(terms);
   const options = [...byId.values()].filter(tag => bankTagVisible(tag.id) && !isInfinitiveTag(tag.id) && preferred(tag.id) === tag.id)
     .map(tag => ({ ...tag, family: filterGrammarFamily(tag, byId), aliases: labels.get(tag.id) }));
   return { options, preferred };
@@ -268,7 +280,8 @@ const plannerSections = [
     'Perfectum · subjuntivo', 'Imperativo', 'Otros tiempos']],
   ['Infinitivos', ['Formas · presente', 'Formas · perfecto', 'Formas · futuro', 'Construcciones']],
   ['Participios', ['Formas', 'Construcciones']],
-  ['Pronombres', ['Demostrativos', 'Idem e ipse', 'Relativo', 'Otros pronombres']],
+  ['Pronombres', ['Personales, reflexivos y anafóricos', 'Posesivos', 'Demostrativos', 'Idem e ipse',
+    'Relativo', 'Interrogativos e indefinidos', 'Otros pronombres']],
   ['Otras subordinadas', ['Completivas con ut o ne', 'Finales con ut o ne', 'Consecutivas con ut',
     'Cum histórico', 'Condicionales', 'Otras construcciones']],
   ['Funciones sintácticas', []],
@@ -309,7 +322,10 @@ function plannerPath(tag, catalogue, visited = new Set()) {
   if (/^gram\.(?:pron\.relativo|relativo)(?:\.|$)/u.test(id)) return ['Pronombres', 'Relativo'];
   if (/^gram\.pron\.(?:proximo|medio|lejano)$/u.test(id)) return ['Pronombres', 'Demostrativos'];
   if (id === 'gram.pron.identidad' || id === 'gram.pron.enfatico') return ['Pronombres', 'Idem e ipse'];
-  if (id.startsWith('gram.pron.')) return ['Pronombres', 'Otros pronombres'];
+  if (id.startsWith('gram.pron.')) {
+    const section = grammarSection(id, 'nominal');
+    return ['Pronombres', section === 'Pronombres y determinantes' ? 'Otros pronombres' : section];
+  }
   if (id === 'gram.ut.completiva' || id === 'gram.ne.completiva') return ['Otras subordinadas', 'Completivas con ut o ne'];
   if (id === 'gram.ut.final' || id === 'gram.ne.final') return ['Otras subordinadas', 'Finales con ut o ne'];
   if (id === 'gram.ut.consecutiva') return ['Otras subordinadas', 'Consecutivas con ut'];
@@ -639,4 +655,249 @@ export function planCurriculum(rows, settings, equivalent) {
       return true;
     }
   };
+}
+
+// Presentation only. Each row keeps its original tag or programme concept.
+export function grammarSection(id, family) {
+  const key = id.replace(/^gram\.(?:ratified\.)?/u, '').replace(/^morph\./u, '');
+  const [, type, tense] = /^(part|inf)\.(presente|perfecto|futuro)\./u.exec(key) ?? [];
+  if (type) return 'Tiempo · ' + tense;
+  if (family === 'participle' || family === 'infinitive') return 'Construcción';
+  if (family === 'finite') {
+    const [, theme, mood] = /^(?:verb|verbo)\.([^.]+)\.([^.]+)/u.exec(key) ?? [];
+    return theme ? theme[0].toUpperCase() + theme.slice(1) + ' · ' + mood : 'Modo y voz';
+  }
+  if (family === 'nominal') {
+    if (/^(grado\.|numeral)/u.test(key)) return 'Adjetivos y numerales';
+    if (/^pron\.(personal|reflexivo|anaforico)/u.test(key)) return 'Personales, reflexivos y anafóricos';
+    if (key.startsWith('pron.posesivo')) return 'Posesivos';
+    if (/^pron\.(interrogativo|indefinido)/u.test(key)) return 'Interrogativos e indefinidos';
+    if (/^pron\.(proximo|medio|lejano)$/u.test(key)) return 'Demostrativos';
+    if (/^pron\.(enfatico|identidad)$/u.test(key)) return 'Identidad y énfasis';
+    return key === 'concordancia' ? 'Concordancia' : 'Pronombres y determinantes';
+  }
+  if (family === 'cases') {
+    if (/^(dat\.|dativo\.|doble\.dativo)/u.test(key)) return 'Dativo';
+    if (/^(acc|acus)\./u.test(key)) return 'Acusativo';
+    if (key.startsWith('genitivo.')) return 'Genitivo';
+    return key === 'agente' ? 'Ablativo' : 'Casos';
+  }
+  if (family === 'relative') {
+    if (key.endsWith('subjuntivo')) return 'Modo';
+    return /\.(final|consecutiva|caracterizacion)$/u.test(key) ? 'Valor' : 'Tipo';
+  }
+  if (family === 'subordinate') {
+    const nexus = /^(?:sub\.)?(ut|ne|cum|dum|ubi|quod)\./u.exec(key)?.[1];
+    return nexus ? 'Nexo · ' + nexus : 'Otros tipos de subordinada';
+  }
+  if (family === 'irregular') return key.startsWith('irr.') ? 'Irregulares' : 'Deponentes e impersonales';
+  return '';
+}
+
+export function grammarSections(items, family) {
+  const sections = new Map();
+  for (const item of items) {
+    const title = grammarSection(item.id, family);
+    if (!sections.has(title)) sections.set(title, []);
+    sections.get(title).push(item);
+  }
+  const order = ['Construcción', 'Tiempo · presente', 'Tiempo · perfecto', 'Tiempo · futuro'];
+  return [...sections].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
+}
+
+export function conceptFamilies(concepts) {
+  const families = new Map();
+  for (const concept of concepts) {
+    const family = filterGrammarFamily({ id: ratifiedPrefix + concept.id });
+    if (!families.has(family)) families.set(family, []);
+    families.get(family).push(concept);
+  }
+  return filterGrammarFamilies.filter(([id]) => families.has(id)).map(([id, label]) =>
+    ({ id, label, sections: grammarSections(families.get(id), id) }));
+}
+
+// Narrow the displayed choices only. Never change a selection or a role.
+export function grammarSectionPicker(sections, name, update) {
+  const titles = sections.map(([title]) => title).filter(Boolean);
+  if (titles.length < 2) return null;
+  const picker = document.createElement('select');
+  picker.className = 'atl-grammar-section-picker';
+  const temporal = titles.includes('Construcción') && titles.some(title => title.startsWith('Tiempo · '));
+  picker.setAttribute('aria-label', (temporal ? 'Mostrar formas por tiempo en ' : 'Mostrar opciones de ') + name.toLowerCase());
+  picker.append(new Option(temporal ? 'Todos los tiempos' : 'Mostrar todos los grupos', ''));
+  for (const title of titles) {
+    if (temporal && title === 'Construcción') continue;
+    picker.append(new Option(title, title));
+  }
+  picker.addEventListener('change', update);
+  return picker;
+}
+
+// Cross-axis searches need evidence on the same occurrence. Multiple choices
+// on one axis can describe different occurrences within a single passage.
+function grammarAxis(id) {
+  if (id.startsWith('facet:participle:')) return 'part.form';
+  const key = (legacyRatifiedEquivalent(id) ?? id).replace(/^gram\.(?:ratified\.)?/u, '');
+  if (key === 'aa' || key === 'part.concertado') return 'part.syntax';
+  if (key.startsWith('morph.part.')) return 'part.form';
+  if (isInfinitiveTag(id) || key.startsWith('morph.inf.')) return 'inf.form';
+  if (key.startsWith('inf.') || key === 'ex.inf.historico') return 'inf.syntax';
+  if (/^rel\.(ordinaria|enlace|sustantivada)$/u.test(key)) return 'rel.type';
+  if (key === 'rel.subjuntivo') return 'rel.mood';
+  if (/^rel\.(final|consecutiva|caracterizacion)$/u.test(key)) return 'rel.value';
+}
+
+export function linkedGrammarGroups({ tags, mode }) {
+  if (mode === 'any' || mode === 'text' || tags.length < 2) return [];
+  const families = new Map();
+  for (const id of tags) {
+    const axis = grammarAxis(id);
+    if (!axis) continue;
+    const [family, kind] = axis.split('.');
+    if (!families.has(family)) families.set(family, new Map());
+    const axes = families.get(family);
+    if (!axes.has(kind)) axes.set(kind, []);
+    axes.get(kind).push(id);
+  }
+  return [...families.values()].filter(axes => axes.size > 1);
+}
+
+const containsSpan = (outer, inner) => outer.startUtf16 <= inner.startUtf16 && inner.endUtf16 <= outer.endUtf16;
+const sameSpan = (a, b) => containsSpan(a, b) && containsSpan(b, a);
+
+export function grammarEvidence(text, criteria, matchesTag, verifiedSpans, groups = linkedGrammarGroups(criteria)) {
+  const spans = [...(text.grammaticalSpans ?? []), ...(verifiedSpans?.(text) ?? [])].filter(span =>
+    !span.reviewRequired && span.startUtf16 >= 0 && span.startUtf16 < span.endUtf16 &&
+    span.endUtf16 <= text.latin.length && text.latin.slice(span.startUtf16, span.endUtf16) === span.exact);
+  const hits = new Map(criteria.tags.filter(id => !id.startsWith('exclude:')).map(id => [id, spans.filter(span => id === infinitiveId ?
+    matchesInfinitive(span.tagIds, criteria.infTime, criteria.infVoice) : span.tagIds.some(tag => matchesTag(tag, id)))]));
+  for (const axes of groups) {
+    const ids = [...axes.values()].flat();
+    const linked = new Map(ids.map(id => [id, new Set()]));
+    if (axes.has('syntax')) {
+      const axis = grammarAxis(axes.get('syntax')[0]);
+      const constructions = spans.filter(span => span.tagIds.some(tag => grammarAxis(tag) === axis));
+      for (const form of axes.get('form')) for (const occurrence of hits.get(form)) {
+        // Prefer the innermost construction. Crossing spans are ambiguous.
+        const owners = constructions.filter(span => containsSpan(span, occurrence));
+        const owner = owners.find(span => owners.every(other => containsSpan(other, span)));
+        if (!owner) continue;
+        for (const syntax of axes.get('syntax')) for (const span of hits.get(syntax)) {
+          if (!sameSpan(span, owner)) continue;
+          linked.get(syntax).add(span);
+          linked.get(form).add(occurrence);
+        }
+      }
+    } else {
+      // Relative type, mood and value must refer to one and the same clause.
+      for (const id of ids) for (const span of hits.get(id)) {
+        if ([...axes.values()].every(options => options.some(option =>
+          hits.get(option).some(other => sameSpan(span, other))))) linked.get(id).add(span);
+      }
+    }
+    for (const [id, matches] of linked) {
+      if (!matches.size) return { confirmed: false, spans: [] };
+      hits.set(id, [...matches]);
+    }
+  }
+  return { confirmed: true, spans: [...new Set([...hits.values()].flat())] };
+}
+
+export function matchesGrammarCriteria(text, ids, criteria, matchesTag, verifiedSpans) {
+  const matches = id => id === infinitiveId ? matchesInfinitive(ids, criteria.infTime, criteria.infVoice) :
+    ids.some(tag => matchesTag(tag, id));
+  const positive = [];
+  for (const id of criteria.tags) {
+    if (id.startsWith('exclude:')) {
+      if (matches(id.slice(8))) return false;
+    } else positive.push(id);
+  }
+  if (criteria.mode === 'any') return !positive.length || positive.some(matches);
+  if (!positive.every(matches)) return false;
+  const groups = linkedGrammarGroups(criteria);
+  return !groups.length || grammarEvidence(text, criteria, matchesTag, verifiedSpans, groups).confirmed;
+}
+
+// Search-only IDs keep saved searches in the existing list-of-strings format.
+// One facet represents alternatives on one form, never a new catalogue tag.
+const facetAxes = {
+  participle: ['Tiempo', 'Voz'],
+  finite: ['Tiempo o tema', 'Modo', 'Voz'],
+  subordinate: ['Tipo', 'Nexo']
+};
+const facetNames = { participle: 'Participio', finite: 'Forma personal', subordinate: 'Subordinada' };
+const facetValues = {
+  ind: 'Con indicativo', historico: 'Histórico', completiva: 'Completiva', interrogativa: 'Interrogativa indirecta'
+};
+const caption = value => facetValues[value] ?? value[0].toUpperCase() + value.slice(1);
+export function grammarDimensions(id, family) {
+  const key = (legacyRatifiedEquivalent(id) ?? id).replace(/^gram\.(?:ratified\.)?/u, '');
+  if (family === 'participle' && key.startsWith('morph.part.')) return key.split('.').slice(2);
+  if (family === 'finite' && /^(verb|verbo)\./u.test(key)) {
+    const [, tense, mood, voice] = key.split('.');
+    return [tense, mood, toRatifiedVoice(voice)];
+  }
+  if (family === 'subordinate') {
+    if (key === 'cum.historico') return ['historico','cum'];
+    if (key.startsWith('sub.')) {
+      const [, first, second] = key.split('.');
+      return second ? [second, first] : [first, ''];
+    }
+  }
+  return null;
+}
+export function matchesFacet(tag, filter) {
+  const [, family, ...values] = filter.split(':');
+  const actual = grammarDimensions(tag, family);
+  return Boolean(actual && actual.length === values.length && values.every((value, i) =>
+    !value || value === actual[i] || (family === 'finite' && i === 0 &&
+      (value === 'infectum' ? ['presente','imperfecto'] : value === 'perfectum' ?
+        ['perfecto','pluscuamperfecto'] : []).includes(actual[i]))));
+}
+export function facetCaption(filter) {
+  const [, family, ...values] = filter.split(':');
+  return [facetNames[family], ...values.filter(Boolean).map(caption)].join(' · ');
+}
+
+export function grammarFacets(family, items, initial, changed) {
+  const axes = facetAxes[family];
+  if (!axes) return null;
+  const rows = items.map(item => grammarDimensions(item.id, family)).filter(Boolean);
+  if (!rows.length) return null;
+  const panel = document.createElement('div');
+  panel.className = 'atl-grammar-axes';
+  const prefix = 'facet:' + family + ':';
+  const saved = initial.find(id => id.startsWith(prefix))?.slice(prefix.length).split(':') ?? [];
+  const controls = axes.map((axis, i) => {
+    const label = document.createElement('label');
+    label.textContent = axis;
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', axis + ' · ' + facetNames[family]);
+    if (family === 'participle' && !i) select.className = 'atl-grammar-section-picker';
+    const choices = [...new Set(rows.map(row => row[i]).filter(Boolean))];
+    if (family === 'participle' && !i) choices.sort((a,b) => infinitiveTenses.indexOf(a) - infinitiveTenses.indexOf(b));
+    select.append(new Option('Cualquiera', ''));
+    for (const value of choices) select.append(new Option(caption(value), value));
+    if (choices.includes(saved[i])) select.value = saved[i];
+    label.append(select);
+    panel.append(label);
+    select.addEventListener('change', () => { sync(); changed(); });
+    return select;
+  });
+  function sync() {
+    for (const [i, select] of controls.entries()) {
+      for (const option of select.options) {
+        const impossible = Boolean(option.value) && !rows.some(row => row[i] === option.value &&
+          controls.every((other,j) => i === j || !other.value || other.value === row[j]));
+        option.disabled = option.hidden = impossible;
+      }
+    }
+  }
+  sync();
+  function value() {
+    const parts = controls.map(control => control.value);
+    return parts.some(Boolean) ? prefix + parts.join(':') : '';
+  }
+  return { panel, value, reset() { for (const control of controls) control.value = ''; sync(); },
+    visible(id) { return !value() || !grammarDimensions(id, family) || matchesFacet(id, value()); } };
 }
