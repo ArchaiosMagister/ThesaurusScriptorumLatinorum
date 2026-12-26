@@ -644,8 +644,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
     integrated = integrateTeacherBank(integrateTeacherNotebooks(integrated), ratifiedRelease);
     if (teaching) {
       await cp(new URL('./grammar-statistics.js', import.meta.url), join(directory, 'ui', 'grammar-statistics.js'));
-      integrated = integrateGrammarStatistics(integrated);
     }
+    integrated = integrateGrammarStatistics(integrated, teaching);
     integrated = "import { authorityOfText, bibliographySearch, bibliographyLabel } from '../core/bibliographic-authority.js';\n" + integrated
       .replace(/const authorChoices = .*?\n    const sortSelect/su, `const authorChoices = [...new Set(scopedTexts.map(t => authorityOfText(t).author.label))].sort(bankCollator.compare);
     authorSelect.append(new Option('Todos los autores', 'all'));

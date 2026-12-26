@@ -2561,13 +2561,6 @@
 
 #editor .study-toggle[hidden], #editor .study-pane[hidden] {display:none}
 #editor .study-toggle[aria-pressed=true] {background:var(--accent);color:var(--paper)}
-#editor .atl-bank .cuaderno-home-bank.study-split {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
-#editor .atl-bank .study-split[data-phase-one] > .atl-bank-list {grid-column:1; grid-row:3; min-width:0}
-#editor .study-split .atl-bank-card[aria-current] {box-shadow:inset 4px 0 var(--accent);background:var(--panel)}
-#editor .study-pane {grid-column:2;grid-row:3;position:sticky;top:.5rem;align-self:start;max-height:calc(100dvh - 2rem);overflow:auto;overflow-wrap:anywhere;padding:1.3rem;background:var(--paper);border:1px solid var(--rule);border-radius:12px}
-.study-pane h3 {margin:0 0 .45rem}
-.study-latin {font:1.35rem/1.65 Georgia,serif;white-space:pre-wrap}
-.study-actions {display:flex;flex-wrap:wrap;gap:.45rem}
 .notebook-tools,.classroom>div {display:flex;flex-wrap:wrap;gap:.4rem}
 .notebook-tools {grid-column:1/-1}
 .notebook-tools:empty {display:none}
@@ -2578,8 +2571,67 @@ dialog.classroom p {font:2rem/1.6 Georgia,serif;white-space:pre-wrap;max-width:5
 dialog.placement-index {width:min(28rem,90vw);height:100%;max-height:100%;margin:0 auto 0 0}
 dialog.placement-index button {display:block;width:100%;white-space:normal;text-align:left;margin-bottom:.4rem;min-height:44px}
 dialog.placement-index [aria-current] {background:var(--accent);color:var(--paper)}
-#editor .atl-bank .study-split .cuaderno-home-bank-list {grid-template-columns:minmax(0,1fr)}
-#editor .study-pane .study-actions {margin-block:.75rem}
-#editor .study-pane .study-latin {margin-block:.75rem}
-#editor .study-pane small {display:block}
 #editor .atl-bank .atl-usage-indicator {white-space:normal;overflow-wrap:anywhere;max-width:100%}
+
+/* Split reading keeps the list scannable and leaves the full apparatus on the right. */
+body[data-atl-bank=true] #editor:has(.study-split) {width:min(100%,108rem);margin-inline:auto}
+#editor .atl-bank:has(.study-split) {max-width:106rem}
+#editor .atl-bank .cuaderno-home-bank.study-split {
+  grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
+  column-gap:clamp(.85rem,1.6vw,1.8rem);
+}
+#editor .atl-bank .study-split[data-phase-one] > .atl-bank-list {grid-area:3/1;min-width:0}
+#editor .atl-bank .study-split .cuaderno-home-bank-list {grid-template-columns:minmax(0,1fr);gap:.65rem}
+#editor .atl-bank .study-split .cuaderno-home-text {padding:.72rem .85rem;border:1px solid var(--rule);border-radius:.65rem}
+#editor .atl-bank .study-split .cuaderno-home-text:has(.atl-bank-card[aria-current]) {
+  border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 9%,var(--paper));
+}
+#editor .atl-bank .study-split .atl-bank-card {padding:.15rem;background:transparent;box-shadow:none;border-color:transparent}
+#editor .atl-bank .study-split .atl-bank-card:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+#editor .atl-bank .study-split .cuaderno-home-text-snippet {-webkit-line-clamp:2}
+#editor .atl-bank .study-split .atl-bank-card-footer {display:flex;flex-flow:row wrap;align-items:center;padding:.3rem 0 0;gap:.25rem}
+#editor .atl-bank .study-split .atl-bank-card-actions {margin-inline-start:auto}
+#editor .atl-bank .study-split .cuaderno-bank-row-tags {flex:1 1 auto}
+#editor .atl-bank .study-split .cuaderno-bank-row-tags > :not([data-atl-source-use]) {display:none}
+#editor .atl-bank .study-split .cuaderno-bank-row-tags:has([data-atl-source-use]:empty) {display:none}
+#editor .study-pane {grid-area:3/2;position:sticky;top:.6rem;align-self:start;min-width:0}
+#editor .study-pane>h4,#editor .atl-bank .study-split .atl-bank-results-section>h4 {
+  font:600 .94rem/1.5 var(--ui-font,sans-serif);margin:0 0 .55rem;color:var(--ink)
+}
+#editor .study-body {
+  box-sizing:border-box;max-height:calc(100dvh - 4.5rem);overflow:auto;
+  overflow-wrap:anywhere;padding:clamp(1rem,1.8vw,2rem);background:var(--paper);
+  border:1px solid var(--rule);border-radius:.65rem;
+}
+#editor .study-pane .atl-bank-reader {display:flex;flex-direction:column;gap:.75rem}
+#editor .study-pane .atl-bank-reader > :is(p,h3,section,details,div) {margin:0}
+#editor .study-pane .atl-bank-reader > [hidden] {display:none}
+#editor .study-pane .atl-bank-reader>h3 {font:700 clamp(1.35rem,1.7vw,1.8rem)/1.2 var(--text-font);color:var(--accent)}
+#editor .study-pane .atl-reader-latin {
+  font:italic clamp(1.28rem,1.45vw,1.6rem)/1.62 Palatino,'Palatino Linotype','Book Antiqua',Georgia,serif;
+  padding:.9rem 0; border-block:1px solid var(--rule);user-select:text;-webkit-user-select:text
+}
+#editor .study-bar {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+#editor .study-count {color:var(--muted);font-size:.87rem}
+#editor .study-bar button {min-height:40px;padding:.4rem .65rem;color:var(--ink);background:var(--paper);border:1px solid var(--rule)}
+#editor .study-bar button:is([aria-pressed=true],:hover) {border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--paper))}
+#editor .study-uses button {flex:1 1 auto}
+#editor .study-pane .atl-text-grammar h4 {margin:0 0 .45rem;font-size:.95rem}
+#editor .study-pane .grammar-chips {display:flex;flex-wrap:wrap;gap:.35rem}
+#editor .study-pane .grammar-chip {white-space:normal;max-width:100%;height:auto;padding:.28rem .52rem;font-size:.85rem}
+#editor .study-pane summary {cursor:pointer;font-weight:600}
+#editor .study-pane .study-difficulty {padding-top:.75rem;border-top:1px solid var(--rule)}
+@media (pointer:coarse) {#editor .study-bar button {min-height:44px}}
+
+#editor .study-bar [aria-pressed] {margin-inline-start:auto}
+#editor .study-pane .study-tag {cursor:pointer}
+#editor .study-pane .study-tag:is(:focus-visible,:hover,[aria-pressed=true]) {outline:2px solid var(--accent);outline-offset:1px}
+#editor .atl-bank .study-split .cuaderno-home-text:has(.atl-bank-card:hover) {border-color:var(--accent)}
+#editor .atl-bank .study-split .atl-bank-card .atl-card-exam {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#editor .study-pane .study-tag[aria-pressed=true] {text-decoration:underline;text-underline-offset:.2em}
+#editor .atl-bank .study-split .atl-bank-card-actions .atl-pau-done {display:inline-flex;flex-direction:row;align-items:center;gap:.3rem}
+#editor .atl-bank .study-split .atl-card-word-count {display:none}
+#editor .atl-bank .study-split .atl-bank-card-footer::before {content:attr(data-count);color:var(--muted);font-size:.84rem}
+#editor .atl-bank .study-split .atl-bank-card-footer:has(.atl-usage-indicator)::before {display:none}

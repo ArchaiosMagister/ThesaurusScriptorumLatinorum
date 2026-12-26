@@ -18,7 +18,33 @@ test('lectura en paralelo y recientes',async({page},info)=>{
   await frame.locator('.study-toggle').click();
   const pane=frame.locator('.study-pane');
   await expect(pane).toBeVisible();
+  const latin=pane.locator('.atl-reader-latin');
   const first=await pane.innerText();
+  const top=await pane.locator('.study-body').boundingBox();
+  const row=await frame.locator('.cuaderno-home-text').first().boundingBox();
+  expect(Math.abs(top.y-row.y)).toBeLessThan(2);
+  await expect(pane.locator('.atl-reader-tags').first()).toBeVisible();
+  const toggle=pane.getByRole('button',{name:'Ligaduras æ/œ'});
+  await toggle.click();
+  const original=await latin.textContent();
+  await toggle.click();
+  const display=await latin.textContent();
+  expect(display.replaceAll('æ','ae').replaceAll('œ','oe')).toEqual(original.replaceAll('æ','ae').replaceAll('œ','oe'));
+  if(info.project.name==='escritorio'){
+    await latin.click({button:'right',position:{x:12,y:30}});
+    await expect(frame.getByRole('menuitem',{name:'Abrir Lexicon Classicum'})).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+  await latin.evaluate(field=>{
+    field.focus({preventScroll:true});
+    const range=document.createRange();
+    range.selectNodeContents(field);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+  });
+  await latin.press('Shift+F10');
+  await expect(frame.getByRole('menuitem',{name:'Abrir Lexicon Classicum'})).toBeVisible();
+  await latin.press('Escape');
   await frame.locator('.atl-bank-card').nth(1).click();
   expect(await pane.innerText()).not.toBe(first);
   const bounds=await pane.boundingBox();
@@ -28,6 +54,12 @@ test('lectura en paralelo y recientes',async({page},info)=>{
   await page.locator('#app-search').click();
   await expect(page.locator('.recent-list')).toBeVisible({timeout:15000});
   await page.locator('#global-close').click();
+  const tag=pane.locator('.study-tag').first();
+  if(await tag.count()){
+    const label=await tag.textContent();
+    await tag.click();
+    await expect(frame.locator('.atl-bank-active-tags')).toContainText(label);
+  }
   await pane.getByText('Ficha completa').click();
   await expect(frame.locator('.modal-bg')).toBeVisible();
 });

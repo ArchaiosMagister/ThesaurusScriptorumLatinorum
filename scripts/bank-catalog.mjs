@@ -1,3 +1,4 @@
+import { editorialChange } from '../../shared/latin-context-edit.js';
 import { authorityOfText, bibliographyLabel } from '../core/bibliographic-authority.js';
 import { markedLatinRuns } from '../core/atl-marked-latin.js';
 import { bankTagIds } from './atl-bank-review.js';
@@ -19,8 +20,15 @@ function element(tag, options = {}) {
   return Object.assign(document.createElement(tag), options);
 }
 
-export function bankGrammarChip(id, label, catalogue) {
-  const chip = element('span', { className: 'grammar-chip', textContent: label });
+export function bankGrammarChip(id, label, catalogue, filters) {
+  const chip = element(filters ? 'button' : 'span', { className: 'grammar-chip', textContent: label });
+  if (filters) {
+    chip.type = 'button';
+    chip.classList.add('study-tag');
+    chip.setAttribute('aria-label','Filtrar por etiqueta «'+label+'»');
+    chip.setAttribute('aria-pressed',String(filters.isActive(id)));
+    chip.onclick = () => filters.toggleTag(id);
+  }
   chip.dataset.group = GRAMMAR_GROUP_IDS.find(group => matchesGrammarTag(id, group, catalogue)) ?? 'custom';
   return chip;
 }
@@ -541,12 +549,31 @@ export function openBankReader(options) {
   actions.append(editButton, tagButton, makeButton('Ver usos anteriores', editCurrent(usage)), removeButton);
   if (useExam) actions.append(makeButton('Usar como examen', editCurrent(useExam)));
   if (useNotebook) actions.append(makeButton('Usar para cuaderno', editCurrent(useNotebook)));
-  content.append(tools, title, reference, exam, sessions, sourceLink, difficulty, latin, evidenceStatus, courses, tagSection, automaticSection, pending, notes, privateNote, glossary, actions);
-  const reader = modal('Lectura del texto', content, [{ label: 'Volver al listado' }],
+  if (!options.inline) content.append(tools, title, reference, exam, sessions, sourceLink, difficulty, latin, evidenceStatus, courses, tagSection, automaticSection, pending, notes, privateNote, glossary, actions);
+  const {inline} = options;
+  let ligatures, wordCount;
+  if (inline) {
+    ligatures = makeButton('Ligaduras æ/œ', () => {
+      inline.preference.ligatures = !inline.preference.ligatures;
+      render(true);
+    });
+    wordCount = element('span', {className:'study-count'});
+    const bar = element('div', {className:'study-bar'});
+    bar.append(wordCount, courses, ligatures, makeButton('Ficha completa',inline.openReader));
+    const details = element('details',{className:'study-difficulty'});
+    details.append(element('summary'),difficulty);
+    const footer = element('div',{className:'study-bar study-uses'});
+    footer.append(makeButton('Usos anteriores',editCurrent(usage)),
+      makeButton('Usar en cuaderno',editCurrent(useNotebook)),makeButton('Usar en examen',editCurrent(useExam)));
+    content.replaceChildren(reference,title,bar,latin,footer,tagSection,automaticSection,
+      evidenceStatus,pending,details,exam,sessions,sourceLink,notes,privateNote,glossary);
+    inline.body.replaceChildren(content);
+  }
+  const reader = inline ? {body:inline.body,close() {}} : modal('Lectura del texto', content, [{ label: 'Volver al listado' }],
     { width: 'min(760px, 96vw)', onClose });
   if (consultLatin) {
     latin.tabIndex = 0;
-    bindLatinContext(latin, { text: () => latin.textContent, report: onError,
+    bindLatinContext(latin, { longPress: Boolean(inline), text: () => latin.textContent, report: onError,
       academic: (range, point) => consultLatin(latin, range, point) });
   }
   const labels = new Map(catalogue.map(tag => [tag.id, tag.label]));
@@ -579,6 +606,13 @@ export function openBankReader(options) {
     const assessment = difficultyFor(text);
     difficulty.textContent = 'Dificultad ' + difficultyText(assessment.level) + ' · ' +
       (assessment.manual ? 'Docente' : 'Estimada') + ' · ' + difficultyEvidence(assessment);
+    if (inline) {
+      title.textContent = text.title;
+      reference.hidden = !reference.textContent || reference.textContent === title.textContent;
+      ligatures.setAttribute('aria-pressed',String(inline.preference.ligatures));
+      wordCount.textContent = inline.words + (inline.words === 1 ? ' palabra' : ' palabras');
+      difficulty.previousElementSibling.textContent = 'Dificultad · ' + difficultyText(assessment.level);
+    }
     const marks = [
       ...(text.editorialUnderlines?.length ? text.editorialUnderlines : text.teacherDocx?.underlines ?? [])
         .map(mark => ({ ...mark, kind: 'morph-underline' })),
@@ -592,8 +626,11 @@ export function openBankReader(options) {
     evidenceStatus.hidden = !constructions?.tags?.length;
     evidenceStatus.textContent = evidence.length ? 'Fragmentos verificados resaltados.' : 'La ficha carece de fragmentos verificados para estas construcciones.';
     latin.replaceChildren(...markedLatinRuns(text.latin, marks).map(run => {
-      if (!run.highlight && !run.underline && !run.roman && !run.bold) return document.createTextNode(run.text);
-      const part = element(run.highlight ? 'mark' : run.bold ? 'strong' : run.underline ? 'u' : 'span', { textContent: run.text });
+      // Apply typography after resolving source offsets. The bank and exports retain the original.
+      const display = inline?.preference.ligatures ?
+        editorialChange(run.text,{start:0,end:run.text.length},'ligate')?.latin ?? run.text : run.text;
+      if (!run.highlight && !run.underline && !run.roman && !run.bold) return document.createTextNode(display);
+      const part = element(run.highlight ? 'mark' : run.bold ? 'strong' : run.underline ? 'u' : 'span', { textContent: display });
       if (run.roman) part.classList.add('edition-roman');
       if (run.underline && (run.bold || run.highlight)) part.style.textDecoration = 'underline';
       if (run.highlight && run.bold) part.style.fontWeight = 'bold';
@@ -608,7 +645,7 @@ export function openBankReader(options) {
     }
     for (const id of bankTagIds(text)) {
       if (!labels.has(id) || !bankTagAssignable(id)) continue;
-      tags.append(bankGrammarChip(id, labels.get(id), catalogue));
+      tags.append(bankGrammarChip(id, labels.get(id), catalogue, inline?.filters));
     }
     if (!tags.childElementCount) tags.append(element('span', { className: 'small muted', textContent: 'Sin etiquetas confirmadas' }));
     courses.hidden = !courses.childElementCount;
@@ -636,6 +673,7 @@ export function openBankReader(options) {
     removeButton.disabled = Boolean(selectividadMetadata(text)) || isProtected(text);
     if (!witnessChanged) reader.body.scrollTop = 0;
   }
+  if (inline) { render(); return; }
   reader.el.addEventListener('keydown', event => {
     if (sessions.contains(event.target) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;

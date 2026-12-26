@@ -12,41 +12,40 @@ export function bankReader(bank, listing, toolbar, button, el) {
   try { enabled = sessionStorage.getItem('scrinium-side') === 'true'; } catch {}
   toolbar.append(toggle);
   bank.append(panel);
+  let current;
+  const preference = { ligatures: true };
+  const heading = el('h4','','Ficha de lectura');
+  const body = el('div','study-body');
+  panel.append(heading,body);
+  function select(card,userSelected=false) {
+    current?.removeAttribute('aria-current');
+    current = card;
+    if (!card) {
+      body.textContent = 'Sin resultados para leer.';
+      return;
+    }
+    card.setAttribute('aria-current','true');
+    card.study({body,preference,userSelected});
+  }
   function update() {
     toggle.hidden = !wide.matches;
     panel.hidden = !enabled || !wide.matches;
     toggle.setAttribute('aria-pressed',String(enabled));
     bank.classList.toggle('study-split',!panel.hidden);
     if (panel.hidden) current?.removeAttribute('aria-current');
-    if (!panel.hidden) {
-      const first = listing.querySelector('.atl-bank-card');
-      if (first) first.click();
-      else panel.textContent = 'Sin resultados para leer.';
-    }
+    else select(listing.contains(current) ? current : listing.querySelector('.atl-bank-card'));
   }
-  // The list is paginated. Only reset the selection when filtering replaces the card.
-  let current;
+  // Keep the same passage across reordering, tagging and filter refreshes.
   new MutationObserver(() => {
-    if (!panel.hidden && !listing.contains(current)) update();
+    if (panel.hidden || listing.contains(current)) return;
+    const cards = [...listing.querySelectorAll('.atl-bank-card')];
+    select(cards.find(card=>card.dataset.sourceId===current?.dataset.sourceId) || cards[0]);
   }).observe(listing,{childList:true,subtree:true});
   listing.addEventListener('click', event => {
     const card = event.target.closest('.atl-bank-card');
     if (!card || panel.hidden) return;
     event.stopPropagation();
-    current?.removeAttribute('aria-current');
-    current = card;
-    card.setAttribute('aria-current','true');
-    const {text,openReader,useBankText,showTextUses,bibliography} = card.study;
-    if(event.isTrusted)window.parent.scriniumRecent?.('bank',text.id);
-    const latin = el('p','study-latin',text.latin);
-    latin.lang = 'la';
-    const actions = el('div','study-actions');
-    actions.append(button('Ficha completa',openReader,'hbtn primary'),
-      button('Usos anteriores',()=>showTextUses(text),'hbtn'),
-      button('Usar en cuaderno',()=>useBankText(text,'cuadernos'),'hbtn'),
-      button('Usar en examen',()=>useBankText(text,'examinator'),'hbtn'));
-    panel.replaceChildren(el('h3','',text.title),el('small','',bibliography),actions,latin);
-    panel.scrollTop = 0;
+    select(card,true);
   },true);
   wide.onchange = update;
   update();

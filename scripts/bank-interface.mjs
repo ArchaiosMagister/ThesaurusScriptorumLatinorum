@@ -42,7 +42,7 @@ export function modernizeBank(source) {
   };
   replace('    bank.append(listing);', `    bank.append(listing);
     if (!administration) (${bankReader})(bank,listing,resultsHeader,button,el);`);
-  replace('            rowSummary.append(read);', `            read.study = {text,openReader,useBankText,showTextUses,bibliography:bibliographyLabel(text)};
+  replace('            rowSummary.append(read);', `            read.study = inline => openResultsReader(text, navigation, undefined, { ...inline, openReader, filters, words: wordCount(text.latin) });
             rowSummary.append(read);`);
   replace("        if (!selected.size) {", "        if (![...selected].some(bankTagAssignable)) {");
   replace("        for (const id of selected) {", "        for (const id of [...selected].filter(bankTagAssignable)) {");
@@ -326,6 +326,7 @@ export function modernizeBank(source) {
     for (const id of selectedForRemoval) if (!availableIds.has(id)) selectedForRemoval.delete(id);`);
   replace('        for (const text of currentResults())', '        for (const text of visibleResults)');
   replace('            rowSummary.append(selection);', `            const footer = el('div', 'atl-bank-card-footer');
+            footer.dataset.count = words + (words === 1 ? ' palabra' : ' palabras');
             const actions = el('div', 'atl-bank-card-actions');
             const tagAction = button('Etiquetar', () => openFromList(restoreFocus => tagBankText(text, restoreFocus, navigation)), 'tbtn sm');
             tagAction.setAttribute('aria-label', 'Etiquetar «' + text.title + '»');
@@ -739,22 +740,24 @@ export function placePublicQuarterlyEntry(source) {
       "    actions.append(publicQuarterlyEntry(() => bankStates.general.results?.() ?? pauGroups.active), copies.menu);");
 }
 
-export function integrateGrammarStatistics(source) {
+export function integrateGrammarStatistics(source, teaching = true) {
   const start = "            const openReader = () => openFromList(restoreFocus => openBankReader({\n";
   const end = "            }));\n";
   const from = source.indexOf(start), to = source.indexOf(end, from);
   if (from < 0 || to < 0) throw Error('No se localiza el lector para las estadísticas.');
   const options = source.slice(from + start.length, to)
-    .replace('texts: navigation.results(), selected: text,', 'texts: navigation.results(), selected,');
+    .replace('texts: navigation.results(), selected: text,', 'texts: inline ? [selected] : navigation.results(), selected,');
   source = source.slice(0, from) +
     "            const openReader = () => openFromList(restoreFocus => openResultsReader(text, navigation, restoreFocus));\n" +
     source.slice(to + end.length);
-  source = requiredPatch(source, '    function appendBankSection(title, texts) {', `    function openResultsReader(selected, navigation, restoreFocus) {
-        window.parent.scriniumRecent?.('bank',selected.id);
+  source = requiredPatch(source, '    function appendBankSection(title, texts) {', `    function openResultsReader(selected, navigation, restoreFocus, inline) {
+        if (!inline || inline.userSelected) window.parent.scriniumRecent?.('bank',selected.id);
         openBankReader({
+            inline,
 ${options}        });
     }
     function appendBankSection(title, texts) {`, 'Lector de estadísticas');
+  if (!teaching) return source;
   source = requiredPatch(source, '    bankActions.append(addActions);', `    bankActions.append(addActions);
     if (!administration && ratifiedRelease?.data.teachingBank) {
         const statistics = button('Estadísticas gramaticales', () => showGrammarStatistics({
