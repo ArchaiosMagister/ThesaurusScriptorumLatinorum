@@ -219,7 +219,15 @@ test('el selector audita el catálogo integrado completo sin repetir etiquetas',
   assert.deepEqual(branchIds('Infinitivos', 'Construcciones'), ['gram.infinitivo']);
   assert.deepEqual(branchIds('Participios', 'Construcciones'), ['gram.ablativo.absoluto.datacion', 'gram.participio', 'gram.ablativo.absoluto']);
   assert.deepEqual(branchIds('Pronombres', 'Relativo'), ['gram.relativo', 'gram.relativo.enlace', 'gram.pron.relativo']);
-  assert.deepEqual(branchIds('Pronombres', 'Otros pronombres'), ['gram.pron.posesivo']);
+  assert.deepEqual(branchIds('Pronombres', 'Personales, reflexivos y anafóricos'), [
+    'gram.pron.reflexivo', 'gram.pron.personal', 'gram.pron.personal.primera', 'gram.pron.personal.segunda', 'gram.pron.anaforico'
+  ]);
+  assert.deepEqual(branchIds('Pronombres', 'Posesivos'), [
+    'gram.pron.posesivo', 'gram.pron.posesivo.suus', 'gram.pron.posesivo.otros'
+  ]);
+  assert.deepEqual(branchIds('Pronombres', 'Interrogativos e indefinidos'), [
+    'gram.pron.interrogativo', 'gram.pron.indefinido'
+  ]);
   assert.deepEqual(branchIds('Otras subordinadas', 'Finales con ut o ne'), ['gram.ut.final', 'gram.ne.final']);
   assert.ok(branch('Infinitivos', 'Filtros históricos').historical);
   assert.ok(branchIds('Infinitivos', 'Filtros históricos').includes('gram.inf.forma'));
