@@ -105,12 +105,13 @@ export function modernizeBank(source) {
   replace("    bankActions.append(button('Pegar en el banco', () => pasteText('bank'), 'hbtn primary'), button('Biblioteca latina', openLibrary, 'hbtn'), button('Importar Word al banco', () => importWord('bank'), 'hbtn'), button('Auditar textos repetidos', openDuplicateAudit, 'hbtn'));",
     `    const addActions = el('div', 'atl-bank-action-group');
     const addMenu = actionDisclosure('Añadir', 'atl-add-menu');
-    const management = actionDisclosure('⋯', 'atl-management');
-    management.summary.setAttribute('aria-label', 'Gestión del banco');
+    const management = actionDisclosure('Más opciones ▾', 'atl-management');
+    management.summary.setAttribute('aria-label', 'Más opciones del banco');
+    addActions.append(addMenu.menu);
     const maintenance = management.panel;
     for (const link of [...nav.children]) {
         if (!['Importación y administración', 'Selectividad'].includes(link.textContent) && !link.hasAttribute('aria-current'))
-            maintenance.append(link);
+            addActions.append(link);
     }
     nav.remove();
     addMenu.panel.append(button('Pegar texto', () => pasteText('bank'), 'hbtn'),
@@ -118,10 +119,9 @@ export function modernizeBank(source) {
         button('Importar Word o TXT', () => importWord('bank'), 'hbtn'),
         button('Importar PDF · PAU CV', openPauCvImport, 'hbtn'),
         button('Importar PDF · Selectividad', openNationalPauImport, 'hbtn'));
-    maintenance.append(button('Auditar textos repetidos', openDuplicateAudit, 'hbtn'),
-        button('Importar o exportar copias JSON', () => window.parent.document.getElementById('app-backup').click(), 'hbtn'),
+    addActions.append(button('Auditar textos repetidos', openDuplicateAudit, 'hbtn'), management.menu);
+    maintenance.append(button('Importar o exportar copias JSON', () => window.parent.document.getElementById('app-backup').click(), 'hbtn'),
         button('Descargar plantilla TXT', downloadTeacherTxtTemplate, 'hbtn'));
-    addActions.append(addMenu.menu, management.menu);
     bankActions.append(addActions);
 `);
   const from = source.indexOf("    bankToolbar.append(bankField('Buscar'");
@@ -237,7 +237,7 @@ export function modernizeBank(source) {
   replace("    const showBank = view === 'banco';", `    const showBank = view === 'banco';
     if (!showBank) bankView?.querySelector('.atl-filter-drawer[open]')?.close();`);
   replace("            bankView.querySelector('[aria-current=\"page\"]').focus({ preventScroll: true });",
-    "            bankView.querySelector('.atl-management summary')?.focus({ preventScroll: true });");
+    "            bankView.querySelector('.cuaderno-bank-main-actions .atl-bank-action-group > button')?.focus({ preventScroll: true });");
   replace("        sortSelect.value = defaultSort;\n        difficultySelect.value = '';",
     "        difficultySelect.value = '';");
   replace("        search.value = '';\n        authorSelect.value = 'all';", "        authorSelect.value = 'all';");
@@ -269,7 +269,11 @@ export function modernizeBank(source) {
     resetBankFilters.textContent = 'Limpiar filtros';
     resetBankFilters.classList.add('atl-filter-reset');
     if (!dedicated) filterTools.append(corpusOptions);
-    filterTools.append(filterToggle);
+    const hideUsed = button('Ocultar usados', () => {
+        filters.usage.value = filters.usage.value === 'unused' ? '' : 'unused';
+        filters.usage.dispatchEvent(new Event('change'));
+    }, 'hbtn atl-hide-used');
+    filterTools.append(hideUsed, filterToggle);
     resultsHeader.append(bankResultCount);
     searchPanel.append(filterTools, filterChips, resultsHeader);`);
   replace("        } else if (dedicated) {\n            appendBankSection('Textos de Selectividad', matching);",
@@ -391,6 +395,7 @@ export function modernizeBank(source) {
   replace('        const matching = currentResults();', '        const matching = visibleResults = currentResults();');
   replace('        if (criteria.usage && !usesReady) {', `        scheduleFacetCounts();
         filterChips.replaceChildren();
+        hideUsed.setAttribute('aria-pressed', String(criteria.usage === 'unused'));
         const corpusMode = criteria.exam ? 'only' : criteria.excludeExam ? 'exclude' : 'all';
         for (const [mode, option] of corpusButtons) option.setAttribute('aria-pressed', String(mode === corpusMode));
         searchClear.hidden = !search.value;
@@ -767,9 +772,9 @@ ${options}        });
             membersFor,
             data: ratifiedRelease.data,
             modal: (...args) => M.modal(...args),
-            open: texts => openResultsReader(texts[0], { results: () => texts }, () => statistics.focus({ preventScroll: true }))
+            open: texts => openResultsReader(texts[0], { results: () => texts }, () => management.summary.focus({ preventScroll: true }))
         }), 'hbtn');
-        bankActions.append(statistics);
+        maintenance.prepend(statistics);
     }`, 'Acceso a estadísticas');
   return "import { showGrammarStatistics } from './grammar-statistics.js';\n" + source;
 }

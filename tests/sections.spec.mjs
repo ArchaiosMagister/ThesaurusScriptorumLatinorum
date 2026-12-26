@@ -140,7 +140,6 @@ test('arrancan los tres módulos reales y se conserva el editor al cambiar de pe
   const bank = notebook.getByRole('region', { name: 'Banco de textos propios' });
   await openBankAdd(bank);
   await expect(bank.getByRole('button', { name: 'Importar Word o TXT' })).toBeVisible();
-  await openBankManagement(bank);
   await expect(bank.getByRole('button', { name: 'Auditar textos repetidos' })).toBeVisible();
   await expect(notebook.getByRole('heading', { name: 'Mis cuadernos' })).toBeHidden();
   await expect(notebook.getByRole('button', { name: 'Nuevo cuaderno', exact: true, includeHidden: true })).toBeHidden();
@@ -1686,7 +1685,6 @@ test('la auditoría agrupa fichas por coincidencia y permite eliminar desde el e
   await expect(exams.locator('.atl-bank-card')).toContainText('Copia B');
   await bank.getByRole('button', { name: 'No PAU', exact: true }).click();
   await expect(exams).toHaveCount(0);
-  await openBankManagement(bank);
   await bank.getByRole('button', { name: 'Auditar textos repetidos' }).click();
   const audit = frame.locator('.cuaderno-duplicate-audit');
   await expect(audit.getByText(/7 textos revisados/)).toBeVisible();

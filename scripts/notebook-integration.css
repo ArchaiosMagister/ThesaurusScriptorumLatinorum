@@ -1846,7 +1846,10 @@
     gap: .55rem;
   }
   #editor .atl-bank [data-phase-one] .cuaderno-bank-search { grid-column: auto; }
-  #editor .atl-bank [data-phase-one] .atl-filter-tools { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  #editor .atl-bank [data-phase-one] .atl-filter-tools { display: flex; flex-wrap: wrap; justify-content: start; }
+  #editor .atl-bank [data-phase-one] .atl-filter-tools .atl-filter-toggle { margin-inline-start: auto; }
+  #editor .atl-bank [data-phase-one] .atl-hide-used[aria-pressed="true"] { background: #315c49; color: white; }
+  #editor .atl-bank [data-phase-one] .atl-hide-used[aria-pressed="true"]::before { content: "✓"; }
   #editor .atl-bank [data-phase-one] .atl-filter-tools .atl-corpus-options button { border-radius: 0; }
   #editor .atl-bank [data-phase-one] .atl-filter-tools .atl-corpus-options button:first-child { border-radius: .45rem 0 0 .45rem; }
   #editor .atl-bank [data-phase-one] .atl-filter-tools .atl-corpus-options button:last-child { border-radius: 0 .45rem .45rem 0; }

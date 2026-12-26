@@ -48,7 +48,7 @@ async function readStored(page) {
 }
 async function admin(page){
  const menu=bankOf(page).locator('details.atl-management');
- if(await menu.getAttribute('open')===null)await menu.locator('summary[aria-label="Gestión del banco"]').click();
+ if(await menu.getAttribute('open')===null)await menu.locator('summary[aria-label="Más opciones del banco"]').click();
 }
 async function chooseFile(page,button,path) {
  const event=page.waitForEvent('filechooser');

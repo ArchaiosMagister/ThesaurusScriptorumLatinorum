@@ -1,4 +1,4 @@
-import { useSinglePanel, openShellSettings } from './scrinium-ui.mjs';
+import { openBankManagement, useSinglePanel, openShellSettings } from './scrinium-ui.mjs';
 import {expect,test} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {isolateAnalysis} from './isolated-analysis.mjs';
@@ -292,6 +292,7 @@ test('las estadísticas PAU abren los textos de un concepto y de una combinació
  const frame = frameOf(page);
  const bank = frame.getByRole('region', {name:'Banco de textos propios'});
  await bank.getByRole('button', {name:'Selectividad', exact:true}).click();
+ await openBankManagement(bank);
  const statistics = bank.getByRole('button', {name:'Estadísticas gramaticales'});
  await expect(statistics).toBeVisible({timeout:90000});
  await statistics.click();
@@ -304,6 +305,7 @@ test('las estadísticas PAU abren los textos de un concepto y de una combinació
  await concepts.getByRole('button',{name:'Comparativo · 244 textos',exact:true}).click();
  await expect(frame.locator('.modal .atl-bank-reader')).toBeVisible();
  await frame.getByRole('button', {name:'Volver al listado'}).click();
+ await openBankManagement(bank);
  await statistics.click();
  const pairs = panel.locator('details').filter({hasText:'Combinaciones de dos conceptos más frecuentes'});
  await pairs.locator('summary').click();
