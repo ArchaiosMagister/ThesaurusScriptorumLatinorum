@@ -1,3 +1,4 @@
+import {glossNote} from './gloss-notes.mjs';
 import {combineLatin, recoverNames, markPraenomina} from './contexto-latino.mjs';
 // Propuestas sobre un análisis recién generado. No aplicar a lecturas guardadas.
 // Solo se eligen combinaciones de lema y morfología ya propuestas por el lector.
@@ -175,7 +176,7 @@ async function inspectPart(masked,language,locale){
    const lid=language==='grc'?greekBase+id:id;
    const morphos=[...new Set(c.readings.map(r=>r.raw).filter(Boolean))];
    const pos=v.category==='numerals'||/\(num\.\)/u.test(v.entry)?'num':c.posRaw||({nouns:'n',verbs:'v',adjectives:'a',pronouns:'p'})[v.category]||'',cat=({nouns:'n',verbs:'v',adjectives:'a',pronouns:'p'})[v.category]||pos;
-   return {lid,key:c.key,sourceId:c.sourceId,language,lemma:c.lemma,head:v.entry,trad:v.meaning||'',note:'',
+   return {lid,key:c.key,sourceId:c.sourceId,language,lemma:c.lemma,head:v.entry,...glossNote(v.meaning||'',v.note),
     source:v.source,category:v.category,partial:v.partial,pos,cat,cats:[cat],morphos,im:c.indMorph||'',
     proper:language==='la'&&/^\p{Lu}/u.test(c.lemma),lig:language==='la'?ligateLatin(w,c.lemma):w};
   });
@@ -401,11 +402,11 @@ function supplement(entries,lids,tokens,mode,notebook=false){
   });
   const provisional=!!(token===alt);
   if(!greek&&(!agreement||c.partial&&!provisional))continue;
-  const extra=notebook?{lid,head:c.head,trad:c.trad,note:'',pos:c.pos,proper:c.proper}:entry(c,mode);
+  const extra=notebook?{lid,head:c.head,trad:c.trad,note:c.note,pos:c.pos,proper:c.proper}:entry(c,mode);
   if(!old)active.set(lid,{...extra,source:'Lexicon · propuesta · '+c.source,lexiconProposal:true});
   else {
    if(missingHead)old.head=extra.head;
-   if(missingMeaning)old.trad=extra.trad;
+   if(missingMeaning){old.trad=extra.trad; if(!old.note)old.note=extra.note;}
    old.source='Lexicon · propuesta · '+c.source;
    old.lexiconProposal=true;
   }

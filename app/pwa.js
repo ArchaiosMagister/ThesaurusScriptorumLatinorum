@@ -1,7 +1,7 @@
 import { withWorkspaceLock } from './dropbox-plan.js';
 
 // Public release label only. Worker, cache and update checks use the build revision.
-export const releaseVersion = '1.5';
+export const releaseVersion = '1.6';
 export const updatedMessage = 'Scrinium actualizado · versión ' + releaseVersion + '.';
 
 const base = new URL('./', import.meta.url);

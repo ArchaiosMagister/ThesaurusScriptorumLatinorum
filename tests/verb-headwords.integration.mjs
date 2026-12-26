@@ -14,7 +14,7 @@ const X=loadMotor(await read('vendor/examinator/js/motor.js'),unpackCollatinus(a
 const core=X.lat('/app/data'),api=sandbox.ScriniumVerbHeads;
 const plain=s=>s.normalize('NFD').replace(/\p{M}/gu,'');
 test('real motor: canonical dictionary cases and complete reversible format',()=>{
- for(const [key,want] of Object.entries({mitto:'mitto, misi, missum (3ª)',capio:'capio, cepi, captum (mx.)',sum:'sum, fui – (irr.)',proficiscor:'proficiscor, profectus sum (3ª)',influo:'influo, influxi, influxum (3ª)'})){
+ for(const [key,want] of Object.entries({amo:'amo (1ª)',audio:'audio (4ª)',do:'do, dedi, datum (1ª)',mitto:'mitto, misi, missum (3ª)',capio:'capio, cepi, captum (mx.)',sum:'sum, fui – (irr.)',proficiscor:'proficiscor, profectus sum (3ª)',influo:'influo, influxi, influxum (3ª)'})){
    const l=core.lemmes.get(key),head=X.enunciado(l,'ninguna');
    const row={head,lid:l.uid};
    assert.equal(plain(api.examHead({qty:'ninguna',vocabularyHeadwordMode:'dictionary'},row)),want,key);
@@ -86,4 +86,12 @@ test('real dictionary homonyms remain separate in the compiled Cuadernos prefere
   assert.notEqual(notebookCandidateKey(candidates[0],vocabularyIdentity),notebookCandidateKey(candidates[1],vocabularyIdentity));
   assert.equal(notebookVocabularyIndex([first],candidates[1],vocabularyIdentity),-1);
   assert.equal(notebookVocabularyIndex(rows,candidates[1],vocabularyIdentity),1);
+});
+
+test('ambos motores separan la aclaración del nombre y respetan sinónimos',async()=>{
+ for(const path of ['examinator/js','cuaderno-integrado/examinator-cuadernos/collatinus']){
+  const motor=loadMotor(await read('dist/modulos/'+path+'/motor.js'),unpackCollatinus(await read('vendor/examinator/js/datos.js')));
+  assert.deepEqual({...motor.shortGloss('Aureliano, emperador romano')},{trad:'Aureliano',note:'emperador romano'});
+  assert.equal(motor.shortGloss('Esparta, Lacedemonia').trad,'Esparta, Lacedemonia');
+ }
 });

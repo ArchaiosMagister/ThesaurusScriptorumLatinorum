@@ -1,3 +1,4 @@
+import {glossNote} from '../lexicon-backup/gloss-notes.mjs';
 import {integrateLexicon} from './lexicon-backup.mjs';
 import { packageCertifiedRelease } from './ratified-release.mjs';
 import { packageTeachingBank } from './teaching-bank.mjs';
@@ -115,6 +116,12 @@ else if (certifiedSource) await packageCertifiedRelease(certifiedSource, certifi
 await adaptModule(exam, 'examinator', [''], academicRevision, false, Boolean(releaseSource) || teaching);
 await integrateVerbHeadwords(root, notebook, exam, lexical);
 await integrateLexicon(root,exam,notebook);
+for (const path of [bankMotor, join(exam, 'js', 'motor.js')]) {
+  const motor = await readFile(path, 'utf8');
+  await writeFile(path, requiredPatch(motor, 'function shortGloss(trad) {',
+    glossNote.toString() + '\nfunction shortGloss(trad) {', 'Aclaraciones del vocabulario')
+    .replace('return { trad: t, note };', 'return glossNote(t, note);'));
+}
 await buildRootWorker(staging);
 
 // Preserve the last working build if the final filesystem operation fails.

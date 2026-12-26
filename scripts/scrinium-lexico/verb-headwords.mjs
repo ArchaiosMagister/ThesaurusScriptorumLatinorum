@@ -58,7 +58,13 @@ export function createVerbHeads(rowsOrLoad) {
   function project(row, raw, mode, qty) {
     if (!row) return raw;
     const i = Math.max(0, MODES.indexOf(qty));
-    return (mode === 'dictionary' ? row[3] : row[1])[i] || raw;
+    if (mode !== 'dictionary') return row[1][i] || raw;
+    const text = row[3][i] || raw;
+    const plain = text.normalize('NFD').replace(/\p{M}/gu, '');
+    if (/^([a-z]+)o, \1avi, \1atum \(1ª\)$/iu.test(plain) ||
+        /^([a-z]+)io, \1ivi, \1itum \(4ª\)$/iu.test(plain))
+      return text.split(',')[0] + text.slice(-5);
+    return text;
   }
   function notebookAutomatic(v) {
     return Boolean(v && v.collatinusSource && !v.collatinusPreferred && !v.lexicalKind &&
