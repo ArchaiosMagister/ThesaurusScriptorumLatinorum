@@ -1,5 +1,5 @@
 import { test, expect } from './isolated-bank.mjs';
-import { openBankAdd } from './scrinium-ui.mjs';
+import { useSinglePanel, openBankAdd } from './scrinium-ui.mjs';
 
 const root = '/ThesaurusScriptorumLatinorum/';
 const passage = 'Cæsar posterō diē castra movit. Ponte facto exercitus missus est, sociusque mansit.';
@@ -176,6 +176,7 @@ test('Examinator reutiliza Collatinus y conserva la agrupación en el examen y s
 
 test('Cuaderno conserva la expresión confirmada al recargar la vista del pasaje', async ({ page }) => {
   await page.goto(root);
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const dialog = frame.locator('.modal').last();

@@ -1433,8 +1433,8 @@ test('la búsqueda global reúne fichas, cuadernos y usos sin alterar filtros ni
  await expect(dialog.locator('[data-search-kind="notebook"][data-search-id="search-book"]')).toBeVisible();
  await expect(dialog.locator('[data-search-kind="history"][data-search-id="atl-v1:docente:exam:search-history"]')).toBeVisible();
  await dialog.getByRole('button',{name:'Abrir ficha «Lectura breve»',exact:true}).click();
- await expect(notebook.locator('.atl-bank-reader .atl-reader-latin')).toHaveText(other);
- await notebook.locator('.atl-bank-reader').locator('xpath=ancestor::div[contains(@class,"modal")][1]').getByRole('button',{name:'Volver al listado',exact:true}).click();
+ await expect(notebook.locator('.modal .atl-bank-reader .atl-reader-latin')).toHaveText(other);
+ await notebook.locator('.modal .atl-bank-reader').locator('xpath=ancestor::div[contains(@class,"modal")][1]').getByRole('button',{name:'Volver al listado',exact:true}).click();
  await expect(bank.getByRole('searchbox')).toHaveValue('Pasaje PAU');
  await expect(card(bank,'Lectura breve')).toHaveCount(0);
  await page.getByRole('tab',{name:'Historial',exact:true}).click();

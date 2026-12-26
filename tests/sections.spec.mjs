@@ -1,4 +1,4 @@
-import { openShellSettings } from './scrinium-ui.mjs';
+import { useSinglePanel, openShellSettings } from './scrinium-ui.mjs';
 import { orderBank, closeBankFilters, editBankCard, openActions, openBankAdd, openBankFilters, openBankManagement, openNotebookAdd, selectBankFilter, tagBankCard } from './scrinium-ui.mjs';
 import {isolateAnalysis} from './isolated-analysis.mjs';
 import { expect, test, isolateBank } from './isolated-bank.mjs';
@@ -1260,6 +1260,7 @@ test('la PWA prepara las cuatro pestañas y vuelve a abrir la portada sin red', 
     offline = true;
     await page.reload();
     await search.waitFor();
+    await useSinglePanel(page);
     await openBankAdd(notebook);
     await notebook.getByRole('button', { name: 'Pegar texto' }).click();
     const paste = notebook.locator('.modal').last();
