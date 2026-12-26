@@ -1,3 +1,4 @@
+import {installReview, reviewExam, bankReader} from './teaching-tools.mjs';
 import { integrateExamLexicalHistoryEditor, integrateExamLexicalProposals, integrateNotebookLexicalControls, integrateNotebookLexicalEngine } from './lexical-history-integration.mjs';
 import { optionEditor, optionRender, optionStart } from './exam-options.mjs';
 import { integrateExamAutosave, integrateExamStartSafety } from './exam-autosave.mjs';
@@ -757,7 +758,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       'Biblioteca de Cuadernos bajo el registro PWA único'));
     notebookRevision = createHash('sha256').update(integrated).update(notebookStyles).update(commonUI)
       .update(await readFile(new URL('./authority-catalogue.js', import.meta.url))).update(await readFile(new URL('./bibliographic-authority.js', import.meta.url))).update(await readFile(new URL('./pau-bibliography.js', import.meta.url))).update(await readFile(new URL('./bank-pau-editor.js', import.meta.url))).update(ratifiedRelease ? '' : await readFile(new URL('./bank-planner.js', import.meta.url))).update(await readFile(new URL('./bank-curriculum.js', import.meta.url)))
-      .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(historyComposer).update(await readFile(workspaceHistoryFile))
+      .update(library).update(utilities).update(pwa).update(catalogue).update(bankReview).update(bankVocabulary).update(String(bankReader)).update(historyComposer).update(await readFile(workspaceHistoryFile))
       .update(await readFile(new URL('./notebook-words.js', import.meta.url)))
       .update(await readFile(new URL('./notebook-context-academic.js', import.meta.url)))
       .update(academicRevision).update(usage).update(personalAcademic).update(academicControls).update(teacherSource)
@@ -811,6 +812,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
             <button type="button" class="tbtn" data-act="lib">Biblioteca de autores</button>
             <button type="button" class="tbtn" data-act="atlPaste">Pegar texto</button>
           </div>
+          <button type="button" class="tbtn exam-passage-actions">Acciones del pasaje</button>
           <button type="button" class="tbtn hidden" data-act="atlBankRefresh">Actualizar desde el banco</button>`],
       [/    \$\$\('\.srcSeg button', ed\)[^\n]+\n    \$\('\.libBtn', ed\)[^\n]+\n    \$\('\.srcHint', ed\)[^\n]+/u,
         `    const bank = Boolean(S.atlBankSource?.id);
@@ -1057,7 +1059,10 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
       `  const validateStructure = ${validateExamStructure.toString()};
   function validateExam(saved) {
     validateStructure(saved);`, 'Validación estructural compartida de documentos');
-    const integratedStart = integrateExamFormatProfiles(integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart))));
+    const reviewedStart = integrateExamFormatProfiles(integrateExamStartSafety(optionStart(integrateExamContextValidation(guardedStart))));
+    const integratedStart = reviewedStart.replaceAll('warnIncompleteVocab(exam);', 'M.checkBeforeExport();') +
+      `
+;(${installReview})(window.M, ${reviewExam});`;
     await writeFile(join(directory, 'js', 'atl-exam-start.js'), integratedStart);
     const lists = requiredReplaceAll(await readFile(join(directory, 'js', 'lists.js'), 'utf8'),
       "if (cur === 'preverbios' && M.S.texto) M.analyzeNow(true);", '', 'Evitar regeneración al editar repertorios');
@@ -1217,6 +1222,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 .atl-exam-variant { display: grid; gap: .6rem; min-width: 0; }
 .atl-exam-variant select { min-width: 0; max-width: 100%; width: 100%; }
 .atl-exam-variant p { margin: 0; overflow-wrap: anywhere; }
+@media (max-width:1370px) { #headerActions .brand, #headerActions .sep {display:none} }
+@media (min-width:1025px) and (max-width:1280px) { body>header:has(#exam-review) {gap:5px;padding-inline:6px} #headerActions .hbtn {padding-inline:7px} }
 .atl-exam-undo { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; min-width:0; margin-bottom:.5rem; }
 .atl-exam-undo select { min-width:0; max-width:100%; flex:1 1 12rem; }
 .atl-exam-undo button { flex:0 0 auto; min-width:0; }

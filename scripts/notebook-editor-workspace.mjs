@@ -1,3 +1,4 @@
+import {notebookTools} from './teaching-tools.mjs';
 import { requiredPatches } from './required-patch.mjs';
 
 export function integrateNotebookEditorWorkspace(source) {
@@ -271,7 +272,9 @@ import { bindLatinContext, createContextHistory, dismissLatinContext, showLatinF
         workbar.append(mobileSwitch);
         element.append(workbar);`],
     ["        element.insertBefore(navMenus, mobileSwitch);", `        workbar.append(navMenus);
-        workbar.append(nav);`],
+        workbar.append(nav);
+        workbar.append((${notebookTools})(draft,selection(),action,navigate));
+        window.parent.scriniumRecent?.('notebook',draft.id);`],
     ["        previewStack.append(nav);\n", ""],
     [`        if (options.onAddSource)
             bar.append(action('+ Añadir al cuaderno', options.onAddSource, 'btn btn-primary edition-add-source'));`, ''],

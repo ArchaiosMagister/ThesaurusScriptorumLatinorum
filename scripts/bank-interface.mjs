@@ -1,3 +1,4 @@
+import { bankReader } from './teaching-tools.mjs';
 import { requiredPatch } from './required-patch.mjs';
 
 // Keep this transformation independently testable: its anchors refer to
@@ -39,6 +40,10 @@ export function modernizeBank(source) {
     if (source.split(before).length !== 2) throw Error('Revisar la interfaz del banco: ' + before);
     source = source.replace(before, () => after);
   };
+  replace('    bank.append(listing);', `    bank.append(listing);
+    if (!administration) (${bankReader})(bank,listing,resultsHeader,button,el);`);
+  replace('            rowSummary.append(read);', `            read.study = {text,openReader,useBankText,showTextUses,bibliography:bibliographyLabel(text)};
+            rowSummary.append(read);`);
   replace("        if (!selected.size) {", "        if (![...selected].some(bankTagAssignable)) {");
   replace("        for (const id of selected) {", "        for (const id of [...selected].filter(bankTagAssignable)) {");
   replace("    manual.append(search);", "    manual.append(createInfinitiveAssignment(setTag), search);");
@@ -348,6 +353,7 @@ export function modernizeBank(source) {
                 });
                 actions.append(doneLabel);
             }
+            more.panel.append(button('Acciones del pasaje',()=>{more.menu.open=false;window.parent.scriniumPassage?.(text.latin,text.id);},'tbtn sm'));
             more.panel.append(button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'));
             if (!selectividadMetadata(text)) {
                 more.panel.append(button('Editar ficha', () => openFromList(restoreFocus => openBankTextEditor(text, restoreFocus, navigation)), 'tbtn sm'), tagAction);
@@ -744,6 +750,7 @@ export function integrateGrammarStatistics(source) {
     "            const openReader = () => openFromList(restoreFocus => openResultsReader(text, navigation, restoreFocus));\n" +
     source.slice(to + end.length);
   source = requiredPatch(source, '    function appendBankSection(title, texts) {', `    function openResultsReader(selected, navigation, restoreFocus) {
+        window.parent.scriniumRecent?.('bank',selected.id);
         openBankReader({
 ${options}        });
     }

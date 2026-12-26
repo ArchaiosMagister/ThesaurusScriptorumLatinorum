@@ -311,8 +311,12 @@ export function usageIndicators(text, matches, reservations, open) {
       (doc.purpose === 'repaso' ? reviews : documents).add(JSON.stringify([doc.type, doc.purpose === 'repaso' ? doc.key ?? doc.id : doc.id]));
     } else if (doc.type === 'examen' && doc.status === 'held') realizations.add(doc.key ?? doc.id);
   }
+  const last = matches.filter(effectiveUsage).map(item=>item.document)
+    .filter(doc=>doc.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const recent = last && [last.date.split('-').reverse().join('/'),levels.find(([key])=>key===last.level)?.[1],last.group].filter(Boolean).join(' · ');
   const favorite = profileFor(text).favorite;
   return [
+    recent && [recent, 'Último uso fechado · '+recent],
     favorite && ['★', 'Favorito'],
     reservations.length > 0 && ['⚑', 'Reserva activa'],
     documents.size > 0 && [documents.size + ' C', documents.size + (documents.size === 1 ? ' cuaderno' : ' cuadernos')],

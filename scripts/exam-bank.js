@@ -97,6 +97,7 @@ function registerExam() {
   const selections=examRegistrationChoices(passages);
   const selection=choiceField('Pasajes del registro',selections,'both',null);
   const title=inputField('Título del registro',current.titulo||'');title.input.maxLength=500;
+  const group=inputField('Grupo (opcional)','');group.input.maxLength=40;
   const year=inputField('Curso académico',academicYear());year.input.maxLength=20;
   const level=choiceField('Nivel educativo',levels,levelKey(current.asig)||options.level||'');
   const evaluation=choiceField('Evaluación',evaluations,String(current.trimestre||options.evaluation||''));
@@ -106,10 +107,10 @@ function registerExam() {
   const error=document.createElement('p');error.setAttribute('role','alert');
   const note=document.createElement('p');note.className='small muted';
   const form=document.createElement('div');form.className='atl-notebook-metadata-form atl-teacher-usage-form';
-  const controls=[kind,selection,title,year,level,evaluation,status,date];
+  const controls=[kind,selection,title,year,level,group,evaluation,status,date];
   form.append(kind.label);
   if(selections.length>1)form.append(selection.label);
-  form.append(title.label,status.label,year.label,level.label,evaluation.label,date.label,note,error);
+  form.append(title.label,status.label,year.label,level.label,group.label,evaluation.label,date.label,note,error);
   const sourceFor=p=>p.position==='Texto B'?current.textoB:p.position==='Literatura'?current.literatura:current;
   function capturedPassages(){
     return examRegistrationPassages(passages,selection.input.value).map(p=>{
@@ -123,13 +124,13 @@ function registerExam() {
   function preparation(records,type,captured,scope){
     const fulfilled=fulfilledPreparationKeys(records);
     return records.find(([key,row])=>key.startsWith('atl-v1:docente:exam:')&&row.status==='prepared'&&!fulfilled.has(key)&&
-      row.type===type&&(!scope||['year','level','evaluation'].every(field=>row[field]===scope[field]))&&
+      row.type===type&&(!scope||(row.group||'')===group.input.value.trim())&&(!scope||['year','level','evaluation'].every(field=>row[field]===scope[field]))&&
       documentPassageSignature(row.passages)===documentPassageSignature(captured));
   }
   // Prefill from a matching preparation without overwriting fields the user
   // has already changed while choosing a different passage or document type.
   const dirty=new Set();
-  for(const control of [title,year,level,evaluation,date])for(const event of ['input','change'])
+  for(const control of [title,year,level,group,evaluation,date])for(const event of ['input','change'])
     control.input.addEventListener(event,()=>dirty.add(control));
   function update(){
     const review=kind.input.value==='review',old=status.input.value;
@@ -138,6 +139,7 @@ function registerExam() {
     const prepared=status.input.value==='prepared';
     const previous=review?null:preparation(originalRecords,kind.input.value,capturedPassages())?.[1];
     if(!dirty.has(title))title.input.value=current.titulo||(review?'Ficha de repaso sin título':'Examen sin título');
+    if(!dirty.has(group))group.input.value=previous?.group||'';
     if(!dirty.has(year))year.input.value=previous?.year??academicYear();
     if(!dirty.has(level))level.input.value=previous?.level??(levelKey(current.asig)||options.level||'');
     if(!dirty.has(evaluation))evaluation.input.value=previous?.evaluation??String(current.trimestre||options.evaluation||'');
@@ -175,7 +177,7 @@ function registerExam() {
         const key=state==='prepared'&&previous?previous[0]:teacherKey(review?'notebook':'exam');
         const original=state==='prepared'&&previous?previous[1]:null;
         assertTeacherRecord(key,original);
-        const record={title:name,documentId,passages:captured,...scope,
+        const record={title:name,documentId,passages:captured,...scope,group:group.input.value.trim(),
           recordedAt:original?.recordedAt??new Date().toISOString(),date:useDate,
           ...(review?{editor:'examinator',purpose:'repaso',status:'delivered'}:{type,status:state,editor:'examinator'})};
         if(review||state==='held') {
@@ -269,7 +271,11 @@ window.addEventListener('storage',event=>{
 });
 scheduleAcademicState();
 exam.atlLatinContext = latinContext;
-exam.atlRecordExam = recordExamRevision;
+exam.atlRecordExam = async (...args)=>{
+  const saved=await recordExamRevision(...args);
+  window.parent.scriniumRecent?.('exam',args[0]);
+  return saved;
+};
 exam.atlImportArchivedExam = importArchivedExam;
 exam.atlComparePassages = () => {
   const A=exam.S,B=A?.textoB;
@@ -370,6 +376,7 @@ window.atlOpenRelated = async (id, placementId, type, archiveSignature, duplicat
     delete snapshot.atlArchiveRevision;
   }
   exam.atlRestoreExam(snapshot);
+  if (!duplicate) window.parent.scriniumRecent?.('exam',id);
   if (duplicate && !await exam.persistNow()) throw Error('El nuevo borrador está abierto, pero no se pudo guardar.');
 };
 

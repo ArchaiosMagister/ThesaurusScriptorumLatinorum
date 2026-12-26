@@ -2558,3 +2558,28 @@
   .atl-notebook-version-preview { overflow-wrap:anywhere; min-width:0; }
   .atl-notebook-version-preview ol { padding-inline-start:1.35rem; }
   .atl-notebook-version-preview .edition-latin { white-space:pre-wrap; font-style:italic; }
+
+#editor .study-toggle[hidden], #editor .study-pane[hidden] {display:none}
+#editor .study-toggle[aria-pressed=true] {background:var(--accent);color:var(--paper)}
+#editor .atl-bank .cuaderno-home-bank.study-split {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+#editor .atl-bank .study-split[data-phase-one] > .atl-bank-list {grid-column:1; grid-row:3; min-width:0}
+#editor .study-split .atl-bank-card[aria-current] {box-shadow:inset 4px 0 var(--accent);background:var(--panel)}
+#editor .study-pane {grid-column:2;grid-row:3;position:sticky;top:.5rem;align-self:start;max-height:calc(100dvh - 2rem);overflow:auto;overflow-wrap:anywhere;padding:1.3rem;background:var(--paper);border:1px solid var(--rule);border-radius:12px}
+.study-pane h3 {margin:0 0 .45rem}
+.study-latin {font:1.35rem/1.65 Georgia,serif;white-space:pre-wrap}
+.study-actions {display:flex;flex-wrap:wrap;gap:.45rem}
+.notebook-tools,.classroom>div {display:flex;flex-wrap:wrap;gap:.4rem}
+.notebook-tools {grid-column:1/-1}
+.notebook-tools:empty {display:none}
+dialog.classroom,dialog.placement-index {background:var(--paper);color:var(--ink);border:1px solid var(--rule);padding:1rem;overflow-wrap:anywhere;overflow:auto}
+dialog.classroom {width:100%;height:100%;max-width:100%;max-height:100%;box-sizing:border-box}
+dialog.classroom>div {position:sticky;top:-1rem;background:var(--paper);padding:.5rem 0}
+dialog.classroom p {font:2rem/1.6 Georgia,serif;white-space:pre-wrap;max-width:55ch;margin:auto}
+dialog.placement-index {width:min(28rem,90vw);height:100%;max-height:100%;margin:0 auto 0 0}
+dialog.placement-index button {display:block;width:100%;white-space:normal;text-align:left;margin-bottom:.4rem;min-height:44px}
+dialog.placement-index [aria-current] {background:var(--accent);color:var(--paper)}
+#editor .atl-bank .study-split .cuaderno-home-bank-list {grid-template-columns:minmax(0,1fr)}
+#editor .study-pane .study-actions {margin-block:.75rem}
+#editor .study-pane .study-latin {margin-block:.75rem}
+#editor .study-pane small {display:block}
+#editor .atl-bank .atl-usage-indicator {white-space:normal;overflow-wrap:anywhere;max-width:100%}

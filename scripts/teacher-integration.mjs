@@ -13,11 +13,12 @@ import { notifyUsageChange, reservationMatcher } from '../../shared/text-usage.j
     course.setAttribute('list', levelList.id);
     const evaluation = choiceField('Evaluación', evaluations, edition.academicEvaluation ?? '');
     const state = choiceField('Estado', notebookStatuses, edition.academicStatus ?? '');
+    const group = field('Grupo de la entrega (opcional)', '', 'Ej. B', 40);
     const newDelivery = el('input');
     newDelivery.type = 'checkbox';
     const delivery = el('label');
     delivery.append(newDelivery, el('span', '', 'Registrar nueva entrega con los pasajes actuales'));
-    const updateDelivery = () => { delivery.hidden = !['delivered', 'archived'].includes(state.input.value); };
+    const updateDelivery = () => { group.parentElement.hidden = delivery.hidden = !['delivered', 'archived'].includes(state.input.value); };
     state.input.addEventListener('change', updateDelivery);
     updateDelivery();
     content.append(levelList, evaluation.label, state.label, delivery);`);
@@ -34,7 +35,7 @@ import { notifyUsageChange, reservationMatcher } from '../../shared/text-usage.j
                         else delete next.academicEvaluation;
                         if (state.input.value) next.academicStatus = state.input.value;
                         else delete next.academicStatus;
-                        change = planNotebookDelivery(next, teacherRecordsOf('notebook'), newDelivery.checked, timestamp);
+                        change = planNotebookDelivery(next, teacherRecordsOf('notebook'), newDelivery.checked, timestamp, group.value.trim() || undefined);
                         if (change) {
                             previousRecord = readTeacherRecord(change[0]);
                             putTeacherRecord(...change);
@@ -140,6 +141,7 @@ window.atlOpenSearchBankText = async reference => {
     const groups=typeof groupRatifiedPau==='function'?groupRatifiedPau(latest.texts):groupPauPassages(latest.texts,pauCvIdentity);
     const text=groups.active.find(item=>item.id===reference.id);
     if(!text||text.latin!==reference.latin)throw Error('La ficha cambió o ya no está disponible. Actualiza la búsqueda.');
+    window.parent.scriniumRecent?.('bank',text.id);
     const position=captureBankScroll();
     const readOnly=()=>{throw Error('Abre la ficha desde su listado para modificarla.');};
     openBankReader({texts:[text],selected:text,catalogue:allGrammarTags(latest),modal:(...args)=>M.modal(...args),
