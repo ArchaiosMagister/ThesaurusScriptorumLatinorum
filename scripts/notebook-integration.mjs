@@ -1225,8 +1225,14 @@ window.addEventListener('atl-view', () => {
             const cardMeta = el('span', 'atl-card-meta');
             const exam = selectividadMetadata(text);
             if (exam?.year !== undefined) {
-                const year = el('span', 'atl-card-pau-year', String(exam.year));
-                year.setAttribute('aria-label', 'Año de Selectividad: ' + exam.year);
+                const codes = { 'Comunidad Valenciana':'CV', Andalucía:'AND', Asturias:'AST', 'Islas Baleares':'BAL',
+                    Cantabria:'CAN', 'Castilla y León':'CYL', Cataluña:'CAT', 'La Rioja':'RIO', 'Región de Murcia':'MUR',
+                    Navarra:'NAV', 'País Vasco':'PV', Canarias:'CNR', 'Castilla-La Mancha':'CLM', Aragón:'ARA',
+                    Galicia:'GAL', 'Comunidad de Madrid':'MAD', Extremadura:'EXT', UNED:'UNED', Ceuta:'CE', Melilla:'ML' };
+                const region = codes[exam.community] || exam.community;
+                const year = el('span', 'atl-card-pau-year', [region, exam.year].filter(Boolean).join(' · '));
+                year.title = [exam.community, exam.year].filter(Boolean).join(' · ');
+                year.setAttribute('aria-label', exam.community ? 'Selectividad · ' + year.title : 'Año de Selectividad: ' + exam.year);
                 cardMeta.append(year);
             }
             cardMeta.append(difficulty);

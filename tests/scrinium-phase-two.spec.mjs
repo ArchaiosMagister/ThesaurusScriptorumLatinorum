@@ -386,7 +386,7 @@ test('el filtro de usos del banco se actualiza al confirmar una realización, no
     notifyUsageChange();
   },{id,latin});
   await expect(card(bank, 'Pasaje PAU')).toBeVisible();
-  await expect(article(bank,'Pasaje PAU').getByRole('button',{name:'1 examen realizado · Ver historial'})).toBeAttached();
+  await expect(article(bank,'Pasaje PAU').getByRole('button',{name:'Usado · Examen realizado'})).toBeAttached();
 });
 
 test('los registros viajan por Dropbox entre dos perfiles y se restauran desde una copia integral', async ({ context, page, browser }) => {
@@ -657,8 +657,11 @@ test('una corrección de entrega conserva la instantánea y una nueva entrega co
   expect(outcome.latest.passages).toMatchObject([{ latin: partial }]);
   expect(outcome.repeated).toBeNull();
   await page.reload();
-  const indicator = article(bank, 'Pasaje PAU').getByRole('button', { name: '1 cuaderno · Ver historial' });
+  const indicator = article(bank, 'Pasaje PAU').getByRole('button', { name: 'Usado · Cuaderno de otoño' });
   await indicator.click();
+  await expect(notebook.locator('.modal li')).toHaveText(['Cuaderno de otoño']);
+  await notebook.locator('.modal').getByRole('button',{name:'Cerrar',exact:true}).last().click();
+  await cardAction(bank, 'Pasaje PAU', 'atl-card-more', 'Ver usos anteriores');
   const history = notebook.locator('.atl-teacher-history');
   await expect(history).toContainText('2025-2026 · Latín I · Segunda evaluación');
   await expect(history).toContainText('Coincidencia exacta');

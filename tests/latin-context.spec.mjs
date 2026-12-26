@@ -1,4 +1,4 @@
-import { openShellSettings } from './scrinium-ui.mjs';
+import { useSinglePanel, openShellSettings } from './scrinium-ui.mjs';
 import { editBankCard, openBankAdd, openNotebookAdd } from './scrinium-ui.mjs';
 import { writeFile } from 'node:fs/promises';
 import { test, expect } from './isolated-bank.mjs';
@@ -32,6 +32,7 @@ async function openExam(page) {
 
 async function bankFixture(page, annotate = false) {
   await page.goto(path);
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const dialog = frame.locator('.modal').last();

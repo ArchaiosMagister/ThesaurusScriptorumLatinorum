@@ -56,3 +56,10 @@ export async function openShellSettings(page) {
   const toggle = page.locator('#app-settings-toggle');
   if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
 }
+
+// Tests that exercise the modal reader or the detailed tags on each card.
+export async function useSinglePanel(page) {
+  const split = page.frameLocator('#panel-cuaderno iframe').locator('.study-toggle');
+  await split.waitFor({state:'attached'});
+  if (await split.isVisible() && await split.getAttribute('aria-pressed') === 'true') await split.click();
+}

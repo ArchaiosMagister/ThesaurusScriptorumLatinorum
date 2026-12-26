@@ -1,4 +1,4 @@
-import { openShellSettings } from './scrinium-ui.mjs';
+import { useSinglePanel, openShellSettings } from './scrinium-ui.mjs';
 import {expect,test} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {isolateAnalysis} from './isolated-analysis.mjs';
@@ -68,6 +68,7 @@ async function state(frame){
 }
 test('la candidata incorpora el banco y conserva las acciones inmutables PAU',async({page})=>{
  await page.goto(root);
+  await useSinglePanel(page);
  const frame=frameOf(page),bank=frame.getByRole('region',{name:'Banco de textos propios'});
  await bank.getByRole('button',{name:'Selectividad',exact:true}).click();
  await expect.poll(async()=>{try{return (await state(frame)).count}catch{return 0}},{timeout:90000}).toBe(expected);
@@ -89,7 +90,7 @@ test('la candidata incorpora el banco y conserva las acciones inmutables PAU',as
    }, modules)).size));
  await expect(cards.first()).toBeVisible();
  await cards.first().click();
- const reader=frame.locator('.atl-bank-reader');
+ const reader=frame.locator('.modal .atl-bank-reader');
  await expect(reader).toBeVisible();
  for(const name of ['Editar ficha','Etiquetar','Quitar del banco'])
    await expect(reader.getByRole('button',{name,exact:true})).toHaveCount(0);
@@ -301,14 +302,14 @@ test('las estadísticas PAU abren los textos de un concepto y de una combinació
  await expect(concepts.getByRole('button',{name:'Comparativo · 244 textos',exact:true})).toBeVisible();
  await expect(concepts.getByRole('button',{name:'Superlativo · 280 textos',exact:true})).toBeVisible();
  await concepts.getByRole('button',{name:'Comparativo · 244 textos',exact:true}).click();
- await expect(frame.locator('.atl-bank-reader')).toBeVisible();
+ await expect(frame.locator('.modal .atl-bank-reader')).toBeVisible();
  await frame.getByRole('button', {name:'Volver al listado'}).click();
  await statistics.click();
  const pairs = panel.locator('details').filter({hasText:'Combinaciones de dos conceptos más frecuentes'});
  await pairs.locator('summary').click();
  await expect(pairs.getByRole('button')).toHaveCount(10);
  await pairs.getByRole('button').first().click();
- await expect(frame.locator('.atl-bank-reader')).toBeVisible();
+ await expect(frame.locator('.modal .atl-bank-reader')).toBeVisible();
 });
 
 

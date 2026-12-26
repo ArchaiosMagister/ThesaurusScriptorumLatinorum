@@ -201,7 +201,11 @@ function registerTextExam(text) {
 let matchesFor = () => [], activeReservations = activeReservationIndex();
 function bankReservations(text) { return activeReservations(text, pauGroups.membersById.get(text.id)); }
 function drawUsageBadge(badge, text) {
-    badge.replaceChildren(...usageIndicators(text, bankUses(text), bankReservations(text), () => showTextUses(text)));
+    badge.replaceChildren(...usageIndicators(text, bankUses(text), bankReservations(text), () => showTextUses(text), titles => {
+        const list = el('ul');
+        for (const title of titles) list.append(el('li', '', title));
+        M.modal('Usado en', list, [{ label: 'Cerrar', primary: true }]);
+    }));
     if (usesUnavailable) badge.append(button('Historial no disponible', () => showTextUses(text), 'tbtn sm atl-usage-indicator'));
     badge.hidden = !badge.childElementCount;
 }

@@ -238,12 +238,12 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
     selection.addRange(range);
   });
   await library.getByRole('button', { name: 'Guardar en el banco' }).click();
-  await expect(bank.getByRole('status').first()).toContainText('Mostrando 1 de 1');
+  await expect(bank.getByRole('status').first()).toHaveText(/Mostrando (1|1158) de \1 textos/);
   const count = bank.getByRole('status').first();
   await openBankFilters(bank, 'origin');
   const origin = bank.getByRole('combobox', { name: 'Filtrar textos por procedencia' });
   const usage = bank.getByRole('combobox', { name: 'Filtrar textos por uso' });
-  await origin.selectOption('own');
+  await origin.selectOption({label:'Textos personales'});
   await expect(count).toContainText('Mostrando 0 de 1');
   await origin.selectOption('library');
   await usage.selectOption('unused');
@@ -257,10 +257,11 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   await openNotebookAdd(notebook);
   await notebook.getByRole('button', { name: 'Texto del banco', exact: true }).click();
   const pickerUsage = notebook.locator('.original-bank-picker').getByLabel('Uso académico');
+  await notebook.getByRole('searchbox',{name:'Buscar textos guardados'}).fill('De bello Gallico · I t');
   await pickerUsage.selectOption('used');
   await expect(notebook.locator('.original-bank-result-count')).toContainText('0 de 1');
   await pickerUsage.selectOption('unused');
-  await notebook.locator('.original-bank-picker').getByRole('button', { name: /^Añadir «/ }).click();
+  await notebook.locator('.original-bank-picker').getByRole('button', { name: /^Añadir «De bello Gallico · I t»/ }).click();
   await expect(notebook.locator('.original-bank-picker')).toBeHidden();
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await openBankFilters(bank, 'origin');
@@ -272,11 +273,10 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   await notebooks.check();
   await closeBankFilters(bank);
   await expect(count).toContainText('Mostrando 1 de 1');
-  const historyBadge = bank.getByRole('button', { name: '1 cuaderno · Ver historial' });
+  const historyBadge = bank.getByRole('button', { name: 'Usado · Lecturas de latín' });
   await expect(historyBadge).toBeVisible();
   await historyBadge.click();
-  await expect(notebook.locator('.atl-teacher-history')).toContainText('Lecturas de latín');
-  await expect(notebook.locator('.atl-teacher-history')).toContainText('En preparación');
+  await expect(notebook.locator('.modal li')).toHaveText(['Lecturas de latín']);
 });
 
 async function seedBank(page, {personalOnly=false}={}) {

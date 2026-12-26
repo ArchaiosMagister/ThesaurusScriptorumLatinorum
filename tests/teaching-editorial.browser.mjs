@@ -1,4 +1,4 @@
-import { openShellSettings } from './scrinium-ui.mjs';
+import { useSinglePanel, openShellSettings } from './scrinium-ui.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
@@ -114,12 +114,13 @@ test('la ficha PAU docente se copia a ambos editores y conserva su texto al expo
     ? route.fulfill({ path: image, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } })
     : route.abort());
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   await bank.getByRole('searchbox').fill(sourceTitle);
   const card = bank.getByRole('button', { name: 'Abrir ficha de «' + sourceTitle + '»', exact: true });
   await card.click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   const latin = await reader.locator('.atl-reader-latin').innerText();
   expect(latin.length).toBeGreaterThan(200);
   await expect(reader.getByRole('button', { name: 'Editar ficha', exact: true })).toHaveCount(0);
@@ -442,6 +443,7 @@ test('Examinator filtra el banco PAU ratificado y registra examen y repaso sin c
 
 test('una ficha PAU reúne procedencias y títulos con filtros compatibles con una sola convocatoria', async ({ page }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const search = bank.getByRole('searchbox');
@@ -470,7 +472,7 @@ test('una ficha PAU reúne procedencias y títulos con filtros compatibles con u
   await closeBankFilters(bank);
   await expect(card).toBeVisible();
   await card.click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader.locator('.atl-reader-latin u')).toHaveCount(4);
   await reader.locator('.atl-pau-sessions > summary').click();
   await reader.locator('.atl-pau-sessions').getByRole('button', { name: /Tras informarse/ }).click();
@@ -614,7 +616,7 @@ test('la auditoría de repetidos distingue PAU unificadas y cruces con el banco 
   await expect(audit.locator('.atl-duplicate-card')).toHaveCount(0);
   await scope.selectOption('mixed');
   await audit.getByRole('button', { name: 'Consultar «' + title + '»', exact: true }).first().click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader).toBeVisible();
   await expect(reader.getByRole('button', { name: 'Editar ficha', exact: true })).toHaveCount(0);
   await frame.locator('.modal').last().getByRole('button', { name: 'Volver al listado', exact: true }).click();
@@ -657,6 +659,7 @@ test('el editor estrecho da espacio a los enunciados y a los fenómenos fonétic
 
 test('las etiquetas largas y las acciones del banco caben en la tarjeta en los tres temas', async ({ page }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.locator('.cuaderno-home-bank[data-phase-one]');
   await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});

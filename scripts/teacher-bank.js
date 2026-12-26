@@ -303,30 +303,21 @@ export function changeReservation(text, reservations) {
   if (row && !row.endedAt) putTeacherRecord(key, { ...row, endedAt: new Date().toISOString() });
 }
 
-export function usageIndicators(text, matches, reservations, open) {
-  const documents = new Set(), realizations = new Set(), reviews = new Set();
-  for (const { document: doc, possible } of matches) {
-    if (possible || doc.editor === 'examinator' && doc.status === 'draft') continue;
-    if (isNotebookUse({ document: doc })) {
-      (doc.purpose === 'repaso' ? reviews : documents).add(JSON.stringify([doc.type, doc.purpose === 'repaso' ? doc.key ?? doc.id : doc.id]));
-    } else if (doc.type === 'examen' && doc.status === 'held') realizations.add(doc.key ?? doc.id);
-  }
-  const last = matches.filter(effectiveUsage).map(item=>item.document)
-    .filter(doc=>doc.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  const recent = last && [last.date.split('-').reverse().join('/'),levels.find(([key])=>key===last.level)?.[1],last.group].filter(Boolean).join(' · ');
+export function usageIndicators(text, matches, reservations, open, summary) {
+  const titles = [...new Set(matches.filter(match => !match.possible &&
+    (isNotebookUse(match) || effectiveUsage(match))).map(({document}) => document.title || 'Sin título'))];
   const favorite = profileFor(text).favorite;
   return [
-    recent && [recent, 'Último uso fechado · '+recent],
     favorite && ['★', 'Favorito'],
     reservations.length > 0 && ['⚑', 'Reserva activa'],
-    documents.size > 0 && [documents.size + ' C', documents.size + (documents.size === 1 ? ' cuaderno' : ' cuadernos')],
-    reviews.size > 0 && [reviews.size + ' R', reviews.size === 1 ? '1 texto de repaso' : reviews.size + ' textos de repaso'],
-    realizations.size > 0 && [realizations.size + ' E', realizations.size === 1 ? '1 examen realizado' : realizations.size + ' exámenes realizados']
+    titles.length && ['Usado', titles.join(' · ')]
   ].filter(Boolean).map(([compact, label]) => {
-    const indicator = button(compact, open);
+    const used = compact === 'Usado';
+    const indicator = button(compact, used ? () => summary(titles) : open);
+    if (used) indicator.dataset.used = 'true';
     indicator.className = 'tbtn sm atl-usage-indicator';
     indicator.title = label;
-    indicator.setAttribute('aria-label', label + ' · Ver historial');
+    indicator.setAttribute('aria-label', used ? 'Usado · ' + label : label + ' · Ver historial');
     return indicator;
   });
 }

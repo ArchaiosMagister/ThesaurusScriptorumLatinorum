@@ -12,13 +12,15 @@ test('lectura en paralelo y recientes',async({page},info)=>{
     await expect(frame.locator('.atl-bank-reader')).toBeVisible();
     return;
   }
-  if(info.project.name==='iPad')await page.setViewportSize({width:1180,height:820});
   await page.goto(path);
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const split = frame.locator('.study-toggle');
+  await expect(frame.locator('.study-pane')).toBeVisible();
+  await expect(frame.locator('.atl-card-pau-year').first()).toHaveText(/^[A-Z]{2,4} · \d{4}$/);
+  if(info.project.name==='iPad')await page.setViewportSize({width:1180,height:820});
   const select = frame.getByRole('button',{name:'Seleccionar',exact:true}).first();
   expect((await split.boundingBox()).height).toBe((await select.boundingBox()).height);
-  await split.click();
+  await expect(split).toHaveAttribute('aria-pressed','true');
   const pane=frame.locator('.study-pane');
   await expect(pane).toBeVisible();
   const latin=pane.locator('.atl-reader-latin');
@@ -116,13 +118,15 @@ test('la búsqueda permanece visible y la lista se desplaza sin mover la ficha',
   await frame.locator('.atl-bank-card').first().waitFor();
   const search=frame.locator('.atl-search-toolbar .cuaderno-bank-search input');
   const editor=frame.locator('#editor');
+  if(info.project.name!=='iPhone') await frame.locator('.study-toggle').click();
   await editor.evaluate(el=>el.scrollTop=900);
   expect(await editor.evaluate(el=>el.scrollTop)).toBeGreaterThan(500);
   await expect(search).toBeInViewport({ratio:0.99});
   if(info.project.name==='iPhone')return;
   await editor.evaluate(el=>el.scrollTop=0);
-  if(info.project.name==='iPad')await page.setViewportSize({width:1180,height:820});
   await frame.locator('.study-toggle').click();
+  if(info.project.name==='iPad')await page.setViewportSize({width:1180,height:820});
+  await expect(frame.locator('.study-toggle')).toHaveAttribute('aria-pressed','true');
   const pane=frame.locator('.study-body');
   await expect(pane).toBeInViewport({ratio:0.99});
   const initial=await pane.boundingBox();

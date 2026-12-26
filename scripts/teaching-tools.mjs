@@ -1,6 +1,6 @@
 // These functions are embedded in the integrated editors, with their local helpers.
 export function bankReader(bank, listing, toolbar, button, el) {
-  const wide = matchMedia('(min-width: 960px)');
+  const wide = matchMedia('(min-width: 768px)');
   const panel = el('aside','study-pane');
   panel.setAttribute('aria-label','Lectura en paralelo');
   const toggle = button('Doble panel', () => {
@@ -8,8 +8,8 @@ export function bankReader(bank, listing, toolbar, button, el) {
     try { sessionStorage.setItem('scrinium-side', String(enabled)); } catch {}
     update();
   }, 'hbtn study-toggle');
-  let enabled = false;
-  try { enabled = sessionStorage.getItem('scrinium-side') === 'true'; } catch {}
+  let enabled = true;
+  try { enabled = sessionStorage.getItem('scrinium-side') !== 'false'; } catch {}
   toolbar.append(toggle);
   bank.append(panel);
   let current;
