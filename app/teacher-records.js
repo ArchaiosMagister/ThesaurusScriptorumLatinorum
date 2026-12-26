@@ -70,7 +70,7 @@ export function validateTeacherRow(key, row) {
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(row.deliveryRevision)))
     throw Error('Referencia de entrega de examen inválida.');
   const stamp = bounded(row.recordedAt, 30) && Number.isFinite(Date.parse(row.recordedAt));
-  const scope = (row.year === '' || validYear(row.year)) && (row.level === '' || has(levels, row.level)) &&
+  const scope = (row.group === undefined || bounded(row.group,40)) && (row.year === '' || validYear(row.year)) && (row.level === '' || has(levels, row.level)) &&
     (row.evaluation === '' || has(evaluations, row.evaluation));
   const valid = {
     profile: () => typeof row.favorite === 'boolean' && bounded(row.note, 20000),
@@ -210,14 +210,14 @@ export function examPassages(exam) {
 }
 
 // Keep the passages of a delivery immutable when correcting its metadata.
-export function planNotebookDelivery(next, records, newDelivery, timestamp) {
+export function planNotebookDelivery(next, records, newDelivery, timestamp, group) {
   if (!['delivered', 'archived'].includes(next.academicStatus)) return null;
   const previous = records.filter(([, row]) => row.documentId === next.id)
     .sort((a, b) => b[1].recordedAt.localeCompare(a[1].recordedAt) || a[0].localeCompare(b[0]))[0];
-  const metadata = { ...notebookScope(next), status: next.academicStatus, title: next.title };
+  const metadata = { ...notebookScope(next), ...(group && {group}), status: next.academicStatus, title: next.title };
   const passages = notebookPassages(next);
   const lexicalUses = portableLexicalUses(extractNotebookLexicalUses(next));
-  const differentDelivery = previous && (JSON.stringify(passages) !== JSON.stringify(previous[1].passages) ||
+  const differentDelivery = previous && (group && group !== previous[1].group || JSON.stringify(passages) !== JSON.stringify(previous[1].passages) ||
     JSON.stringify(lexicalUses) !== JSON.stringify(previous[1].lexicalUses) ||
     ['year', 'level', 'evaluation'].some(field => metadata[field] !== previous[1][field]));
   if (!previous || newDelivery && differentDelivery) {

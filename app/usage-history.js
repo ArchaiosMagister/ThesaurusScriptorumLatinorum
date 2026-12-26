@@ -3,7 +3,7 @@ import { extractExamLexicalUses, portableLexicalUses } from './lexical-history-m
 import { assertTeacherRecord, evaluations, inspectTeacherRecords, isTeacherKey, levels, localTeacherRecords, putTeacherRecord,
   notebookPassages, examPassages, teacherKey, validateTeacherRow, repairTeacherRecord, withdrawTeacherRecord } from './teacher-records.js';
 import { preserveDamagedTeacherRecord, readDamagedTeacherOriginals } from './recovery-history.js';
-import { historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates, historyStatusFilters, isHistoryUse, isHistoryPending, groupHistoryDocuments, matchesExamDelivery,
+import { teachingSummary, historyRows, createHistoryFilter, historyRecord, historyDefaults, historyKinds, historyStates, historyStatusFilters, isHistoryUse, isHistoryPending, groupHistoryDocuments, matchesExamDelivery,
   statesForMode, historyKindLabel, labelOf, passageSignature, documentPassageSignature,
   groupHistoryMonths, historyDay, historyUseCounts, historySessionKey, normalizeHistorySession } from './usage-history-model.js';
 import { loadArchivedExamUsages, loadHistoryExamDocuments, loadExamVersionCatalogue, savedExam, savedExamDelivery, savedExamVersions, captureExamDelivery, retireSavedExamVersions, removeArchivedExamUsage,
@@ -107,6 +107,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     status: selectField('Estado', historyStatusFilters),
     year: selectField('Curso académico', [['unknown', 'Sin especificar']]),
     level: selectField('Nivel educativo', [...levels, ['unknown', 'Sin especificar']]),
+    group: selectField('Grupo', []),
     evaluation: selectField('Evaluación', [...evaluations, ['unknown', 'Sin especificar']]),
     order: selectField('Orden', [['newest', 'Más recientes'], ['oldest', 'Más antiguos'], ['title', 'Título dentro del mes']], 'newest', null)
   };
@@ -114,9 +115,9 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   try { remembered = normalizeHistorySession(JSON.parse(sessionStorage.getItem(historySessionKey))); }
   catch { remembered = normalizeHistorySession(null); }
   for (const [key,control] of Object.entries(controls)) {
-    const value = remembered.filters[key];
+    const value = remembered.filters[key] || '';
     // The available academic years are populated after loading records.
-    if (key === 'year' && value && ![...control.input.options].some(option=>option.value===value))
+    if (['year','group'].includes(key) && value && ![...control.input.options].some(option=>option.value===value))
       control.input.add(new Option(value,value));
     control.input.value = value;
   }
@@ -138,7 +139,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   moreFilters.open = remembered.advanced;
   const secondary = node('div');
   secondary.className = 'history-secondary-filters';
-  secondary.append(controls.year.label, controls.level.label, controls.evaluation.label, controls.order.label);
+  secondary.append(controls.year.label, controls.level.label, controls.group.label, controls.evaluation.label, controls.order.label);
   moreFilters.append(node('summary', 'Más filtros y opciones'), secondary);
   filters.append(toolbar, controls.status.label, controls.mode.label, moreFilters);
   const originalsButton = button('Originales recuperados', async event => {
@@ -154,6 +155,69 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   });
   originalsButton.className = 'history-recovery-download';
   moreFilters.append(originalsButton);
+  const overview=node('details');
+  overview.className='teaching-overview';
+  const report=node('div');
+  overview.append(node('summary','Contenidos por grupo y calendario'),report);
+  filters.after(overview);
+  let selectedDay='';
+  function drawOverview(rows) {
+    report.replaceChildren(node('p','Usos realizados, entregados o archivados según los filtros actuales.'));
+    const groups=teachingSummary(rows,sourceFor);
+    if(!groups.size)report.append(node('p','Sin usos confirmados.'));
+    for(const [name,authors] of groups){
+      const section=node('details');
+      section.append(node('summary',name+' · '+authors.size+(authors.size===1?' autor':' autores')));
+      const maximum=Math.max(...Array.from(authors.values(),titles=>titles.size));
+      for(const [author,titles] of authors){
+        const line=node('p');
+        const bar=node('meter');
+        bar.min=0;bar.max=maximum;bar.value=titles.size;
+        bar.setAttribute('aria-label','Lecturas de '+author);
+        line.append(bar,node('strong',' '+author+' ('+titles.size+') · '),[...titles].join(' · '));
+        section.append(line);
+      }
+      report.append(section);
+    }
+    report.append(node('h3','Calendario de registros'),node('p','Si falta la fecha de uso se muestra la de registro.'));
+    const days=new Map();
+    for(const row of rows){
+      const day=historyDay(row);
+      if(day)days.set(day,(days.get(day)||0)+1);
+    }
+    const months=[...new Set([...days.keys()].map(day=>day.slice(0,7)))].sort().reverse();
+    if(!months.length)return;
+    const month=selectField('Mes',months.map(key=>[key,displayMonth(key)]),selectedDay.slice(0,7)||months[0],null);
+    const grid=node('div');grid.className='history-calendar';
+    function choose(day){
+      selectedDay=day;
+      clearLocated(false);
+      render({keepPosition:true});
+      report.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    }
+    function drawMonth(){
+      const key=month.input.value;
+      const [year,m]=key.split('-').map(Number);
+      grid.replaceChildren(...['L','M','X','J','V','S','D'].map(d=>node('strong',d)));
+      for(let i=1;i<=new Date(year,m,0).getDate();i++){
+        const day=key+'-'+String(i).padStart(2,'0');
+        const count=days.get(day);
+        const cell=count?button(i+' · '+count,()=>choose(day)):node('span',i);
+        if(i===1)cell.style.gridColumnStart=String((new Date(year,m-1,1).getDay()+6)%7+1);
+        if(count){
+          cell.setAttribute('aria-label',day+' · '+count+' registros');
+          cell.setAttribute('aria-pressed',String(day===selectedDay));
+        }
+        grid.append(cell);
+      }
+    }
+    month.input.onchange=drawMonth;
+    report.append(month.label,grid);
+    drawMonth();
+  }
+  overview.ontoggle=()=>{if(overview.open)drawOverview(filterLoadedHistory(filterValues()));};
+  const dayFilter=node('div');
+  overview.after(dayFilter);
   const workspace = new WorkspaceRepository();
   let rows = [], filterLoadedHistory = createHistoryFilter(rows), sources = new Map(), counts = new Map(), editions = new Map(), limit = remembered.limit;
   let versionDocuments = new Map(), versionCatalogueAvailable = false;
@@ -228,7 +292,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   function sourceFor(row, passage, index) {
     const stored = passage.bibliography ?? row.bibliography?.[index];
     const bank = sources.get(passage.sourceId);
-    return { title: stored?.title || bank?.title,
+    return { author: stored?.author || bank?.author || 'Autor sin identificar', title: stored?.title || bank?.title,
       attribution: [stored?.author || bank?.author || 'Autor sin identificar',
         stored?.work || bank?.work, stored?.reference || bank?.reference].filter(Boolean).join(' · ') };
   }
@@ -283,7 +347,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       const full = node('p', passage.latin);
       full.lang = 'la';
       full.className = 'history-exact';
-      element.append(full);
+      element.append(full,button('Acciones del pasaje',()=>window.scriniumPassage(passage.latin,passage.sourceId)));
     });
     item.append(details);
     return item;
@@ -508,7 +572,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     article.append(node('h4', row.title));
     const date = historyDay(row);
     const meta = node('p', [historyKindLabel(row), row.fulfilledPreparation?'Preparación completada':labelOf(historyStates, row.status), row.date || (date ? 'Registro del ' + date : 'Sin fecha'),
-      row.year, labelOf(levels, row.level), row.evaluation && labelOf(evaluations, row.evaluation) + ' evaluación'].filter(Boolean).join(' · '));
+      row.year, labelOf(levels, row.level), row.group, row.evaluation && labelOf(evaluations, row.evaluation) + ' evaluación'].filter(Boolean).join(' · '));
     meta.className = 'history-meta';
     article.append(meta);
     function passageList(first, end, pair = false) {
@@ -659,7 +723,12 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const position = returning ? remembered.position : keepPosition ? capturePosition() : null;
     renderingOpened = new Set(returning ? remembered.opened : openDisclosures());
     const values = filterValues();
-    const visible = filterLoadedHistory(values);
+    const matching = filterLoadedHistory(values);
+    if(selectedDay && !matching.some(row=>historyDay(row)===selectedDay))selectedDay='';
+    if(overview.open)drawOverview(matching);
+    dayFilter.replaceChildren();
+    if(selectedDay)dayFilter.append(button(selectedDay+' × Quitar fecha',()=>{selectedDay='';render();}));
+    const visible = selectedDay ? matching.filter(row=>historyDay(row)===selectedDay) : matching;
     const grouped = view.input.value === 'cards';
     const entriesToRender = grouped ? groupHistoryDocuments(visible) : visible;
     const count = visible.reduce((n, row) => n + row.passages.length, 0);
@@ -748,6 +817,7 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
       // An explicit change of search is a new result list, not a return.
       clearLocated(false);
       returning = false;
+      selectedDay='';
       limit = 40;
       panel.scrollTop = 0;
       render();
@@ -757,6 +827,11 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
   more.addEventListener('click', () => { limit += 40; render({keepPosition:true}); });
 
   function updateYears() {
+    const group = controls.group.input;
+    const selected = group.value;
+    const names = [...new Set(rows.map(row=>row.group).filter(Boolean))].sort();
+    group.replaceChildren(new Option('Todos',''), ...names.map(name=>new Option(name,name)));
+    group.value = names.includes(selected) ? selected : '';
     const current = controls.year.input.value;
     const years = [...new Set(rows.map(row => row.year).filter(Boolean))].sort().reverse();
     controls.year.input.replaceChildren(new Option('Todos', ''), ...years.map(year => new Option(year, year)),
@@ -868,7 +943,9 @@ export function setupUsageHistory(panel, { setStatus, withWorkspaceLock }) {
     const level = selectField('Nivel educativo', levels, defaults.level, 'Sin especificar');
     const evaluation = selectField('Evaluación', evaluations, defaults.evaluation, 'Sin especificar');
     const date = inputField('Fecha de uso', 'date', defaults.date);
-    const edit = { title, mode, status: state, year, level, evaluation, date };
+    const group = inputField('Grupo (opcional)', 'text', row.group || '');
+    group.input.maxLength = 40;
+    const edit = { title, mode, status: state, year, level, group, evaluation, date };
     function updateMode() {
       const old = state.input.value;
       const options = statesForMode(mode.input.value);

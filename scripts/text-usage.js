@@ -303,7 +303,7 @@ export async function loadUsageIndex() {
     if (kind !== 'exam' && kind !== 'notebook' && kind !== 'reservation') continue;
     if (kind === 'notebook' && record.editor !== 'examinator') {
       capturedNotebooks.add(record.documentId);
-      const signature = JSON.stringify([record.documentId, record.year, record.level, record.evaluation, record.passages]);
+      const signature = JSON.stringify([record.documentId, record.year, record.level, record.evaluation, record.group, record.passages]);
       if (notebookSnapshots.has(signature)) continue;
       notebookSnapshots.add(signature);
     }

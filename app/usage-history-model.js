@@ -67,7 +67,7 @@ export const isHistoryPending = row => row.status==='unregistered'||row.status==
 // document, academic scope and examination type. Preserve the preparation
 // record itself; do not infer fulfillment from a title, an archive or a use
 // in another course. A/B can be fulfilled independently.
-const preparationScope = row => JSON.stringify([row.documentId,row.type,row.year,row.level,row.evaluation]);
+const preparationScope = row => JSON.stringify([row.documentId,row.type,row.year,row.level,row.evaluation,row.group||'']);
 const preparationPassage = p => documentPassageSignature([{...p,position:p.position||'Texto A'}]);
 export function fulfilledPreparationKeys(records) {
   const realizations=new Map(),fulfilled=new Set();
@@ -109,6 +109,7 @@ export function normalizeHistorySession(input) {
       mode:choice('mode',['','exam',...historyKinds.map(([id])=>id)]),
       status:choice('status',['',...historyStatusFilters.map(([id])=>id)]),
       year:text(filters.year,20),
+      ...(text(filters.group,40) && {group:text(filters.group,40)}),
       level:choice('level',['','unknown',...levels.map(([id])=>id)]),
       evaluation:choice('evaluation',['','unknown',...evaluations.map(([id])=>id)]),
       order:choice('order',['newest','oldest','title'],'newest')
@@ -131,7 +132,7 @@ export function historyRows(records, archives) {
     const mode = useMode(key, record);
     return [{ key, record, mode, status: record.status,
       ...(fulfilled.has(key)&&{fulfilledPreparation:true}),
-      title: record.title, passages: record.passages, year: record.year, level: record.level,
+      group:record.group || '', title: record.title, passages: record.passages, year: record.year, level: record.level,
       evaluation: record.evaluation, date: record.date, recordedAt: record.recordedAt,
       documentId: record.documentId, archive: mode === 'notebook' ? undefined : archiveById.get(record.documentId) }];
   });
@@ -178,6 +179,7 @@ export function createHistoryFilter(rows, titles = new Map()) {
 function filterRows(rows, filters, searchText) {
   const terms = fold(filters.query).trim().split(/\s+/u).filter(Boolean);
   return rows.filter(row => {
+    if (filters.group && row.group !== filters.group) return false;
     if (filters.mode && !(filters.mode === 'exam' ? ['partial', 'final', 'unknown'].includes(row.mode) : row.mode === filters.mode)) return false;
     if (filters.status && !(filters.status === 'pending' ? isHistoryPending(row) :
       filters.status === 'used' ? isHistoryUse(row) : row.status === filters.status)) return false;
@@ -247,6 +249,10 @@ export function historyRecord(row, fields, recordedAt = new Date().toISOString()
   const base = { ...original, title, year: yearKey(fields.year), level: fields.level, evaluation: fields.evaluation,
     documentId: row.documentId, recordedAt: row.record?.recordedAt ?? recordedAt,
     passages: structuredClone(row.passages), status: fields.status, date: fields.date };
+  if (fields.group !== undefined) {
+    if (fields.group.trim()) base.group = fields.group.trim();
+    else delete base.group;
+  }
   if (fields.mode === 'review' || fields.mode === 'notebook') {
     return { kind: 'notebook', record: { ...base, ...(fields.mode === 'review' && { purpose: 'repaso',
       ...(row.archive || row.record?.editor === 'examinator' ? { editor: 'examinator' } : {}) }) } };
@@ -260,4 +266,19 @@ export function historyDefaults(row) {
   return { mode, title: row.title, year: row.year ?? academicYear(), level: row.level ?? '',
     evaluation: row.evaluation ?? '', date: row.date ?? '',
     status: row.status === 'unregistered' ? mode === 'review' ? 'delivered' : 'prepared' : row.status };
+}
+
+export function teachingSummary(rows, sourceFor) {
+  const groups = new Map();
+  for (const row of rows.filter(isHistoryUse)) {
+    const name = [row.year || 'Sin curso', labelOf(levels,row.level)||'Sin nivel', row.group || 'Sin grupo'].join(' · ');
+    if (!groups.has(name)) groups.set(name,new Map());
+    const authors = groups.get(name);
+    row.passages.forEach((passage,index)=>{
+      const {author,title}=sourceFor(row,passage,index);
+      if(!authors.has(author))authors.set(author,new Set());
+      authors.get(author).add(title || passage.latin.slice(0,75));
+    });
+  }
+  return groups;
 }

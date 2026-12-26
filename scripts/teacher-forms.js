@@ -39,6 +39,8 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
   form.className = 'atl-notebook-metadata-form atl-teacher-usage-form';
   const title = inputField('Título del registro', record.title);
   title.input.maxLength = 500;
+  const group = inputField('Grupo (opcional)',record.group || '');
+  group.input.maxLength=40;
   const year = inputField('Curso académico', record.year ?? academicYear());
   year.input.maxLength = 20;
   const level = choiceField('Nivel educativo', levels, record.level);
@@ -49,7 +51,7 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
   const date = inputField(exam ? 'Fecha del examen (opcional)' : 'Fecha del repaso (opcional)', record.date, 'date');
   const error = document.createElement('p');
   error.setAttribute('role', 'alert');
-  form.append(title.label, year.label, level.label, evaluation.label, status.label);
+  form.append(title.label, year.label, level.label, group.label, evaluation.label, status.label);
   if (exam) {
     status.input.disabled = true;
     type.input.disabled = fixedType;
@@ -73,7 +75,7 @@ export function editUsage({ modal, key, record, onSaved, canSave, exam = true, r
         canSave?.();
         assertTeacherRecord(key, original);
         if (!title.input.value.trim()) throw Error('Indica un título para el registro.');
-        putTeacherRecord(key, { ...record, ...scope, title: title.input.value.trim(), status: status.input.value,
+        putTeacherRecord(key, { ...record, ...scope, group:group.input.value.trim(), title: title.input.value.trim(), status: status.input.value,
           ...(exam && { type: type.input.value }), ...((exam || review) && { date: date.input.value }) });
         if (exam) rememberExamOptions(scope, type.input.value);
       });
