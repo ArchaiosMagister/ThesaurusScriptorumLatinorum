@@ -330,7 +330,21 @@ watchUsageChanges(refreshTeacherUses);
     '        const criteria = { ...filters.read(), ...teacher.read() };\n        Object.assign(bankState, criteria,');
   patch('        bankState.query = search.value;\n        if (searchFrame',
     '        bankState.query = search.value;\n        rememberBank();\n        if (searchFrame');
-  patch('        filterChips.replaceChildren();', '        rememberBank();\n        filterChips.replaceChildren();');
+  patch('    filterTools.append(hideUsed, filterToggle);', `    const quickFilters = new Map();
+    filterTools.append(hideUsed);
+    for (const [key, label] of [['favorites', '★ Favoritos'], ['reservedOnly', '⚑ Reservados para examen']]) {
+        const input = teacher.controls[key].input;
+        const toggle = button(label, () => {
+            input.checked = !input.checked;
+            input.dispatchEvent(new Event('change'));
+        }, 'hbtn atl-quick-filter');
+        quickFilters.set(key, toggle);
+        filterTools.append(toggle);
+    }
+    filterTools.append(filterToggle);`);
+  patch('        filterChips.replaceChildren();', `        rememberBank();
+        for (const [key, toggle] of quickFilters) toggle.setAttribute('aria-pressed', String(criteria[key]));
+        filterChips.replaceChildren();`);
   patch("        activeSelect(filters.usage, 'Uso');", `        academic.sync();
         activeSelect(filters.usage, 'Uso');
         if (criteria.minWords) clearFacet('Mínimo: ' + criteria.minWords + ' palabras', teacher.controls.minWords.input, '');
@@ -365,17 +379,36 @@ watchUsageChanges(refreshTeacherUses);
             listing.replaceChildren();`);
   patch("        } else if (viewSelect.value === 'list') {",
     "        } else if (viewSelect.value === 'list' || sortSelect.value === 'last-use') {");
-  patch("            more.panel.append(button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'));", `            const favorite = button(profileFor(text).favorite ? 'Quitar de favoritos' : 'Marcar como favorito', () => {
-                try {
-                    toggleFavorite(text);
-                    favorite.textContent = profileFor(text).favorite ? 'Quitar de favoritos' : 'Marcar como favorito';
-                    const badge = row.querySelector('[data-atl-source-use]');
-                    if (badge) drawUsageBadge(badge, text);
-                    // Only a filter depending on the favorite flag needs a new
-                    // result list. Otherwise preserve the card and its handlers.
-                    if (bankState.favorites) refreshResults();
-                } catch (error) { M.toast(error.message, 6500); }
-            }, 'tbtn sm');
+  patch('{ ...inline, openReader, filters, words: wordCount(text.latin) }',
+    '{ ...inline, openReader, filters, favoriteButton, words: wordCount(text.latin) }');
+  patch("            more.panel.append(button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'));", `            function favoriteButton(menu = false) {
+                const control = button('', () => {
+                    try {
+                        toggleFavorite(text);
+                        const marked = profileFor(text).favorite;
+                        for (const item of bank.querySelectorAll('[data-favorite-id]')) {
+                            if (item.dataset.favoriteId === text.id) paintFavorite(item, marked);
+                        }
+                        const badge = row.querySelector('[data-atl-source-use]');
+                        if (badge) drawUsageBadge(badge, text);
+                        if (bankState.favorites) refreshResults();
+                    } catch (error) { M.toast(error.message, 6500); }
+                }, menu ? 'tbtn sm' : 'tbtn sm atl-favorite-star');
+                control.dataset.favoriteId = text.id;
+                paintFavorite(control, profileFor(text).favorite);
+                return control;
+            }
+            function paintFavorite(control, marked) {
+                const label = marked ? 'Quitar de favoritos' : 'Marcar como favorito';
+                const star = marked ? '★' : '☆';
+                const compact = control.classList.contains('atl-favorite-star');
+                control.textContent = compact ? star : star + ' ' + label;
+                control.title = label;
+                control.setAttribute('aria-label', compact ? label + ' «' + text.title + '»' : label);
+                control.setAttribute('aria-pressed', String(marked));
+            }
+            actions.append(favoriteButton());
+            const favorite = favoriteButton(true);
             const reservations = bankReservations(text);
             const reserve = button(reservations.length ? 'Finalizar reserva' : 'Reservar para examen', () => {
                 try { changeReservation(text, reservations); refreshTeacherUses(); refreshResults(); }

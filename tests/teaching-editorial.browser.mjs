@@ -830,3 +830,37 @@ test('el lector muestra títulos descriptivos y distingue una cita literaria de 
     if (await back.isVisible()) await back.click();
   }
 });
+
+test('favoritos y reservas se consultan desde la barra del banco', async ({page}) => {
+  test.setTimeout(120000);
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  const bank = page.frameLocator('#panel-cuaderno iframe').locator('.cuaderno-home-bank[data-phase-one]');
+  const cards = bank.locator('article.cuaderno-home-text');
+  const first = cards.first();
+  const star = first.locator('.atl-favorite-star');
+  const preview = bank.locator('.study-pane .atl-favorite-star');
+  const favorites = bank.locator('.atl-filter-tools').getByRole('button', {name:/Favoritos/});
+  const reserved = bank.locator('.atl-filter-tools').getByRole('button', {name:/Reservados para examen/});
+  await expect(star).toBeVisible({timeout:30000});
+  if (await bank.locator('.study-pane').isVisible()) await preview.click();
+  else await star.click();
+  await expect(star).toHaveText('★');
+  await openActions(first, 'atl-card-more');
+  await expect(first.getByRole('button', {name:'Quitar de favoritos',exact:true})).toBeVisible();
+  await first.getByRole('button', {name:'Reservar para examen'}).click();
+  await expect(first.getByRole('button', {name:/Reserva activa/})).toBeVisible();
+  await page.reload();
+  await reserved.click();
+  await expect(cards).toHaveCount(1);
+  await expect(star).toHaveAttribute('aria-pressed','true');
+  await favorites.click();
+  await expect(cards).toHaveCount(1);
+  await openActions(first, 'atl-card-more');
+  await first.getByRole('button', {name:'Quitar de favoritos',exact:true}).click();
+  await expect(cards).toHaveCount(0);
+  await favorites.click();
+  await expect(star).toHaveText('☆');
+  await openActions(first, 'atl-card-more');
+  await first.getByRole('button', {name:'Finalizar reserva'}).click();
+  await expect(cards).toHaveCount(0);
+});

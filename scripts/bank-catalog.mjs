@@ -670,7 +670,7 @@ export function openBankReader(options) {
     });
     wordCount = element('span', {className:'study-count'});
     const bar = element('div', {className:'study-bar'});
-    bar.append(wordCount, courses, ligatures, makeButton('Ficha completa',inline.openReader));
+    bar.append(wordCount, courses, inline.favoriteButton(), ligatures, makeButton('Ficha completa',inline.openReader));
     const details = element('details',{className:'study-difficulty'});
     details.append(element('summary'),difficulty);
     const footer = element('div',{className:'study-bar study-uses'});
