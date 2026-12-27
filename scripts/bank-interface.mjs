@@ -532,7 +532,10 @@ function renderBank() {`);
   replace("            read.title = selectividadMetadata(text) ? 'Consultar ficha de Selectividad' : 'Editar ficha';",
     "            read.title = 'Abrir ficha de lectura';\n            read.setAttribute('aria-label', 'Abrir ficha de «' + text.title + '»');");
   replace("            titleGroup.append(el('strong', '', text.title));\n            titleGroup.append(el('span', 'cuaderno-home-text-source', source || 'Autor y obra sin indicar'));",
-    `            titleGroup.append(el('strong', 'atl-card-citation', source || text.title));
+    `            const citation = el('strong', 'atl-card-citation');
+            if (source) renderCitation(citation, text);
+            else citation.textContent = text.title;
+            titleGroup.append(citation);
             if (source && text.title !== source) titleGroup.append(el('span', 'cuaderno-home-text-source', text.title));`);
   replace("            if (excerpt)\n                titleGroup.append(el('span', 'cuaderno-home-text-snippet', excerpt.slice(0, 115) + (excerpt.length > 115 ? '…' : '')));",
     `            const origin = text.origin?.kind === 'library' ? 'Biblioteca latina' :

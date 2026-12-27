@@ -2760,8 +2760,38 @@ body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block
 }
 @media screen {
   #editor .atl-bank .study-split .atl-bank-results-section>h4 {min-height:34px;display:flex;align-items:center}
-  #editor .study-extra .study-category {flex-basis:100%;font-size:.875rem;margin:.35rem 0 0}
+  #editor .study-pane .study-category {flex-basis:100%;font-size:.875rem;margin:.35rem 0 0}
 }
 @media screen and (any-pointer:coarse) {
   #editor .atl-bank .study-split .atl-bank-results-section>h4 {min-height:44px}
+}
+
+@media screen {
+  /* Anchor the lower edge of the controls to the first scrollable row. */
+  #editor .atl-bank .cuaderno-home-bank.study-split::after {
+    content:""; grid-area:3/1/4/-1; align-self:start; pointer-events:none; z-index:1;
+    height:9px; margin-inline:-.35rem; transform:translateY(-5px);
+    border-top:2px solid color-mix(in srgb,var(--accent) 38%,var(--rule));
+    background:linear-gradient(to bottom, rgb(0 0 0 / .09), transparent);
+  }
+  #editor .atl-bank .study-split[data-phase-one] > .atl-bank-list,
+  #editor .study-pane:not([hidden]) { margin-top:6px }
+  #editor .atl-bank .bank-citation {
+    font:normal 1rem/1.5 var(--text-font); color:var(--muted);
+    white-space:normal; overflow-wrap:anywhere;
+  }
+  #editor .study-pane .bank-citation { font-size:1.2rem }
+  #editor .bank-citation .citation-author {
+    font-weight:700; font-variant-caps:small-caps; letter-spacing:.035em; color:var(--accent);
+  }
+  #editor .bank-citation cite {font-style:italic; color:var(--ink)}
+  #editor .bank-citation .citation-locator {
+    font:600 .82em/1.4 var(--ui-font,sans-serif); font-variant-numeric:tabular-nums;
+  }
+  #editor .study-pane .atl-bank-reader > .atl-text-grammar {
+    padding:1rem 0 0; border:0; border-top:1px solid var(--rule); border-radius:0; background:none;
+  }
+  #editor .study-pane .study-category {color:var(--muted)}
+  #editor .study-analysis .study-difficulty {padding:0; border:0}
+  #editor .study-analysis .study-difficulty[open] summary {margin-bottom:.75rem;color:var(--accent)}
 }

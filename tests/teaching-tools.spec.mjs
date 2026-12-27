@@ -150,7 +150,14 @@ test('análisis adaptable y anchuras persistentes', async ({page},info) => {
   const analysis = frame.locator('.study-analysis');
   const toggle = frame.locator('.study-analysis-toggle');
   const divider = frame.locator('.listWidth');
+  await expect(frame.locator('.study-body .study-difficulty')).toBeVisible({timeout:30000});
+  await expect(analysis).toBeHidden();
+  await toggle.click();
   await expect(analysis.locator('.study-extra')).toBeVisible({timeout:30000});
+  await expect(frame.locator('.study-body .atl-reader-tags:not(.atl-reader-automatic)')).toBeVisible();
+  await expect(analysis.locator('.atl-reader-tags')).toHaveCount(0);
+  await expect(analysis.locator('.study-difficulty')).toHaveAttribute('open','');
+  await expect(frame.locator('.atl-card-citation .citation-author').first()).toBeVisible();
   await divider.press('ArrowRight');
   await frame.locator('.readingWidth').press('ArrowLeft');
   await page.reload();

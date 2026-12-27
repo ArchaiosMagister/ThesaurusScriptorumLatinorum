@@ -22,6 +22,25 @@ function element(tag, options = {}) {
   return Object.assign(document.createElement(tag), options);
 }
 
+export function renderCitation(node, text) {
+  const {author, work, reference} = authorityOfText(text);
+  const anonymousWork = author.kind === 'anonymous-work' && work &&
+    author.label.localeCompare('Anónimo — ' + work, 'es', {sensitivity:'base'}) === 0;
+  const name = anonymousWork ? 'Anónimo' : author.label;
+  node.classList.add('bank-citation');
+  node.replaceChildren();
+  for (const [part, value] of [
+    ['author', author.kind === 'uncredited' ? null : name],
+    ['work', work], ['locator', reference]
+  ]) {
+    if (!value) continue;
+    if (node.childElementCount) node.append(' · ');
+    node.append(element(part === 'work' ? 'cite' : 'span', {
+      className: 'citation-' + part, textContent: value
+    }));
+  }
+}
+
 export function bankGrammarChip(id, label, catalogue, filters) {
   const chip = element(filters ? 'button' : 'span', { className: 'grammar-chip', textContent: label });
   if (filters) {
@@ -677,9 +696,9 @@ export function openBankReader(options) {
     footer.append(makeButton('Usos anteriores',editCurrent(usage)),
       makeButton('Usar en cuaderno',editCurrent(useNotebook)),makeButton('Usar en examen',editCurrent(useExam)));
     const extra = element('div',{className:'study-extra'});
-    content.replaceChildren(reference,title,bar,latin,footer,extra);
-    extra.append(tagSection,automaticSection,
-      evidenceStatus,pending,details,exam,sessions,sourceLink,notes,privateNote,glossary);
+    content.replaceChildren(reference,title,bar,latin,footer,tagSection,automaticSection,evidenceStatus,pending,extra);
+    details.open = true;
+    extra.append(details,exam,sessions,sourceLink,notes,privateNote,glossary);
     inline.body.replaceChildren(content);
   }
   const reader = inline ? {body:inline.body,close() {}} : modal('Lectura del texto', content, [{ label: 'Volver al listado' }],
@@ -699,7 +718,8 @@ export function openBankReader(options) {
     if (focused === previous && previous.disabled) next.focus();
     if (focused === next && next.disabled) previous.focus();
     title.textContent = texts[index].title;
-    reference.textContent = bibliographyLabel(text);
+    if (inline) renderCitation(reference, text);
+    else reference.textContent = bibliographyLabel(text);
     exam.textContent = selectividadLabel(text);
     exam.hidden = !exam.textContent;
     if (!witnessChanged) {
@@ -717,7 +737,7 @@ export function openBankReader(options) {
     if (sourceLink.hidden) sourceLink.removeAttribute('href');
     else sourceLink.href = url;
     const assessment = difficultyFor(text);
-    difficulty.textContent = 'Dificultad ' + difficultyText(assessment.level) + ' · ' +
+    difficulty.textContent = (inline ? '' : 'Dificultad ' + difficultyText(assessment.level) + ' · ') +
       (assessment.manual ? 'Docente' : 'Estimada') + ' · ' + difficultyEvidence(assessment);
     if (inline) {
       title.textContent = text.title;
@@ -763,7 +783,7 @@ export function openBankReader(options) {
     if (inline && tags.childElementCount) {
       const chips = Array.from(tags.children);
       for (const [group, caption] of Object.entries({
-        'gram.oracion':'Oración', 'gram.formas':'Formas verbales',
+        'gram.oracion':'Oración', 'gram.formas':'Morfología',
         'gram.pronombres':'Pronombres', 'gram.funciones':'Funciones', custom:'Otras etiquetas'
       })) {
         const members = chips.filter(chip => chip.dataset.group === group);

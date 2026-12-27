@@ -156,7 +156,7 @@ function renderHome() {`);
   source = "import { bankTagAssignable, bankTagVisible, isGrammarGrouping, isRetiredTag, compactGrammarTags, matchesGrammarCriteria, infinitiveId, isInfinitiveTag, matchesInfinitive, matchesPauFilters, selectividadLabel, selectividadMetadata, selectividadSession, compareSelectividadYear } from './atl-bank-curriculum.js';\n" + source;
   source = "import { selectividadEditor } from './atl-bank-pau-editor.js';\nimport { showBankPlanner } from './atl-bank-planner.js';\n" + source;
   source = "import { assessBankDifficulty, difficultyEvidence, difficultyText } from './atl-bank-difficulty.js';\n" + source;
-  source = "import { latinPreview, appendDuplicateCards, bankGrammarChip, createBankFilters, createInfinitiveAssignment, matchesBankGrammarTag, openBankReader, pauSessionsDisclosure } from './atl-bank-catalog.js';\n" + source;
+  source = "import { latinPreview, renderCitation, appendDuplicateCards, bankGrammarChip, createBankFilters, createInfinitiveAssignment, matchesBankGrammarTag, openBankReader, pauSessionsDisclosure } from './atl-bank-catalog.js';\n" + source;
   source = "import { contextualBankAnalysis, rulesVersion } from './atl-bank-context.js';\n" + source;
   source = "import { analyzeBankText, bankAnalysisIndex, bankReviewKey, carryBankReview, readBankReview, visibleBankAnalysis } from './atl-bank-review.js';\n" + source;
   source = "import { vocabularyEditor } from './atl-bank-vocabulary.js';\n" + source;

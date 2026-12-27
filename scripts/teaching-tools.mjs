@@ -27,8 +27,8 @@ export function bankReader(bank, listing, toolbar, button, el) {
   const desktop = parent.matchMedia('(min-width: 1600px)');
   const analysis = el('section','study-analysis');
   analysis.setAttribute('aria-label','Análisis del texto');
-  let pinned = true;
-  try { pinned = localStorage.getItem('scrinium-analysis') !== 'false'; } catch {}
+  let pinned = false;
+  try { pinned = localStorage.getItem('scrinium-analysis') === 'true'; } catch {}
   let drawer = false;
   const showAnalysis = button('Análisis', () => {
     if (desktop.matches) {
@@ -46,6 +46,7 @@ export function bankReader(bank, listing, toolbar, button, el) {
     analysis.hidden = !open;
     showAnalysis.setAttribute('aria-expanded',String(open));
     showAnalysis.textContent = open && !desktop.matches ? 'Cerrar análisis' : 'Análisis';
+    showAnalysis.title = open ? 'Reunir los detalles bajo el texto' : 'Mostrar los detalles en un panel lateral';
     const extra = panel.querySelector('.study-extra');
     const target = open ? analysis : body.querySelector('.atl-bank-reader');
     if (extra && target && extra.parentNode !== target) target.append(extra);
