@@ -105,7 +105,7 @@ await cp(join(root, 'scripts', 'latin-library.js'), join(shared, 'latin-library.
 const lexical = join(shared, 'scrinium-lexico');
 await mkdir(lexical);
 for (const file of ['recognizer.mjs', 'selection.mjs', 'integration.mjs', 'vocabulary-format.mjs',
-  'scrinium-bridge.mjs', 'reading-controls.mjs', 'vocabulary-projection.mjs', 'gaffiot.mjs',
+  'scrinium-bridge.mjs', 'reading-controls.mjs', 'reading-groups.mjs', 'vocabulary-projection.mjs', 'gaffiot.mjs',
   'gaffiot-store.mjs', 'gaffiot-worker.mjs', 'gaffiot-worker-client.mjs', 'phrases.json', 'names.json']) {
   await cp(join(root, 'scripts', 'scrinium-lexico', file), join(lexical, file));
 }

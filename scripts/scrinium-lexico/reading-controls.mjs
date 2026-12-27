@@ -1,3 +1,4 @@
+import {compactRaw} from './reading-groups.mjs';
 import { makeRecognizer, tokenize, isWordGap } from './recognizer.mjs';
 import { adaptCollatinus, createReadingCardBridge, editorialProtectedRanges, mapPreviewHit } from './scrinium-bridge.mjs';
 import { appendGaffiotMarkup, attribution, downloadOriginalGaffiot } from './gaffiot.mjs';
@@ -218,6 +219,14 @@ function organizeReadings(body, layout) {
   const main = preferred?.closest('.edition-lexical-lemma, .ex-latin-lemma');
   const caveat = body.querySelector('.edition-lexical-caveat, .ex-latin-caveat');
   if (caveat) caveat.textContent = 'Morfología · Collatinus';
+  for (const list of body.querySelectorAll('.edition-lexical-lemma ul, .ex-latin-lemma ul')) {
+    const alternatives = [...list.children].filter(item => item !== preferred);
+    if (alternatives.length < 2 || alternatives.some(item => item.children.length)) continue;
+    const groups = compactRaw(alternatives.map(item => item.textContent));
+    if (groups.length >= alternatives.length) continue;
+    for (const item of alternatives) item.remove();
+    for (const text of groups) element('li', text, list);
+  }
   if (!main) return;
   const label = main.querySelector('.edition-lexical-preferred-label, .ex-latin-preferred');
   if (label && !label.textContent.includes('elegida')) label.textContent =
