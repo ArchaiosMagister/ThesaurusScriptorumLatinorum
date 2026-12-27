@@ -676,7 +676,9 @@ export function openBankReader(options) {
     const footer = element('div',{className:'study-bar study-uses'});
     footer.append(makeButton('Usos anteriores',editCurrent(usage)),
       makeButton('Usar en cuaderno',editCurrent(useNotebook)),makeButton('Usar en examen',editCurrent(useExam)));
-    content.replaceChildren(reference,title,bar,latin,footer,tagSection,automaticSection,
+    const extra = element('div',{className:'study-extra'});
+    content.replaceChildren(reference,title,bar,latin,footer,extra);
+    extra.append(tagSection,automaticSection,
       evidenceStatus,pending,details,exam,sessions,sourceLink,notes,privateNote,glossary);
     inline.body.replaceChildren(content);
   }
@@ -757,6 +759,16 @@ export function openBankReader(options) {
     for (const id of bankTagIds(text)) {
       if (!labels.has(id) || !bankTagAssignable(id)) continue;
       tags.append(bankGrammarChip(id, labels.get(id), catalogue, inline?.filters));
+    }
+    if (inline && tags.childElementCount) {
+      const chips = Array.from(tags.children);
+      for (const [group, caption] of Object.entries({
+        'gram.oracion':'Oración', 'gram.formas':'Formas verbales',
+        'gram.pronombres':'Pronombres', 'gram.funciones':'Funciones', custom:'Otras etiquetas'
+      })) {
+        const members = chips.filter(chip => chip.dataset.group === group);
+        if (members.length) tags.append(element('strong',{className:'study-category',textContent:caption}), ...members);
+      }
     }
     if (!tags.childElementCount) tags.append(element('span', { className: 'small muted', textContent: 'Sin etiquetas confirmadas' }));
     courses.hidden = !courses.childElementCount;

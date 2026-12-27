@@ -21,10 +21,10 @@ export function createTransientStatus(node, { schedule = setTimeout, cancel = cl
 export function bindShellSettings() {
   const toggle = document.getElementById('app-settings-toggle');
   const actions = document.querySelector('.app-actions');
-  const desktop = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
+  const desktop = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine), (min-width: 1024px) and (orientation: landscape)');
   const fold = document.getElementById('fold-nav');
   const sections = document.getElementById('sections');
-  let collapsed = innerWidth < 1280;
+  let collapsed = innerWidth < 1366 || matchMedia('(pointer: coarse)').matches;
   try { collapsed = JSON.parse(localStorage.getItem('scrinium-folded')) ?? collapsed; } catch {}
   function layout() {
     document.body.toggleAttribute('data-sidebar', desktop.matches);

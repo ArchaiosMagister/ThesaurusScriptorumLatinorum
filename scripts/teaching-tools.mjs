@@ -5,11 +5,11 @@ export function bankReader(bank, listing, toolbar, button, el) {
   panel.setAttribute('aria-label','Lectura en paralelo');
   const toggle = button('Doble panel', () => {
     enabled = !enabled;
-    try { sessionStorage.setItem('scrinium-side', String(enabled)); } catch {}
+    try { localStorage.setItem('scrinium-side', String(enabled)); } catch {}
     update();
   }, 'hbtn study-toggle');
   let enabled = true;
-  try { enabled = sessionStorage.getItem('scrinium-side') !== 'false'; } catch {}
+  try { enabled = localStorage.getItem('scrinium-side') !== 'false'; } catch {}
   toolbar.append(toggle);
   bank.append(panel);
   let current;
@@ -24,15 +24,84 @@ export function bankReader(bank, listing, toolbar, button, el) {
   const heading = el('h4','','Ficha de lectura');
   const body = el('div','study-body');
   panel.append(heading,body);
+  const desktop = parent.matchMedia('(min-width: 1600px)');
+  const analysis = el('section','study-analysis');
+  analysis.setAttribute('aria-label','Análisis del texto');
+  let pinned = true;
+  try { pinned = localStorage.getItem('scrinium-analysis') !== 'false'; } catch {}
+  let drawer = false;
+  const showAnalysis = button('Análisis', () => {
+    if (desktop.matches) {
+      pinned = !pinned;
+      try { localStorage.setItem('scrinium-analysis', String(pinned)); } catch {}
+    } else drawer = !drawer;
+    arrange();
+  }, 'hbtn study-analysis-toggle');
+  heading.append(showAnalysis);
+  panel.append(analysis);
+  function arrange() {
+    const open = desktop.matches ? pinned : drawer;
+    panel.classList.toggle('pinned', desktop.matches && open);
+    panel.classList.toggle('drawer', !desktop.matches && open);
+    analysis.hidden = !open;
+    showAnalysis.setAttribute('aria-expanded',String(open));
+    showAnalysis.textContent = open && !desktop.matches ? 'Cerrar análisis' : 'Análisis';
+    const extra = panel.querySelector('.study-extra');
+    const target = open ? analysis : body.querySelector('.atl-bank-reader');
+    if (extra && target && extra.parentNode !== target) target.append(extra);
+  }
+  desktop.addEventListener('change', () => { drawer = false; arrange(); });
+  panel.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && drawer) { drawer = false; arrange(); showAnalysis.focus(); }
+  });
+  function divider(container, name, label, initial, min, max) {
+    const handle = el('div','study-divider ' + name);
+    handle.tabIndex = 0;
+    handle.setAttribute('role','separator');
+    handle.setAttribute('aria-orientation','vertical');
+    handle.setAttribute('aria-label',label);
+    handle.setAttribute('aria-valuemin',min);
+    handle.setAttribute('aria-valuemax',max);
+    panel.append(handle);
+    const key = 'scrinium-width-' + name;
+    let value = initial;
+    try { value = Number(localStorage.getItem(key)) || initial; } catch {}
+    function resize(next, save) {
+      value = Math.max(min,Math.min(max,Math.round(next)));
+      container.style.setProperty('--' + name,value + '%');
+      handle.setAttribute('aria-valuenow',value);
+      if (save) try { localStorage.setItem(key,String(value)); } catch {}
+    }
+    resize(value,false);
+    handle.onpointerdown = e => { handle.setPointerCapture(e.pointerId); e.preventDefault(); };
+    handle.onpointermove = e => {
+      if (!handle.hasPointerCapture(e.pointerId)) return;
+      const rect = container.getBoundingClientRect();
+      resize(100 * (e.clientX - rect.left - 12) / rect.width,false);
+    };
+    handle.onlostpointercapture = () => resize(value,true);
+    handle.onkeydown = e => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+      e.preventDefault();
+      resize(({Home:min,End:max,ArrowLeft:value-2,ArrowRight:value+2})[e.key],true);
+    };
+    handle.ondblclick = () => resize(initial,true);
+  }
+  divider(bank,'listWidth','Ancho del listado',parent.innerWidth < 1366 ? 38 : 36,29,46);
+  divider(panel,'readingWidth','Ancho de lectura',57,44,65);
+  arrange();
   function select(card,userSelected=false) {
     current?.removeAttribute('aria-current');
     current = card;
+    analysis.replaceChildren();
     if (!card) {
       body.textContent = 'Sin resultados para leer.';
       return;
     }
     card.setAttribute('aria-current','true');
     card.study({body,preference,userSelected});
+    arrange();
+    analysis.scrollTop = 0;
   }
   function update() {
     const actions = bank.querySelector('.cuaderno-bank-main-actions');
