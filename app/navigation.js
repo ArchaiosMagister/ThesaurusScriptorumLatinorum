@@ -396,6 +396,10 @@ for (const tab of tabs) {
       Home: 0,
       End: tabs.length - 1
     };
+    if (document.body.hasAttribute('data-sidebar')) {
+      choices.ArrowUp = choices.ArrowLeft;
+      choices.ArrowDown = choices.ArrowRight;
+    }
     if (!Object.hasOwn(choices, event.key)) return;
     event.preventDefault();
     const next = tabs[choices[event.key]];

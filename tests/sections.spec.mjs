@@ -105,7 +105,7 @@ test('la botonera general conserva contraste y estado activo en los tres temas',
         const nav=header.querySelector('nav');
         const active=nav.querySelector('[aria-selected="true"]');
         const resting=nav.querySelector('[aria-selected="false"]');
-        const update=header.querySelector('#app-update');
+        const search=header.querySelector('#app-search');
         const sync=header.querySelector('#app-dropbox-sync');
         const style=el=>getComputedStyle(el);
         const luminance=color=>{
@@ -115,8 +115,8 @@ test('la botonera general conserva contraste y estado activo en los tres temas',
         const contrast=(a,b)=>{const values=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (values[0]+.05)/(values[1]+.05);};
         const background=style(header).backgroundColor;
         return {active:contrast(style(active).color,style(active).backgroundColor),
-          resting:contrast(style(resting).color,background),action:contrast(style(update).color,background),
-          sync:contrast(style(sync).color,background),sameOutline:(update.matches(':hover')&&!update.disabled)===(sync.matches(':hover')&&!sync.disabled)?style(update).borderTopColor===style(sync).borderTopColor:style(update).borderTopColor!==style(sync).borderTopColor,
+          resting:contrast(style(resting).color,background),action:contrast(style(search).color,background),
+          sync:contrast(style(sync).color,background),sameOutline:(search.matches(':hover')&&!search.disabled)===(sync.matches(':hover')&&!sync.disabled)?style(search).borderTopColor===style(sync).borderTopColor:style(search).borderTopColor!==style(sync).borderTopColor,
           activeMarker:style(active).boxShadow!=='none',different:style(active).backgroundColor!==style(resting).backgroundColor};
       });
       for(const field of ['active','resting','action','sync'])expect(measured[field],theme+' '+field).toBeGreaterThanOrEqual(4.5);
@@ -132,14 +132,18 @@ test('arrancan los tres módulos reales y se conserva el editor al cambiar de pe
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(path);
   await expect(page.getByRole('tab', { name: 'Banco de textos' })).toHaveAttribute('aria-selected', 'true');
-  const tabRows = await page.getByRole('tablist', { name: 'Secciones' }).getByRole('tab')
-    .evaluateAll(tabs => tabs.map(tab => Math.round(tab.getBoundingClientRect().top)));
-  expect(new Set(tabRows).size).toBe(1);
+  const tabAlignment = await page.getByRole('tablist', { name: 'Secciones' }).getByRole('tab')
+    .evaluateAll(tabs => {
+      const axis = tabs[0].parentElement.getAttribute('aria-orientation') === 'vertical' ? 'left' : 'top';
+      return tabs.map(tab => Math.round(tab.getBoundingClientRect()[axis]));
+    });
+  expect(new Set(tabAlignment).size).toBe(1);
   const notebookFrame = page.locator('#panel-cuaderno iframe');
   const notebook = notebookFrame.contentFrame();
   const bank = notebook.getByRole('region', { name: 'Banco de textos propios' });
   await openBankAdd(bank);
   await expect(bank.getByRole('button', { name: 'Importar Word o TXT' })).toBeVisible();
+  await openBankManagement(bank);
   await expect(bank.getByRole('button', { name: 'Auditar textos repetidos' })).toBeVisible();
   await expect(notebook.getByRole('heading', { name: 'Mis cuadernos' })).toBeHidden();
   await expect(notebook.getByRole('button', { name: 'Nuevo cuaderno', exact: true, includeHidden: true })).toBeHidden();
@@ -1685,6 +1689,7 @@ test('la auditoría agrupa fichas por coincidencia y permite eliminar desde el e
   await expect(exams.locator('.atl-bank-card')).toContainText('Copia B');
   await bank.getByRole('button', { name: 'No PAU', exact: true }).click();
   await expect(exams).toHaveCount(0);
+  await openBankManagement(bank);
   await bank.getByRole('button', { name: 'Auditar textos repetidos' }).click();
   const audit = frame.locator('.cuaderno-duplicate-audit');
   await expect(audit.getByText(/7 textos revisados/)).toBeVisible();
@@ -3080,14 +3085,12 @@ test('la cabecera compacta mantiene accesibles las acciones y los avisos no cubr
   // iPhone vertical/horizontal, multitarea iPad, iPad vertical/horizontal y escritorio.
   for (const [width, height] of [[320,568],[390,844],[844,390],[507,800],[768,1024],[820,1180],[1180,820],[1440,900]]) {
     await page.setViewportSize({ width, height });
-    if (width < 760) {
-      await expect(toggle).toBeVisible();
-      if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click();
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('#app-backup')).toBeHidden();
-      await openShellSettings(page);
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    } else await expect(toggle).toBeHidden();
+    await expect(toggle).toBeVisible();
+    if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#app-backup')).toBeHidden();
+    await openShellSettings(page);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     for (const id of ['app-update','app-dropbox-sync','app-theme','app-academic','app-backup','app-offline','app-install']) {
       const control = page.locator('#' + id);
       await expect(control).toBeVisible();
@@ -3102,11 +3105,9 @@ test('la cabecera compacta mantiene accesibles las acciones y los avisos no cubr
     await page.locator('#app-theme').selectOption('oled');
     await expect(page.locator('html')).toHaveAttribute('data-theme','oled');
     await page.locator('#app-theme').selectOption('light');
-    if (width < 760) {
-      await toggle.press('Escape');
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('#app-backup')).toBeHidden();
-    }
+    await toggle.press('Escape');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#app-backup')).toBeHidden();
     // Test the production status controller with a controlled reading interval.
     await page.evaluate(async () => {
       const { createTransientStatus } = await import('./shell-ui.js');

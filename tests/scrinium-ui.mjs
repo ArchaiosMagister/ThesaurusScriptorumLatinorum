@@ -49,7 +49,7 @@ export async function orderBank(bank, control, value) {
   await bank.locator('.atl-bank-display summary').press('Escape');
 }
 
-/** The same settings controls remain directly available on wide screens. */
+/** Settings use the same disclosure at every width. */
 export async function openShellSettings(page) {
   // The dialog's own navigation buttons remain accessible when the shell is inert.
   if (await page.locator('dialog[open]').count()) return;

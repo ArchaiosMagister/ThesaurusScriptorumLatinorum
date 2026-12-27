@@ -105,13 +105,13 @@ export function modernizeBank(source) {
   replace("    bankActions.append(button('Pegar en el banco', () => pasteText('bank'), 'hbtn primary'), button('Biblioteca latina', openLibrary, 'hbtn'), button('Importar Word al banco', () => importWord('bank'), 'hbtn'), button('Auditar textos repetidos', openDuplicateAudit, 'hbtn'));",
     `    const addActions = el('div', 'atl-bank-action-group');
     const addMenu = actionDisclosure('Añadir', 'atl-add-menu');
-    const management = actionDisclosure('Más opciones ▾', 'atl-management');
+    const management = actionDisclosure('Más ▾', 'atl-management');
     management.summary.setAttribute('aria-label', 'Más opciones del banco');
     addActions.append(addMenu.menu);
     const maintenance = management.panel;
     for (const link of [...nav.children]) {
         if (!['Importación y administración', 'Selectividad'].includes(link.textContent) && !link.hasAttribute('aria-current'))
-            addActions.append(link);
+            maintenance.append(link);
     }
     nav.remove();
     addMenu.panel.append(button('Pegar texto', () => pasteText('bank'), 'hbtn'),
@@ -119,7 +119,8 @@ export function modernizeBank(source) {
         button('Importar Word o TXT', () => importWord('bank'), 'hbtn'),
         button('Importar PDF · PAU CV', openPauCvImport, 'hbtn'),
         button('Importar PDF · Selectividad', openNationalPauImport, 'hbtn'));
-    addActions.append(button('Auditar textos repetidos', openDuplicateAudit, 'hbtn'), management.menu);
+    addActions.append(management.menu);
+    maintenance.append(button('Auditar textos repetidos', openDuplicateAudit, 'hbtn'));
     maintenance.append(button('Importar o exportar copias JSON', () => window.parent.document.getElementById('app-backup').click(), 'hbtn'),
         button('Descargar plantilla TXT', downloadTeacherTxtTemplate, 'hbtn'));
     bankActions.append(addActions);
@@ -143,7 +144,8 @@ export function modernizeBank(source) {
         bankState.view = viewSelect.value;
         populate();
     });
-    const display = actionDisclosure('Visualización', 'atl-bank-display');
+    const display = actionDisclosure('Vista', 'atl-bank-display');
+    display.summary.setAttribute('aria-label', 'Visualización');
     display.panel.append(bankField('Ordenar por', sortSelect, ''), bankField('Vista', viewSelect, ''));
     bankToolbar.append(display.menu);
     const moreFilters = el('dialog', 'atl-bank-more atl-filter-drawer');

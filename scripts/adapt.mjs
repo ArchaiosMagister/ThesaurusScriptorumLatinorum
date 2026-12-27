@@ -1226,6 +1226,12 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 .atl-exam-variant { display: grid; gap: .6rem; min-width: 0; }
 .atl-exam-variant select { min-width: 0; max-width: 100%; width: 100%; }
 .atl-exam-variant p { margin: 0; overflow-wrap: anywhere; }
+/* The embedded editor already has the global section bar above it. */
+@media screen {
+  :root { --top-band-height: 0px; }
+  body::before { content: ''; overflow: hidden; }
+  #headerActions .hbtn { border-radius: var(--atl-control-radius); }
+}
 @media (max-width:1370px) { #headerActions .brand, #headerActions .sep {display:none} }
 @media (min-width:1025px) and (max-width:1280px) { body>header:has(#exam-review) {gap:5px;padding-inline:6px} #headerActions .hbtn {padding-inline:7px} }
 .atl-exam-undo { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; min-width:0; margin-bottom:.5rem; }

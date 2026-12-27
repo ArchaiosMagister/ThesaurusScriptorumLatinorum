@@ -2694,3 +2694,34 @@ body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block
 .atl-usage-summary li {padding-block:.65rem;line-height:1.45}
 .atl-usage-summary li + li {border-top:1px solid var(--rule)}
 .atl-usage-summary li > div {margin-top:.18rem}
+
+@media screen {
+  #editor .atl-bank .cuaderno-home-bank[data-phase-one] > .cuaderno-bank-main-actions {
+    grid-area: 1/2;
+    justify-self: end;
+    justify-content: end;
+    align-items: center;
+    gap: .5rem;
+  }
+  #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions > button { order: -1; }
+  #editor .atl-bank [data-phase-one] .atl-filter-tools { gap: .35rem; }
+}
+@media screen and (max-width: 767px) {
+  #editor .atl-bank .cuaderno-home-bank[data-phase-one] {
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: .4rem;
+  }
+
+  #editor .atl-bank [data-phase-one] .atl-filter-tools button { padding-inline: .42rem; font-size: .8rem; }
+  #editor .atl-bank [data-phase-one] .atl-filter-tools { align-items: center; }
+  #editor .atl-bank [data-phase-one] .atl-filter-tools .atl-filter-toggle { min-width: 0; }
+  #editor .atl-bank [data-phase-one] .cuaderno-bank-search input { font-size: 16px; }
+}
+
+/* Each quick filter has an equivalent in the filter drawer. */
+@media screen and (max-width: 1220px) {
+  #editor .atl-bank [data-phase-one] .atl-filter-tools .atl-quick-filter + .atl-quick-filter { display: none; }
+}
+@media screen and (max-width: 990px), screen and (max-height: 420px) {
+  #editor .atl-bank [data-phase-one] .atl-filter-tools :is(.atl-hide-used,.atl-quick-filter) { display: none; }
+}

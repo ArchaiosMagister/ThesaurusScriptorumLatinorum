@@ -14,36 +14,41 @@
 </head>
 <body>
   <header aria-busy="true">
+    <button id="fold-nav" type="button" aria-controls="sections" aria-expanded="true" aria-label="Plegar menú"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3z M9 4v16"/></svg></button>
     <h1 lang="la">Scrinium</h1>
     <div class="app-actions">
-      <button type="button" id="app-update" aria-label="Actualizar" aria-describedby="app-version">
-        Actualizar <small id="app-version" hidden></small>
-      </button>
+      <button type="button" id="app-search" data-startup-control disabled aria-haspopup="dialog" title="Buscar y abrir recientes (⌘ K / Ctrl K)" aria-label="Buscar y recientes"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><span>Buscar y recientes</span><kbd aria-hidden="true">⌘ / Ctrl K</kbd></button>
       <button type="button" id="app-dropbox-sync" aria-label="Sincronizar ahora" data-startup-control disabled class="dropbox-primary">
         <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
           <path d="M6 1.8 0 5.6l6 3.8 6-3.8-6-3.8Zm12 0-6 3.8 6 3.8 6-3.8-6-3.8ZM0 13.2 6 17l6-3.8-6-3.8-6 3.8Zm18-3.8-6 3.8 6 3.8 6-3.8-6-3.8ZM6 18.5l6 3.8 6-3.8-6-3.8-6 3.8Z"/>
         </svg>
         <span>Sincronizar<small aria-hidden="true" id="sync-indicator"></small></span>
       </button>
-      <button type="button" id="app-settings-toggle" data-startup-control disabled aria-expanded="false" aria-controls="app-theme-label app-search app-academic app-backup app-offline app-install">Ajustes</button>
-      <label data-shell-setting id="app-theme-label" class="app-theme" for="app-theme">Tema
-        <select id="app-theme" data-startup-control disabled>
-          <option value="light">Claro</option>
-          <option value="dark">Oscuro</option>
-          <option value="oled">OLED</option>
-        </select>
-      </label>
-      <button data-shell-setting type="button" id="app-search" data-startup-control disabled aria-haspopup="dialog" title="Buscar y abrir recientes (⌘ K / Ctrl K)">Buscar y recientes</button>
-      <button data-shell-setting type="button" id="app-academic" data-startup-control disabled>Listas académicas</button>
-      <button data-shell-setting type="button" id="app-backup" data-startup-control disabled>Copias de seguridad</button>
-      <button data-shell-setting type="button" id="app-offline" data-startup-control disabled>Preparar sin conexión</button>
-      <button data-shell-setting type="button" id="app-install" data-startup-control disabled>Instalar</button>
+      <button type="button" id="app-settings-toggle" data-startup-control disabled aria-expanded="false" aria-controls="settings-panel" aria-label="Ajustes"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M7 4h4v4H7zM13 16h4v4h-4z"/></svg><span>Ajustes</span></button>
+      <div id="settings-panel">
+        <strong>Preferencias</strong>
+        <label data-shell-setting id="app-theme-label" class="app-theme" for="app-theme">Tema
+          <select id="app-theme" data-startup-control disabled>
+            <option value="light">Claro</option>
+            <option value="dark">Oscuro</option>
+            <option value="oled">OLED</option>
+          </select>
+        </label>
+        <button data-shell-setting type="button" id="app-academic" data-startup-control disabled>Listas académicas</button>
+        <strong>Datos y aplicación</strong>
+        <button type="button" id="app-update" aria-label="Actualizar" aria-describedby="app-version">
+          Actualizar <small id="app-version" hidden></small>
+        </button>
+        <button data-shell-setting type="button" id="app-backup" data-startup-control disabled>Copias de seguridad</button>
+        <button data-shell-setting type="button" id="app-offline" data-startup-control disabled>Preparar sin conexión</button>
+        <button data-shell-setting type="button" id="app-install" data-startup-control disabled>Instalar</button>
+      </div>
     </div>
-    <nav aria-label="Secciones" role="tablist">
-      <button type="button" role="tab" id="tab-banco" data-startup-control disabled aria-selected="true" aria-controls="panel-cuaderno" data-section="banco">Banco de textos</button>
-      <button type="button" role="tab" id="tab-cuadernos" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-cuaderno" data-section="cuadernos">Cuadernos</button>
-      <button type="button" role="tab" id="tab-examinator" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-examinator" data-section="examinator">Examinator</button>
-      <button type="button" role="tab" id="tab-historial" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-historial" data-section="historial">Historial</button>
+    <nav id="sections" aria-label="Secciones" role="tablist">
+      <button type="button" role="tab" id="tab-banco" data-startup-control disabled aria-selected="true" aria-controls="panel-cuaderno" data-section="banco" title="Banco de textos"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16M7 4v16M11 4v16M15 5l5 14"/></svg><span>Banco de textos</span></button>
+      <button type="button" role="tab" id="tab-cuadernos" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-cuaderno" data-section="cuadernos" title="Cuadernos"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h15v18H5z M3 7h4M3 12h4M3 17h4M11 8h5"/></svg><span>Cuadernos</span></button>
+      <button type="button" role="tab" id="tab-examinator" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-examinator" data-section="examinator" title="Examinator"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H4v18h16v-9M10 15l1-4 8-8 3 3-8 8z"/></svg><span>Examinator</span></button>
+      <button type="button" role="tab" id="tab-historial" data-startup-control disabled aria-selected="false" tabindex="-1" aria-controls="panel-historial" data-section="historial" title="Historial"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l4 2"/></svg><span>Historial</span></button>
     </nav>
     <span id="app-status" role="status" aria-live="polite" hidden></span>
   </header>
@@ -118,6 +123,7 @@
     </div>
     <div class="backup-group">
       <h3>Sincronización</h3>
+      <button type="button" id="app-search" data-startup-control disabled aria-haspopup="dialog" title="Buscar y abrir recientes (⌘ K / Ctrl K)" aria-label="Buscar y recientes"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><span>Buscar y recientes</span><kbd aria-hidden="true">⌘ / Ctrl K</kbd></button>
       <button type="button" id="app-dropbox" class="dropbox-primary" aria-haspopup="dialog">Sincronizar con Dropbox</button>
     </div>
     <div class="backup-group">

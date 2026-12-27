@@ -46,9 +46,8 @@ test('las acciones están encima de las secciones y conservan el estilo verde ed
       expect(layout.domOrder).toBe(true);
       expect(layout.actionBottom).toBeLessThanOrEqual(layout.navTop);
       expect(layout.overflow).toBe(false);
-      expect(layout.count).toBe(7);
-      // Kibotos uses transparent outlined controls rather than seven unrelated
-      // fills. Keep all seven controls and check the new visual contract.
+      expect(layout.count).toBe(2);
+      // Search and synchronization remain visible outside the settings panel.
       const channels=color=>color.match(/\d+(?:\.\d+)?/g).map(Number);
       const blend=(over,base)=>{
         const alpha=over[3]??1;
@@ -76,4 +75,19 @@ test('las acciones están encima de las secciones y conservan el estilo verde ed
       }
     }
   }
+});
+
+test('el menú lateral conserva el plegado y permite navegar con flechas', async ({page}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/ThesaurusScriptorumLatinorum/');
+  test.skip(await page.evaluate(() => !matchMedia('(hover: hover) and (pointer: fine)').matches));
+  const fold = page.locator('#fold-nav');
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await page.reload();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('#tab-banco').press('ArrowDown');
+  await expect(page.locator('#tab-cuadernos')).toHaveAttribute('aria-selected', 'true');
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
 });

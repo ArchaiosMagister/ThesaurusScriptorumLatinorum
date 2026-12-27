@@ -203,8 +203,11 @@ test('la cabecera del banco docente no solapa el título, sus acciones ni el bus
   // Initial migration and rendering of the full PAU catalogue is
   // asynchronous on WebKit; measure geometry only after the actual heading exists.
   await expect(heading).toBeVisible({timeout:30000});
+  await page.setViewportSize({width:1440,height:900});
+  await openActions(bank, 'atl-management');
   await expect(actions.getByRole('button', { name: 'Suplementos didácticos', exact: true })).toBeVisible();
   await expect(actions.getByRole('button', { name: 'Auditar textos repetidos' })).toBeVisible();
+  await actions.locator('.atl-management summary').click();
   const hideUsed = bank.locator('.atl-filter-tools .atl-hide-used');
   await hideUsed.click();
   await expect(hideUsed).toHaveAttribute('aria-pressed', 'true');
@@ -212,7 +215,7 @@ test('la cabecera del banco docente no solapa el título, sus acciones ni el bus
   await hideUsed.click();
   await expect(hideUsed).toHaveAttribute('aria-pressed', 'false');
   await expect(actions.getByRole('button', { name: 'Crear cuaderno por trimestres', exact: true })).toBeVisible();
-  await expect(visibleControls).toHaveCount(5);
+  await expect(visibleControls).toHaveCount(3);
   await frame.locator('html').evaluate(() => document.fonts.ready.then(() => undefined));
   const sizes = [[320,568],[375,667],[390,844],[430,932],[507,800],[600,700],
     [768,1024],[820,1180],[844,390],[960,600],[1180,820],[1440,900]];
@@ -591,6 +594,7 @@ test('la auditoría de repetidos distingue PAU unificadas y cruces con el banco 
   }, {firstId,secondId,ownTitle});
   await page.reload();
   await expect(bank.getByRole('heading', { name: 'Banco general', exact: true })).toBeVisible({timeout:30000});
+  await openActions(bank, 'atl-management');
   await bank.getByRole('button', { name: 'Auditar textos repetidos', exact: true }).click();
   const audit = frame.locator('.modal').last();
   const scope = audit.getByRole('combobox', { name: 'Procedencia de las coincidencias' });

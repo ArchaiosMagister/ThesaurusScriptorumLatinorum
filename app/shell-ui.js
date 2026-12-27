@@ -21,23 +21,41 @@ export function createTransientStatus(node, { schedule = setTimeout, cancel = cl
 export function bindShellSettings() {
   const toggle = document.getElementById('app-settings-toggle');
   const actions = document.querySelector('.app-actions');
-  const compact = matchMedia('(max-width: 759px)');
-  const settings = () => [...actions.querySelectorAll('[data-shell-setting]')];
+  const desktop = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
+  const fold = document.getElementById('fold-nav');
+  const sections = document.getElementById('sections');
+  let collapsed = innerWidth < 1280;
+  try { collapsed = JSON.parse(localStorage.getItem('scrinium-folded')) ?? collapsed; } catch {}
+  function layout() {
+    document.body.toggleAttribute('data-sidebar', desktop.matches);
+    document.body.toggleAttribute('data-folded', desktop.matches && collapsed);
+    sections.setAttribute('aria-orientation', desktop.matches ? 'vertical' : 'horizontal');
+    fold.setAttribute('aria-expanded', String(!collapsed));
+    fold.title = collapsed ? 'Desplegar menú' : 'Plegar menú';
+    fold.setAttribute('aria-label', fold.title);
+  }
+  desktop.addEventListener('change', layout);
+  fold.addEventListener('click', () => {
+    collapsed = !collapsed;
+    try { localStorage.setItem('scrinium-folded', String(collapsed)); } catch {}
+    layout();
+  });
+  layout();
   let restoreDialogFocus = false;
 
   function setOpen(open, restore = false) {
-    const expanded = Boolean(open && compact.matches);
+    const expanded = Boolean(open);
     const previous = actions.hasAttribute('data-settings-open');
     actions.toggleAttribute('data-settings-open', expanded);
     toggle.setAttribute('aria-expanded', String(expanded));
-    if (previous && !expanded && restore && !toggle.disabled && compact.matches)
+    if (previous && !expanded && restore && !toggle.disabled)
       toggle.focus({ preventScroll: true });
   }
   toggle.addEventListener('click', () => setOpen(!actions.hasAttribute('data-settings-open')));
   actions.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || button === toggle || !actions.hasAttribute('data-settings-open')) return;
-    restoreDialogFocus = ['app-backup','app-search'].includes(button.id);
+    restoreDialogFocus = button.id === 'app-backup';
     setOpen(false, button.hasAttribute('data-shell-setting') && !document.querySelector('dialog[open]'));
   });
   document.addEventListener('click', event => {
@@ -56,14 +74,10 @@ export function bindShellSettings() {
     queueMicrotask(() => {
       if (document.querySelector('dialog[open]')) return;
       restoreDialogFocus = false;
-      if (compact.matches && !toggle.disabled && !actions.hasAttribute('data-settings-open'))
+      if (!toggle.disabled && !actions.hasAttribute('data-settings-open'))
         toggle.focus({ preventScroll: true });
     });
   }, true);
-  compact.addEventListener('change', () => {
-    const focusedSetting = settings().some(control => control.contains(document.activeElement));
-    setOpen(compact.matches && focusedSetting);
-  });
   setOpen(false);
   return () => setOpen(false);
 }

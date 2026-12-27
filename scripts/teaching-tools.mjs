@@ -1,6 +1,6 @@
 // These functions are embedded in the integrated editors, with their local helpers.
 export function bankReader(bank, listing, toolbar, button, el) {
-  const wide = matchMedia('(min-width: 768px)');
+  const wide = matchMedia('(min-width: 768px) and (min-height: 420px)');
   const panel = el('aside','study-pane');
   panel.setAttribute('aria-label','Lectura en paralelo');
   const toggle = button('Doble panel', () => {
@@ -35,6 +35,14 @@ export function bankReader(bank, listing, toolbar, button, el) {
     card.study({body,preference,userSelected});
   }
   function update() {
+    const actions = bank.querySelector('.cuaderno-bank-main-actions');
+    const menu = actions?.querySelector('.atl-management .atl-actions-panel');
+    const create = actions?.querySelector(':scope > button, .atl-quarterly-entry');
+    if (menu && create) {
+      create.classList.add('atl-quarterly-entry');
+      if (wide.matches) actions.append(create);
+      else menu.prepend(create);
+    }
     toggle.hidden = !wide.matches;
     panel.hidden = !enabled || !wide.matches;
     toggle.setAttribute('aria-pressed',String(enabled));
