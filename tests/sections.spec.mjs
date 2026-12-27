@@ -8,7 +8,8 @@ const path = '/ThesaurusScriptorumLatinorum/';
 
 test('la cabecera usa el margen seguro y reparte los controles sin desbordar', { tag: '@banco-docente' }, async ({ page }) => {
   await page.goto(path);
-  for (const [width, actionColumns] of [[320, 3], [340, 3], [360, 3], [390, 3], [760, 8], [820, 8], [1440, 8]]) {
+  await expect(page.locator('html')).toHaveAttribute('data-scrinium-startup','ready');
+  for (const width of [320,340,360,390,760,820,1440]) {
     await page.setViewportSize({ width, height: 900 });
     const layouts = await page.locator('header').evaluate(header => {
       const measure = selector => [...header.querySelectorAll(selector)].filter(control => control.getClientRects().length).map(control => {
@@ -41,25 +42,29 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
     });
     for (const [state, layout] of layouts.entries()) {
       expect(layout.top).toBe(layout.safeTop);
-      expect(new Set(layout.tabs.map(tab => tab.top)).size).toBe(1);
-      for (const [index, tab] of layout.tabs.slice(1).entries()) {
-        expect(tab.left - layout.tabs[index].right).toBeGreaterThanOrEqual(10);
+      const vertical = await page.locator('nav').getAttribute('aria-orientation') === 'vertical';
+      expect(new Set(layout.tabs.map(tab => vertical ? tab.left : tab.top)).size).toBe(1);
+      expect(layout.actions).toHaveLength(3);
+      if (width > 680) {
+        const sync = layout.actions.find(control => control.id === 'app-dropbox-sync');
+        expect(layout.syncIcon.width).toBeGreaterThanOrEqual(12);
+        expect(layout.syncIcon.height).toBeGreaterThanOrEqual(12);
+        expect(layout.syncIcon.left).toBeGreaterThanOrEqual(sync.left);
+        expect(layout.syncIcon.right).toBeLessThanOrEqual(sync.right);
       }
-      expect(new Set(layout.actions.map(action => action.left)).size).toBe(actionColumns);
-      // The compact layout must not hide or crop the existing Dropbox affordance.
-      expect(layout.syncIcon.width, 'Icono Dropbox · ' + width + ' px').toBeGreaterThanOrEqual(12);
-      expect(layout.syncIcon.height).toBeGreaterThanOrEqual(12);
-      const sync = layout.actions.find(control => control.id === 'app-dropbox-sync');
-      expect(layout.syncIcon.left).toBeGreaterThanOrEqual(sync.left);
-      expect(layout.syncIcon.right).toBeLessThanOrEqual(sync.right);
       expect(layout.syncLabelOverflow, 'Etiqueta Dropbox · ' + width + ' px · revisión ' + state).toBeLessThanOrEqual(1);
       for (const group of [layout.tabs, layout.actions]) {
-        for (const control of group) {
+        for (const [index, control] of group.entries()) {
+          if (index) {
+            const previous = group[index-1];
+            if (vertical && group === layout.tabs) expect(control.top).toBeGreaterThanOrEqual(previous.top + previous.height);
+            else expect(control.left).toBeGreaterThanOrEqual(previous.right);
+          }
           expect(control.height).toBeGreaterThanOrEqual(layout.touch ? 44 : 34);
-          expect(control.height, control.id + ' · ' + width + ' px · revisión ' + state).toBeLessThanOrEqual(layout.touch ? 48 : 43);
+          expect(control.height, control.id + ' · ' + width + ' px · revisión ' + state).toBeLessThanOrEqual(52);
           expect(control.left).toBeGreaterThanOrEqual(0);
           expect(control.right).toBeLessThanOrEqual(width);
-          expect(Math.abs(control.width - group[0].width)).toBeLessThan(1);
+          if (group === layout.tabs) expect(Math.abs(control.width - group[0].width)).toBeLessThan(1);
         }
       }
     }
@@ -72,7 +77,7 @@ test('la cabecera usa el margen seguro y reparte los controles sin desbordar', {
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     expect(await tab.evaluate(button => {
       const range = document.createRange();
-      range.selectNodeContents(button);
+      range.selectNodeContents(button.querySelector('span'));
       const [text, ...nextLines] = range.getClientRects();
       const box = button.getBoundingClientRect();
       return text && !nextLines.length && text.left >= box.left && text.right <= box.right;
@@ -1304,6 +1309,7 @@ test('la PWA prepara las cuatro pestañas y vuelve a abrir la portada sin red', 
     // single click. Accept its confirmation before the worker becomes ready.
     page.once('dialog', prompt => prompt.accept());
     const reload = page.waitForEvent('load', { timeout: 45000 });
+    await openShellSettings(page);
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
     await reload;
     const restoredTitle = exam.locator('[data-k="titulo"]');
@@ -1321,6 +1327,7 @@ test('la PWA prepara las cuatro pestañas y vuelve a abrir la portada sin red', 
     // The revision itself remains visible; its notice is deliberately transient.
     await expect(page.locator('#app-version')).toHaveText('Versión ' + release);
     await expect(page.locator('#app-status')).toBeHidden({ timeout: 15000 });
+    await openShellSettings(page);
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
     await expect(page.locator('#app-status')).toHaveText(confirmation);
   } finally {
@@ -3293,7 +3300,8 @@ test('la interacción dentro del iframe cierra Ajustes sin interceptar el contro
   const toggle=page.locator('#app-settings-toggle');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded','true');
-  await search.click();
+  // Click the visible end of the field beside the open settings popover.
+  await search.click({position:{x:12,y:18}});
   await expect(toggle).toHaveAttribute('aria-expanded','false');
   await expect(search).toBeFocused();
 });

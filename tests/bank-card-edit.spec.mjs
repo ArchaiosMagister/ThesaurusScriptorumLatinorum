@@ -16,7 +16,11 @@ test('el margen superior coincide con la banda del título en los tres temas', {
     await page.locator('#app-theme').selectOption(theme);
     const actual = await page.locator('header').evaluate(header => {
       const frame = document.querySelector('#panel-cuaderno iframe').getBoundingClientRect();
+      const nav = header.querySelector('nav');
+      const rail = nav.getAttribute('aria-orientation') === 'vertical' ? nav.offsetWidth : 0;
+      const bottomBar = getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0;
       return {
+        rail, bottomBar,
         top: header.getBoundingClientRect().top,
         body: getComputedStyle(document.body).backgroundColor,
         main: getComputedStyle(document.querySelector('main')).backgroundColor,
@@ -26,7 +30,8 @@ test('el margen superior coincide con la banda del título en los tres temas', {
     });
     expect(actual.top).toBe(47);
     expect(actual.body).toBe(actual.title);
-    expect(actual.frameMargins).toEqual([24, 21, 15]);
+    expect(actual.frameMargins).toEqual([24 + actual.rail, 21, actual.bottomBar || 15]);
+    if (actual.bottomBar) expect(actual.bottomBar).toBeGreaterThanOrEqual(44 + 15);
     if (theme === 'oled') expect(actual.main).toBe('rgb(0, 0, 0)');
   }
 });
