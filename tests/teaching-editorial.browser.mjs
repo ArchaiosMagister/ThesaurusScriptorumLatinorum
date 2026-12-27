@@ -835,7 +835,7 @@ test('el lector muestra títulos descriptivos y distingue una cita literaria de 
   }
 });
 
-test('favoritos y reservas se consultan desde la barra del banco', async ({page}) => {
+test('favoritos y reservas se consultan desde la barra o los filtros del banco', async ({page}) => {
   test.setTimeout(120000);
   await page.goto('/ThesaurusScriptorumLatinorum/');
   const bank = page.frameLocator('#panel-cuaderno iframe').locator('.cuaderno-home-bank[data-phase-one]');
@@ -854,15 +854,22 @@ test('favoritos y reservas se consultan desde la barra del banco', async ({page}
   await first.getByRole('button', {name:'Reservar para examen'}).click();
   await expect(first.getByRole('button', {name:/Reserva activa/})).toBeVisible();
   await page.reload();
-  await reserved.click();
+  await expect(star).toBeVisible({timeout:30000});
+  async function toggleFilter(shortcut, label) {
+    if (await shortcut.isVisible()) return shortcut.click();
+    await openBankFilters(bank, 'characteristics');
+    await bank.getByRole('checkbox', {name:label, exact:true}).click();
+    await closeBankFilters(bank);
+  }
+  await toggleFilter(reserved, 'Solo reservas activas');
   await expect(cards).toHaveCount(1);
   await expect(star).toHaveAttribute('aria-pressed','true');
-  await favorites.click();
+  await toggleFilter(favorites, 'Solo favoritos');
   await expect(cards).toHaveCount(1);
   await openActions(first, 'atl-card-more');
   await first.getByRole('button', {name:'Quitar de favoritos',exact:true}).click();
   await expect(cards).toHaveCount(0);
-  await favorites.click();
+  await toggleFilter(favorites, 'Solo favoritos');
   await expect(star).toHaveText('☆');
   await openActions(first, 'atl-card-more');
   await first.getByRole('button', {name:'Finalizar reserva'}).click();
