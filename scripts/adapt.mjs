@@ -1192,6 +1192,8 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
         ['</body>', '<script type="module" src="./atl-exam-bank.js"></script>\n</body>']
       ], 'HTML de Examinator');
       html = requiredPatch(html, '<header>', '<header aria-busy="true">', 'Cabecera de Examinator durante el inicio');
+      html = html.replace(/(id="btnLists"[^>]*>)Listas</, '$1Listas académicas<')
+        .replace(/(id="btnSettings"[^>]*>)Ajustes</, '$1Formato del examen<');
       for (const id of ['btnMobileMenu', 'btnNew', 'btnOpen', 'btnSave',
         'btnLists', 'btnSettings', 'btnAcademicHistory', 'btnDocx', 'btnPdf', 'previewLatinSpacing']) {
         const marker = 'id="' + id + '"';
@@ -1235,6 +1237,7 @@ async function loadCombinedCorpus() {`, 'Carga local de la V1');
 @media (max-width:1370px) { #headerActions .brand, #headerActions .sep {display:none} }
 @media (min-width:1025px) and (max-width:1280px) { body>header:has(#exam-review) {gap:5px;padding-inline:6px} #headerActions .hbtn {padding-inline:7px} }
 .atl-exam-undo { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; min-width:0; margin-bottom:.5rem; }
+.atl-exam-undo :is(select,button) { min-height:32px; box-sizing:border-box; }
 .atl-exam-undo select { min-width:0; max-width:100%; flex:1 1 12rem; }
 .atl-exam-undo button { flex:0 0 auto; min-width:0; }
 .atl-undo-state { flex:1 0 100%; }

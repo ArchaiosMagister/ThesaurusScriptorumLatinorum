@@ -142,33 +142,18 @@ test('la búsqueda permanece visible y la lista se desplaza sin mover la ficha',
   await expect.poll(()=>list.evaluate(el=>el.scrollTop)).toBe(0);
 });
 
-test('análisis adaptable y anchuras persistentes', async ({page},info) => {
+test('la ficha reúne los detalles y conserva el ancho del listado', async ({page},info) => {
   test.skip(info.project.name !== 'escritorio');
   await page.setViewportSize({width:1920,height:1000});
   await page.goto(path);
   const frame = page.frameLocator('#panel-cuaderno iframe');
-  const analysis = frame.locator('.study-analysis');
-  const toggle = frame.locator('.study-analysis-toggle');
   const divider = frame.locator('.listWidth');
   await expect(frame.locator('.study-body .study-difficulty')).toBeVisible({timeout:30000});
-  await expect(analysis).toBeHidden();
-  await toggle.click();
-  await expect(analysis.locator('.study-extra')).toBeVisible({timeout:30000});
+  await expect(frame.locator('.study-analysis-toggle')).toHaveCount(0);
   await expect(frame.locator('.study-body .atl-reader-tags:not(.atl-reader-automatic)')).toBeVisible();
-  await expect(analysis.locator('.atl-reader-tags')).toHaveCount(0);
-  await expect(analysis.locator('.study-difficulty')).toHaveAttribute('open','');
   await expect(frame.locator('.atl-card-citation .citation-author').first()).toBeVisible();
   await divider.press('ArrowRight');
-  await frame.locator('.readingWidth').press('ArrowLeft');
   await page.reload();
   await expect(divider).toHaveAttribute('aria-valuenow','38',{timeout:30000});
-  await expect(frame.locator('.readingWidth')).toHaveAttribute('aria-valuenow','55');
-  await toggle.click();
-  await expect(analysis).toBeHidden();
   await expect(frame.locator('.study-body .study-extra')).toBeVisible();
-  await page.setViewportSize({width:1180,height:820});
-  await toggle.click();
-  await expect(analysis.locator('.study-extra')).toBeVisible();
-  await toggle.press('Escape');
-  await expect(analysis).toBeHidden();
 });

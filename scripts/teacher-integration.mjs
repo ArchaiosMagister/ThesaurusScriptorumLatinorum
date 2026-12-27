@@ -381,7 +381,7 @@ watchUsageChanges(refreshTeacherUses);
     "        } else if (viewSelect.value === 'list' || sortSelect.value === 'last-use') {");
   patch('{ ...inline, openReader, filters, words: wordCount(text.latin) }',
     '{ ...inline, openReader, filters, favoriteButton, words: wordCount(text.latin) }');
-  patch("            more.panel.append(button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'));", `            function favoriteButton(menu = false) {
+  patch("            more.panel.append(button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'));", `            function favoriteButton() {
                 const control = button('', () => {
                     try {
                         toggleFavorite(text);
@@ -393,7 +393,7 @@ watchUsageChanges(refreshTeacherUses);
                         if (badge) drawUsageBadge(badge, text);
                         if (bankState.favorites) refreshResults();
                     } catch (error) { M.toast(error.message, 6500); }
-                }, menu ? 'tbtn sm' : 'tbtn sm atl-favorite-star');
+                }, 'tbtn sm atl-favorite-star');
                 control.dataset.favoriteId = text.id;
                 paintFavorite(control, profileFor(text).favorite);
                 return control;
@@ -401,20 +401,18 @@ watchUsageChanges(refreshTeacherUses);
             function paintFavorite(control, marked) {
                 const label = marked ? 'Quitar de favoritos' : 'Marcar como favorito';
                 const star = marked ? '★' : '☆';
-                const compact = control.classList.contains('atl-favorite-star');
-                control.textContent = compact ? star : star + ' ' + label;
+                control.textContent = star;
                 control.title = label;
-                control.setAttribute('aria-label', compact ? label + ' «' + text.title + '»' : label);
+                control.setAttribute('aria-label', label + ' «' + text.title + '»');
                 control.setAttribute('aria-pressed', String(marked));
             }
             actions.append(favoriteButton());
-            const favorite = favoriteButton(true);
             const reservations = bankReservations(text);
             const reserve = button(reservations.length ? 'Finalizar reserva' : 'Reservar para examen', () => {
                 try { changeReservation(text, reservations); refreshTeacherUses(); refreshResults(); }
                 catch (error) { M.toast(error.message, 6500); }
             }, 'tbtn sm');
-            more.panel.append(favorite, button('Colecciones…', () => openCollections(text), 'tbtn sm'),
+            more.panel.append(button('Colecciones…', () => openCollections(text), 'tbtn sm'),
                 button('Comparar con otro texto…', () => { more.menu.open = false; openComparison(text); }, 'tbtn sm'), reserve, button('Ver usos anteriores', () => showTextUses(text), 'tbtn sm'),
                 button('Registrar uso en examen', () => registerTextExam(text), 'tbtn sm'));`);
   patch('                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,', `                pendingTags: bankState.includePending ? pendingIndex : undefined, automaticFor, difficultyFor,

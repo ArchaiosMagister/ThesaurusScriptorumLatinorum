@@ -276,8 +276,23 @@ export function modernizeBank(source) {
         filters.usage.dispatchEvent(new Event('change'));
     }, 'hbtn atl-hide-used');
     filterTools.append(hideUsed, filterToggle);
-    resultsHeader.append(bankResultCount);
-    searchPanel.append(filterTools, filterChips, resultsHeader);`);
+    const shortCount = el('span', 'atl-short-count');
+    shortCount.setAttribute('aria-hidden', 'true');
+    bankHeadingCopy.append(shortCount, bankResultCount);
+    bankResultCount.classList.add('atl-live-count');
+    const formatCount = new Intl.NumberFormat('es-ES', {useGrouping:'always'});
+    function refreshCount() {
+        const message = bankResultCount.textContent;
+        const parts = /^Mostrando ([0-9]+) de ([0-9]+) textos?$/.exec(message);
+        if (!parts) { shortCount.textContent = message; return; }
+        const shown = Number(parts[1]), total = Number(parts[2]);
+        shortCount.textContent = (shown === total ? '' : formatCount.format(shown) + ' de ') +
+            formatCount.format(total) + (total === 1 ? ' texto' : ' textos');
+    }
+    new MutationObserver(refreshCount).observe(bankResultCount, {childList:true,subtree:true,characterData:true});
+    refreshCount();
+    searchPanel.append(filterTools, filterChips);
+    bank.append(resultsHeader);`);
   replace("        } else if (dedicated) {\n            appendBankSection('Textos de Selectividad', matching);",
     "        } else if (viewSelect.value === 'list') {\n            appendBankSection('Resultados', matching);\n        } else if (dedicated) {\n            appendBankSection('Textos de Selectividad', matching);");
   replace("        selectedButton.textContent = isFiltered ? 'Seleccionar resultados (' + matching.length + ')' :\n            'Seleccionar todo el banco (' + matching.length + ')';",

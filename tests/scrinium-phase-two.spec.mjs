@@ -73,7 +73,7 @@ test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha 
   }, id);
   const original = await readSource();
   const originalCard = await card(bank, 'Pasaje PAU').elementHandle();
-  await cardAction(bank, 'Pasaje PAU', 'atl-card-more', 'Marcar como favorito');
+  await article(bank, 'Pasaje PAU').locator('.atl-favorite-star').click();
   await card(bank, 'Pasaje PAU').click();
   await expect(notebook.locator('.atl-bank-reader')).toBeVisible();
   expect(await card(bank, 'Pasaje PAU').evaluate((node, previous) => node === previous, originalCard)).toBe(true);

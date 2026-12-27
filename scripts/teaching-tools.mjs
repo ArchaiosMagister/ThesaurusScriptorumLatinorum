@@ -24,37 +24,6 @@ export function bankReader(bank, listing, toolbar, button, el) {
   const heading = el('h4','','Ficha de lectura');
   const body = el('div','study-body');
   panel.append(heading,body);
-  const desktop = parent.matchMedia('(min-width: 1600px)');
-  const analysis = el('section','study-analysis');
-  analysis.setAttribute('aria-label','Análisis del texto');
-  let pinned = false;
-  try { pinned = localStorage.getItem('scrinium-analysis') === 'true'; } catch {}
-  let drawer = false;
-  const showAnalysis = button('Análisis', () => {
-    if (desktop.matches) {
-      pinned = !pinned;
-      try { localStorage.setItem('scrinium-analysis', String(pinned)); } catch {}
-    } else drawer = !drawer;
-    arrange();
-  }, 'hbtn study-analysis-toggle');
-  heading.append(showAnalysis);
-  panel.append(analysis);
-  function arrange() {
-    const open = desktop.matches ? pinned : drawer;
-    panel.classList.toggle('pinned', desktop.matches && open);
-    panel.classList.toggle('drawer', !desktop.matches && open);
-    analysis.hidden = !open;
-    showAnalysis.setAttribute('aria-expanded',String(open));
-    showAnalysis.textContent = open && !desktop.matches ? 'Cerrar análisis' : 'Análisis';
-    showAnalysis.title = open ? 'Reunir los detalles bajo el texto' : 'Mostrar los detalles en un panel lateral';
-    const extra = panel.querySelector('.study-extra');
-    const target = open ? analysis : body.querySelector('.atl-bank-reader');
-    if (extra && target && extra.parentNode !== target) target.append(extra);
-  }
-  desktop.addEventListener('change', () => { drawer = false; arrange(); });
-  panel.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && drawer) { drawer = false; arrange(); showAnalysis.focus(); }
-  });
   function divider(container, name, label, initial, min, max) {
     const handle = el('div','study-divider ' + name);
     handle.tabIndex = 0;
@@ -89,20 +58,16 @@ export function bankReader(bank, listing, toolbar, button, el) {
     handle.ondblclick = () => resize(initial,true);
   }
   divider(bank,'listWidth','Ancho del listado',parent.innerWidth < 1366 ? 38 : 36,29,46);
-  divider(panel,'readingWidth','Ancho de lectura',57,44,65);
-  arrange();
   function select(card,userSelected=false) {
     current?.removeAttribute('aria-current');
     current = card;
-    analysis.replaceChildren();
+    body.scrollTop = 0;
     if (!card) {
       body.textContent = 'Sin resultados para leer.';
       return;
     }
     card.setAttribute('aria-current','true');
     card.study({body,preference,userSelected});
-    arrange();
-    analysis.scrollTop = 0;
   }
   function update() {
     const actions = bank.querySelector('.cuaderno-bank-main-actions');

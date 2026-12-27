@@ -2584,7 +2584,7 @@ body[data-atl-bank=true] #editor:has(.study-split) {width:min(100%,108rem);margi
   grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
   column-gap:clamp(.85rem,1.6vw,1.8rem);
 }
-#editor .atl-bank .study-split[data-phase-one] > .atl-bank-list {grid-area:3/1;min-width:0}
+#editor .atl-bank .study-split[data-phase-one] > .atl-bank-list {grid-area:4/1;min-width:0}
 #editor .atl-bank .study-split .cuaderno-home-bank-list {grid-template-columns:minmax(0,1fr);gap:.65rem}
 #editor .atl-bank .study-split .cuaderno-home-text {padding:.72rem .85rem;border:1px solid var(--rule);border-radius:.65rem}
 #editor .atl-bank .study-split .cuaderno-home-text:has(.atl-bank-card[aria-current]) {
@@ -2599,11 +2599,11 @@ body[data-atl-bank=true] #editor:has(.study-split) {width:min(100%,108rem);margi
 #editor .atl-bank .study-split .cuaderno-bank-row-tags {flex:1 1 auto}
 #editor .atl-bank .study-split .cuaderno-bank-row-tags > :not([data-atl-source-use]) {display:none}
 #editor .atl-bank .study-split .cuaderno-bank-row-tags:has([data-atl-source-use]:empty) {display:none}
-#editor .study-pane {grid-area:3/2;position:sticky;top:.6rem;align-self:start;min-width:0}
+#editor .study-pane {grid-area:4/2;position:sticky;top:.6rem;align-self:start;min-width:0}
 #editor .study-pane>h4,#editor .atl-bank .study-split .atl-bank-results-section>h4 {
   font:600 .94rem/1.5 var(--ui-font,sans-serif);margin:0 0 .55rem;color:var(--ink)
 }
-#editor .study-body, #editor .study-analysis {
+#editor .study-body {
   box-sizing:border-box;max-height:calc(100dvh - 4.5rem);overflow:auto;
   overflow-wrap:anywhere;padding:clamp(1rem,1.8vw,2rem);background:var(--paper);
   border:1px solid var(--rule);border-radius:.65rem;
@@ -2654,7 +2654,7 @@ body[data-atl-bank=true] #editor:has(.atl-bank) {height:100dvh;min-height:0;box-
   padding-top:0;scroll-padding-top:6rem}
 #editor .atl-bank {padding-top:.75rem}
 #editor .atl-bank .cuaderno-home-bank.study-split {
-  grid-template-rows:auto auto minmax(0,1fr);
+  grid-template-rows:auto auto auto minmax(0,1fr);
   min-height:0; height:100%; box-sizing:border-box;
 }
 body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block:.5rem;scroll-padding:0}
@@ -2683,7 +2683,7 @@ body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block
   position:static;align-self:stretch;min-height:0;display:grid;
   grid-template-rows:auto minmax(0,1fr);
 }
-#editor .study-body, #editor .study-analysis {max-height:none;min-height:0;overscroll-behavior:contain}
+#editor .study-body {max-height:none;min-height:0;overscroll-behavior:contain}
 .atl-grammar-heading { margin-top: .45rem; font-size: .85rem; }
 .atl-active-grammar:not([hidden]) { display: flex; flex-wrap: wrap; gap: .35rem; padding-block: .4rem; }
 .atl-active-grammar .hbtn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
@@ -2734,29 +2734,21 @@ body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block
     grid-template-columns:var(--listWidth) minmax(0,1fr); column-gap:24px;
   }
   #editor .study-pane:not([hidden]) { position:relative; top:auto; grid-template-columns:minmax(0,1fr) }
-  #editor .study-pane.pinned:not([hidden]) { grid-template-columns:var(--readingWidth) minmax(0,1fr); column-gap:24px }
   #editor .study-pane > h4 { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between }
-  #editor .study-pane .study-analysis-toggle { min-height:34px; padding:.25rem .7rem }
-  #editor .study-analysis[hidden], #editor .study-extra > [hidden] {display:none}
+  #editor .study-extra > [hidden] {display:none}
   #editor .study-extra {display:grid; gap:.8rem; grid-template-columns:minmax(0,1fr)}
-  #editor .study-pane.drawer .study-analysis {
-    position:absolute; inset:3.3rem 0 0 auto; width:min(100%,28rem); z-index:2;
-    box-shadow:-6px 6px 18px #0002;
-  }
   #editor .study-divider {
     position:absolute; inset:0 auto 0 -24px; width:24px; cursor:col-resize;
     touch-action:none; user-select:none; display:grid; place-items:center;
   }
   #editor .study-divider::before {content:''; width:4px; height:56px; border-radius:4px; background:var(--rule)}
   #editor .study-divider:is(:hover,:focus-visible)::before {background:var(--accent)}
-  #editor .study-divider.readingWidth {left:var(--readingWidth); top:3rem}
-  #editor .study-pane:not(.pinned) .readingWidth {display:none}
   #editor .study-pane .atl-reader-latin {max-width:72ch; font-size:clamp(21px,1.8vw,26px)}
   #editor .atl-bank .study-split .cuaderno-home-text-snippet {font-size:clamp(16px,1vw,17px)}
   #editor .study-pane .grammar-chip {font-size:14px}
 }
 @media screen and (any-pointer:coarse) {
-  #editor .atl-bank .study-split button, #editor .study-pane .study-analysis-toggle {min-height:44px}
+  #editor .atl-bank .study-split button {min-height:44px}
 }
 @media screen {
   #editor .atl-bank .study-split .atl-bank-results-section>h4 {min-height:34px;display:flex;align-items:center}
@@ -2769,7 +2761,7 @@ body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block
 @media screen {
   /* Anchor the lower edge of the controls to the first scrollable row. */
   #editor .atl-bank .cuaderno-home-bank.study-split::after {
-    content:""; grid-area:3/1/4/-1; align-self:start; pointer-events:none; z-index:1;
+    content:""; grid-area:4/1/5/-1; align-self:start; pointer-events:none; z-index:1;
     height:9px; margin-inline:-.35rem; transform:translateY(-5px);
     border-top:2px solid color-mix(in srgb,var(--accent) 38%,var(--rule));
     background:linear-gradient(to bottom, rgb(0 0 0 / .09), transparent);
@@ -2792,6 +2784,49 @@ body[data-atl-bank=true] #editor:has(.study-split) {overflow:clip; padding-block
     padding:1rem 0 0; border:0; border-top:1px solid var(--rule); border-radius:0; background:none;
   }
   #editor .study-pane .study-category {color:var(--muted)}
-  #editor .study-analysis .study-difficulty {padding:0; border:0}
-  #editor .study-analysis .study-difficulty[open] summary {margin-bottom:.75rem;color:var(--accent)}
+}
+
+@media screen {
+  #editor .atl-bank .cuaderno-bank-heading-copy {
+    display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem .75rem;
+  }
+  #editor .atl-bank .atl-short-count {font:500 .88rem/1.35 var(--ui-font,sans-serif);color:var(--muted)}
+  #editor .atl-bank .atl-live-count {
+    position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%);
+  }
+  #editor .atl-bank [data-phase-one] > .atl-bank-results-header {
+    grid-column:1/-1; gap:.5rem; margin:0; padding:0; border:0;
+  }
+  #editor .atl-bank .study-split[data-phase-one] > .atl-bank-results-header {grid-row:3}
+  #editor .atl-bank [data-phase-one] .atl-bank-results-header > .cuaderno-bank-bulk {
+    text-align:start; justify-content:start; margin-inline:0;
+  }
+  #editor .atl-bank [data-phase-one] .atl-bank-display > summary,
+  #editor .atl-bank [data-phase-one] .atl-filter-tools button {
+    box-sizing:border-box; font-size:.9rem; font-weight:600; min-height:44px;
+  }
+  #editor .atl-bank [data-phase-one] .atl-bank-display > summary {
+    min-height:48px; display:flex; align-items:center; justify-content:center;
+  }
+  #editor .atl-bank .study-split[data-phase-one] > .atl-search-toolbar .cuaderno-bank-search {
+    line-height:1rem; grid-template-rows:1rem auto; row-gap:.25rem;
+  }
+  #editor .atl-bank .study-split[data-phase-one] > .atl-bank-search-panel {
+    align-self:start; align-content:start; padding-top:1.25rem;
+  }
+  #editor .atl-bank .study-split[data-phase-one] .atl-filter-tools button {min-height:48px}
+  #editor .atl-bank [data-phase-one] > .cuaderno-bank-main-actions > button,
+  #editor .atl-bank [data-phase-one] .atl-bank-card-actions > .atl-favorite-star,
+  #editor .atl-bank .study-pane .study-bar button,
+  #editor .atl-notebook-catalog .cuaderno-home-heading :is(button.hbtn,summary) {
+    box-sizing:border-box; min-height:44px;
+  }
+}
+@media screen and (max-width: 990px) {
+  #editor .study-pane .study-uses {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+  #editor .study-pane .study-uses button:first-child {grid-column:1/-1}
+  #editor .study-pane .study-uses button {min-width:0; white-space:normal}
+}
+@media screen and (max-width: 360px) {
+  #editor .atl-bank [data-phase-one] .atl-filter-tools button {padding-inline:.25rem;font-size:.81rem}
 }

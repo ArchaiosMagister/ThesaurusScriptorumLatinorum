@@ -218,7 +218,7 @@ test('la cabecera del banco docente no solapa el título, sus acciones ni el bus
   await expect(visibleControls).toHaveCount(3);
   await frame.locator('html').evaluate(() => document.fonts.ready.then(() => undefined));
   const sizes = [[320,568],[375,667],[390,844],[430,932],[507,800],[600,700],
-    [768,1024],[820,1180],[844,390],[960,600],[1180,820],[1440,900]];
+    [768,1024],[820,1180],[844,390],[960,600],[1180,820],[1440,900],[1920,1080]];
   for (const theme of ['light','dark','oled']) {
     await openShellSettings(page);
     await page.locator('#app-theme').selectOption(theme);
@@ -247,6 +247,15 @@ test('la cabecera del banco docente no solapa el título, sus acciones ni el bus
         const within = (a,b) => a.left >= b.left-1 && a.right <= b.right+1 && a.top >= b.top-1 && a.bottom <= b.bottom+1;
         const errors = [];
         if (!text.length || title.width <= 0) errors.push('Título sin espacio');
+        const field = search.querySelector('.cuaderno-bank-search input').getBoundingClientRect();
+        const view = search.querySelector('.atl-bank-display > summary').getBoundingClientRect();
+        if (Math.abs(view.top-field.top)>1 || Math.abs(view.height-field.height)>1)
+          errors.push('Vista y buscador desalineados ' + [view.top, view.height,field.top,field.height]);
+        if (el.classList.contains('study-split')) {
+          const corpus = el.querySelector('.atl-corpus-options button')?.getBoundingClientRect();
+          if (corpus?.width && (Math.abs(corpus.top-field.top)>1 || Math.abs(corpus.height-field.height)>1))
+            errors.push('Corpus y buscador desalineados ' + [corpus.top,corpus.height,field.top,field.height]);
+        }
         for (const line of text) {
           if (line.left < title.left-1 || line.right > title.right+1) errors.push('Texto desbordado');
           if (intersect(line,searchBox)) errors.push('Título y buscador');
@@ -850,7 +859,7 @@ test('favoritos y reservas se consultan desde la barra o los filtros del banco',
   else await star.click();
   await expect(star).toHaveText('★');
   await openActions(first, 'atl-card-more');
-  await expect(first.getByRole('button', {name:'Quitar de favoritos',exact:true})).toBeVisible();
+  await expect(first.getByRole('button', {name:'Quitar de favoritos',exact:true})).toHaveCount(0);
   await first.getByRole('button', {name:'Reservar para examen'}).click();
   await expect(first.getByRole('button', {name:/Reserva activa/})).toBeVisible();
   await page.reload();
@@ -866,8 +875,7 @@ test('favoritos y reservas se consultan desde la barra o los filtros del banco',
   await expect(star).toHaveAttribute('aria-pressed','true');
   await toggleFilter(favorites, 'Solo favoritos');
   await expect(cards).toHaveCount(1);
-  await openActions(first, 'atl-card-more');
-  await first.getByRole('button', {name:'Quitar de favoritos',exact:true}).click();
+  await star.click();
   await expect(cards).toHaveCount(0);
   await toggleFilter(favorites, 'Solo favoritos');
   await expect(star).toHaveText('☆');
