@@ -2326,7 +2326,10 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
     await expect(paragraph).toBeVisible();
     await paragraph.scrollIntoViewIfNeeded({ timeout: 2000 });
   }).toPass({ timeout: 10000 });
-  const point = await paragraph.evaluate((element, start) => {
+  // Medir la palabra con la fuente definitiva y hacer que Playwright
+  // desplace y compruebe el punto dentro del párrafo del iframe.
+  await paragraph.evaluate(() => document.fonts.ready.then(() => undefined));
+  const position = await paragraph.evaluate((element, start) => {
     const end = start + 'Zorvalix'.length;
     const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let text, offset = 0, first = null, last = null, left = 0, right = 0;
@@ -2342,11 +2345,13 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
     // El rectángulo envolvente puede quedar entre líneas si el texto se parte.
     const word = Array.from(range.getClientRects()).sort((a, b) => b.width - a.width)[0];
     if (!word?.width) throw Error('La aparición no tiene un rectángulo visible');
-    return { x: word.left + word.width / 2, y: word.top + word.height / 2 };
+    const box = element.getBoundingClientRect();
+    return {
+      x: word.left + word.width / 2 - box.left - element.clientLeft,
+      y: word.top + word.height / 2 - box.top - element.clientTop,
+    };
   }, targetStart);
-  const frameBox = await page.locator('#panel-cuaderno iframe').boundingBox();
-  expect(frameBox).not.toBeNull();
-  await page.mouse.click(frameBox.x + point.x, frameBox.y + point.y);
+  await paragraph.click({ position });
   const card = notebook.locator('.edition-lexical-card');
   await expect(card).toBeVisible();
   await expect(card).toContainText('Zorvalix');
