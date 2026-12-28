@@ -7,6 +7,9 @@ function phoneticProfile(){
 
  for(const word of ['vino','vivo'])levels.set(word,'F');
  levels.set('acedo','M');
+ for(const word of ['abrigar','abril','leo','cabaña'])levels.set(word,'F');
+ for(const word of ['arboleda','hojaldre','rumiar','comadre'])levels.set(word,'M');
+ for(const word of ['lucio','raer'])levels.set(word,'D');
  function classify(row){
   const word=String(row.castellano||'').trim().normalize('NFC').toLowerCase();
   let rules=row.normas;
