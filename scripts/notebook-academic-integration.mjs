@@ -2,6 +2,14 @@ import { requiredPatches as patches } from './required-patch.mjs';
 const label = 'Acciones académicas del menú de Cuaderno y Banco';
 
 export function integrateBankContextAcademic(source) {
+  source += `
+function consultBankLatin(field, range, point) {
+    const latin = field.textContent;
+    return academicActions(field, latin, range, point, { current: () => field.isConnected,
+        report: M.toast, consult: () => consultNotebookSelection(field, analyzeLatin, latin, range, point),
+        lexical: requested => consultNotebookSelection(field, analyzeLatin, latin, range, point, undefined, undefined, requested) });
+}
+`;
   return patches(source, [
     ["import { bindBankContext, renderBankEditorialField }", "import { academicActions, consultNotebookSelection } from './atl-notebook-context-academic.js';\nimport { bankTagIds } from './atl-bank-review.js';\nimport { attachBankSpans, bindBankContext, renderBankEditorialField }"],
     ['    const context = bindBankContext(inputs.get(\'latin\'), source, M.toast);', `    const context = bindBankContext(inputs.get('latin'), source, M.toast,
@@ -36,12 +44,7 @@ export function integrateBankContextAcademic(source) {
     ["                if (needsReview) reviewNotice = ' Revisa los anclajes afectados por los cambios en el latín.';",
       "                if (needsReview || contextual.grammarReview) reviewNotice += ' Revisa los anclajes gramaticales afectados por los cambios en el latín.';"],
     ['            const openReader = () => openFromList(restoreFocus => openBankReader({', `            const openReader = () => openFromList(restoreFocus => openBankReader({
-                consultLatin(field, range, point) {
-                    const latin = field.textContent;
-                    return academicActions(field, latin, range, point, { current: () => field.isConnected,
-                        report: M.toast, consult: () => consultNotebookSelection(field, analyzeLatin, latin, range, point),
-                        lexical: requested => consultNotebookSelection(field, analyzeLatin, latin, range, point, undefined, undefined, requested) });
-                },`],
+                consultLatin: consultBankLatin,`],
     ["    onAnalyzeVocabulary: (latin, quantity) => collatinusVocabulary(latin, quantity),",
       "    grammarCatalogue: () => allGrammarTags(corpus),\n    onAnalyzeVocabulary: collatinusVocabulary,"],
     ["async function collatinusVocabulary(latin, quantity) {\n    const tokens = await analyzeLatin(latin);",

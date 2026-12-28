@@ -437,7 +437,16 @@ window.atlUseBankText = async (text, options = {}) => {
   if (passage.texto && !window.confirm('¿Usar este texto en lugar del pasaje actual del examen?')) return false;
   if (exam.S !== current || !canApply()) return false;
   checkOtherOption();
+  const mode = options.purpose === 'review' ? 'repaso'
+    : options.purpose === 'exam' && current.documento === 'repaso' ? 'parcial' : null;
+  const selector = () => document.querySelector('.documentMode');
+  if (mode && !selector()) throw Error('No se pudo seleccionar el tipo de documento.');
   exam.setTextFromLibrary(sourceData(structuredClone(text)));
+  if (mode && current.documento !== mode) {
+    const control = selector();
+    control.value = mode;
+    control.dispatchEvent(new Event('change', { bubbles: true }));
+  }
   return true;
 };
 

@@ -677,6 +677,8 @@ export function openBankReader(options) {
   const editButton = makeButton('Editar ficha', editCurrent(edit));
   const tagButton = makeButton('Etiquetar', editCurrent(tag));
   actions.append(editButton, tagButton, makeButton('Ver usos anteriores', editCurrent(usage)), removeButton);
+  if (options.favoriteButton) actions.prepend(options.favoriteButton());
+  if (options.useReview) actions.append(makeButton('Usar como ficha de repaso', editCurrent(options.useReview)));
   if (useExam) actions.append(makeButton('Usar como examen', editCurrent(useExam)));
   if (useNotebook) actions.append(makeButton('Usar para cuaderno', editCurrent(useNotebook)));
   if (!options.inline) content.append(tools, title, reference, exam, sessions, sourceLink, difficulty, latin, evidenceStatus, courses, tagSection, automaticSection, pending, notes, privateNote, glossary, actions);
@@ -705,7 +707,7 @@ export function openBankReader(options) {
     { width: 'min(760px, 96vw)', onClose });
   if (consultLatin) {
     latin.tabIndex = 0;
-    bindLatinContext(latin, { longPress: Boolean(inline), text: () => latin.textContent, report: onError,
+    bindLatinContext(latin, { longPress: Boolean(inline || options.longPress), text: () => latin.textContent, report: onError,
       academic: (range, point) => consultLatin(latin, range, point) });
   }
   const labels = new Map(catalogue.map(tag => [tag.id, tag.label]));

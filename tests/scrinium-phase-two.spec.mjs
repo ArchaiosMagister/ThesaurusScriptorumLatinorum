@@ -1442,6 +1442,25 @@ test('la búsqueda global reúne fichas, cuadernos y usos sin alterar filtros ni
  await expect(dialog.locator('[data-search-kind="history"][data-search-id="atl-v1:docente:exam:search-history"]')).toBeVisible();
  await dialog.getByRole('button',{name:'Abrir ficha «Lectura breve»',exact:true}).click();
  await expect(notebook.locator('.modal .atl-bank-reader .atl-reader-latin')).toHaveText(other);
+ const reader=notebook.locator('.modal .atl-bank-reader');
+ for(const name of ['Usar para cuaderno','Usar como ficha de repaso','Usar como examen','Ver usos anteriores'])
+  await expect(reader.getByRole('button',{name,exact:true})).toBeVisible();
+ const favorite=reader.locator('[data-favorite-id]');
+ await favorite.click();
+ await expect(favorite).toHaveAttribute('aria-pressed','true');
+ await favorite.click();
+ await expect(favorite).toHaveAttribute('aria-pressed','false');
+ const field=reader.locator('.atl-reader-latin');
+ await field.evaluate(el=>{
+  el.focus();
+  const range=document.createRange();
+  range.selectNodeContents(el);
+  window.getSelection().removeAllRanges();
+  window.getSelection().addRange(range);
+ });
+ await field.press('Shift+F10');
+ await expect(notebook.getByRole('menuitem',{name:'Abrir Lexicon Classicum'})).toBeVisible();
+ await field.press('Escape');
  await notebook.locator('.modal .atl-bank-reader').locator('xpath=ancestor::div[contains(@class,"modal")][1]').getByRole('button',{name:'Volver al listado',exact:true}).click();
  await expect(bank.getByRole('searchbox')).toHaveValue('Pasaje PAU');
  await expect(card(bank,'Lectura breve')).toHaveCount(0);
@@ -1473,3 +1492,21 @@ test('la búsqueda global reúne fichas, cuadernos y usos sin alterar filtros ni
  await expect(page.getByRole('tab',{name:'Cuadernos',exact:true})).toHaveAttribute('aria-selected','true');
  await expect(notebook.getByText('Cuaderno buscable',{exact:true}).first()).toBeVisible();
 });
+
+for (const [action,mode] of [['Usar como ficha de repaso','repaso'],['Usar como examen','parcial'],['Usar para cuaderno',null]]) {
+ test('búsqueda global · '+action,{tag:'@banco-docente'},async({page})=>{
+  const {notebook,exam}=await seed(page);
+  await openShellSettings(page);
+  await page.locator('#app-search').click();
+  const dialog=page.locator('#global-search-dialog');
+  await dialog.getByRole('searchbox').fill('puella librum');
+  await dialog.getByRole('button',{name:'Abrir ficha «Lectura breve»',exact:true}).click();
+  await notebook.locator('.modal .atl-bank-reader').getByRole('button',{name:action,exact:true}).click();
+  if (mode) {
+   await expect(exam.locator('[data-k="texto"]')).toHaveValue(other,{timeout:45000});
+   await expect(exam.locator('.documentMode')).toHaveValue(mode);
+  } else {
+   await expect(notebook.getByRole('dialog',{name:action})).toBeVisible({timeout:45000});
+  }
+ });
+}

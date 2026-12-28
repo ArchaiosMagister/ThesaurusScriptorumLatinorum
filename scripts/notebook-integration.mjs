@@ -237,8 +237,8 @@ function renderHome() {`);
     picker.el.setAttribute('aria-label', 'Usar para cuaderno');
     picker.el.setAttribute('aria-modal', 'true');
 };
-function useBankText(text, destination) {
-    return window.parent.atlUseBankText(destination, text).catch(error => M.toast(error.message, 6500));
+function useBankText(text, destination, options) {
+    return window.parent.atlUseBankText(destination, text, options).catch(error => M.toast(error.message, 6500));
 }
 window.atlOpenRelated = async (id, placementId, kind) => {
     if (kind === 'histórico') {
