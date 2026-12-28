@@ -1,8 +1,12 @@
+import { isolateAnalysis } from './isolated-analysis.mjs';
 import {test,expect} from '@playwright/test';
 import {openNotebookAdd} from './scrinium-ui.mjs';
 test.use({serviceWorkers:'block'});
 const path='/ThesaurusScriptorumLatinorum/';
 test('lectura en paralelo y recientes',async({page},info)=>{
+  // Esta prueba usa el menú y la selección. El análisis automático repinta
+  // la lista y sustituye el párrafo durante la interacción de teclado.
+  await isolateAnalysis(page.context());
   if(info.project.name==='iPhone'){
     await page.goto(path);
     const frame=page.frameLocator('#panel-cuaderno iframe');
