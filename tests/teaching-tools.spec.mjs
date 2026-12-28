@@ -25,8 +25,8 @@ test('lectura en paralelo y recientes',async({page},info)=>{
   await expect(pane).toBeVisible();
   const latin=pane.locator('.atl-reader-latin');
   const first=await pane.innerText();
-  const top=await pane.locator('.study-body').boundingBox();
-  const row=await frame.locator('.cuaderno-home-text').first().boundingBox();
+  const top=await pane.boundingBox();
+  const row=await frame.locator('.study-split > .atl-bank-list').boundingBox();
   expect(Math.abs(top.y-row.y)).toBeLessThan(2);
   await expect(pane.locator('.atl-reader-tags').first()).toBeVisible();
   const toggle=pane.getByRole('button',{name:'Ligaduras æ/œ'});
@@ -89,7 +89,7 @@ test('clase, índice y acciones',async({page})=>{
   await frame.getByText('Índice',{exact:true}).click();
   await frame.locator('.placement-index [aria-current]').click();
   await frame.locator('.notebook-tools').getByText('Acciones del pasaje').click();
-  await expect(page.locator('.passage-tools')).toContainText('Caesar in Galliam');
+  await expect(page.locator('.passage-tools p[lang=la]')).toHaveText('Cæsar in Galliam venit.');
 });
 test('revisión del examen',async({page})=>{
   await page.goto(path+'#examinator');

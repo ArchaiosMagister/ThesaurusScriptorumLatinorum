@@ -1,3 +1,4 @@
+import { useSinglePanel } from './scrinium-ui.mjs';
 import { orderBank } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 import { isolateAnalysis } from './isolated-analysis.mjs';
@@ -35,6 +36,7 @@ async function openBank(page) {
 
 test('el filtro modal conserva criterios, orden, foco y lectura al regresar', async ({ page }) => {
   const { frame, bank } = await openBank(page);
+  await useSinglePanel(page);
   const all = bank.getByRole('button', { name: 'Todos', exact: true });
   const search = bank.getByRole('searchbox');
   const toggle = bank.getByRole('button', { name: /^Filtros \(/ });

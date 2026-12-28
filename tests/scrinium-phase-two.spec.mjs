@@ -1,3 +1,4 @@
+import { useSinglePanel } from './scrinium-ui.mjs';
 import { expect, isolateBank, test } from './isolated-bank.mjs';
 import { isolateAnalysis } from './isolated-analysis.mjs';
 import { closeBankFilters, openActions, openBankFilters, openNotebookAdd, orderBank, openShellSettings } from './scrinium-ui.mjs';
@@ -67,6 +68,7 @@ async function capture(page, testInfo, name) {
 
 test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha PAU', async ({ page, context }, testInfo) => {
   const { notebook, bank } = await seed(page);
+  await useSinglePanel(page);
   const readSource = () => notebook.locator('html').evaluate(async (_, id) => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     return (await new IndexedDbCorpusRepository().load()).corpus.texts.find(text => text.id === id);
@@ -210,6 +212,7 @@ test('exámenes preparados y realizados permiten avisar por coincidencia exacta 
 
 test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobrevive a su eliminación', async ({ page }, testInfo) => {
   const { notebook, bank, exam } = await seed(page);
+  await useSinglePanel(page);
   await cardAction(bank, 'Pasaje PAU', 'atl-card-more', 'Ver usos anteriores');
   const history = notebook.locator('.atl-teacher-history');
   await history.getByRole('button', { name: 'Reservar para examen' }).click();
@@ -304,6 +307,7 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
 test('el banco recupera el desplazamiento aunque el orden dependa del historial', async ({ context, page }) => {
   await context.addInitScript(() => { history.scrollRestoration = 'manual'; });
   const { notebook, bank } = await seed(page);
+  await useSinglePanel(page);
   await notebook.locator('html').evaluate(async () => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     const { upsertText } = await import('../core/editor-operations.js');

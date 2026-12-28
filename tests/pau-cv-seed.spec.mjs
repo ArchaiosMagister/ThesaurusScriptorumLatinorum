@@ -1,3 +1,4 @@
+import { useSinglePanel } from './scrinium-ui.mjs';
 import { orderBank, closeBankFilters, openBankAdd, openBankFilters, selectBankFilter } from './scrinium-ui.mjs';
 import {isolateAnalysis} from './isolated-analysis.mjs';
 import {expect,test} from '@playwright/test';
@@ -7,6 +8,7 @@ test.beforeEach(async ({context}) => isolateBank(context, ['national']));
 
 test('el banco inicial PAU CV se instala una vez, persiste y protege las fichas',async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/');
+ await useSinglePanel(page);
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  await expect(bank.getByText('Mostrando 88 de 88 textos', {exact:true})).toBeVisible({timeout:30000});
@@ -90,6 +92,7 @@ test('acceso rápido Solo Selectividad se combina con autor y se sincroniza con 
 
 test('orden por año PAU y convocatoria visible en las tarjetas y la ficha',async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/');
+ await useSinglePanel(page);
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  await expect(bank.getByText('Mostrando 88 de 88 textos',{exact:true})).toBeVisible({timeout:30000});

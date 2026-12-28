@@ -1,4 +1,4 @@
-import { openShellSettings } from './scrinium-ui.mjs';
+import { useSinglePanel, openShellSettings } from './scrinium-ui.mjs';
 import { closeBankFilters, editBankCard, openBankAdd, openBankFilters, openBankManagement, selectBankFilter } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 
@@ -38,6 +38,7 @@ test('el margen superior coincide con la banda del título en los tres temas', {
 
 test('la tarjeta abre el lector y su menú permite editar', async ({ page }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   await openBankAdd(bank);
@@ -118,6 +119,7 @@ test('fallo de validación al navegar no deja un destino pendiente',async({page}
 
 test('la ficha PAU conserva la dificultad y no ofrece edición ni retirada',async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/');
+ await useSinglePanel(page);
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  await openBankAdd(bank);

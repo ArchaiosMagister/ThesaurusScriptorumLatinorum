@@ -1,3 +1,4 @@
+import { useSinglePanel } from './scrinium-ui.mjs';
 import { openBankAdd } from './scrinium-ui.mjs';
 import { expect,test } from './isolated-bank.mjs';
 
@@ -28,6 +29,7 @@ function pdfFixture() {
 }
 test('importar PDF PAU CV crea las dos fichas con metadatos y evita repetir la misma importación',async({page})=>{
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await useSinglePanel(page);
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
   const importButton=bank.getByRole('button',{name:'Importar PDF · PAU CV',exact:true});

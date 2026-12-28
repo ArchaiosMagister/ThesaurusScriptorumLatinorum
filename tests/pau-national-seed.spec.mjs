@@ -1,3 +1,4 @@
+import { useSinglePanel } from './scrinium-ui.mjs';
 import { openNotebookAdd } from './scrinium-ui.mjs';
 import { expect, test } from '@playwright/test';
 import { isolateAnalysis } from './isolated-analysis.mjs';
@@ -6,6 +7,7 @@ test.beforeEach(async ({context}) => isolateAnalysis(context));
 
 test('el banco inicial reúne las 17 comunidades y conserva metadatos y etiquetas y restaura bajas del catálogo oficial', async ({page}) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', {name:'Banco de textos propios'});
   const search = bank.getByRole('searchbox', {name:/Buscar/}).first();
@@ -54,6 +56,7 @@ test('Examinator encuentra el catálogo al abrirse directamente', async ({page})
 
 test('la ficha PAU abre Examinator directamente sin mutar el original', async ({page}) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', {name:'Banco de textos propios'});
   await bank.getByRole('searchbox', {name:/Buscar/}).first().fill('Escaramuzas entre César y Ariovisto');
@@ -127,6 +130,7 @@ test('la separación PAU migra los dos repositorios v1 sin alterar la vista lóg
 
 test('agrupa una antigua importación PAU sin borrar su nota, su identificador ni el estado docente', async ({page}) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await useSinglePanel(page);
   const frame=page.frameLocator('#panel-cuaderno iframe');
   const bank=frame.getByRole('region',{name:'Banco de textos propios'});
   const search=bank.getByRole('searchbox',{name:/Buscar/}).first();
