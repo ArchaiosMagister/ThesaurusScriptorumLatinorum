@@ -115,7 +115,7 @@ test('Selectividad combina facetas, muestra el censo completo y separa la admini
   await closeBankFilters(bank);
   await expect(cards(bank)).toHaveCount(1);
   await cards(bank).first().click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader).toBeVisible();
   await expect(reader.getByRole('link', { name: 'Consultar el examen original' })).toHaveAttribute('href', 'https://example.com/official.pdf');
   await expect(reader.getByRole('button', { name: 'Editar ficha' })).toHaveCount(0);
@@ -158,7 +158,7 @@ test('leer y navegar por fichas PAU inmutables mantiene la lista filtrada y su d
   const before = await scroll();
   expect(before).toBeGreaterThan(100);
   await read.click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader.getByRole('status')).toHaveText('38 de 39');
   await reader.getByRole('button', { name: 'Anterior', exact: true }).click();
   await expect(reader.getByRole('heading', { name: 'Ficha 37' })).toBeVisible();
@@ -196,7 +196,7 @@ test('una ficha legada es inmutable y su progreso se guarda por separado', async
     return corpus.texts.find(text => text.id === 'fixture.selectividad.0');
   });
   await cards(bank).first().click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader).toBeVisible();
   await expect(reader.getByRole('button', { name: 'Editar ficha' })).toHaveCount(0);
   await expect(reader.getByRole('button', { name: 'Etiquetar', exact: true })).toHaveCount(0);

@@ -51,10 +51,10 @@ test('la tarjeta abre el lector y su menú permite editar', async ({ page }) => 
   await editBankCard(card);
   await expect(modal.locator('.atl-bank-edit-form')).toBeVisible();
   await expect(modal.getByRole('textbox', { name: 'Texto latino' })).toHaveValue('Gallia est omnis divisa in partes tres.');
-  await expect(frame.locator('.atl-bank-reader')).toHaveCount(0);
+  await expect(frame.locator('.modal .atl-bank-reader')).toHaveCount(0);
   await modal.getByRole('button', { name: 'Cancelar' }).click();
   await bank.getByRole('button', { name: 'Abrir ficha de «Texto de prueba»' }).click();
-  await expect(frame.locator('.atl-bank-reader')).toBeVisible();
+  await expect(frame.locator('.modal .atl-bank-reader')).toBeVisible();
   await frame.getByRole('button', { name: 'Volver al listado' }).click();
 });
 

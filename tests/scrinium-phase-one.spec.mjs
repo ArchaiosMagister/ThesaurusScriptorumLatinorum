@@ -66,7 +66,7 @@ test('el filtro modal conserva criterios, orden, foco y lectura al regresar', as
   const card = bank.locator('.atl-bank-card');
   await expect(card).toHaveCount(1);
   await card.press('Enter');
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader).toContainText('Urbe capta');
   await frame.locator('.modal:has(.atl-bank-reader) .xbtn').click();
   await expect(card).toBeFocused();

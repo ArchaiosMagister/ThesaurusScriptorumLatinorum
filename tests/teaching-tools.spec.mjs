@@ -57,7 +57,7 @@ test('lectura en paralelo y recientes',async({page},info)=>{
   await frame.locator('.atl-bank-card').nth(1).click();
   expect(await pane.innerText()).not.toBe(first);
   const bounds=await pane.boundingBox();
-  expect((await frame.locator('.atl-bank-card').first().boundingBox()).width).toBeGreaterThan(300);
+  await expect.poll(async () => (await frame.locator('.atl-bank-card').first().boundingBox())?.width).toBeGreaterThan(300);
   expect(bounds.x).toBeGreaterThan(300);
   expect(bounds.x+bounds.width).toBeLessThanOrEqual(page.viewportSize().width);
   await page.locator('#app-search').click();

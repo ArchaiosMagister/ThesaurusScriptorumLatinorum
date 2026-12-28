@@ -252,7 +252,7 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
   await openBankFilters(bank, 'origin');
   const origin = bank.getByRole('combobox', { name: 'Filtrar textos por procedencia' });
   const usage = bank.getByRole('combobox', { name: 'Filtrar textos por uso' });
-  await origin.selectOption({label:'Textos personales'});
+  await origin.selectOption({label:'Textos propios'});
   await expect(count).toContainText('Mostrando 0 de 1');
   await origin.selectOption('library');
   await usage.selectOption('unused');
@@ -360,7 +360,7 @@ test('el lector combina obra, búsqueda y etiquetas y recorre el orden de refere
   await reference.clear();
   await closeBankFilters(bank);
   await bank.getByRole('button', { name: 'Abrir ficha de «Dos»' }).click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader.getByRole('status')).toHaveText('1 de 2');
   await expect(reader.getByRole('button', { name: 'Anterior', exact: true })).toBeDisabled();
   await reader.getByRole('button', { name: 'Siguiente' }).click();
@@ -393,7 +393,7 @@ test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se
   const cards = listing.locator('.atl-bank-card');
   const card = bank.getByRole('button', { name: 'Abrir ficha de «Cuatro»' });
   await bank.getByRole('button', { name: 'Abrir ficha de «Cuatro»' }).click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader.locator('.atl-reader-difficulty')).toContainText('Estimada');
   await reader.getByRole('button', { name: 'Editar ficha', exact: true }).click();
   const editor = frame.locator('.modal').last();
@@ -1497,7 +1497,7 @@ test('el banco filtra propuestas reales de Collatinus solo al incluirlas y conse
   await expect(bank.getByText('Pendiente: Perfecto de indicativo pasivo', { exact: true })).toBeVisible();
   await closeBankFilters(bank);
   await bank.getByRole('button', { name: 'Abrir ficha de «Pasaje de revisión»' }).click();
-  await expect(frame.locator('.atl-bank-reader')).toContainText('Propuestas pendientes:');
+  await expect(frame.locator('.modal .atl-bank-reader')).toContainText('Propuestas pendientes:');
   await frame.getByRole('button', { name: 'Etiquetar', exact: true }).click();
   await expect(candidate).toBeVisible();
   await candidate.locator(':scope > summary').click();
@@ -1594,7 +1594,7 @@ test('una ficha editorial recuperada admite notas y vocabulario reutilizables', 
   await form.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(form).toBeHidden();
   await frame.getByRole('button', { name: 'Abrir ficha de «Cuatro»' }).click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader.getByText('Nota de la ficha editorial')).toBeVisible();
   await reader.getByText('Vocabulario de la ficha', { exact: true }).click();
   await expect(reader.getByText('lux, lucis', { exact: true })).toBeVisible();
@@ -2326,10 +2326,16 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
     await expect(paragraph).toBeVisible();
     await paragraph.scrollIntoViewIfNeeded({ timeout: 2000 });
   }).toPass({ timeout: 10000 });
-  // Medir la palabra con la fuente definitiva y hacer que Playwright
-  // desplace y compruebe el punto dentro del párrafo del iframe.
-  await paragraph.evaluate(() => document.fonts.ready.then(() => undefined));
-  const position = await paragraph.evaluate((element, start) => {
+  // A escala real las coordenadas del rango coinciden con el punto de clic en WebKit.
+  const zoom = notebook.getByRole('spinbutton', { name: 'Zoom (%)' });
+  await zoom.fill('100');
+  await zoom.blur();
+  await expect(zoom).toHaveValue('100');
+  await paragraph.evaluate(async element => {
+    await document.fonts.ready;
+    element.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
+  const point = await paragraph.evaluate((element, start) => {
     const end = start + 'Zorvalix'.length;
     const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let text, offset = 0, first = null, last = null, left = 0, right = 0;
@@ -2345,13 +2351,13 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
     // El rectángulo envolvente puede quedar entre líneas si el texto se parte.
     const word = Array.from(range.getClientRects()).sort((a, b) => b.width - a.width)[0];
     if (!word?.width) throw Error('La aparición no tiene un rectángulo visible');
-    const box = element.getBoundingClientRect();
-    return {
-      x: word.left + word.width / 2 - box.left - element.clientLeft,
-      y: word.top + word.height / 2 - box.top - element.clientTop,
-    };
+    const x = word.left + word.width / 2, y = word.top + word.height / 2;
+    return { x, y, hit: element.contains(document.elementFromPoint(x, y)) };
   }, targetStart);
-  await paragraph.click({ position });
+  expect(point.hit).toBe(true);
+  const frameBox = await page.locator('#panel-cuaderno iframe').boundingBox();
+  expect(frameBox).not.toBeNull();
+  await page.mouse.click(frameBox.x + point.x, frameBox.y + point.y);
   const card = notebook.locator('.edition-lexical-card');
   await expect(card).toBeVisible();
   await expect(card).toContainText('Zorvalix');
@@ -3090,7 +3096,7 @@ test('la tarjeta y la lectura muestran todas las etiquetas confirmadas, incluido
  await expect(confirmed.getByText('Participio concertado',{exact:true})).toBeVisible();
  await editor.getByRole('button',{name:'Cancelar',exact:true}).click();
  await bank.getByRole('button',{name: 'Abrir ficha de «Dos»'}).click();
- const reader=frame.locator('.atl-bank-reader');
+ const reader=frame.locator('.modal .atl-bank-reader');
  await expect(reader.getByRole('region',{name:'Etiquetas gramaticales confirmadas'}).getByText('Ablativo absoluto',{exact:true})).toBeVisible();
  await frame.getByRole('button',{name:'Volver al listado'}).click();
  await bank.getByRole('button',{name:/^Filtros \(/}).click();

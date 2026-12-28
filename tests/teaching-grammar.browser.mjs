@@ -102,8 +102,8 @@ test('el filtro de reflexivos encuentra y resalta se en el pasaje de Milón', as
   await drawer.getByRole('checkbox', { name: /Resaltar construcciones/ }).check();
   await closeBankFilters(bank);
   await bank.getByRole('button', {name:/Abrir ficha de .*Milón planificó/i}).click();
-  await expect(frame.locator('.atl-reader-latin mark')).toHaveText('se');
-  await expect(frame.locator('.atl-bank-reader')).toContainText('reglas de forma y contexto');
+  await expect(frame.locator('.modal .atl-reader-latin mark')).toHaveText('se');
+  await expect(frame.locator('.modal .atl-bank-reader')).toContainText('reglas de forma y contexto');
 });
 
 test('Examinator encuentra a Milón por reflexivo y distingue el posesivo suus', async ({page}) => {

@@ -77,10 +77,10 @@ test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha 
   const originalCard = await card(bank, 'Pasaje PAU').elementHandle();
   await article(bank, 'Pasaje PAU').locator('.atl-favorite-star').click();
   await card(bank, 'Pasaje PAU').click();
-  await expect(notebook.locator('.atl-bank-reader')).toBeVisible();
+  await expect(notebook.locator('.modal .atl-bank-reader')).toBeVisible();
   expect(await card(bank, 'Pasaje PAU').evaluate((node, previous) => node === previous, originalCard)).toBe(true);
   await expect(article(bank, 'Pasaje PAU').getByRole('button', { name: 'Favorito · Ver historial' })).toBeAttached();
-  await notebook.locator('.atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
+  await notebook.locator('.modal .atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
   const history = notebook.locator('.atl-teacher-history');
   await history.getByRole('textbox', { name: 'Anotación privada' }).fill('Revisar el ablativo con el grupo.');
   await context.setOffline(true);
@@ -292,7 +292,7 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
   await exam.getByRole('button', { name: 'Volver', exact: true }).click();
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await card(bank, 'Pasaje paralelo').click();
-  await notebook.locator('.atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
+  await notebook.locator('.modal .atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
   await history.getByRole('button', { name: 'Registrar uso en examen' }).click();
   const registration = notebook.locator('.atl-teacher-usage-form');
   await expect(registration).toContainText('Coincidencia parcial · Cuaderno de otoño');
