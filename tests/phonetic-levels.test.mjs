@@ -26,7 +26,7 @@ test('Examinator y Cuadernos coinciden en los niveles de fábrica',{skip:!availa
  const { notebookLevels }=await import(path('shared/personal-academic.js'));
  const bank=createOfflineTeacherBankV1().bank;
  assert.equal(f.normas.length,21);
- assert.equal(f.evolCandidates({}).length,547);
+ assert.equal(f.evolCandidates({}).length,550);
  assert.ok(f.normasSeleccionadas({evolNormas:['N20']}).has('N21'));
  assert.ok(!f.normasSeleccionadas({evolNormas:['N20'],evolVersion:21}).has('N21'));
  for(const codes of ['F','M','D','FM','FMD','']){
