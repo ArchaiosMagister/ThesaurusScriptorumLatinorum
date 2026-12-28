@@ -1216,6 +1216,8 @@ test('Examinator no descarga el motor PDF hasta su primera utilización', async 
 });
 
 test('la PWA prepara las cuatro pestañas y vuelve a abrir la portada sin red', { tag: '@banco-docente' }, async ({ page }) => {
+  // Incluye la preparación inicial, el uso sin red y una segunda instalación.
+  test.setTimeout(120_000);
   const { createServer } = await import('node:http');
   const { once } = await import('node:events');
   const source = test.info().project.use.baseURL;
