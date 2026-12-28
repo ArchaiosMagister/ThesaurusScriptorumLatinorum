@@ -324,6 +324,18 @@ test('el banco recupera el desplazamiento aunque el orden dependa del historial'
   await orderBank(bank, bank.getByRole('combobox', { name: 'Ordenar textos del banco', includeHidden: true }), 'last-use');
   await bank.locator('.atl-bank-card').nth(30).scrollIntoViewIfNeeded();
   const scroll = () => notebook.locator('html').evaluate(() => window.scrollY + document.getElementById('editor').scrollTop);
+  // Aislar el desplazamiento restaurado por Scrinium del anclaje automático
+  // de Chromium cuando cambia la altura de las filas durante la carga.
+  await page.addInitScript(() => {
+    if (window === window.top || !CSS.supports('overflow-anchor', 'none')) return;
+    const timer = setInterval(() => {
+      const editor = document.getElementById('editor');
+      if (!editor) return;
+      editor.style.overflowAnchor = 'none';
+      clearInterval(timer);
+    });
+    setTimeout(() => clearInterval(timer), 15000);
+  });
   const position = await scroll();
   expect(position).toBeGreaterThan(100);
   await page.reload();
