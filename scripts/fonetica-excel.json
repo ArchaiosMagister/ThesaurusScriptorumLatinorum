@@ -50,5 +50,359 @@
     "normasFijas": [
       "FIX_M"
     ]
+  },
+  {
+    "latin": "apricare",
+    "castellano": "abrigar",
+    "normas": [
+      "N03",
+      "N17"
+    ],
+    "fila_origen": 21,
+    "fuente": "ev fon.xlsx · Banco · 21",
+    "observacion": "Aprīcāre > abrigar. La p del grupo pr se sonoriza ante líquida y la c intervocálica da g. Del sentido de calentar al sol se pasa al de proteger. Se evalúa además la pérdida de -e del infinitivo.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "id": "EVF-1206",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/abrigar.html",
+      "https://iedra.es/palabras/abrigar"
+    ]
+  },
+  {
+    "latin": "aprilem",
+    "castellano": "abril",
+    "normas": [
+      "N03",
+      "N17"
+    ],
+    "fila_origen": 22,
+    "fuente": "ev fon.xlsx · Banco · 22",
+    "observacion": "Aprīle(m) > abril. La p de pr entre vocal y líquida da b y cae la e tras l. La pérdida de m es independiente. La ī larga se conserva.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1207",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/abril.html",
+      "https://iedra.es/palabras/abril"
+    ]
+  },
+  {
+    "latin": "lego",
+    "castellano": "leo",
+    "normas": [
+      "N16"
+    ],
+    "fila_origen": 178,
+    "fuente": "ev fon.xlsx · Banco · 178",
+    "observacion": "Legō > leo, primera persona de leer. La g se pierde entre vocales. No es el nombre del signo zodiacal. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "id": "EVF-1208",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/leer.html",
+      "https://kaikki.org/dictionary/Spanish/meaning/l/le/leer.html"
+    ]
+  },
+  {
+    "latin": "arborēta",
+    "castellano": "arboleda",
+    "normas": [
+      "N08",
+      "N17"
+    ],
+    "fila_origen": 601,
+    "fuente": "ev fon.xlsx · Banco · 601",
+    "observacion": "Arborēta > arboleda. La segunda r se disimila en l y la t intervocálica da d. Se parte del plural neutro en -a, reinterpretado como colectivo femenino. No añadir m.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "id": "EVF-1209",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://iedra.es/palabras/arboleda",
+      "https://kaikki.org/dictionary/Spanish/meaning/a/ar/arboleda.html"
+    ]
+  },
+  {
+    "latin": "foliatilem",
+    "castellano": "hojaldre",
+    "normas": [
+      "N05",
+      "N09",
+      "N11",
+      "N13",
+      "N16",
+      "N17"
+    ],
+    "fila_origen": 611,
+    "fuente": "ev fon.xlsx · Banco · 611",
+    "observacion": "Foliatĭle(m) > hojalde > hojaldre. F- > h-, li ante vocal > j, t > d y pérdida de la i postónica. Se reordena dl en ld y aparece r por repercusión de la líquida. La e final se mantiene tras dr. Ejercicio avanzado.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1210",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/hoja.html",
+      "https://kaikki.org/dictionary/Spanish/meaning/h/ho/hojaldre.html"
+    ]
+  },
+  {
+    "latin": "capannam",
+    "castellano": "cabaña",
+    "normas": [
+      "N13",
+      "N17"
+    ],
+    "fila_origen": 811,
+    "fuente": "ev fon.xlsx · Banco · 811",
+    "observacion": "Capanna(m) > cabaña. El étimo tardío con p permite marcar p intervocálica > b y -nn- > ñ. La variante con b ya refleja la sonorización. La voz ya está en Evolutio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1211",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/caba%C3%B1a.html",
+      "https://iedra.es/palabras/caba%C3%B1a",
+      "https://kaikki.org/dictionary/Spanish/meaning/c/ca/caba%C3%B1a.html"
+    ]
+  },
+  {
+    "latin": "crudelem",
+    "castellano": "cruel",
+    "normas": [
+      "N03",
+      "N16"
+    ],
+    "fila_origen": 956,
+    "fuente": "ev fon.xlsx · Banco · 956",
+    "observacion": "Crudēle(m) > cruel. Caen d intervocálica y e final tras l. La consonante se pierde por debilitamiento intervocálico. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1212",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://iedra.es/palabras/cruel",
+      "https://kaikki.org/dictionary/Spanish/meaning/c/cr/cruel.html"
+    ]
+  },
+  {
+    "latin": "fidelem",
+    "castellano": "fiel",
+    "normas": [
+      "N03",
+      "N16"
+    ],
+    "fila_origen": 963,
+    "fuente": "ev fon.xlsx · Banco · 963",
+    "observacion": "Fidēle(m) > fidel > fiel. La variante antigua fidel documenta la etapa anterior a la caída de d. No marcar diptongación de ĕ ni síncopa de vocal. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1213",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/fe.html",
+      "https://kaikki.org/dictionary/Spanish/meaning/f/fi/fiel.html"
+    ]
+  },
+  {
+    "latin": "legalem",
+    "castellano": "leal",
+    "normas": [
+      "N03",
+      "N16"
+    ],
+    "fila_origen": 974,
+    "fuente": "ev fon.xlsx · Banco · 974",
+    "observacion": "Legāle(m) > leal. Caen g intervocálica y e final. Contrastar con el doblete culto legal. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1214",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/ley.html",
+      "https://kaikki.org/dictionary/Spanish/meaning/l/le/leal.html"
+    ]
+  },
+  {
+    "latin": "lucidum",
+    "castellano": "lucio",
+    "normas": [
+      "N01",
+      "N16"
+    ],
+    "fila_origen": 978,
+    "fuente": "ev fon.xlsx · Banco · 978",
+    "observacion": "Lucĭdu(m) > lucio, adjetivo que significa terso o brillante. Se pierde d y la u final se abre en o. El pez tiene otro étimo. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1215",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/luz.html"
+    ]
+  },
+  {
+    "latin": "pedonem",
+    "castellano": "peón",
+    "normas": [
+      "N03",
+      "N16"
+    ],
+    "fila_origen": 987,
+    "fuente": "ev fon.xlsx · Banco · 987",
+    "observacion": "Pedōne(m) > peón. El plural antiguo pedones documenta la dental. La d se pierde entre vocales y cae e tras n. No reducirlo a síncopa vocálica. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1216",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/pie.html",
+      "https://kaikki.org/dictionary/Spanish/meaning/p/pe/pe%C3%B3n.html"
+    ]
+  },
+  {
+    "latin": "radere",
+    "castellano": "raer",
+    "normas": [
+      "N03",
+      "N16"
+    ],
+    "fila_origen": 992,
+    "fuente": "ev fon.xlsx · Banco · 992",
+    "observacion": "Radĕre > raer. La pérdida intervocálica de d da el hiato. Mantenerla separada de la caída de e final y del reajuste acentual. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "id": "EVF-1217",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/raer.html"
+    ]
+  },
+  {
+    "latin": "regalem",
+    "castellano": "real",
+    "normas": [
+      "N03",
+      "N16"
+    ],
+    "fila_origen": 993,
+    "fuente": "ev fon.xlsx · Banco · 993",
+    "observacion": "Regāle(m) > real en el sentido de relativo al rey. Caen g y e final, con posible influencia de rey. No corresponde a real como opuesto a imaginario. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1218",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/rey.html"
+    ]
+  },
+  {
+    "latin": "rumigare",
+    "castellano": "rumiar",
+    "normas": [
+      "N03",
+      "N16"
+    ],
+    "fila_origen": 998,
+    "fuente": "ev fon.xlsx · Banco · 998",
+    "observacion": "Rūmigāre > rumiar. Se pierde g intervocálica y cae la e del infinitivo. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "id": "EVF-1219",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/rumiar.html"
+    ]
+  },
+  {
+    "latin": "turbidum",
+    "castellano": "turbio",
+    "normas": [
+      "N01",
+      "N16"
+    ],
+    "fila_origen": 1006,
+    "fuente": "ev fon.xlsx · Banco · 1006",
+    "observacion": "Turbĭdu(m) > turbio. La d desaparece, la i se conserva y la u final pasa a o. Contrastar con túrbido. N16 se aplica a la consonante interior en sentido amplio.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1220",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/turbar.html",
+      "https://kaikki.org/dictionary/Spanish/meaning/t/tu/turbio.html"
+    ]
+  },
+  {
+    "latin": "commātrem",
+    "castellano": "comadre",
+    "normas": [
+      "N15",
+      "N17"
+    ],
+    "fila_origen": 1016,
+    "fuente": "ev fon.xlsx · Banco · 1016",
+    "observacion": "Commātre(m) > comadre. Se reduce mm, la t del grupo tr se sonoriza tras vocal y la e final se conserva tras dr. El étimo tardío tiene doble m.",
+    "tipoTransmision": "PATRIMONIAL",
+    "estado": "APTO_PROPUESTO",
+    "normasFijas": [
+      "FIX_M"
+    ],
+    "id": "EVF-1221",
+    "lote": 22,
+    "decisionDocentePAU": "Aprobada tras revisión filológica",
+    "referencias": [
+      "https://bibliamedieval.es/bibliateca.es/corominas/DATA/HTML/madre.html",
+      "https://iedra.es/palabras/comadre",
+      "https://kaikki.org/dictionary/Spanish/meaning/c/co/comadre.html"
+    ]
   }
 ]
