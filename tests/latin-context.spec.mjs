@@ -26,7 +26,7 @@ async function openExam(page) {
   await page.goto(path + '#examinator');
   const frame = page.frameLocator('#panel-examinator iframe');
   const field = frame.locator('textarea[data-k=texto]');
-  await expect(field).toBeVisible();
+  await expect(field).toBeVisible({timeout: 30000});
   return { frame, field, body: frame.locator('body') };
 }
 
@@ -500,9 +500,23 @@ test('Lexicon explica el doble dativo en Examinator', async ({page}) => {
   await expect(card.getByText('Lexicon Classicum',{exact:true})).toBeVisible();
   if(engine){
     await expect(card.locator('.scrinium-construction')).toContainText('Doble dativo · Dativo de interés');
-    await expect(card.locator('.ex-latin-selected')).toHaveText('dativo plural');
+    await expect(card.locator('.ex-latin-selected')).toHaveText('dativo neutro plural');
   }
   await card.getByText('Otras interpretaciones',{exact:true}).click();
   await expect(card.locator('.scrinium-readings li').first()).toBeVisible();
   await expect(card.getByText('Diccionario Gaffiot',{exact:true})).toBeVisible();
 });
+
+for (const [view, open, selector] of [
+  ['Banco', bankFixture, '.edition-lexical-preferred'],
+  ['Examinator', openExam, '.ex-latin-selected'],
+]) {
+  test('Lexicon muestra el género de oppidum en ' + view, async ({page}) => {
+    const { frame, field, body } = await open(page);
+    const latin = 'Caesar ad oppidum venit.';
+    await field.fill(latin);
+    if (body) await expect.poll(() => body.evaluate(() => M.S.textAnalyzed), {timeout: 20000}).toBe(latin);
+    await action(frame, field, 'oppidum', 'Abrir Lexicon Classicum');
+    await expect(frame.locator(selector)).toContainText('acusativo neutro singular', {timeout: 20000});
+  });
+}

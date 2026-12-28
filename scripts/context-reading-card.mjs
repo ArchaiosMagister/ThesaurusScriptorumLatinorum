@@ -1,10 +1,23 @@
 import { requiredPatches as patches } from './required-patch.mjs';
 
+// Shared by the module-based notebook and the classic Examinator script.
+// Only format labels. Saved readings still match Collatinus by their raw morphology.
+export function displayMorphology(morph, indication) {
+  const match = /^(nominativo|vocativo|acusativo|genitivo|dativo|ablativo|locativo) (singular|plural)$/u.exec(morph);
+  if (!match) return morph;
+  const marker = /(?:^|,\s*)([mfn])\.(?:\s+(?:pl|sg)\.)?\s*$/u.exec(indication ?? '');
+  if (!marker || /\b[mfn]\./u.test(indication.slice(0, marker.index))) return morph;
+  const gender = { m: 'masculino', f: 'femenino', n: 'neutro' }[marker[1]];
+  return [match[1], gender, match[2]].join(' ');
+}
+
 export function integrateNotebookContextCard(source) {
   return patches(source, [
+    ["morph || 'Análisis no disponible'", "displayMorphology(morph, cand.im) || 'Análisis no disponible'"],
     ['export function attachLatinReadingCards(root, analyze, underline = null) {',
       `import { selectedTokens } from '../../shared/latin-context-academic.js';
 import { fillLexicalCard } from '../../shared/scrinium-lexico/reading-controls.mjs';
+${displayMorphology}
 let contextReader;
 let contextField;
 export function dismissNotebookConsultation(field) {
@@ -32,7 +45,7 @@ export function attachLatinReadingCards(root, analyze, underline = null, interac
     ["'Más probable según el contexto · '", "token.manualReading ? 'Lectura elegida · ' : 'Más probable según el contexto · '"],
     ["        card.append(body);", `        if (saveReading && token) {
             const alternatives = token.cands.flatMap(candidate => candidate.morphos.map(morpho => ({
-                label: candidate.lemma + ' · ' + (morpho || candidate.im || 'sin descripción'),
+                label: candidate.lemma + ' · ' + (displayMorphology(morpho, candidate.im) || candidate.im || 'sin descripción'),
                 lid: candidate.lid, morpho
             })));
             if (alternatives.length > 1) {
@@ -113,8 +126,9 @@ export function integrateExamContextCard(source) {
   const prepared = source.replaceAll("(hit.literature ? 'literatura' : 'texto') + ':' +",
     "(hit.literature ? 'literatura' : hit.paragraph.dataset.textOption || 'texto') + ':' +");
   return patches(prepared, [
-    ["  let popup = null, opened = '', request = 0, hoverTimer, downAt = null;",
-      "  let popup = null, opened = '', request = 0, hoverTimer, downAt = null, active = null, cardResize;"],
+    ["  let popup = null, opened = '', request = 0, hoverTimer, downAt = null;", `${displayMorphology}
+  let popup = null, opened = '', request = 0, hoverTimer, downAt = null, active = null, cardResize;`],
+    ["morph || 'Análisis no especificado'", "displayMorphology(morph, cand.im) || 'Análisis no especificado'"],
     ["  function dismiss() {\n    request++;","  function dismiss() {\n    cardResize?.disconnect();\n    cardResize = undefined;\n    active = null;\n    request++;"],
     ["  function reset() { cancelHover(); dismiss(); }", `  function activeCurrent() {
     if (!active || !popup?.isConnected || M.S !== active.exam) return false;
