@@ -44,21 +44,26 @@ test('lectura en paralelo y recientes',async({page},info)=>{
     await expect(frame.getByRole('menuitem',{name:'Abrir Lexicon Classicum'})).toBeVisible();
     await page.keyboard.press('Escape');
   }
-  // El cambio de ligaduras puede reconstruir el lector y perder la selección.
+  // Seleccionar una palabra visible en el lector activo del iframe.
   const lexicon = frame.getByRole('menuitem',{name:'Abrir Lexicon Classicum'});
   await expect(lexicon).toBeHidden();
-  await expect(async () => {
-    if (await lexicon.isVisible()) return;
-    await latin.evaluate(field => {
-      field.focus({preventScroll:true});
-      const range = document.createRange();
-      range.selectNodeContents(field);
-      window.getSelection().removeAllRanges();
-      window.getSelection().addRange(range);
-    });
-    await page.keyboard.press('Shift+F10');
-    await expect(lexicon).toBeVisible({timeout: 2000});
-  }).toPass({timeout: 15000});
+  await expect(latin).toHaveAttribute('aria-keyshortcuts', 'Shift+F10');
+  await latin.click();
+  await latin.focus();
+  await expect(latin).toBeFocused();
+  const selected = await latin.evaluate(field => {
+    const walk = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walk.nextNode())) {
+      const match = /\p{L}{3,}/u.exec(node.data);
+      if (!match) continue;
+      const selection = window.getSelection();
+      selection.setBaseAndExtent(node, match.index, node, match.index + match[0].length);
+      return selection.toString();
+    }
+  });
+  expect(selected).toMatch(/^\p{L}{3,}$/u);
+  await latin.press('Shift+F10');
   await expect(lexicon).toBeVisible();
   await latin.press('Escape');
   await frame.locator('.atl-bank-card').nth(1).click();
