@@ -1,3 +1,4 @@
+import { useSinglePanel } from './scrinium-ui.mjs';
 import { expect, isolateBank, test } from './isolated-bank.mjs';
 import { isolateAnalysis } from './isolated-analysis.mjs';
 import { closeBankFilters, openActions, openBankFilters, openNotebookAdd, orderBank, openShellSettings } from './scrinium-ui.mjs';
@@ -67,6 +68,7 @@ async function capture(page, testInfo, name) {
 
 test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha PAU', async ({ page, context }, testInfo) => {
   const { notebook, bank } = await seed(page);
+  await useSinglePanel(page);
   const readSource = () => notebook.locator('html').evaluate(async (_, id) => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     return (await new IndexedDbCorpusRepository().load()).corpus.texts.find(text => text.id === id);
@@ -75,10 +77,10 @@ test('favoritos, búsqueda habitual y evidencias verificadas conservan la ficha 
   const originalCard = await card(bank, 'Pasaje PAU').elementHandle();
   await article(bank, 'Pasaje PAU').locator('.atl-favorite-star').click();
   await card(bank, 'Pasaje PAU').click();
-  await expect(notebook.locator('.atl-bank-reader')).toBeVisible();
+  await expect(notebook.locator('.modal .atl-bank-reader')).toBeVisible();
   expect(await card(bank, 'Pasaje PAU').evaluate((node, previous) => node === previous, originalCard)).toBe(true);
   await expect(article(bank, 'Pasaje PAU').getByRole('button', { name: 'Favorito · Ver historial' })).toBeAttached();
-  await notebook.locator('.atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
+  await notebook.locator('.modal .atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
   const history = notebook.locator('.atl-teacher-history');
   await history.getByRole('textbox', { name: 'Anotación privada' }).fill('Revisar el ablativo con el grupo.');
   await context.setOffline(true);
@@ -210,6 +212,7 @@ test('exámenes preparados y realizados permiten avisar por coincidencia exacta 
 
 test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobrevive a su eliminación', async ({ page }, testInfo) => {
   const { notebook, bank, exam } = await seed(page);
+  await useSinglePanel(page);
   await cardAction(bank, 'Pasaje PAU', 'atl-card-more', 'Ver usos anteriores');
   const history = notebook.locator('.atl-teacher-history');
   await history.getByRole('button', { name: 'Reservar para examen' }).click();
@@ -289,7 +292,7 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
   await exam.getByRole('button', { name: 'Volver', exact: true }).click();
   await page.getByRole('tab', { name: 'Banco de textos' }).click();
   await card(bank, 'Pasaje paralelo').click();
-  await notebook.locator('.atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
+  await notebook.locator('.modal .atl-bank-reader').getByRole('button', { name: 'Ver usos anteriores' }).click();
   await history.getByRole('button', { name: 'Registrar uso en examen' }).click();
   const registration = notebook.locator('.atl-teacher-usage-form');
   await expect(registration).toContainText('Coincidencia parcial · Cuaderno de otoño');
@@ -304,6 +307,7 @@ test('las reservas excluyen pasajes y el historial de un cuaderno entregado sobr
 test('el banco recupera el desplazamiento aunque el orden dependa del historial', async ({ context, page }) => {
   await context.addInitScript(() => { history.scrollRestoration = 'manual'; });
   const { notebook, bank } = await seed(page);
+  await useSinglePanel(page);
   await notebook.locator('html').evaluate(async () => {
     const { IndexedDbCorpusRepository } = await import('../storage/indexeddb-corpus-repository.js');
     const { upsertText } = await import('../core/editor-operations.js');
@@ -320,6 +324,18 @@ test('el banco recupera el desplazamiento aunque el orden dependa del historial'
   await orderBank(bank, bank.getByRole('combobox', { name: 'Ordenar textos del banco', includeHidden: true }), 'last-use');
   await bank.locator('.atl-bank-card').nth(30).scrollIntoViewIfNeeded();
   const scroll = () => notebook.locator('html').evaluate(() => window.scrollY + document.getElementById('editor').scrollTop);
+  // Aislar el desplazamiento restaurado por Scrinium del anclaje automático
+  // de Chromium cuando cambia la altura de las filas durante la carga.
+  await page.addInitScript(() => {
+    if (window === window.top || !CSS.supports('overflow-anchor', 'none')) return;
+    const timer = setInterval(() => {
+      const editor = document.getElementById('editor');
+      if (!editor) return;
+      editor.style.overflowAnchor = 'none';
+      clearInterval(timer);
+    });
+    setTimeout(() => clearInterval(timer), 15000);
+  });
   const position = await scroll();
   expect(position).toBeGreaterThan(100);
   await page.reload();

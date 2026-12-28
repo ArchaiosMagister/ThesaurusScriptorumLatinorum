@@ -1,3 +1,4 @@
+import { useSinglePanel } from './scrinium-ui.mjs';
 import { orderBank } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 import { isolateAnalysis } from './isolated-analysis.mjs';
@@ -35,6 +36,7 @@ async function openBank(page) {
 
 test('el filtro modal conserva criterios, orden, foco y lectura al regresar', async ({ page }) => {
   const { frame, bank } = await openBank(page);
+  await useSinglePanel(page);
   const all = bank.getByRole('button', { name: 'Todos', exact: true });
   const search = bank.getByRole('searchbox');
   const toggle = bank.getByRole('button', { name: /^Filtros \(/ });
@@ -64,7 +66,7 @@ test('el filtro modal conserva criterios, orden, foco y lectura al regresar', as
   const card = bank.locator('.atl-bank-card');
   await expect(card).toHaveCount(1);
   await card.press('Enter');
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader).toContainText('Urbe capta');
   await frame.locator('.modal:has(.atl-bank-reader) .xbtn').click();
   await expect(card).toBeFocused();

@@ -1,4 +1,4 @@
-import { openShellSettings } from './scrinium-ui.mjs';
+import { useSinglePanel, openShellSettings } from './scrinium-ui.mjs';
 import { openBankAdd } from './scrinium-ui.mjs';
 import { expect,test } from './isolated-bank.mjs';
 import { examPdf } from './fixtures/pau-national-pdf.mjs';
@@ -51,6 +51,7 @@ test('lote de Selectividad, revisión manual, exclusión y duplicados',async({pa
   await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
   await page.reload();
   await expect(bank.locator('.atl-bank-card')).toHaveCount(2);
+  await useSinglePanel(page);
   const card=bank.locator('.atl-bank-card').filter({hasText:'Puer aquam portat'});
   await expect(card).toContainText('Asturias');
   await card.click();

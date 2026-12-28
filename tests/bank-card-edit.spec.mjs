@@ -1,4 +1,4 @@
-import { openShellSettings } from './scrinium-ui.mjs';
+import { useSinglePanel, openShellSettings } from './scrinium-ui.mjs';
 import { closeBankFilters, editBankCard, openBankAdd, openBankFilters, openBankManagement, selectBankFilter } from './scrinium-ui.mjs';
 import { expect, test } from './isolated-bank.mjs';
 
@@ -38,6 +38,7 @@ test('el margen superior coincide con la banda del título en los tres temas', {
 
 test('la tarjeta abre el lector y su menú permite editar', async ({ page }) => {
   await page.goto('/ThesaurusScriptorumLatinorum/');
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   await openBankAdd(bank);
@@ -50,10 +51,10 @@ test('la tarjeta abre el lector y su menú permite editar', async ({ page }) => 
   await editBankCard(card);
   await expect(modal.locator('.atl-bank-edit-form')).toBeVisible();
   await expect(modal.getByRole('textbox', { name: 'Texto latino' })).toHaveValue('Gallia est omnis divisa in partes tres.');
-  await expect(frame.locator('.atl-bank-reader')).toHaveCount(0);
+  await expect(frame.locator('.modal .atl-bank-reader')).toHaveCount(0);
   await modal.getByRole('button', { name: 'Cancelar' }).click();
   await bank.getByRole('button', { name: 'Abrir ficha de «Texto de prueba»' }).click();
-  await expect(frame.locator('.atl-bank-reader')).toBeVisible();
+  await expect(frame.locator('.modal .atl-bank-reader')).toBeVisible();
   await frame.getByRole('button', { name: 'Volver al listado' }).click();
 });
 
@@ -118,6 +119,7 @@ test('fallo de validación al navegar no deja un destino pendiente',async({page}
 
 test('la ficha PAU conserva la dificultad y no ofrece edición ni retirada',async({page})=>{
  await page.goto('/ThesaurusScriptorumLatinorum/');
+ await useSinglePanel(page);
  const frame=page.frameLocator('#panel-cuaderno iframe');
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  await openBankAdd(bank);

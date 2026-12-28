@@ -175,6 +175,7 @@ test('arrancan los tres módulos reales y se conserva el editor al cambiar de pe
 
 test('el banco conserva la búsqueda al cambiar de pestaña y permite guardar textos sin cuaderno', async ({ page }) => {
   await page.goto(path);
+  await useSinglePanel(page);
   const notebook = page.frameLocator('#panel-cuaderno iframe');
   const bank = notebook.getByRole('region', { name: 'Banco de textos propios' });
   const wordPicker = page.waitForEvent('filechooser');
@@ -246,12 +247,12 @@ test('un pasaje de la biblioteca se guarda en el banco y el cuaderno abierto se 
     selection.addRange(range);
   });
   await library.getByRole('button', { name: 'Guardar en el banco' }).click();
-  await expect(bank.getByRole('status').first()).toHaveText(/Mostrando (1|1158) de \1 textos/);
+  await expect(bank.getByRole('status').first()).toHaveText(/Mostrando (?:1 de 1 texto|1158 de 1158 textos)$/);
   const count = bank.getByRole('status').first();
   await openBankFilters(bank, 'origin');
   const origin = bank.getByRole('combobox', { name: 'Filtrar textos por procedencia' });
   const usage = bank.getByRole('combobox', { name: 'Filtrar textos por uso' });
-  await origin.selectOption({label:'Textos personales'});
+  await origin.selectOption({label:'Textos propios'});
   await expect(count).toContainText('Mostrando 0 de 1');
   await origin.selectOption('library');
   await usage.selectOption('unused');
@@ -332,6 +333,7 @@ async function seedBank(page, {personalOnly=false}={}) {
 test('el lector combina obra, búsqueda y etiquetas y recorre el orden de referencias', async ({ page }) => {
   await page.goto(path);
   const frame = await seedBank(page);
+  await useSinglePanel(page);
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   await openBankFilters(bank, 'origin', 'bibliography');
   await bank.getByRole('combobox', { name: 'Filtrar textos por procedencia' }).selectOption('unknown');
@@ -358,7 +360,7 @@ test('el lector combina obra, búsqueda y etiquetas y recorre el orden de refere
   await reference.clear();
   await closeBankFilters(bank);
   await bank.getByRole('button', { name: 'Abrir ficha de «Dos»' }).click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader.getByRole('status')).toHaveText('1 de 2');
   await expect(reader.getByRole('button', { name: 'Anterior', exact: true })).toBeDisabled();
   await reader.getByRole('button', { name: 'Siguiente' }).click();
@@ -374,6 +376,7 @@ test('el lector combina obra, búsqueda y etiquetas y recorre el orden de refere
 test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se conserva y se puede retirar', async ({ page }) => {
   await page.goto(path);
   const frame = await seedBank(page);
+  await useSinglePanel(page);
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const listing = bank.locator('.cuaderno-home-bank-list');
   await expect(listing.locator(':scope > article')).toHaveCount(4);
@@ -390,7 +393,7 @@ test('el Banco muestra, filtra y ordena la dificultad; la valoración docente se
   const cards = listing.locator('.atl-bank-card');
   const card = bank.getByRole('button', { name: 'Abrir ficha de «Cuatro»' });
   await bank.getByRole('button', { name: 'Abrir ficha de «Cuatro»' }).click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader.locator('.atl-reader-difficulty')).toContainText('Estimada');
   await reader.getByRole('button', { name: 'Editar ficha', exact: true }).click();
   const editor = frame.locator('.modal').last();
@@ -479,6 +482,7 @@ test('agrupa los infinitivos y aplica tiempo y voz sobre la misma forma', async 
 test('Selectividad combina año y comunidad, y el Banco ofrece etiquetas gramaticales específicas', async ({ page }) => {
   await page.goto(path);
   const frame = await seedBank(page);
+  await useSinglePanel(page);
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const modal = frame.locator('.modal').last();
   async function mark(title, year, community) {
@@ -574,7 +578,7 @@ test('planifica 50 lecturas con etiquetas trimestrales y refuerzo independiente'
   const hic = firstPicker.getByRole('button', { name: 'Demostrativo hic', exact: true, pressed: true });
   await hic.click();
   await expect(pronouns).toHaveJSProperty('indeterminate', true);
-  await expect(firstPicker.locator('details[data-group="Pronombres"] > summary')).toHaveText('Pronombres 8/9');
+  await expect(firstPicker.locator('details[data-group="Pronombres"] > summary')).toHaveText('Pronombres 17/18');
   await firstPicker.getByRole('button', { name: 'Limpiar etiquetas' }).click();
   await expect(pronouns).not.toBeChecked();
 
@@ -778,6 +782,7 @@ test('el control de actualización de la cabecera comprueba la PWA unificada', a
   await page.goto(path);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   await frame.getByRole('searchbox', { name: /Buscar en banco/ }).waitFor();
+  await openShellSettings(page);
   const update = page.getByRole('button', { name: 'Actualizar', exact: true });
   await expect(update).toBeVisible();
   await update.click();
@@ -1092,6 +1097,7 @@ test('las listas académicas personales se usan en Cuadernos con procedencia loc
 test('el historial local distingue coincidencias anteriores y permite volver a abrir el examen', async ({ page }) => {
   await page.goto(path);
   const bank = await seedBank(page);
+  await useSinglePanel(page);
   await page.getByRole('tab', { name: 'Examinator' }).click();
   const exam = page.frameLocator('#panel-examinator iframe');
   await exam.getByRole('button', { name: 'Texto del banco' }).click();
@@ -1210,6 +1216,8 @@ test('Examinator no descarga el motor PDF hasta su primera utilización', async 
 });
 
 test('la PWA prepara las cuatro pestañas y vuelve a abrir la portada sin red', { tag: '@banco-docente' }, async ({ page }) => {
+  // Incluye la preparación inicial, el uso sin red y una segunda instalación.
+  test.setTimeout(120_000);
   const { createServer } = await import('node:http');
   const { once } = await import('node:events');
   const source = test.info().project.use.baseURL;
@@ -1460,6 +1468,7 @@ test('el panel de copias migra los formatos anteriores v1 y v2 de Cuaderno', asy
 test('el banco filtra propuestas reales de Collatinus solo al incluirlas y conserva su revisión', async ({ page }) => {
   test.setTimeout(90000);
   await page.goto(path);
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const paste = frame.locator('.modal').last();
@@ -1490,7 +1499,7 @@ test('el banco filtra propuestas reales de Collatinus solo al incluirlas y conse
   await expect(bank.getByText('Pendiente: Perfecto de indicativo pasivo', { exact: true })).toBeVisible();
   await closeBankFilters(bank);
   await bank.getByRole('button', { name: 'Abrir ficha de «Pasaje de revisión»' }).click();
-  await expect(frame.locator('.atl-bank-reader')).toContainText('Propuestas pendientes:');
+  await expect(frame.locator('.modal .atl-bank-reader')).toContainText('Propuestas pendientes:');
   await frame.getByRole('button', { name: 'Etiquetar', exact: true }).click();
   await expect(candidate).toBeVisible();
   await candidate.locator(':scope > summary').click();
@@ -1519,6 +1528,7 @@ test('el banco filtra propuestas reales de Collatinus solo al incluirlas y conse
 
 test('el Banco etiqueta la concordancia sin intervención y respeta su descarte al editar', async ({ page }) => {
   await page.goto(path);
+  await useSinglePanel(page);
   const frame = page.frameLocator('#panel-cuaderno iframe');
   const bank = frame.getByRole('region', { name: 'Banco de textos propios' });
   const modal = frame.locator('.modal').last();
@@ -1572,6 +1582,7 @@ test('el Banco etiqueta la concordancia sin intervención y respeta su descarte 
 test('una ficha editorial recuperada admite notas y vocabulario reutilizables', async ({ page }) => {
   await page.goto(path);
   const frame = await seedBank(page);
+  await useSinglePanel(page);
   const card = frame.getByRole('button', { name: 'Abrir ficha de «Cuatro»' });
   await editBankCard(card);
 
@@ -1585,7 +1596,7 @@ test('una ficha editorial recuperada admite notas y vocabulario reutilizables', 
   await form.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(form).toBeHidden();
   await frame.getByRole('button', { name: 'Abrir ficha de «Cuatro»' }).click();
-  const reader = frame.locator('.atl-bank-reader');
+  const reader = frame.locator('.modal .atl-bank-reader');
   await expect(reader.getByText('Nota de la ficha editorial')).toBeVisible();
   await reader.getByText('Vocabulario de la ficha', { exact: true }).click();
   await expect(reader.getByText('lux, lucis', { exact: true })).toBeVisible();
@@ -2162,6 +2173,7 @@ test('ambos editores permiten elegir una aparición de una palabra repetida para
 test('el banco permite crear, reutilizar y filtrar etiquetas propias desde las tarjetas', async ({ page }) => {
   await page.goto(path);
   const notebook = await seedBank(page);
+  await useSinglePanel(page);
   const bank = notebook.getByRole('region', { name: 'Banco de textos propios' });
   const modal = notebook.locator('.modal').last();
   const open = title => tagBankCard(bank, title);
@@ -2316,6 +2328,15 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
     await expect(paragraph).toBeVisible();
     await paragraph.scrollIntoViewIfNeeded({ timeout: 2000 });
   }).toPass({ timeout: 10000 });
+  // A escala real las coordenadas del rango coinciden con el punto de clic en WebKit.
+  const zoom = notebook.getByRole('spinbutton', { name: 'Zoom (%)' });
+  await zoom.fill('100');
+  await zoom.blur();
+  await expect(zoom).toHaveValue('100');
+  await paragraph.evaluate(async element => {
+    await document.fonts.ready;
+    element.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
   const point = await paragraph.evaluate((element, start) => {
     const end = start + 'Zorvalix'.length;
     const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -2332,8 +2353,10 @@ test('la ficha Collatinus subraya la aparición elegida, ofrece sustitución y a
     // El rectángulo envolvente puede quedar entre líneas si el texto se parte.
     const word = Array.from(range.getClientRects()).sort((a, b) => b.width - a.width)[0];
     if (!word?.width) throw Error('La aparición no tiene un rectángulo visible');
-    return { x: word.left + word.width / 2, y: word.top + word.height / 2 };
+    const x = word.left + word.width / 2, y = word.top + word.height / 2;
+    return { x, y, hit: element.contains(document.elementFromPoint(x, y)) };
   }, targetStart);
+  expect(point.hit).toBe(true);
   const frameBox = await page.locator('#panel-cuaderno iframe').boundingBox();
   expect(frameBox).not.toBeNull();
   await page.mouse.click(frameBox.x + point.x, frameBox.y + point.y);
@@ -2791,6 +2814,7 @@ test('etiquetas por curso: filtrar el Banco y excluir un curso en un cuaderno pe
 test('la copia de Dropbox incluye las etiquetas automáticas además de las confirmadas', async ({ page }) => {
   await page.goto(path);
   const frame = await seedBank(page);
+  await useSinglePanel(page);
   await openBankAdd(frame);
   await openBankAdd(frame);
   await frame.getByRole('button', { name: 'Pegar texto' }).click();
@@ -3065,6 +3089,7 @@ test('las copias parciales conservan referencias y revierten el banco si falla l
 test('la tarjeta y la lectura muestran todas las etiquetas confirmadas, incluidos los tiempos pasivos',async({page})=>{
  await page.goto(path);
  const frame=await seedBank(page);
+ await useSinglePanel(page);
  const bank=frame.getByRole('region',{name:'Banco de textos propios'});
  await editBankCard(bank.getByRole('button',{name:'Abrir ficha de «Dos»'}));
  const editor=frame.locator('.atl-bank-editor-modal');
@@ -3073,7 +3098,7 @@ test('la tarjeta y la lectura muestran todas las etiquetas confirmadas, incluido
  await expect(confirmed.getByText('Participio concertado',{exact:true})).toBeVisible();
  await editor.getByRole('button',{name:'Cancelar',exact:true}).click();
  await bank.getByRole('button',{name: 'Abrir ficha de «Dos»'}).click();
- const reader=frame.locator('.atl-bank-reader');
+ const reader=frame.locator('.modal .atl-bank-reader');
  await expect(reader.getByRole('region',{name:'Etiquetas gramaticales confirmadas'}).getByText('Ablativo absoluto',{exact:true})).toBeVisible();
  await frame.getByRole('button',{name:'Volver al listado'}).click();
  await bank.getByRole('button',{name:/^Filtros \(/}).click();

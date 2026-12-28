@@ -1,8 +1,12 @@
+import { isolateAnalysis } from './isolated-analysis.mjs';
 import {test,expect} from '@playwright/test';
 import {openNotebookAdd} from './scrinium-ui.mjs';
 test.use({serviceWorkers:'block'});
 const path='/ThesaurusScriptorumLatinorum/';
 test('lectura en paralelo y recientes',async({page},info)=>{
+  // Esta prueba usa el menú y la selección. El análisis automático repinta
+  // la lista y sustituye el párrafo durante la interacción de teclado.
+  await isolateAnalysis(page.context());
   if(info.project.name==='iPhone'){
     await page.goto(path);
     const frame=page.frameLocator('#panel-cuaderno iframe');
@@ -25,8 +29,8 @@ test('lectura en paralelo y recientes',async({page},info)=>{
   await expect(pane).toBeVisible();
   const latin=pane.locator('.atl-reader-latin');
   const first=await pane.innerText();
-  const top=await pane.locator('.study-body').boundingBox();
-  const row=await frame.locator('.cuaderno-home-text').first().boundingBox();
+  const top=await pane.boundingBox();
+  const row=await frame.locator('.study-split > .atl-bank-list').boundingBox();
   expect(Math.abs(top.y-row.y)).toBeLessThan(2);
   await expect(pane.locator('.atl-reader-tags').first()).toBeVisible();
   const toggle=pane.getByRole('button',{name:'Ligaduras æ/œ'});
@@ -44,20 +48,32 @@ test('lectura en paralelo y recientes',async({page},info)=>{
     await expect(frame.getByRole('menuitem',{name:'Abrir Lexicon Classicum'})).toBeVisible();
     await page.keyboard.press('Escape');
   }
-  await latin.evaluate(field=>{
-    field.focus({preventScroll:true});
-    const range=document.createRange();
-    range.selectNodeContents(field);
-    window.getSelection().removeAllRanges();
-    window.getSelection().addRange(range);
+  // Seleccionar una palabra visible en el lector activo del iframe.
+  const lexicon = frame.getByRole('menuitem',{name:'Abrir Lexicon Classicum'});
+  await expect(lexicon).toBeHidden();
+  await expect(latin).toHaveAttribute('aria-keyshortcuts', 'Shift+F10');
+  await latin.click();
+  await latin.focus();
+  await expect(latin).toBeFocused();
+  const selected = await latin.evaluate(field => {
+    const walk = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walk.nextNode())) {
+      const match = /\p{L}{3,}/u.exec(node.data);
+      if (!match) continue;
+      const selection = window.getSelection();
+      selection.setBaseAndExtent(node, match.index, node, match.index + match[0].length);
+      return selection.toString();
+    }
   });
+  expect(selected).toMatch(/^\p{L}{3,}$/u);
   await latin.press('Shift+F10');
-  await expect(frame.getByRole('menuitem',{name:'Abrir Lexicon Classicum'})).toBeVisible();
+  await expect(lexicon).toBeVisible();
   await latin.press('Escape');
   await frame.locator('.atl-bank-card').nth(1).click();
   expect(await pane.innerText()).not.toBe(first);
   const bounds=await pane.boundingBox();
-  expect((await frame.locator('.atl-bank-card').first().boundingBox()).width).toBeGreaterThan(300);
+  await expect.poll(async () => (await frame.locator('.atl-bank-card').first().boundingBox())?.width).toBeGreaterThan(300);
   expect(bounds.x).toBeGreaterThan(300);
   expect(bounds.x+bounds.width).toBeLessThanOrEqual(page.viewportSize().width);
   await page.locator('#app-search').click();
@@ -89,7 +105,7 @@ test('clase, índice y acciones',async({page})=>{
   await frame.getByText('Índice',{exact:true}).click();
   await frame.locator('.placement-index [aria-current]').click();
   await frame.locator('.notebook-tools').getByText('Acciones del pasaje').click();
-  await expect(page.locator('.passage-tools')).toContainText('Caesar in Galliam');
+  await expect(page.locator('.passage-tools p[lang=la]')).toHaveText('Cæsar in Galliam venit.');
 });
 test('revisión del examen',async({page})=>{
   await page.goto(path+'#examinator');
