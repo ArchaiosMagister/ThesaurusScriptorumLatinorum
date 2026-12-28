@@ -1,0 +1,54 @@
+[
+  {
+    "id": "EVF-1203",
+    "latin": "vinum",
+    "castellano": "vino",
+    "normas": [
+      "N01"
+    ],
+    "observacion": "Vinum > vino: correspondencia patrimonial sin cambio diagnóstico de las 20 etiquetas; pérdida regular de -m final y -um > -o.",
+    "fila_origen": 544,
+    "fuente": "ev fon.xlsx · Banco · fila 544",
+    "estado": "APTO_PROPUESTO",
+    "lote": 21,
+    "tipoTransmision": "PATRIMONIAL",
+    "normasFijas": [
+      "FIX_M"
+    ]
+  },
+  {
+    "id": "EVF-1204",
+    "latin": "vivum",
+    "castellano": "vivo",
+    "normas": [
+      "N01"
+    ],
+    "observacion": "Vivum > vivo: se mantiene v y se sustituye -um por -o según la evolución general de la terminación.",
+    "fila_origen": 545,
+    "fuente": "ev fon.xlsx · Banco · fila 545",
+    "estado": "APTO_PROPUESTO",
+    "lote": 21,
+    "tipoTransmision": "PATRIMONIAL",
+    "normasFijas": [
+      "FIX_M"
+    ]
+  },
+  {
+    "id": "EVF-1205",
+    "latin": "acetum",
+    "castellano": "acedo",
+    "normas": [
+      "N01",
+      "N17"
+    ],
+    "observacion": "Acetum > acedo: -t- intervocálica > d. El resultado «aceto» es voz culta o préstamo, no el patrimonial.",
+    "fila_origen": 1009,
+    "fuente": "ev fon.xlsx · Banco · fila 1009",
+    "estado": "APTO_PROPUESTO",
+    "lote": 21,
+    "tipoTransmision": "PATRIMONIAL",
+    "normasFijas": [
+      "FIX_M"
+    ]
+  }
+]

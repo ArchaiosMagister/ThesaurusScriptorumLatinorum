@@ -63,7 +63,15 @@ export const TEACHER_ACADEMIC_SOURCE_SNAPSHOT_V1 = {
   assert.deepEqual({ ...projected, phonetics: [...projected.phonetics].sort(byId) },
     { ...snapshot, phonetics: [...snapshot.phonetics].sort(byId) });
   // Validate the unmodified upstream snapshot first. Project the PAU rules for both engines.
-  data.phonetics = basePhonetics.map(phoneticProfile());
+  const additions = JSON.parse(await readFile(new URL('./fonetica-excel.json', import.meta.url), 'utf8'));
+  const fold = value => value.toLowerCase().replaceAll('æ','ae').replaceAll('œ','oe').replaceAll('v','u').normalize('NFD').replace(/[^a-z]/g,'');
+  const combined = [...basePhonetics];
+  for (const row of additions) {
+    assert(!combined.some(old => old.id === row.id || fold(old.latin) === fold(row.latin) ||
+      fold(old.castellano) === fold(row.castellano)), 'Ficha duplicada ' + row.id);
+    combined.push(row);
+  }
+  data.phonetics = combined.map(phoneticProfile());
   const rules = phoneticsMetadata.normas;
   assert.equal(rules.length, 20);
   rules[19] = { id:'N20', codigo:'CUL J', nombre:'-cul- > -j-', descripcion:'Oculum > ojo' };
